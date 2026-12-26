@@ -1025,6 +1025,8 @@ export const ID: Record<string, string> = {
   "Back to the usual settings": "Kembalikan ke pengaturan awal",
   "Size of the menus": "Ukuran menu",
   "Full screen": "Layar penuh",
+  "Clouds when the island opens": "Awan saat pulau dibuka",
+  "Without them the first screen goes as soon as the island is ready.": "Tanpa awan, layar pembuka hilang begitu pulau siap.",
   "Small map": "Peta kecil",
   "In the corner of a wide screen. It is always in the maps menu.": "Di pojok layar lebar. Peta ini selalu ada di menu peta.",
   "Advice from Kon": "Saran dari Kon",

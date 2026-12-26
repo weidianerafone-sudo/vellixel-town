@@ -135,6 +135,7 @@ await tab("General");
 await flip("Tampilkan gambar per detik");
 check("the counter shows", await until(() => /[1-9]\d* fps/.test(document.body.textContent)));
 await flip("Saran dari Kon");
+await flip("Awan saat pulau dibuka");
 await flip("Peta kecil");
 await press(panel.getByRole("button", { name: narrow ? "Kecil" : "Sangat besar", exact: true }));
 await page.waitForTimeout(400);
@@ -146,8 +147,14 @@ if (shots) await page.screenshot({ path: `${shots}/settings-${size}-large.png` }
 
 // All of it is there after a reload.
 await page.waitForTimeout(1500);
+await page.addInitScript(() => {
+  window.parting = 0;
+  const look = () => (document.querySelector("[data-phase=open]") && window.parting++, requestAnimationFrame(look));
+  requestAnimationFrame(look);
+});
 await page.reload();
-await opened(page);
+await page.waitForSelector("[data-loading]", { state: "detached", timeout: 60000 });
+check("without the clouds the island is there at once", (await page.evaluate(() => window.parting)) === 0);
 const now = await kept();
 check("the settings are remembered", now.ui === most && now.people === 2 && now.rate === 30 && !now.tips && !now.map && !now.petals && (await page.evaluate(() => window.vellixel.game.app.ticker.maxFPS > 29 && window.vellixel.game.app.ticker.maxFPS < 31)), now);
 await tab("General");

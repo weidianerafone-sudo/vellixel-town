@@ -75,6 +75,7 @@ function General() {
       {document.fullscreenEnabled && <Switch label="Full screen" on={full} act={screen} />}
       <Flip id="map" label="Small map" about="In the corner of a wide screen. It is always in the maps menu." />
       <Flip id="tips" label="Advice from Kon" about="What the town needs next. News of disasters always shows." />
+      <Flip id="intro" label="Clouds when the island opens" about="Without them the first screen goes as soon as the island is ready." />
       <Flip id="counter" label="Show pictures a second" />
       <InstallButton className={css.install} />
     </>

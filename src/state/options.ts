@@ -19,6 +19,8 @@ export interface Options {
   /** Pictures a second at most. 0 is as many as the screen shows. */
   rate: number;
   counter: boolean;
+  /** Clouds close and part when an island opens. */
+  intro: boolean;
   /** Zones stay in view, also with nothing in hand. */
   zones: boolean;
   /** Speed of the arrow keys and the rim, and of the wheel. */
@@ -33,7 +35,7 @@ export interface Options {
 }
 
 export const NORMAL: Options = {
-  people: 1, shake: true, petals: true, notes: true, clouds: 0.42, light: 1, colour: 1, ui: 1, map: true, tips: true, rate: 0, counter: false, zones: false,
+  people: 1, shake: true, petals: true, notes: true, clouds: 0.42, light: 1, colour: 1, ui: 1, map: true, tips: true, rate: 0, counter: false, intro: true, zones: false,
   pan: 1, wheel: 1, flip: false, rim: false, away: false, menus: false,
 };
 

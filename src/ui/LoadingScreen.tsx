@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { countryOf } from "../city/realm";
 import { tr, useLang } from "../i18n";
+import { useOptions } from "../state/options";
 import { useIsland } from "../state/store";
 import css from "./loading.module.css";
 import { Opening } from "./opening";
@@ -29,10 +30,11 @@ const TIPS = [
 /** How much of the way each step of the start is worth. */
 const STEPS = [0.08, 0.3, 0.45, 0.65, 0.85];
 /** Seconds that the whole bar takes at least: the first time, on later visits, and for another island. */
-const FILL = [2.6, 1.1, 0.7];
-const HOLD = 0.45;
-const CLOSE = 0.6;
-const PART = 1;
+const FILL = [0.9, 0.5, 0.4];
+/** Seconds for what is left of the bar once the island is there. Nobody waits for the picture. */
+const REST = 0.2;
+const CLOSE = 0.3;
+const PART = 0.45;
 const SEEN = "vellixel-opened";
 
 const beenHere = () => {
@@ -72,7 +74,7 @@ function Screen({ first }: { first: RefObject<boolean> }) {
     const Scene = portal ? Voyage : Opening;
     if (new URLSearchParams(location.search).has("shot")) return set({ curtain: false });
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const fill = portal ? 2.4 : FILL[!first.current ? 2 : beenHere() ? 1 : 0];
+    const fill = portal ? 1.4 : FILL[!first.current ? 2 : beenHere() ? 1 : 0];
     first.current = false;
     setTip(Math.floor(Math.random() * TIPS.length));
     const el = canvas.current!;
@@ -94,25 +96,30 @@ function Screen({ first }: { first: RefObject<boolean> }) {
     let last = performance.now();
     let drawn = -1;
     let open = false;
+    let rest = 0;
     const step = (now: number) => {
       // A slow frame holds the picture instead of skipping part of it.
-      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-      last = now;
-      t += dt;
       const s = useIsland.getState();
       const done = s.ready && !s.opening;
+      const dt = Math.min(done ? 0.12 : 0.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      t += dt;
+      // The player may do without the clouds.
+      if (done && !portal && !useOptions.getState().intro) return set({ curtain: false });
+      if (done) rest ||= Math.max(0.01, 1 - shown);
       const goal = done ? 1 : STEPS[Math.min(STEPS.length - 1, s.drawn)] + Math.min(0.08, t * 0.01);
-      shown = Math.min(goal, shown + dt / (hurry.current && done ? 0.3 : fill));
+      shown = Math.min(goal, shown + Math.max(dt / fill, done && (!portal || hurry.current) ? (rest * dt) / REST : 0));
       bar.current?.style.setProperty("--done", String(shown));
       bar.current?.setAttribute("aria-valuenow", String(Math.round(shown * 100)));
-      if (shown >= 1) full += dt;
-      if (full > (hurry.current || calm ? 0 : HOLD) && done) {
+      if (full > 0 && done) {
         if (calm) return set({ curtain: false });
         if (!open) setPhase("open");
         open = true;
         close += dt;
         if (close >= CLOSE + PART) return set({ curtain: false });
       }
+      // One frame shows the full bar.
+      if (shown >= 1) full += dt;
       // The picture moves at 30 frames a second, the clouds at every frame.
       const beat = Math.floor(now / 33);
       if (open || beat !== drawn) {
