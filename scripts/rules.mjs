@@ -9,6 +9,10 @@ const { Mat } = await import(src("world/types"));
 const { foundTown } = await import(src("city/start"));
 const { Town } = await import(src("city/town"));
 const { RANKS, SERVICES } = await import(src("city/rules"));
+const { travel, link, regionOf } = await import(src("city/region"));
+const { COUNTRIES } = await import(src("city/realm"));
+const { tradeOf } = await import(src("city/mana"));
+const { DISASTERS } = await import(src("city/affairs"));
 const { play } = await import(new URL("./sim.mjs", import.meta.url).href);
 
 const N = SIZE;
@@ -202,6 +206,127 @@ test("bridges, services and locks", () => {
   const wet = [];
   for (let k = 0; k < N * N; k++) if (town.world.mat[k] === Mat.Fresh && wet.length < 3) wet.push(k);
   assert.ok(town.offerGround("ground.path", wet, town.world.level[wet[0]]).ok, "a road over water becomes a bridge");
+});
+
+test("a loan is paid back in rates or at once", () => {
+  const town = begin();
+  const before = town.city.money;
+  assert.equal(town.borrow(0), null);
+  assert.ok(town.city.money > before);
+  assert.ok(town.budget().loans > 0);
+  assert.notEqual(town.borrow(0), null);
+  town.city.money = 1e5;
+  assert.equal(town.repay(0), null);
+  assert.equal(town.budget().loans, 0);
+  assert.equal(town.borrow(0), null);
+  live(town, 360 * 6);
+  assert.equal(town.city.loans.length, 0);
+});
+
+test("rules of the town need a rank, have a limit and cost money", () => {
+  const town = begin();
+  settle(town);
+  live(town, 90);
+  assert.notEqual(town.decree("green"), null);
+  town.city.rank = 1;
+  assert.equal(town.decree("green"), null);
+  assert.ok(town.budget().decrees > 0);
+  for (let i = 0; i < 5; i++) town.decree(["drill", "store", "market", "curfew", "sweep"][i]);
+  assert.ok(town.city.decrees.size <= town.decreeSlots);
+  assert.equal(town.decree("green"), null);
+  assert.ok(!town.rules("green"));
+});
+
+test("in the sandbox everything is open and free, and afterwards it is not", () => {
+  const town = begin();
+  town.city.sandbox = true;
+  const { money } = town.city;
+  let [n, x] = [0, 0];
+  for (const key of ["building.temple", "building.hospital", "building.theatre"]) for (x = 100; x < 140; x++) {
+    const o = town.offerThing(thing(key, x, 150));
+    if (!o.ok) continue;
+    buy(town, o);
+    n++;
+    break;
+  }
+  assert.ok(n > 1);
+  assert.equal(town.city.money, money);
+  live(town, 60);
+  assert.equal(town.city.money, money);
+  town.city.sandbox = false;
+  assert.ok(!town.offerThing(thing("building.hospital", 130, 120)).ok);
+});
+
+/** A town with a moon gate, made in the sandbox. */
+const gated = () => {
+  const town = begin();
+  settle(town);
+  town.city.sandbox = true;
+  live(town, 120);
+  for (const key of ["building.moongate", "building.manaworks", "building.tavern", "building.magetower", "building.guild"])
+    out: for (let y = 118; y < 150; y++) for (let x = 100; x < 119; x++) {
+      const o = town.offerThing(thing(key, x, y));
+      if (o.ok) { buy(town, o); break out; }
+    }
+  for (const key of ["building.moongate", "building.manaworks", "building.tavern"]) assert.equal(town.count(key), 1, key);
+  town.city.sandbox = false;
+  town.city.rank = 5;
+  town.city.money = 90000;
+  return town;
+};
+
+test("the moon gate trades, brings folk, and mana works give power", () => {
+  const town = gated();
+  live(town, 1);
+  assert.ok(town.flow.mana[1] > 0);
+  assert.ok(town.flow.power[1] > 0);
+  town.city.gate.orders.crystal = 1;
+  live(town, 180);
+  assert.ok(tradeOf(town).earns > 0);
+  assert.ok(town.city.gate.kin.dwarf > 0);
+  assert.ok(town.city.gate.rep > 0);
+});
+
+test("the player goes to every country and back, with one purse", () => {
+  let town = gated();
+  const pop = town.pop;
+  let money;
+  for (const { id, price } of COUNTRIES.slice(1)) {
+    money = town.city.money;
+    town = new Town(travel(town, id, 5));
+    assert.equal(town.city.place, id);
+    assert.ok(Math.abs(town.city.money - (money - price)) < 1, id);
+    assert.ok(town.world.objects.length > 100);
+    live(town, 40);
+    assert.ok(town.pop > 0, id);
+    // What was saved there opens there.
+    town = new Town(unpack(JSON.parse(JSON.stringify(pack(town.world)))));
+    assert.equal(town.city.place, id);
+    town = new Town(travel(town, "home", 5));
+    assert.equal(town.city.place, "home");
+    assert.ok(Math.abs(town.pop - pop) < 1);
+    assert.equal(town.count("building.moongate"), 1);
+  }
+  assert.equal(town.city.sisters.length, 4);
+  town.city.money = 90000;
+  const before = town.budget().region;
+  for (const { id, ways } of COUNTRIES) for (const w of ways) if (w !== "gate") assert.equal(link(town, id, w), null, `${id} ${w}`);
+  assert.ok(town.budget().region > before);
+  assert.equal(regionOf(town, COUNTRIES.map((c) => c.id)).length, 5);
+});
+
+test("every disaster can be called down, passes, and leaves a town that works", () => {
+  const town = gated();
+  town.city.disasters = false;
+  for (const { kind } of DISASTERS) {
+    const why = town.unleash(kind);
+    assert.ok(why === null || /close|happening|keep/.test(why), `${kind}: ${why}`);
+    live(town, 130);
+    assert.ok(!town.city.events.some((e) => e.kind === kind && e.until < town.city.day - 2), `${kind} never ends`);
+    town.city.money = 90000;
+  }
+  assert.ok(town.pop > 0);
+  assert.ok(unpack(JSON.parse(JSON.stringify(pack(town.world)))).city);
 });
 
 for (const seed of [1, 2, 3].slice(0, Number(process.env.SEEDS ?? 3)))

@@ -800,6 +800,7 @@ export const ID: Record<string, string> = {
   "Ox tram": "Trem sapi",
   "An earthquake! The moonsteel braces held almost everywhere.": "Gempa bumi! Penguat baja bulan menahan hampir semuanya.",
   "An earthquake has damaged {n} buildings.": "Gempa bumi merusak {n} bangunan.",
+  "The ground shook, but every house still stands.": "Tanah berguncang, tetapi semua rumah masih berdiri.",
   "The water rose and flooded {n} buildings.": "Air naik dan membanjiri {n} bangunan.",
   "The water rose, but no building stands close to it.": "Air naik, tetapi tidak ada bangunan di dekatnya.",
   "Many people are ill. Homes near a doctor get well quickly.": "Banyak warga sakit. Rumah di dekat tabib cepat sembuh.",

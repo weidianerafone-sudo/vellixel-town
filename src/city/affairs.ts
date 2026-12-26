@@ -68,7 +68,7 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
     const hit = some(t, lots.filter((l) => l.tier > 1), Math.ceil(lots.length * (firm ? 0.02 : 0.09)));
     for (const l of hit) l.hurt = 80;
     begin(t, "quake", hit.length ? 80 : 6, hit, { handled: !hit.length });
-    t.news.push(firm ? { kind: "info", text: "An earthquake! The moonsteel braces held almost everywhere." } : { kind: "bad", text: "An earthquake has damaged {n} buildings.", with: { n: hit.length }, at: hit[0] && placeOf(t, hit[0]) });
+    t.news.push(!hit.length ? { kind: "info", text: "The ground shook, but every house still stands." } : firm ? { kind: "info", text: "An earthquake! The moonsteel braces held almost everywhere." } : { kind: "bad", text: "An earthquake has damaged {n} buildings.", with: { n: hit.length }, at: hit[0] && placeOf(t, hit[0]) });
     return null;
   },
   flood(t, lots) {
