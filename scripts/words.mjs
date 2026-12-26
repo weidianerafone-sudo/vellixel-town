@@ -6,10 +6,17 @@ const { ITEMS, CATEGORIES, REALMS, nameOf } = await import(src("art/catalog.ts")
 const { CITY_ITEMS, CITY_TABS, RANKS, tiersOf, ZONE_NAME, NEED_NAME, DECREES, LOANS, CLASSES } = await import(src("city/rules.ts").href);
 const { COUNTRIES, WAYS, EXPORTS, WARES, KIN, REP_NAME } = await import(src("city/realm.ts").href);
 const { DISASTERS } = await import(src("city/affairs.ts").href);
+const { STORY, CAST, ENDINGS, MOVES } = await import(src("city/story.ts").href);
+const { SONGS } = await import(src("audio/lofi.ts").href);
 const { PHRASE } = await import(src("city/town.ts").href);
 const { SPRITES } = await import(src("art/registry.ts").href);
 const words = new Set([...REALMS, ...REALMS.flatMap((r) => CATEGORIES.map((c) => nameOf(c, r))), ...CITY_TABS, ...ZONE_NAME.slice(1), ...Object.values(NEED_NAME), ...RANKS.map((r) => r.name), ...CLASSES, ...REP_NAME, ...Object.values(PHRASE)]);
 for (const x of [...DECREES, ...LOANS, ...COUNTRIES, ...Object.values(WAYS), ...EXPORTS, ...WARES, ...Object.values(KIN), ...DISASTERS]) words.add(x.name), x.about && words.add(x.about);
+for (const c of STORY) [c.title, ...[...c.intro, ...c.outro, ...c.goals].map((l) => l.text)].forEach((w) => words.add(w));
+for (const e of Object.values(ENDINGS)) [e.choice, e.about, ...e.lines.map((l) => l.text)].forEach((w) => words.add(w));
+for (const c of Object.values(CAST)) words.add(c.name), words.add(c.role);
+for (const m of Object.values(MOVES)) words.add(m.name), words.add(m.about);
+for (const w of ["in Japan", "in the magic world", ...SONGS.map((q) => q.name)]) words.add(w);
 for (const i of ITEMS) words.add(i.label);
 for (const i of CITY_ITEMS) words.add(i.label), i.about && words.add(i.about);
 for (const t of [...Object.values(tiersOf("home")), ...Object.values(tiersOf("moon"))].flat()) words.add(t.name);
@@ -33,7 +40,7 @@ for (const f of walk("./")) {
       else if (text[i] === "," && !deep) break;
     }
   }
-  if (/town\.ts|affairs\.ts|region\.ts|mayor\.ts|guide\.ts|builder\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|\\b(?:say|answer)\\(|close\\(t, e, |error: |what: |"water", |"faith", |"fire", |"fun", |need: |\\? |: )${S}`, "g"))) if (/^[A-Z{].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
+  if (/town\.ts|affairs\.ts|story\.ts|region\.ts|mayor\.ts|guide\.ts|builder\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|\\b(?:say|answer)\\(|close\\(t, e, |error: |what: |"water", |"faith", |"fire", |"fun", |need: |\\? |: )${S}`, "g"))) if (/^[A-Z{].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
   if (/LoadingScreen/.test(f)) for (const m of text.matchAll(new RegExp(`^  ${S},$`, "gm"))) add(m[1]);
   if (/ui\//.test(f)) {
     for (const m of text.matchAll(new RegExp(`(?:label=|about=| name=|label=\\{city \\? |text: |hold: |title: |\\["[a-z]+", |\\[null, |, )${S}`, "g"))) if (/^[A-Z][a-z]/.test(m[1])) add(m[1]);

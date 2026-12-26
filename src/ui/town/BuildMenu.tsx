@@ -16,13 +16,14 @@ export const showTab = (item: string) => useTab.setState({ tab: cityItem(item)?.
 
 const COLOUR: Record<string, string> = { "zone.home": t.homes, "zone.shop": t.shops, "zone.work": t.works, "zone.farm": t.farms };
 
-function Card({ item, rank, money }: { item: CityItem; rank: number; money: number }) {
+function Card({ item, rank, money, chapter }: { item: CityItem; rank: number; money: number; chapter: number }) {
   const on = useIsland((s) => s.item === item.id);
   const from = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
   const { set, say } = useIsland.getState();
-  const locked = item.rank > rank;
-  const why = locked ? tr("Opens at {rank}", { rank: RANKS[item.rank].name }) : null;
+  const told = !item.chapter || item.chapter <= chapter;
+  const locked = item.rank > rank || !told;
+  const why = !told ? tr("Comes with chapter {n} of the main story", { n: item.chapter! }) : locked ? tr("Opens at {rank}", { rank: RANKS[item.rank].name }) : null;
   const carries = !locked;
   const move = (e: PointerEvent) => {
     if (!carries || !from.current || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) < 7) return;
@@ -61,12 +62,12 @@ function Card({ item, rank, money }: { item: CityItem; rank: number; money: numb
     >
       <span className={css.picture}><Thumb id={item.id} /></span>
       <span className={css.label}>{COLOUR[item.id] && <i className={`${t.swatch} ${COLOUR[item.id]}`} />}{tr(item.label)}</span>
-      {locked ? <span className={t.locked}><Icon name="lock" size={16} />{tr(RANKS[item.rank].name)}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
+      {locked ? <span className={t.locked}><Icon name="lock" size={16} />{told ? tr(RANKS[item.rank].name) : tr("Chapter {n}", { n: item.chapter! })}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
     </button>
   );
 }
 
-export default function BuildMenu({ rank, money, sandbox }: { rank: number; money: number; sandbox: boolean }) {
+export default function BuildMenu({ rank, money, sandbox, chapter }: { rank: number; money: number; sandbox: boolean; chapter: number }) {
   const { tab } = useTab();
   const carried = useIsland((s) => (s.carrying ? s.item : null));
   const held = useIsland((s) => !!s.item);
@@ -99,7 +100,7 @@ export default function BuildMenu({ rank, money, sandbox }: { rank: number; mone
         <ClosePanel />
       </div>
       <Scroller key={tab} className={`${css.cards} ${t.cards}`} id="cards" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {CITY_ITEMS.filter((i) => i.tab === tab).map((i) => <Card key={i.id} item={i} rank={sandbox ? 99 : rank} money={sandbox ? Infinity : money} />)}
+        {CITY_ITEMS.filter((i) => i.tab === tab).map((i) => <Card key={i.id} item={i} rank={sandbox ? 99 : rank} money={sandbox ? Infinity : money} chapter={sandbox ? 99 : chapter} />)}
       </Scroller>
       {carried && <Dragged id={carried} />}
     </section>

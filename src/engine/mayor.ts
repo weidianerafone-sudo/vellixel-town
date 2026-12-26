@@ -5,6 +5,7 @@ import { strength, threat } from "../city/affairs";
 import { tradeOf } from "../city/mana";
 import { COUNTRIES, MANA_USE, type Land } from "../city/realm";
 import { barred, link, regionOf } from "../city/region";
+import { begin, check, fight, finish, taleView } from "../city/story";
 import type { Town } from "../city/town";
 import { tr } from "../i18n";
 import { useIsland, type Command, type LotView, type TownView, type Weather } from "../state/store";
@@ -52,7 +53,7 @@ export class Mayor {
     const { town } = this;
     const s = useIsland.getState();
     // The town waits while the page asks something.
-    const goal = s.welcome || s.promoted !== null ? 0 : PACES[s.speed] / DAY_SECONDS;
+    const goal = s.welcome || s.promoted !== null || s.scene ? 0 : PACES[s.speed] / DAY_SECONDS;
     // Pausing is immediate, going faster takes a moment.
     this.pace = goal < this.pace ? goal : this.pace + (goal - this.pace) * Math.min(1, dt * 3);
     this.since += dt * this.pace;
@@ -121,15 +122,16 @@ export class Mayor {
 
   view(): TownView {
     const { town } = this;
+    check(town);
     const { city } = town;
     return {
       money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, fed: town.fed, crowded: town.crowded, rice: city.rice,
       demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide, quests: town.quests(), questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
-      events: city.events.map((e) => ({ kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, days: Math.max(0, e.until - city.day), lots: e.lots.length, at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
+      events: city.events.map((e) => ({ kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, boss: !!e.boss, days: Math.max(0, e.until - city.day), lots: e.lots.length, at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, power: town.flow.power, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
-      region: regionOf(town, COUNTRIES.map((c) => c.id)), magic: city.place === "moon" || town.open("building.moongate") > 0,
+      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), magic: city.place === "moon" || town.open("building.moongate") > 0,
     };
   }
 
@@ -206,6 +208,15 @@ export class Mayor {
       case "claim":
         answer(town.claim(c.id));
         break;
+      case "begin":
+        answer(begin(town));
+        break;
+      case "finish":
+        answer(finish(town, c.end));
+        break;
+      case "fight":
+        answer(fight(town, c.move));
+        break;
       case "guide":
         // Once more from the start: what was learnt before does not count.
         Object.assign(town.seen, { moved: false, fast: false, paused: false, tax: false });
@@ -235,6 +246,6 @@ export class Mayor {
 
   destroy(): void {
     if (this.storm) useIsland.getState().set({ weather: this.storm.before });
-    useIsland.getState().set({ town: null, look: null, layer: null, promoted: null, quote: null });
+    useIsland.getState().set({ town: null, look: null, layer: null, promoted: null, scene: null, quote: null });
   }
 }

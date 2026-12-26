@@ -1,0 +1,306 @@
+.scene {
+  position: fixed;
+  inset: auto 0 max(16px, env(safe-area-inset-bottom));
+  width: min(820px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100% - 24px);
+  margin: 0 auto;
+  padding: 0;
+  overflow: visible auto;
+  border: 0;
+  background: none;
+  color: #232241;
+  pointer-events: auto;
+  font: inherit;
+}
+
+.scene::backdrop {
+  background: linear-gradient(rgb(19 17 41 / 0.35), rgb(19 17 41 / 0.8));
+}
+
+.title.title {
+  width: fit-content;
+  margin: 0 0 8px;
+  padding: 8px 14px;
+  background: #472a74;
+  color: #ffe193;
+}
+
+.box {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.face {
+  flex: none;
+  width: 144px;
+  height: 144px;
+  background: linear-gradient(#2f5198, #472a74);
+}
+
+.face [data-lid] {
+  visibility: hidden;
+}
+
+.talk {
+  flex: 1;
+  min-width: 0;
+  min-height: 144px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 8px 4px 18px;
+  background: #fbf0d8;
+  cursor: pointer;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 4px 4px);
+}
+
+.talk h2 {
+  margin: 0;
+  color: #95243b;
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.talk h2 small {
+  margin-left: 10px;
+  color: #545b7e;
+  font-size: inherit;
+}
+
+.talk p {
+  margin: 0;
+  padding-right: 10px;
+  line-height: 1.25;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: auto;
+}
+
+.foot > span {
+  margin-right: auto;
+  color: #545b7e;
+}
+
+.talk button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: #232241;
+  font: inherit;
+  cursor: pointer;
+}
+
+.talk button:hover {
+  background: #e5d2bc;
+}
+
+.talk button:focus-visible {
+  outline: 2px solid #232241;
+  outline-offset: -2px;
+}
+
+.talk .next {
+  background: #95243b;
+  color: #fff;
+}
+
+.talk .next:hover {
+  background: #6e1a2c;
+}
+
+.prize {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.prize canvas {
+  flex: none;
+  padding: 6px;
+  background: #472a74;
+  image-rendering: pixelated;
+}
+
+.prize b,
+.choices b,
+.moves b,
+.foe b {
+  font-weight: 400;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  margin-right: 10px;
+}
+
+.talk .choices button {
+  display: grid;
+  place-content: start;
+  gap: 6px;
+  padding: 10px 14px;
+  background: #e5d2bc;
+  text-align: left;
+}
+
+.talk .choices button:hover {
+  background: #d4c5b2;
+}
+
+.choices small,
+.moves small {
+  font-size: inherit;
+}
+
+.choices small {
+  color: #4a4152;
+}
+
+/* In the list of missions. */
+.story {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: linear-gradient(90deg, rgb(71 42 116 / 0.75), rgb(47 81 152 / 0.55));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.head svg {
+  flex: none;
+}
+
+.head h3 {
+  color: #ffe193;
+}
+
+.foe {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+.life {
+  grid-column: 1 / -1;
+  height: 14px;
+  background: #131129;
+}
+
+.life i {
+  display: block;
+  height: 100%;
+  background: #cf4035;
+}
+
+.moves {
+  display: grid;
+  gap: 4px;
+}
+
+.moves button {
+  display: grid;
+  justify-content: start;
+  justify-items: start;
+  gap: 5px;
+  min-height: 60px;
+  padding: 8px 12px;
+  background: var(--hover);
+  text-align: left;
+}
+
+.moves small {
+  color: var(--soft);
+}
+
+.again {
+  justify-self: start;
+}
+
+.old.old {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.old button {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+}
+
+@media (max-width: 600px), (max-height: 520px) {
+  .face,
+  .face svg {
+    width: 84px;
+    height: 84px;
+  }
+
+  .talk {
+    min-height: 120px;
+  }
+}
+
+@media (max-width: 600px) {
+  .scene {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: calc(100% - 16px);
+  }
+
+  .title.title {
+    margin: 0;
+  }
+
+  .box {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .talk {
+    align-self: stretch;
+    min-height: 190px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .face {
+    animation: enter 0.25s steps(4);
+  }
+
+  .face[data-talks] svg {
+    animation: nod 0.28s steps(2) infinite;
+  }
+
+  .face [data-lid] {
+    animation: wink 3.4s steps(1) infinite;
+  }
+}
+
+@keyframes enter {
+  from { translate: -24px 0; opacity: 0; }
+}
+
+@keyframes nod {
+  50% { translate: 0 -3px; }
+}
+
+@keyframes wink {
+  94% { visibility: visible; }
+}

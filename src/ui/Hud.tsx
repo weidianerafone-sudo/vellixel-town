@@ -24,6 +24,7 @@ import Hall from "./town/Hall";
 import MoneyBook from "./town/MoneyBook";
 import Promotion from "./town/Promotion";
 import Quests from "./town/Quests";
+import { Scene } from "./town/Story";
 import Region from "./town/Region";
 import Rules from "./town/Rules";
 import Stats from "./town/Stats";
@@ -109,7 +110,7 @@ function Hint({ askClear }: { askClear: () => void }) {
 }
 
 export default function Hud() {
-  const { panel, erasing, canUndo, canRedo, count, zoom, widest, still, mode, town, selected, promoted, welcome, curtain, set, send } = useIsland();
+  const { panel, erasing, canUndo, canRedo, count, zoom, widest, still, mode, town, selected, promoted, scene, welcome, curtain, set, send } = useIsland();
   const { ui: size, map, counter } = useOptions();
   const ui = roomy() ? size : Math.min(1, size);
   const [starting, setStarting] = useState(false);
@@ -135,7 +136,7 @@ export default function Hud() {
       {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}</> : <h1 className={css.name}><Icon name="logo" />Vellixel Town</h1>}
       <div className={css.stack}>
         <Hint askClear={askClear} />
-        {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} /> : <Inventory />)}
+        {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} chapter={city.tale.at} /> : <Inventory />)}
         {city && panel === "money" && <MoneyBook town={city} />}
         {city && panel === "layers" && <Layers />}
         {city && panel === "hall" && <Hall town={city} />}
@@ -185,6 +186,7 @@ export default function Hud() {
       </div>
       {!welcome && map && <MiniMap />}
       {promoted !== null && <Promotion rank={promoted} />}
+      {city && scene && promoted === null && <Scene key={`${scene.chapter}${scene.part}`} end={city.tale.end} />}
       {!curtain && (welcome || starting) && <Welcome close={welcome ? undefined : () => setStarting(false)} />}
       {counter && <Counter />}
       <InstallHelp />

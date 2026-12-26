@@ -3,6 +3,7 @@ import { isWet, Mat, type Placed } from "../world/types";
 import { Zone } from "./rules";
 import { FUEL, KIN, KIN_SHARE, KINS, MOST_REP, ORDERS, STOCK, WARES } from "./realm";
 import { tradeOf } from "./mana";
+import { strikes, tend } from "./story";
 import type { EventKind, Happening, Lot } from "./state";
 import type { Town } from "./town";
 
@@ -260,6 +261,7 @@ function close(t: Town, e: Happening, text: string): void {
   t.stale = true;
   e.until = t.city.day;
   e.handled = true;
+  if (t.city.tale.on) t.city.tale.got.add("rift");
   t.news.push({ kind: "good", text });
 }
 
@@ -286,8 +288,8 @@ export function daily(t: Town): void {
         }
       }
     }
-    if (e.kind === "dragon" && !e.handled && age > 2 && age % 4 === 0) {
-      if (t.live("building.dragonpad") || strength(t) >= threat(t) + 2) {
+    if (e.kind === "dragon" && !e.handled && (e.boss ? strikes(t, age) : age > 2 && age % 4 === 0)) {
+      if (!e.boss && (t.live("building.dragonpad") || strength(t) >= threat(t) + 2)) {
         e.handled = true;
         e.until = city.day;
         gate.rep = Math.min(MOST_REP, gate.rep + 10);
@@ -320,6 +322,7 @@ export function daily(t: Town): void {
         e.lots.push(l.id);
       }
   }
+  tend(t);
   if (!t.open("building.moongate")) return;
   // Folk come while there is room for them and the gate is steady, and go when there is not.
   const all = KINS.reduce((c, q) => c + gate.kin[q], 0);
@@ -388,6 +391,6 @@ function chance(t: Town): void {
   else if (city.rank >= 4 && roll > 0.88 && roll < 0.885) start("meteor", 12);
   else if (magic && roll > 0.8 && roll < (city.gate.calm < 40 ? 0.88 : 0.825)) start("rift", 8);
   else if (magic && city.rank >= 4 && roll > 0.78 && roll < 0.79) start("storm");
-  else if (magic && city.rank >= 5 && roll > 0.76 && roll < 0.772) start("dragon", 12);
+  else if (magic && city.rank >= 5 && city.tale.end !== "friend" && roll > 0.76 && roll < 0.772) start("dragon", 12);
 }
 

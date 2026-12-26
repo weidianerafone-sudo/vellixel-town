@@ -430,7 +430,7 @@ export class Game implements Stage {
     this.red = [];
     this.ground.reach(null);
     const { set } = useIsland.getState();
-    set({ mode: world.city ? "city" : "free", realm: placeOf(world), ...(world.city ? {} : { town: null, layer: null, quote: null, promoted: null }) });
+    set({ mode: world.city ? "city" : "free", realm: placeOf(world), ...(world.city ? {} : { town: null, layer: null, quote: null, promoted: null, scene: null }) });
     if (world.city) {
       const town = new Town(world, (e) => this.commit(e));
       const mayor = new Mayor(town, (k) => this.goTo(k), () => this.payday(town));

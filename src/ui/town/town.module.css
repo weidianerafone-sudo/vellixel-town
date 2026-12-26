@@ -461,6 +461,10 @@
   color: #232241;
 }
 
+.tale {
+  background: linear-gradient(90deg, #472a74, #2f5198);
+}
+
 .alarm {
   background: rgb(110 34 40 / 0.95);
 }

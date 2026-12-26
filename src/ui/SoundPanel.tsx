@@ -1,4 +1,4 @@
-import { CHANNELS, setChannel, useSound, type Channel } from "../audio/sound";
+import { CHANNELS, nextSong, setChannel, useSong, useSound, type Channel } from "../audio/sound";
 import { tr } from "../i18n";
 import css from "./hud.module.css";
 import PanelHead from "./PanelHead";
@@ -7,6 +7,7 @@ const TEXT: Record<Channel, string> = { music: "Music", nature: "Wind, sea and b
 
 export function Channels() {
   const sound = useSound();
+  const { name } = useSong();
   return (
     <>
       {CHANNELS.map((c) => (
@@ -20,6 +21,12 @@ export function Channels() {
             </button>
           </div>
           <input id={`volume-${c}`} type="range" min={0} max={1} step={0.05} value={sound[c].volume} aria-valuetext={`${Math.round(sound[c].volume * 100)}%`} onChange={(e) => setChannel(c, { volume: Number(e.target.value), on: true })} />
+          {c === "music" && sound.music.on && name && (
+            <div className={css.head}>
+              <span className={css.aside}>{tr(name)}</span>
+              <button type="button" data-next-song="" onClick={nextSong}>{tr("Next song")}</button>
+            </div>
+          )}
         </div>
       ))}
     </>

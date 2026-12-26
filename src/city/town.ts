@@ -715,6 +715,7 @@ export class Town {
     const card = cityItem(spot.key);
     if (!card) return { ok: false, why: "Not here" };
     if (!this.allows(card.rank)) return { ok: false, why: "Still locked" };
+    if (card.chapter && !this.city.sandbox && this.city.tale.at < card.chapter) return { ok: false, why: "The main story brings this" };
     const verdict = canPlace(this.world, spot);
     if (!verdict.ok) return verdict;
     const under = tilesUnder(this.world, spot as Placed);
@@ -916,7 +917,7 @@ export class Town {
   }
 
   fix(kind: EventKind): string | null {
-    const e = this.city.events.find((q) => q.kind === kind && !q.handled);
+    const e = this.city.events.find((q) => q.kind === kind && !q.handled && !q.boss);
     if (!e) return "It is over already";
     const price = this.fixPrice(e);
     if (!this.affords(price)) return "Not enough money";

@@ -5,14 +5,16 @@ import css from "../hud.module.css";
 import Icon from "../Icon";
 import PanelHead from "../PanelHead";
 import { showTab } from "./BuildMenu";
+import Story from "./Story";
 import t from "./town.module.css";
 
 /** Three goals at a time, each with a gift from the lord. */
 export default function Quests({ town }: { town: TownView }) {
   const { set, send } = useIsland.getState();
   return (
-    <section className={css.panel} aria-label={tr("Missions")}>
+    <section className={`${css.panel} ${css.menu}`} aria-label={tr("Missions")}>
       <PanelHead title={tr("Missions")} />
+      <Story town={town} />
       <p className={css.aside}>{tr("{n} of {m} done. Each one brings a gift from the lord.", { n: town.questsDone, m: QUESTS.length })}</p>
       <ul className={t.quests}>
         {town.quests.map((q) => {

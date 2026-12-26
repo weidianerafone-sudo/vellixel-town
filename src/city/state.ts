@@ -1,5 +1,6 @@
 import type { World } from "../world/types";
 import { COUNTRIES, EXPORTS, KINS, MOST_REP, newGate, ORDERS, STOCK, WARES, WAYS, type Gate, type Good, type Land as Place, type Sister, type Way } from "./realm";
+import { newTale, packTale, unpackTale, type Tale, type TaleData } from "./story";
 import { DECREES, LOANS, RANKS, START_MONEY, TAX, TIERS, Zone, type Decree, type Land, type Level } from "./rules";
 
 /** A building that grew by itself. */
@@ -62,6 +63,8 @@ export interface Happening {
   at?: number;
   /** Day on which it began. */
   from?: number;
+  /** The dragon of the main story, which no gold sends away. */
+  boss?: boolean;
 }
 
 export interface City {
@@ -106,11 +109,13 @@ export interface City {
   /** Ways that lead from the home island to each other town. */
   links: Partial<Record<Place, Way[]>>;
   gate: Gate;
+  /** The main story. */
+  tale: Tale;
 }
 
 export const newCity = (size: number, seed: number): City => ({
   money: START_MONEY, day: 0, tax: TAX.start, shopTax: TAX.start, workTax: TAX.start, loans: [], decrees: new Set(), names: new Map(), rank: 0, seed: seed >>> 0, zones: new Uint8Array(size * size), lots: new Map(), closed: new Set(),
-  rice: 60, events: [], disasters: true, calm: 14, feast: -12, shame: 0, guide: 0, reports: [], won: false, quests: new Set(), sandbox: false, place: "home", sisters: [], links: {}, gate: newGate(),
+  rice: 60, events: [], disasters: true, calm: 14, feast: -12, shame: 0, guide: 0, reports: [], won: false, quests: new Set(), sandbox: false, place: "home", sisters: [], links: {}, gate: newGate(), tale: newTale(),
 });
 
 /** The town as plain JSON. Objects are named by their place in the list of the island. */
@@ -139,6 +144,7 @@ export interface CityData {
   sisters?: Sister[];
   links?: Record<string, Way[]>;
   gate?: Gate;
+  tale?: TaleData;
   /** Not in towns from before there were missions. */
   quests?: string[];
   /** Runs of equal zones. */
@@ -163,7 +169,7 @@ export function packCity(world: World, c: City): CityData {
   return {
     version: 1, day, tax, rank, seed, disasters, calm, feast, shame, guide, won, quests: [...c.quests], taxes: [c.shopTax, c.workTax], loans: c.loans.map((l) => [l.id, l.left]), decrees: [...c.decrees],
     names: [...c.names].filter(([id]) => place.has(id)).map(([id, n]) => [place.get(id)!, n]), kept: [...c.lots.values()].filter((l) => l.keep && place.has(l.id)).map((l) => place.get(l.id)!),
-    sandbox: c.sandbox, place: c.place, sisters: c.sisters.map((s) => ({ ...s, net: tenth(s.net) })), links: structuredClone(c.links) as Record<string, Way[]>, gate: structuredClone(c.gate),
+    sandbox: c.sandbox, place: c.place, sisters: c.sisters.map((s) => ({ ...s, net: tenth(s.net) })), links: structuredClone(c.links) as Record<string, Way[]>, gate: structuredClone(c.gate), tale: packTale(c.tale),
     money: tenth(c.money), rice: tenth(c.rice), zones,
     lots: [...c.lots.values()].filter((l) => place.has(l.id)).flatMap((l) => [place.get(l.id)!, l.zone, l.tier, tenth(l.pop), tenth(l.happy), l.age, l.empty, l.burn, l.hurt]),
     closed: [...c.closed].filter((id) => place.has(id)).map((id) => place.get(id)!),
@@ -229,6 +235,7 @@ export function unpackCity(data: unknown, size: number, places: (number | undefi
     gate.calm = num(d.gate.calm, 0, 100);
     for (const q of KINS) gate.kin[q] = num(d.gate.kin?.[q], 0, 1e5);
   }
+  if (d.tale !== undefined) c.tale = unpackTale(d.tale ?? {}, num);
   c.disasters = d.disasters !== false;
   c.won = d.won === true;
   const zones = list<number>(d.zones, size * size * 2);
@@ -265,7 +272,7 @@ export function unpackCity(data: unknown, size: number, places: (number | undefi
   }
   for (const e of list<Happening>(d.events, 100)) {
     if (!e || !KINDS.includes(e.kind)) throw damaged;
-    c.events.push({ kind: e.kind, until: num(e.until, 0, 1e7, true), handled: e.handled === true, ...(e.at === undefined ? {} : { at: num(e.at, 0, size * size - 1, true) }), ...(e.from === undefined ? {} : { from: num(e.from, 0, 1e7, true) }), lots: list<number>(e.lots, places.length).map((at) => places[num(at, 0, places.length - 1, true)]).filter((id) => id !== undefined) });
+    c.events.push({ kind: e.kind, until: num(e.until, 0, 1e7, true), handled: e.handled === true, ...(e.boss === true ? { boss: true } : {}), ...(e.at === undefined ? {} : { at: num(e.at, 0, size * size - 1, true) }), ...(e.from === undefined ? {} : { from: num(e.from, 0, 1e7, true) }), lots: list<number>(e.lots, places.length).map((at) => places[num(at, 0, places.length - 1, true)]).filter((id) => id !== undefined) });
   }
   for (const r of list<Report>(d.reports, 1000)) c.reports.push(Object.fromEntries([...REPORT, ...LATER].map((q) => [q, num(r?.[q] ?? (LATER.includes(q) ? 0 : undefined), -1e9, 1e9)])) as unknown as Report);
   return c;

@@ -254,8 +254,8 @@ export const WORKERS = 0.5;
 export const SHOP_SHARE = 0.2;
 export const WORK_SHARE = 0.31;
 
-export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
-export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Trade", "Magic", "Magic decor", "Fields", "Nature", "Decor", "Lights", "Animals"];
+export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Story" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
+export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Trade", "Magic", "Magic decor", "Story", "Fields", "Nature", "Decor", "Lights", "Animals"];
 
 export interface CityItem {
   id: string;
@@ -267,6 +267,8 @@ export interface CityItem {
   about?: string;
   /** Charged for each tile. */
   each?: boolean;
+  /** Chapter of the main story that brings it. */
+  chapter?: number;
 }
 
 const ground = (id: string, tab: CityTab, price: number, rank: number, label?: string, about?: string): CityItem => ({ id, label: label ?? itemOf(id)!.label, tab, price, rank, each: true, about });
@@ -292,8 +294,11 @@ const priceOf = (i: Item & { id: SpriteKey }): [number, number] => {
   return [28 * w * d, i.category === "Garden" ? 0 : w * d > 1 ? 1 : 0];
 };
 
+/** Monuments of the main story, in the order of its chapters. */
+export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "building.storystone", "building.elfharp", "building.runeanvil", "building.heroes", "building.manaprism", "building.worldbell"];
+
 const extras: CityItem[] = ITEMS.flatMap((i) => {
-  if ("ground" in i || SERVICES[i.id] || i.category === "Houses" || i.category === "People" || i.id === "decor.rack" || i.id === "decor.rift") return [];
+  if ("ground" in i || SERVICES[i.id] || i.category === "Houses" || i.category === "People" || i.id === "decor.rack" || i.id === "decor.rift" || PRIZES.includes(i.id)) return [];
   const tab: CityTab = i.realm === "Magic" && i.id !== "animal.wyvern" && i.id !== "animal.wisp" ? "Magic decor" : i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
   const [price, rank] = priceOf(i as Item & { id: SpriteKey });
   return [{ id: i.id, label: i.label, tab, price, rank }];
@@ -328,6 +333,7 @@ export const CITY_ITEMS: CityItem[] = [
   { id: "zone.farm", label: "Farms", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Food and some work" },
   { id: "zone.none", label: "Clear zone", tab: "Zones", price: 0, rank: 0, each: true, about: "Empty tiles only" },
   ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Trade", TRADES], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id] }))),
+  ...PRIZES.map((id, i): CityItem => ({ id, label: defOf(id).label, tab: "Story", price: 250, rank: 0, chapter: i + 1, about: "Everybody around it is proud" })),
   ground("ground.paddy", "Fields", RICE.price, 0, undefined, "Feeds 5 people a tile"),
   ground("ground.flatten", "Fields", 10, 0, undefined, "Same height as the start"),
   ground("ground.raise", "Fields", 14, 1),
@@ -350,5 +356,6 @@ export function charm(key: SpriteKey): number {
   if (key.startsWith("nature.")) return 0.35;
   if (key.startsWith("animal.")) return 0.8;
   const i = byId.get(key);
+  if (i?.chapter) return 10;
   return i && (i.tab === "Decor" || i.tab === "Magic decor" || i.tab === "Lights") ? Math.min(12, 1 + i.price / 80) : 0;
 }

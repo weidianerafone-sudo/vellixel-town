@@ -315,6 +315,73 @@ test("the player goes to every country and back, with one purse", () => {
   assert.equal(regionOf(town, COUNTRIES.map((c) => c.id)).length, 5);
 });
 
+test("the main story is told from the first light to the last choice, also across the gate and a save", async () => {
+  const { STORY, begin: open, finish, fight, stageOf, taleView } = await import(src("city/story"));
+  const { PRIZES, cityItem } = await import(src("city/rules"));
+  assert.deepEqual(STORY.map((c) => c.prize), PRIZES);
+  for (const c of STORY) for (const g of c.goals) assert.ok(!g.item || cityItem(g.item), `${c.id} ${g.id}`);
+  let town = gated();
+  town.city.disasters = false;
+  town.city.rank = 0;
+  assert.equal(stageOf(town), "locked");
+  town.city.rank = 3;
+  const reopen = () => (town = new Town(unpack(JSON.parse(JSON.stringify(pack(town.world))))));
+  const prize = (n) => town.offerThing(thing(PRIZES[n], 130, 100)).why === "The main story brings this";
+  for (let n = 0; n < 5; n++) {
+    assert.ok(prize(n), `${n} is still closed`);
+    assert.equal(open(town), null);
+    for (const g of STORY[n].goals) town.city.tale.got.add(g.id);
+    reopen();
+    assert.equal(stageOf(town), "done");
+    const was = town.city.money;
+    assert.equal(finish(town), null);
+    assert.equal(town.city.money, was + STORY[n].gift);
+    assert.ok(!prize(n), `${n} is open`);
+  }
+  // The rift is a real one, and adventurers close it.
+  assert.equal(open(town), null);
+  assert.equal(town.city.events.filter((e) => e.kind === "rift").length, 1);
+  assert.ok(taleView(town).goals.find((g) => g.id === "rift").have === 0);
+  town.city.money = 50000;
+  live(town, 3);
+  assert.equal(town.fix("rift"), null);
+  live(town, 1);
+  assert.ok(town.city.tale.got.has("rift"));
+  town.city.tale.got.add("guild");
+  assert.equal(finish(town), null);
+  assert.equal(stageOf(town), "locked", "the dome waits for a castle town");
+  town.city.rank = 4;
+  open(town);
+  STORY[6].goals.forEach((g) => town.city.tale.got.add(g.id));
+  assert.equal(finish(town), null);
+  // The dragon: gold does not send it away, it follows through the gate, and it falls in the end.
+  assert.equal(open(town), null);
+  live(town, 20);
+  assert.equal(town.city.events.filter((e) => e.boss).length, 1);
+  assert.notEqual(town.fix("dragon"), null);
+  reopen();
+  assert.equal(town.city.events.filter((e) => e.boss).length, 1);
+  town.city.gate.stock.crystal = 200;
+  assert.equal(fight(town, "bolt"), null);
+  assert.notEqual(fight(town, "bolt"), null, "the cannon has to cool down");
+  town = new Town(travel(town, "moon", 5));
+  live(town, 1);
+  assert.equal(town.city.events.filter((e) => e.boss).length, 1);
+  let days = 0;
+  for (; stageOf(town) === "on" && days < 400; days++) {
+    for (const m of ["bolt", "heroes", "song"]) fight(town, m);
+    live(town, 1);
+  }
+  assert.ok(days > 8 && days < 90, `${days} days`);
+  assert.ok(!town.city.events.some((e) => e.kind === "dragon"));
+  assert.notEqual(finish(town), null, "the end needs a choice");
+  assert.equal(finish(town, "friend"), null);
+  reopen();
+  assert.equal(stageOf(town), "over");
+  assert.equal(town.city.tale.end, "friend");
+  live(town, 30);
+});
+
 test("every disaster can be called down, passes, and leaves a town that works", () => {
   const town = gated();
   town.city.disasters = false;

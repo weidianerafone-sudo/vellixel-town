@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { readPrefs, writePrefs } from "../state/prefs";
 import { useIsland } from "../state/store";
+import { Lofi } from "./lofi";
 
 export const CHANNELS = ["music", "nature", "effects"] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -12,20 +13,16 @@ export const useSound = create<Record<Channel, Setting>>(() => ({
   effects: { on: false, volume: 0.6 },
 }));
 
-/** Notes of the Japanese "in" scale on D, in semitones above it. */
-const SCALE = [0, 1, 5, 7, 8];
-const pitch = (step: number) => 146.8 * 2 ** ((SCALE[((step % 5) + 5) % 5] + 12 * Math.floor(step / 5)) / 12);
+/** Song that is on right now. */
+export const useSong = create<{ name: string | null }>(() => ({ name: null }));
 
-/** All sound is made here from noise and plucked strings. It only starts after a click. */
+/** All sound is made here from noise and simple waves. It only starts after a click. */
 class Sound {
   private ctx = new AudioContext();
   private out = {} as Record<Channel, GainNode>;
   private beds = {} as Record<"wind" | "sea" | "rain", GainNode>;
-  private plucks = new Map<number, AudioBuffer>();
+  private lofi: Lofi;
   private noise: AudioBuffer;
-  private step = 5;
-  private beat = 0;
-  private nextNote = 0;
   private nextCall = 0;
   private lastCue = 0;
   private timer: number;
@@ -43,14 +40,7 @@ class Sound {
       this.out[c].gain.value = 0;
       this.out[c].connect(master);
     }
-    // One soft echo stands in for a room.
-    const echo = ctx.createDelay(1);
-    const back = ctx.createGain();
-    echo.delayTime.value = 0.38;
-    back.gain.value = 0.32;
-    this.out.music.connect(echo);
-    echo.connect(back).connect(echo);
-    back.connect(master);
+    this.lofi = new Lofi(ctx, this.out.music, this.noise, undefined, (name) => useSong.setState({ name }));
 
     this.beds.wind = this.bed("bandpass", 420, 0.7);
     this.beds.sea = this.bed("lowpass", 520, 0.3);
@@ -88,35 +78,10 @@ class Sound {
 
   private mix(): void {
     const s = useSound.getState();
-    for (const c of CHANNELS) this.out[c].gain.setTargetAtTime(s[c].on ? s[c].volume * (c === "music" ? 0.5 : 0.8) : 0, this.ctx.currentTime, 0.15);
+    for (const c of CHANNELS) this.out[c].gain.setTargetAtTime(s[c].on ? s[c].volume * 0.8 : 0, this.ctx.currentTime, 0.15);
     const any = CHANNELS.some((c) => s[c].on);
     if (any && this.ctx.state === "suspended") void this.ctx.resume();
     else if (!any && this.ctx.state === "running") void this.ctx.suspend();
-  }
-
-  /** A plucked string: a burst of noise that goes round a short delay and loses its edge. */
-  private pluck(step: number): AudioBuffer {
-    let b = this.plucks.get(step);
-    if (b) return b;
-    const rate = this.ctx.sampleRate;
-    const period = Math.round(rate / pitch(step));
-    b = this.ctx.createBuffer(1, Math.round(rate * 2.2), rate);
-    const d = b.getChannelData(0);
-    for (let i = 0; i < period; i++) d[i] = Math.random() * 2 - 1;
-    for (let i = period; i < d.length; i++) d[i] = (d[i - period] * 0.52 + (d[i - period - 1] ?? 0) * 0.476) * (i < period * 2 ? 0.9 : 1);
-    const fade = rate * 0.3;
-    for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
-    this.plucks.set(step, b);
-    return b;
-  }
-
-  private play(buffer: AudioBuffer, to: AudioNode, at: number, volume: number): void {
-    const src = this.ctx.createBufferSource();
-    const g = this.ctx.createGain();
-    src.buffer = buffer;
-    g.gain.value = volume;
-    src.connect(g).connect(to);
-    src.start(at);
   }
 
   private tone(to: AudioNode, at: number, from: number, till: number, length: number, volume: number, type: OscillatorType = "sine"): void {
@@ -139,20 +104,7 @@ class Sound {
     const now = this.ctx.currentTime;
     const set = useSound.getState();
     const s = useIsland.getState();
-    if (set.music.on) {
-      if (this.nextNote < now) this.nextNote = now + 0.1;
-      while (this.nextNote < now + 0.6) {
-        const at = this.nextNote + Math.random() * 0.02;
-        if (this.beat % 8 === 0) this.play(this.pluck([0, -2, 3, 0][(this.beat / 8) % 4] - 5), this.out.music, at, 0.5);
-        if (Math.random() < (this.beat % 2 ? 0.45 : 0.8)) {
-          this.step = Math.max(0, Math.min(12, this.step + [-2, -1, -1, 1, 1, 2, 3][Math.floor(Math.random() * 7)]));
-          if (this.beat % 32 === 28) this.step = 5;
-          this.play(this.pluck(this.step), this.out.music, at, 0.45 + Math.random() * 0.25);
-        }
-        this.beat++;
-        this.nextNote += this.beat % 32 > 28 ? 0.9 : 0.46;
-      }
-    }
+    if (set.music.on) this.lofi.fill(now + 0.6);
     if (!set.nature.on) return;
     const wet = s.now === "rain";
     const bed = (k: keyof typeof this.beds, v: number) => this.beds[k].gain.setTargetAtTime(v, now, 1.2);
@@ -188,6 +140,10 @@ class Sound {
     else this.tone(effects, now, 180, 110, 0.07, 0.3, "triangle");
   }
 
+  skip(): void {
+    this.lofi.skip();
+  }
+
   destroy(): void {
     clearInterval(this.timer);
     this.stops.forEach((f) => f());
@@ -196,6 +152,9 @@ class Sound {
 }
 
 let sound: Sound | null = null;
+
+/** Goes on to the next song. */
+export const nextSong = () => sound?.skip();
 
 export function setChannel(channel: Channel, patch: Partial<Setting>): void {
   useSound.setState((s) => ({ [channel]: { ...s[channel], ...patch } }) as Partial<Record<Channel, Setting>>);

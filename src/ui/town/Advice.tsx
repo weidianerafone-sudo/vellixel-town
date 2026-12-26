@@ -2,13 +2,16 @@ import { useEffect, useState } from "react";
 import { GUIDE } from "../../city/guide";
 import type { EventKind } from "../../city/state";
 import { cityItem } from "../../city/rules";
+import { CAST, STORY } from "../../city/story";
 import { tr } from "../../i18n";
 import { useOptions } from "../../state/options";
 import { useIsland, type TownView } from "../../state/store";
 import Icon, { type IconName } from "../Icon";
 import { showTab, useTab } from "./BuildMenu";
+import Face from "./Faces";
 import Fox from "./Fox";
 import Pointer from "./Pointer";
+import { listen } from "./Story";
 import t from "./town.module.css";
 
 /** What Kon says at each step: first why, and then what to do with the tool in hand. */
@@ -123,7 +126,23 @@ export default function Advice({ town }: { town: TownView }) {
           )}
         </div>
       )}
+      {!guided && (town.tale.stage === "new" || town.tale.stage === "done") && (
+        <div className={`${t.line} ${t.tale}`} role="status" data-tale="">
+          <span className={t.kon}><Face who={STORY[town.tale.at].who} size={36} /></span>
+          <span>{tr("{name} wants to talk to you.", { name: CAST[STORY[town.tale.at].who].name })}</span>
+          <button type="button" className={t.go} data-listen="" onClick={() => listen(town)}>{tr("Listen")}</button>
+        </div>
+      )}
       {(all ? events : events.slice(0, 2)).map((e) => {
+        if (e.boss)
+          return (
+            <div key="boss" className={`${t.line} ${t.alarm}`} role="status" data-boss="">
+              <span className={t.kon}><Face who="kagero" size={36} /></span>
+              <span>{tr("Kagero circles over the town. Strength: {n} of 100", { n: town.tale.hp })}</span>
+              <button type="button" className={t.go} onClick={() => set({ panel: "quests", item: null, erasing: false, selected: null })}>{tr("Fight")}</button>
+              {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
+            </div>
+          );
         const [text, act] = TEXT[e.kind]!;
         return (
           <div key={e.kind} className={`${t.line} ${e.kind === "festival" || e.kind === "visitor" ? "" : t.alarm}`} role="status">

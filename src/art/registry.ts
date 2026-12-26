@@ -14,6 +14,7 @@ import * as g from "./sprites/glade";
 import * as k from "./sprites/folk";
 import * as n from "./sprites/plants";
 import * as w from "./sprites/spells";
+import * as y from "./sprites/tale";
 import { flowers, petal, rock, tuft } from "./sprites/small";
 import { sakura } from "./sprites/sakura";
 import { shrine } from "./sprites/shrine";
@@ -338,6 +339,14 @@ export const SPRITES = {
   "building.stonecircle": def("Stone circle", 3, 2, [4, 4], w.stonecircle),
   "building.wishwell": def("Wishing well", 6, 2, [2, 2], w.wishwell),
   "building.eternalflame": def("Eternal flame", 3, 2, [2, 2], w.eternalflame),
+  "building.elflight": def("Silwen's lamp", 3, 2, [2, 2], y.elflight),
+  "building.konstatue": def("Statue of Kon", 3, 2, [2, 2], y.konstatue),
+  "building.storystone": def("Story stone", 3, 2, [2, 1], y.storystone),
+  "building.elfharp": def("Wind harp", 3, 2, [2, 2], y.elfharp),
+  "building.runeanvil": def("Brumdar's anvil", 3, 2, [2, 2], y.runeanvil),
+  "building.heroes": def("Heroes' stone", 3, 2, [2, 2], y.heroes),
+  "building.manaprism": def("Ozra's prism", 3, 2, [2, 2], y.manaprism),
+  "building.worldbell": def("Bell of two worlds", 3, 2, [3, 2], y.worldbell),
   "building.orrery": def("Dance of the planets", 4, 2, [3, 3], w.orrery),
   "building.spiritshrine": def("Spirit house", 6, 2, [1, 1], w.spiritshrine),
   "building.totem": def("Totem", 4, 2, [1, 1], w.totem),

@@ -7,6 +7,7 @@ import type { EventKind, Report } from "../city/state";
 import type { Trade } from "../city/mana";
 import type { Gate, Good, Land, Ware, Way } from "../city/realm";
 import type { Stop } from "../city/region";
+import type { Ending, Move, TaleView } from "../city/story";
 import type { Decree, Need, Zone } from "../city/rules";
 import type { Snapshot } from "../world/save";
 import type { World } from "../world/types";
@@ -42,7 +43,7 @@ export interface TownView {
   guide: number;
   quests: { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string }[];
   questsDone: number;
-  events: { kind: EventKind; price: number; handled: boolean; days: number; lots: number; at?: number }[];
+  events: { kind: EventKind; price: number; handled: boolean; boss: boolean; days: number; lots: number; at?: number }[];
   feastPrice: number;
   /** Months until another festival may be held. */
   feastIn: number;
@@ -71,6 +72,7 @@ export interface TownView {
   /** Adventurers, against what they need to be. */
   guard: [have: number, need: number];
   region: Stop[];
+  tale: TaleView;
   /** The gate has been built, or this is the world behind it. */
   magic: boolean;
 }
@@ -94,7 +96,9 @@ export type Command =
   | { do: "travel"; to: Land }
   | { do: "feast" | "help" | "skip" }
   | { do: "claim"; id: string }
-  | { do: "guide" }
+  | { do: "guide" | "begin" }
+  | { do: "finish"; end?: Ending }
+  | { do: "fight"; move: Move }
   | { do: "fix"; what: EventKind }
   | { do: "shut"; id: number }
   | { do: "disasters"; on: boolean }
@@ -176,6 +180,8 @@ export interface IslandState {
   quote: { cost: number; why: string | null; builds?: number; warn?: string } | null;
   /** Rank that was just reached. */
   promoted: number | null;
+  /** Part of the main story that is being told. `again` only reads it once more. */
+  scene: { chapter: number; part: "intro" | "outro"; again?: boolean } | null;
   /** Looks up what a building on the island is like. */
   look: ((id: number) => LotView | null) | null;
   /** What the small map shows. */
@@ -240,6 +246,7 @@ export const useIsland = create<IslandState>((set) => ({
   layer: null,
   quote: null,
   promoted: null,
+  scene: null,
   look: null,
   inbox: [],
   send: (c) => set((s) => ({ inbox: [...s.inbox, c] })),
