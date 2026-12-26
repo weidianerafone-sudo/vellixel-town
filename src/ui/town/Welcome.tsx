@@ -11,6 +11,7 @@ import t from "./town.module.css";
 export default function Welcome({ close }: { close?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const [flat, setFlat] = useState(false);
   const [busy, setBusy] = useState(false);
   const { list, problem } = useSaves();
   const { lang } = useLang();
@@ -31,12 +32,13 @@ export default function Welcome({ close }: { close?: () => void }) {
     <dialog ref={ref} className={`${css.ask} ${t.welcome}`} aria-labelledby="welcome-title" onCancel={(e) => !close && e.preventDefault()} onClose={() => close?.()}>
       <div>
         <h2 id="welcome-title"><Icon name="logo" />Vellixel Town</h2>
-        <button type="button" className={t.choice} autoFocus disabled={busy} onClick={() => void begin(() => startOver("city"))}>
+        <button type="button" className={t.choice} autoFocus disabled={busy} onClick={() => void begin(() => startOver("city", flat))}>
           <Icon name="home" /><span><b>{tr("New town")}</b><small>{tr("Grow a hamlet into a castle town, with money, needs and seasons.")}</small></span>
         </button>
-        <button type="button" className={t.choice} disabled={busy} onClick={() => void begin(() => startOver("free"))}>
-          <Icon name="torii" /><span><b>{tr("Build freely")}</b><small>{tr("The whole island and every item, without money or rules.")}</small></span>
+        <button type="button" className={t.choice} disabled={busy} onClick={() => void begin(() => startOver("free", flat))}>
+          <Icon name="box" /><span><b>{tr("Build freely")}</b><small>{tr("The whole island and every item, without money or rules.")}</small></span>
         </button>
+        <label className={t.flat}><input type="checkbox" checked={flat} onChange={(e) => setFlat(e.target.checked)} /><Icon name="plain" size={16} />{tr("Start on flat ground, without trees, rocks and hills")}</label>
         {!close && (list ?? []).slice(0, 3).map((s) => (
           <button key={s.id} type="button" disabled={busy} onClick={() => void begin(() => openSave(s))}>{tr("Open {name}", { name: s.name })}</button>
         ))}

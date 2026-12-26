@@ -1,6 +1,7 @@
 import type { SpriteKey } from "../art/registry";
 import { tilesUnder } from "../world/edit";
 import { isWet, type Placed, type World } from "../world/types";
+import { along } from "./way";
 
 /** Walking speed in pixels a second. Whoever is not listed stays put. */
 const PACE: Partial<Record<SpriteKey, number>> = {
@@ -15,158 +16,191 @@ const PACE: Partial<Record<SpriteKey, number>> = {
 /** Length of one tile on screen. */
 const TILE = 18;
 /** Tiles that somebody strays from home at most. */
-const LEASH = 6;
+const LEASH = 9;
 const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 /** Tiles that stand in front of one, and hide it when they are higher. */
 const AHEAD = [[1, 0], [0, 1], [1, 1], [1, 2], [2, 1], [2, 2]] as const;
+const SWIMMERS: SpriteKey[] = ["animal.duck", "animal.koi", "animal.manafish"];
 
 export interface Walker {
   o: Placed;
-  /** Tiles from home to here. */
-  trail: number[];
-  /** Tile being walked to, and how far along the step is. */
+  /** Tile that they were put on. They never stray far from it. */
+  home: number;
+  here: number;
+  /** Tile they came from, the one they walk to, and the one after that. */
+  from: number | null;
   to: number | null;
+  on: number | null;
+  /** How far along the step is. */
   t: number;
+  /** Direction of the last step chosen. */
   way: number;
   /** Steps left before the next rest. */
   more: number;
   wait: number;
+  /** Share of the full pace: they start and stop gently. */
+  go: number;
   /** Pixels walked, which drives the legs. */
   run: number;
   facing: number;
+  /** Has left the place where they were put. */
+  away: boolean;
 }
-
-export const isAway = (w: Walker) => w.to !== null || w.trail.length > 1;
 
 /** Lets people and animals stroll around the tile they were put on. */
 export class Walkers {
   readonly all = new Map<number, Walker>();
+  /** Somebody who is picked stands and waits. */
+  held: number | null = null;
   private world!: World;
   /** Tiles with something on them. Null when it has to be worked out again. */
   private full: Uint8Array | null = null;
-  /** Tiles that somebody away from home stands on or walks to. */
-  private held = new Set<number>();
+  /** Tiles that somebody stands on or walks to. */
+  private taken = new Set<number>();
 
   use(world: World): void {
     this.world = world;
     this.all.clear();
-    this.held.clear();
+    this.taken.clear();
+    this.held = null;
     this.full = null;
   }
 
   add(o: Placed): void {
     if (!PACE[o.key]) return;
     const home = Math.floor(o.y) * this.world.size + Math.floor(o.x);
-    this.all.set(o.id, { o, trail: [home], to: null, t: 0, way: 0, more: 0, wait: 0.5 + Math.random() * 4, run: 0, facing: o.facing });
+    this.all.set(o.id, { o, home, here: home, from: null, to: null, on: null, t: 0, way: Math.floor(Math.random() * 4), more: 0, wait: Math.random() * 2.5, go: 0, run: 0, facing: o.facing, away: false });
+    this.taken.add(home);
   }
 
   remove(id: number): void {
     const w = this.all.get(id);
     if (!w) return;
-    this.reset(w);
+    this.halt(w);
+    this.taken.delete(w.here);
     this.all.delete(id);
   }
 
-  /** Something on the island changed. */
-  changed(): void {
+  /** Something on the island changed. Whoever walks towards ground that was lifted stops. */
+  changed(lifted: Set<number>): void {
     this.full = null;
+    for (const w of this.all.values()) if ((w.to !== null && lifted.has(w.to)) || (w.on !== null && lifted.has(w.on))) this.halt(w);
   }
 
-  /** Puts somebody straight back home. */
-  reset(w: Walker): void {
-    for (const k of [...w.trail, w.to]) if (k !== null) this.held.delete(k);
-    Object.assign(w, { trail: [w.trail[0]], to: null, t: 0, more: 0, wait: 1, facing: w.o.facing });
+  /** Stops somebody on the nearest tile. */
+  halt(w: Walker): void {
+    if (w.on !== null && w.on !== w.here) this.taken.delete(w.on);
+    if (w.to !== null) {
+      const there = w.t > 0.5;
+      this.taken.delete(there ? w.here : w.to);
+      if (there) this.stand(w, w.to);
+    }
+    Object.assign(w, { from: null, to: null, on: null, t: 0, go: 0, more: 0, wait: 0.6 });
   }
 
   /** Place on the map, in tiles. */
   at(w: Walker): [x: number, y: number] {
     const n = this.world.size;
-    const here = w.trail[w.trail.length - 1];
-    const next = w.to ?? here;
-    const mix = (a: number, b: number) => a + (b - a) * w.t + 0.5;
-    return [mix(here % n, next % n), mix(Math.floor(here / n), Math.floor(next / n))];
+    if (w.to === null) return [(w.here % n) + 0.5, Math.floor(w.here / n) + 0.5];
+    return along(n, w.from, w.here, w.to, w.on, w.t);
   }
 
-  /** Moves everybody. With `home` they hurry back and wait there. */
-  step(dt: number, home: boolean): void {
+  step(dt: number): void {
     this.full ??= this.fill();
     for (const w of this.all.values()) {
-      if (w.to === null && !this.decide(w, dt, home)) continue;
-      const pace = PACE[w.o.key]!;
-      const px = (home ? Math.max(56, pace * 3) : pace) * dt;
+      if (w.to === null && !this.rise(w, dt)) continue;
+      // The last tile before a rest is walked more slowly.
+      const goal = w.on === null && w.t > 0.4 ? 0.45 : 1;
+      w.go += (goal - w.go) * Math.min(1, dt * 5);
+      const px = PACE[w.o.key]! * Math.max(0.2, w.go) * dt;
       w.run += px;
       w.t += px / TILE;
-      if (w.t >= 1) this.arrive(w, home);
+      if (w.t >= 1) this.arrive(w);
     }
   }
 
-  private arrive(w: Walker, home: boolean): void {
-    this.held.delete(w.trail[w.trail.length - 1]);
-    if (w.to === w.trail[w.trail.length - 2]) w.trail.pop();
-    else w.trail.push(w.to!);
-    w.to = null;
-    w.t = 0;
-    if (w.trail.length === 1) this.held.delete(w.trail[0]);
-    if (home && w.trail.length === 1) w.facing = w.o.facing;
-    if (--w.more <= 0) w.wait = 1 + Math.random() * 5;
+  private stand(w: Walker, k: number): void {
+    w.here = k;
+    // On a free island they belong where they are, so they can be picked up and built around. A town keeps books of its places.
+    if (!this.world.city) [w.o.x, w.o.y] = [(k % this.world.size) + 0.5, Math.floor(k / this.world.size) + 0.5];
   }
 
-  /** Picks the next tile. False when the walker stays where it is. */
-  private decide(w: Walker, dt: number, home: boolean): boolean {
-    const n = this.world.size;
-    const here = w.trail[w.trail.length - 1];
-    const back = w.trail[w.trail.length - 2];
-    if (home) {
-      if (back === undefined) return false;
-      w.more = 0;
-      this.go(w, back, WAYS.findIndex(([x, y]) => here + y * n + x === back));
-      return true;
+  private arrive(w: Walker): void {
+    // Whoever turns round comes back to this tile and keeps it.
+    if (w.on !== w.here) this.taken.delete(w.here);
+    const from = w.here;
+    this.stand(w, w.to!);
+    const on = w.on;
+    Object.assign(w, { from, to: on, on: null, t: on === null ? 0 : w.t - 1 });
+    if (on === null) {
+      w.go = 0;
+      // Most of them only look around for a moment.
+      w.wait = Math.random() < 0.75 ? 0.4 + Math.random() * 1.2 : 1.5 + Math.random() * 2;
+      return;
     }
-    if (w.more <= 0) {
-      w.wait -= dt;
-      if (w.wait > 0) return false;
-      w.more = 1 + Math.floor(Math.random() * 4);
-      w.way = Math.floor(Math.random() * 4);
-    }
-    if (w.trail.length === 1 && !this.open(here, w)) {
-      w.wait = 20;
-      w.more = 0;
+    w.more--;
+    this.face(w);
+    this.ahead(w);
+  }
+
+  /** Sets out after a rest. False when somebody stays where they are. */
+  private rise(w: Walker, dt: number): boolean {
+    w.wait -= dt;
+    if (w.wait > 0 || this.held === w.o.id) return false;
+    // Somebody on a bridge or a boat has nowhere to go.
+    const k = this.open(w.here, w) ? this.choose(w, w.here, null) : null;
+    if (k === null) {
+      w.wait = 2 + Math.random() * 2;
       return false;
     }
-    for (const turn of [0, 1, 3, 2]) {
+    Object.assign(w, { from: null, to: k, on: null, t: 0, more: 7 + Math.floor(Math.random() * 14), away: true });
+    this.taken.add(k);
+    this.face(w);
+    this.ahead(w);
+    return true;
+  }
+
+  /** Decides early where the way goes on, so that corners can be round. */
+  private ahead(w: Walker): void {
+    if (w.more <= 0 || this.held === w.o.id) return;
+    w.on = this.choose(w, w.to!, w.here);
+    if (w.on !== null) this.taken.add(w.on);
+  }
+
+  /** The next tile: mostly straight on, and towards home from too far away. */
+  private choose(w: Walker, at: number, back: number | null): number | null {
+    const n = this.world.size;
+    const far = (k: number) => Math.max(Math.abs((k % n) - (w.home % n)), Math.abs(Math.floor(k / n) - Math.floor(w.home / n)));
+    const side = Math.random() < 0.5 ? 1 : 3;
+    const turns = Math.random() < 0.78 ? [0, side, 4 - side] : [side, 0, 4 - side];
+    for (const turn of [...turns, 2]) {
       const way = (w.way + turn) % 4;
-      const k = here + WAYS[way][1] * n + WAYS[way][0];
-      if (this.held.has(k) || (k !== back && (w.trail.length > LEASH || (k !== w.trail[0] && this.full![k]) || !this.open(k, w)))) continue;
-      this.go(w, k, way);
-      return true;
+      const k = at + WAYS[way][1] * n + WAYS[way][0];
+      if (k !== back && (this.taken.has(k) || this.full![k] || !this.open(k, w) || (far(k) > LEASH && far(k) >= far(at)))) continue;
+      w.way = way;
+      return k;
     }
-    w.wait = 3;
-    w.more = 0;
-    return false;
+    return null;
   }
 
-  private go(w: Walker, k: number, way: number): void {
-    w.to = k;
-    w.t = 0;
-    w.way = Math.max(0, way);
+  private face(w: Walker): void {
+    const d = w.to! - w.here;
     // Figures look left as drawn. Down-right and up-right are to the right on screen.
-    w.facing = way === 0 || way === 3 ? 1 : 0;
-    this.held.add(k);
-    this.held.add(w.trail[w.trail.length - 1]);
+    w.facing = d === 1 || d === -this.world.size ? 1 : 0;
   }
 
-  /** Ground of the right kind, as high as home, with nothing higher in front that would hide the feet. */
+  /** Ground of the right kind, as high as here, with nothing higher in front that would hide the feet. */
   private open(k: number, w: Walker): boolean {
     const { mat, level, size: n } = this.world;
     const [x, y] = [k % n, Math.floor(k / n)];
     if (x < 4 || y < 4 || x > n - 5 || y > n - 5) return false;
-    const swims = w.o.key === "animal.duck" || w.o.key === "animal.koi";
-    return isWet(mat[k]) === swims && level[k] === level[w.trail[0]] && AHEAD.every(([a, b]) => level[k + b * n + a] <= level[k]);
+    return isWet(mat[k]) === SWIMMERS.includes(w.o.key) && level[k] === level[w.here] && AHEAD.every(([a, b]) => level[k + b * n + a] <= level[k]);
   }
 
+  /** What stands still. Those who walk keep out of each other's way by themselves. */
   private fill(): Uint8Array {
     const full = new Uint8Array(this.world.size ** 2);
-    for (const o of this.world.objects) for (const k of tilesUnder(this.world, o)) full[k] = 1;
+    for (const o of this.world.objects) if (!this.all.has(o.id)) for (const k of tilesUnder(this.world, o)) full[k] = 1;
     return full;
   }
 }

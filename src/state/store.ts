@@ -9,6 +9,7 @@ import type { Gate, Good, Land, Ware, Way } from "../city/realm";
 import type { Stop } from "../city/region";
 import type { Ending, Move, TaleView } from "../city/story";
 import type { Decree, Need, Zone } from "../city/rules";
+import type { Plain } from "../world/plain";
 import type { Snapshot } from "../world/save";
 import type { World } from "../world/types";
 
@@ -82,7 +83,8 @@ export type Command =
   | { do: "undo" | "redo" | "turn" | "remove" | "photo" | "shrine" }
   | { do: "zoom"; by: 1 | -1 }
   | { do: "clear"; what: "mine" | "all" }
-  | { do: "open"; island: Snapshot | null; mode?: Mode; then?: (error?: string) => void }
+  | { do: "flatten"; what: Plain }
+  | { do: "open"; island: Snapshot | null; mode?: Mode; flat?: boolean; then?: (error?: string) => void }
   | { do: "tax"; to: number; zone?: Zone }
   | { do: "borrow" | "repay"; id: number }
   | { do: "decree"; id: Decree["id"] }

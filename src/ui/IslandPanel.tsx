@@ -58,7 +58,7 @@ function OpenState() {
   return <span className={css.open}>{unsaved ? tr("Open now, saving") : tr("Open now, all changes saved")}</span>;
 }
 
-export default function IslandPanel({ askClear, askNew }: { askClear: () => void; askNew: () => void }) {
+export default function IslandPanel({ askClear, askFlat, askNew }: { askClear: () => void; askFlat: () => void; askNew: () => void }) {
   const { list, current, unsaved, problem, busy } = useSaves();
   const [name, setName] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -101,6 +101,7 @@ export default function IslandPanel({ askClear, askNew }: { askClear: () => void
         <button type="button" className={mode === "city" ? css.row : `${css.row} ${css.photo}`} onClick={() => useIsland.getState().send({ do: "photo" })}>{tr("Take a photo")}</button>
         <button type="button" className={css.row} disabled={busy} onClick={() => void saveToFile()}>{tr("Save to a file")}</button>
         <button type="button" className={css.row} disabled={busy} onClick={() => file.current!.click()}>{tr("Open a file")}</button>
+        <button type="button" className={css.row} onClick={askFlat}>{tr("Flatten the island")}</button>
         {mode === "free" && <button type="button" className={css.row} onClick={askClear}>{tr("Delete all")}</button>}
         <button type="button" className={css.row} disabled={busy} onClick={askNew}>{tr("Start over")}</button>
       </div>

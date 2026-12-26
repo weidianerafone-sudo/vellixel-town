@@ -466,11 +466,11 @@ export class Town {
     return this.canWalk(k) ? k : -1;
   }
 
-  /** A short walk from a tile, mostly straight on and never over itself. */
-  stroll(from: number): number[] | null {
+  /** A walk from a tile, mostly straight on and never over itself. With `came` it goes on in the same direction. */
+  stroll(from: number, came?: number): number[] | null {
     const path = [from];
-    let way = Math.floor(Math.random() * 4);
-    const long = 5 + Math.floor(Math.random() * 10);
+    let way = came === undefined ? Math.floor(Math.random() * 4) : Math.max(0, STEPS.findIndex(([x, y]) => x + y * this.n === from - came));
+    const long = 8 + Math.floor(Math.random() * 14);
     while (path.length < long) {
       const here = path[path.length - 1];
       const side = Math.random() < 0.5 ? 1 : 3;
@@ -478,7 +478,7 @@ export class Town {
         const [dx, dy] = STEPS[(way + q) % 4];
         const k = here + dx + dy * this.n;
         // Nobody strays far from the houses.
-        return this.canWalk(k) && !path.includes(k) && this.world.level[k] === this.world.level[here] && (isRoad(this.world.mat[k]) || this.homely(k));
+        return k !== came && this.canWalk(k) && !path.includes(k) && this.world.level[k] === this.world.level[here] && (isRoad(this.world.mat[k]) || this.homely(k));
       });
       if (turn === undefined) break;
       way = (way + turn) % 4;

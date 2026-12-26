@@ -324,6 +324,13 @@ export class Editor implements Hand {
     this.refresh();
   }
 
+  /** A change that was worked out elsewhere, with its own step of undo. */
+  lay(e: Edit): void {
+    useIsland.getState().set({ selected: null });
+    this.do(e);
+    this.refresh();
+  }
+
   private do(e: Edit): void {
     this.stage.commit(e);
     this.remember(e);

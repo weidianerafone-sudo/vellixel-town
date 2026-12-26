@@ -4,6 +4,7 @@ import { cityItem } from "../city/rules";
 import { tr } from "../i18n";
 import { roomy, useOptions } from "../state/options";
 import { MAX_BRUSH, toggleMotion, useIsland, ZOOMS, type Panel } from "../state/store";
+import type { Plain } from "../world/plain";
 import Ask, { type Question } from "./Ask";
 import css from "./hud.module.css";
 import t from "./town/town.module.css";
@@ -77,7 +78,7 @@ const HALL: Panel[] = ["hall", "stats", "rules", "trouble", "gate", "region"];
 const coarse = () => matchMedia("(pointer: coarse)").matches;
 
 /** Says what a click will do with the tool in hand. */
-function Hint({ askClear }: { askClear: () => void }) {
+function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void }) {
   const { item: id, erasing, selected, panel, notice, mode, quote, set, send } = useIsland();
   const priced = mode === "city" ? cityItem(id) : undefined;
   const [shown, setShown] = useState<string | null>(null);
@@ -92,10 +93,10 @@ function Hint({ askClear }: { askClear: () => void }) {
   const end = (label: string, act: () => void) => <button type="button" aria-label={label} onClick={act}><Icon name="close" size={16} /></button>;
   let bar = null;
   if (mode === "city") {
-    if (erasing) bar = <><span>{tr("Click a building, or drag over an area to clear it")}</span>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
+    if (erasing) bar = <><span>{tr("Click a building, or drag over an area to clear it")}</span><button type="button" onClick={askFlat}><Icon name="plain" size={16} /> {tr("Flatten all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
     else if (priced) bar = <><span>{tr(priced.label)} <Price item={priced} />{!(quote && priced.each) && (priced.about || priced.each) && <small> {tr(priced.each ? (coarse() ? "Drag to paint. Two fingers move the island." : "Drag to paint. The right button moves the island.") : priced.about!)}</small>}</span>{!priced.each && turn}{end(tr("Put it back"), () => set({ item: null }))}</>;
   } else if (erasing)
-    bar = <><span>{tr("Click or sweep to take away")}</span><Brush /><button type="button" onClick={askClear}><Icon name="bin" size={16} /> {tr("Delete all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
+    bar = <><span>{tr("Click or sweep to take away")}</span><Brush /><button type="button" onClick={askClear}><Icon name="bin" size={16} /> {tr("Delete all")}</button><button type="button" onClick={askFlat}><Icon name="plain" size={16} /> {tr("Flatten all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
   else if (item && "ground" in item) bar = <><span>{tr("Drag to use {name}", { name: item.label })}</span><Brush />{end(tr("Put it back"), () => set({ item: null }))}</>;
   else if (item) bar = <><span>{tr("Click to place {name}", { name: item.label })}</span>{turn}{end(tr("Put it back"), () => set({ item: null }))}</>;
   else if (selected)
@@ -130,12 +131,26 @@ export default function Hud() {
         { label: tr("Everything on the island ({n})", { n: count.all }), disabled: !count.all, act: () => send({ do: "clear", what: "all" }) },
       ],
     });
+  const flat = (what: Plain) => {
+    set({ panel: null, erasing: false });
+    send({ do: "flatten", what });
+  };
+  const askFlat = () =>
+    setQuestion({
+      title: tr("Flatten the island"),
+      text: city ? tr("Trees, rocks and hills go in one step. Buildings and roads stay. This cannot be undone.") : tr("Everything becomes level ground in one step. Undo brings it back."),
+      answers: [
+        { label: tr("Trees, rocks and hills"), act: () => flat("hills") },
+        { label: tr("Lakes and rivers too"), act: () => flat("water") },
+        ...(city ? [] : [{ label: tr("Clear everything, only flat grass"), act: () => flat("bare") }]),
+      ],
+    });
   const askNew = () => setStarting(true);
   return (
     <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected ? "" : undefined}>
       {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}</> : <h1 className={css.name}><Icon name="logo" />Vellixel Town</h1>}
       <div className={css.stack}>
-        <Hint askClear={askClear} />
+        <Hint askClear={askClear} askFlat={askFlat} />
         {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} chapter={city.tale.at} /> : <Inventory />)}
         {city && panel === "money" && <MoneyBook town={city} />}
         {city && panel === "layers" && <Layers />}
@@ -151,9 +166,9 @@ export default function Hud() {
         {panel === "sky" && <SkyPanel />}
         {panel === "sound" && <SoundPanel />}
         {panel === "settings" && <Settings />}
-        {panel === "island" && <IslandPanel askClear={askClear} askNew={askNew} />}
+        {panel === "island" && <IslandPanel askFlat={askFlat} askClear={askClear} askNew={askNew} />}
         <nav className={css.toolbar} aria-label={tr("Tools")}>
-          <Tool icon={city ? "home" : "torii"} label={city ? "Build" : "Inventory"} keys="B" opens="inventory" on={panel === "inventory"} act={() => open("inventory")} />
+          <Tool icon="box" label={city ? "Build" : "Inventory"} keys="B" opens="inventory" on={panel === "inventory"} act={() => open("inventory")} />
           <Tool icon="eraser" label="Eraser" keys="E" on={erasing} act={() => set({ erasing: !erasing, item: null, selected: null, panel: null })} />
           <Tool icon="undo" label="Undo" keys="Ctrl+Z" disabled={!canUndo} act={() => send({ do: "undo" })} />
           <Tool icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} act={() => send({ do: "redo" })} />

@@ -16,7 +16,8 @@ import { useOptions } from "../state/options";
 import { firstZoom, useIsland, type Command, type IslandState } from "../state/store";
 import { CHUNK, worldSize } from "../world/chunk";
 import { shiftOf } from "../world/generate";
-import { applyEdit, tilesUnder, type Edit } from "../world/edit";
+import { applyEdit, isEmpty, tilesUnder, type Edit } from "../world/edit";
+import { plainEdit, type Plain } from "../world/plain";
 import { pickTile, standing, toScreen, toTile, type Standing } from "../world/place";
 import { pack, unpack, type Snapshot } from "../world/save";
 import { Mat, placeOf, type Placed, type World } from "../world/types";
@@ -37,7 +38,7 @@ import { Mayor } from "./mayor";
 import { Notes } from "./notes";
 import { Sky } from "./sky";
 import { light, Spectacle } from "./spectacle";
-import { isAway, Walkers, type Walker } from "./walkers";
+import { Walkers, type Walker } from "./walkers";
 import { windAt, windFrame } from "./wind";
 import { Works } from "./works";
 
@@ -104,6 +105,9 @@ const TURN = 2.8;
 
 /** The low picture gets no larger than this, or phones run out of breath. */
 const MAX_LOW = 5e6;
+
+/** Tiles in one change from which the whole island is drawn again. */
+const WHOLE = 6000;
 
 /** World pixels for each pixel of the rough map that shows until a chunk is baked. */
 const ROUGH = 16;
@@ -385,7 +389,7 @@ export class Game implements Stage {
   }
 
   /** Puts a whole island on screen in place of the last one. */
-  private show(world: World): void {
+  private show(world: World, anew = true): void {
     for (const c of [...this.chunks.keys()]) this.dropChunk(c);
     for (const t of this.thumbs.values()) {
       t.node.destroy();
@@ -410,7 +414,13 @@ export class Game implements Stage {
     this.art.load(world.objects.flatMap((o) => [o, this.wear(o), ...(this.walkers.all.has(o.id) ? [{ ...o, facing: 1 - o.facing }] : [])]));
     for (const o of world.objects) this.addActor(o);
     this.sort();
-    this.settle();
+    if (anew) this.settle();
+    else {
+      this.version++;
+      this.preview(null);
+      this.outline([], true);
+      this.red = [];
+    }
   }
 
   /** Hands the island to the rules of the town, or to free building. */
@@ -543,26 +553,24 @@ export class Game implements Stage {
     (a.art.sprite.glows ?? []).forEach((g, i) => a.glows[i].position.set(p.x + g.x - g.r, p.y + g.y - g.r - lift));
   }
 
-  /** Moves people and animals. While something is being built they are all at home, where they can be picked up. */
+  /** Moves people and animals. Whoever is picked stands still. */
   private stroll(dt: number, s: IslandState): void {
-    const home = s.mode === "free" && (s.panel === "inventory" || s.erasing);
-    if (dt) this.walkers.step(dt, home);
+    const { walkers } = this;
+    const picked = s.selected?.id ?? null;
+    if (walkers.held !== picked) {
+      walkers.held = picked;
+      const w = picked === null ? undefined : walkers.all.get(picked);
+      if (w) walkers.halt(w);
+    }
+    if (dt) walkers.step(dt);
     const out: { a: Actor; box: Standing["box"]; rect: Rect; z: number }[] = [];
     for (const a of this.list) {
       const w = a.walker;
-      if (!w) continue;
-      if (home && s.still && isAway(w)) this.walkers.reset(w);
-      const away = isAway(w) || w.facing !== a.o.facing;
-      if (!away) {
-        if (a.away) {
-          a.away = false;
-          this.dress(a);
-          a.node.zIndex = this.sorted.rank[a.index];
-        }
-        continue;
-      }
+      if (!w?.away) continue;
+      // Finding the place in the order is the dear part, and who rests does not need it every time.
+      if (a.away && w.to === null && (this.frame + a.o.id) % 8) continue;
       a.away = true;
-      const [tx, ty] = this.walkers.at(w);
+      const [tx, ty] = walkers.at(w);
       const p = toScreen(tx, ty, this.terrain);
       const { lift } = a.stand;
       const worn = this.art.get({ ...a.o, facing: w.facing, red: a.red });
@@ -575,7 +583,9 @@ export class Game implements Stage {
         a.shadow.texture = worn.shadow;
         a.shadow.position.set(p.x - sprite.shadow.ox, p.y - sprite.shadow.oy - lift);
       }
+      for (const [i, g] of (sprite.glows ?? []).entries()) a.glows[i]?.position.set(p.x + g.x - g.r, p.y + g.y - g.r - lift);
       const it = { box: { x0: tx - 0.3, y0: ty - 0.3, x1: tx + 0.3, y1: ty + 0.3 }, rect: { x: p.x + reach.x, y: p.y + reach.y - lift, w: reach.w, h: reach.h } };
+      a.stand = { ...a.stand, box: it.box };
       out.push({ a, ...it, z: this.sorted.fit(it, (i) => i === a.index || this.strays.has(i)) });
     }
     this.strays.clear();
@@ -612,6 +622,13 @@ export class Game implements Stage {
 
   /** Makes a change to the island: data, workers and picture. A town that changes by itself does so in silence. */
   commit(e: Edit): void {
+    // So much new ground is quicker to draw again as a whole than piece by piece.
+    if (e.tiles.length > WHOLE) {
+      applyEdit(this.world, e);
+      this.show(this.world, false);
+      const s = useIsland.getState();
+      return s.set({ revision: s.revision + 1, cue: { kind: "ground", at: performance.now() } });
+    }
     this.version++;
     const seen = useIsland.getState().ready && !useIsland.getState().still;
     const lifted = new Set(e.tiles.filter(([, , l0, , l1]) => l0 !== l1).map(([k]) => k));
@@ -622,13 +639,13 @@ export class Game implements Stage {
       this.dropActor(a);
     }
     applyEdit(this.world, e);
-    this.walkers.changed();
+    this.walkers.changed(lifted);
     const moved: Placed[] = [];
     if (lifted.size)
       for (const a of this.actors.values()) {
         if (!tilesUnder(this.world, a.o).some((k) => lifted.has(k))) continue;
         moved.push(a.o);
-        if (a.walker) this.walkers.reset(a.walker);
+        if (a.walker) this.walkers.halt(a.walker);
         this.dress(a);
       }
     if (e.remove.length) this.list = this.list.filter((a) => this.actors.has(a.o.id));
@@ -918,11 +935,12 @@ export class Game implements Stage {
 
   objectAt(p: Point): Placed | undefined {
     const [px, py] = [Math.floor(p.x), Math.floor(p.y)];
-    const under = this.sorted.under(px, py).reverse();
+    // Those who walk about are not where the order has them.
+    const about = this.list.filter((a) => a.away && Math.abs(a.x - px) < 40 && Math.abs(a.y - py) < 60).sort((a, b) => b.node.zIndex - a.node.zIndex);
+    const under = [...about, ...this.sorted.under(px, py).reverse().map((i) => this.byIndex(i)).filter((a) => a && !a.away)].sort((a, b) => b!.node.zIndex - a!.node.zIndex);
     // Thin things such as stems are hard to hit, so a near miss counts when nothing is hit.
     for (const d of [0, 1, 2])
-      for (const i of under) {
-        const a = this.byIndex(i);
+      for (const a of under) {
         if (!a || a.gone) continue;
         const f = a.worn.sprite.frames[0];
         const [x, y] = [px - a.x, py - a.y + a.stand.lift];
@@ -1277,6 +1295,8 @@ export class Game implements Stage {
         return editor.removePicked();
       case "clear":
         return editor.clear(c.what);
+      case "flatten":
+        return this.flatten(c.what);
       case "zoom":
         return this.cam.zoomBy(c.by);
       case "photo":
@@ -1302,6 +1322,22 @@ export class Game implements Stage {
     }
   }
 
+  /** Level ground from coast to coast. In a town it cannot be undone, because people build on it at once. */
+  private flatten(what: Plain): void {
+    const e = plainEdit(this.world, what);
+    const s = useIsland.getState();
+    if (isEmpty(e)) return s.say(tr("The island is flat already."));
+    if (this.editor instanceof Editor) this.editor.lay(e);
+    else {
+      const { speed } = s;
+      applyEdit(this.world, e);
+      this.show(this.world);
+      const now = useIsland.getState();
+      now.set({ speed, revision: now.revision + 1, cue: { kind: "ground", at: performance.now() } });
+    }
+    s.say(tr("The island is flat now. {n} things were cleared away.", { n: e.remove.length }));
+  }
+
   private open(c: Extract<Command, { do: "open" }>): void {
     const { set } = useIsland.getState();
     if (c.island)
@@ -1318,6 +1354,7 @@ export class Game implements Stage {
     else
       void this.pool.make().then((w) => {
         if (this.dead) return;
+        if (c.flat) applyEdit(w, plainEdit(w, c.mode === "city" ? "water" : "bare"));
         if (c.mode === "city") {
           foundTown(w, Math.floor(Math.random() * 0xffffffff));
         }

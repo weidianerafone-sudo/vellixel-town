@@ -28,7 +28,7 @@ const RAMPS = Object.keys(HEX) as SlotRamp[];
 
 /** Colours of the magic world. Nothing is painted in them: there, the ramps above turn into these. */
 const MOON = {
-  moon: ["#1f1f4a", "#2b3a6e", "#33607f", "#4a9296", "#7ec7a0", "#cdeeb0"],
+  moon: ["#1f1f4a", "#29375f", "#2f566f", "#437f84", "#65a78d", "#a9cf9f"],
   violet: ["#241a45", "#472a74", "#7444a6", "#b06fd4", "#e0a6ec"],
   sea: ["#171c4f", "#222f74", "#2f5198", "#4283ba", "#6cbbd0", "#bdf0e0"],
   dust: ["#5a4a78", "#83709f", "#a893be", "#cbb9d8", "#ebdff0"],

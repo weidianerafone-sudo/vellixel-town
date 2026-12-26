@@ -2,6 +2,7 @@ import type { SpriteKey } from "../art/registry";
 import { KINS, type Kin } from "../city/realm";
 import type { Town } from "../city/town";
 import { LEVEL_H } from "../art/iso";
+import { along } from "./way";
 
 /** People on the roads: who they are and how fast they walk, in pixels a second. */
 const KINDS: [key: SpriteKey, variants: number, pace: number][] = [
@@ -34,6 +35,8 @@ export interface Passer {
   t: number;
   run: number;
   facing: number;
+  /** The first tile of the path only says where they came from. */
+  led?: boolean;
   /** Building that goes up here, while it does. */
   site?: number;
 }
@@ -78,8 +81,9 @@ export class Crowd {
       }
       p.t += (p.pace * dt) / TILE;
       if (p.t < 1) continue;
-      p.t = 0;
+      p.t -= 1;
       p.i++;
+      if (p.gait === "walk") this.extend(p, town, near);
       const ok = (k: number) => (p.yard ? town.canWalk(k) : town.isWayAt(k));
       if (p.i < p.path.length - 1 && ok(p.path[p.i + 1]) && ok(p.path[p.i])) {
         this.face(p, town.world.size);
@@ -88,24 +92,30 @@ export class Crowd {
       if (p.gait !== "walk") {
         const back = p.i >= p.path.length - 1 && this.goesOn(p, town);
         if (back) {
-          Object.assign(p, { path: [...p.path].reverse(), i: 0 });
+          // The tile before the turn stays in front, so that the turn itself is round.
+          const way = [...p.path].reverse();
+          if (p.led) way.pop();
+          Object.assign(p, { path: [way[1], ...way], i: 1, led: true });
           this.face(p, town.world.size);
         } else this.all.splice(q, 1);
         continue;
       }
-      // Whoever is still in view walks on from where they stand and does not vanish.
-      const here = p.path[Math.min(p.i, p.path.length - 1)];
-      const goods = GOODS.some(([k]) => k === p.key) || p.key === "people.palanquin";
-      const on = !goods && walkers < want * 1.4 + 4 && town.canWalk(here) && near(here) && (p.yard || Math.random() < 0.5) ? town.stroll(here) : null;
-      if (on) {
-        Object.assign(p, { path: on, i: 0, yard: true });
-        this.face(p, town.world.size);
-        continue;
-      }
       const next = walkers > want ? null : this.fresh(town, false, near);
-      if (next) Object.assign(p, next);
+      if (next) this.all[q] = next;
       else this.all.splice(q, 1);
     }
+  }
+
+  /** Whoever is still in view gets a new way before the old one ends, and so does not stop or vanish. */
+  private extend(p: Passer, town: Town, near: (k: number) => boolean): void {
+    const last = p.path.length - 1;
+    if (p.i !== last - 1 || !near(p.path[last]) || Math.random() < 0.08) return;
+    const goods = GOODS.some(([k]) => k === p.key) || p.key === "people.palanquin";
+    const more = (!goods && town.canWalk(p.path[last]) && town.stroll(p.path[last], p.path[last - 1])) || p.path.slice(-9).reverse();
+    if (!goods) p.yard = true;
+    const cut = Math.max(0, p.i - 1);
+    p.path = [...p.path.slice(cut), ...more.slice(1)];
+    p.i -= cut;
   }
 
   /** Builders with mallets come to a building that goes up, on the sides that can be seen. */
@@ -240,11 +250,10 @@ export class Crowd {
       return [(k % n) + (p.facing ? 0.5 : 0.25), Math.floor(k / n) + (p.facing ? 0.25 : 0.5), town.world.level[k] * LEVEL_H];
     }
     const [a, b] = [p.path[p.i], p.path[p.i + 1]];
-    const [ax, ay, bx, by] = [a % n, Math.floor(a / n), b % n, Math.floor(b / n)];
     const { level } = town.world;
     const lift = (level[a] + (level[b] - level[a]) * p.t) * LEVEL_H;
-    const lane = p.gait === "tram" ? 0 : LANE;
-    return [ax + (bx - ax) * p.t + 0.5 - (by - ay) * lane, ay + (by - ay) * p.t + 0.5 + (bx - ax) * lane, Math.round(lift)];
+    const [x, y] = along(n, p.path[p.i - 1] ?? null, a, b, p.path[p.i + 2] ?? null, p.t, p.gait === "tram" ? 0 : LANE);
+    return [x, y, Math.round(lift)];
   }
 
   clear(): void {

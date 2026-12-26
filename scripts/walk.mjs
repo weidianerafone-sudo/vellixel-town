@@ -2,7 +2,7 @@
 // node --no-warnings --experimental-transform-types --import ./scripts/hook.mjs scripts/walk.mjs
 const at = (p) => new URL(`../src/${p}.ts`, import.meta.url).href;
 const { makeIsland } = await import(at("world/generate"));
-const { Walkers, isAway } = await import(at("engine/walkers"));
+const { Walkers } = await import(at("engine/walkers"));
 const { DepthOrder, order, touches } = await import(at("engine/depth"));
 const { standing, toScreen } = await import(at("world/place"));
 const { tilesUnder } = await import(at("world/edit"));
@@ -32,25 +32,34 @@ const rectAt = (o, x, y, lift) => { const [p, r] = [toScreen(x, y, zero), reach(
 const items = world.objects.map((o) => { const s = standing(world, o); return { box: s.box, rect: rectAt(o, ...s.at, s.lift) }; });
 const sorted = new DepthOrder(items);
 const index = new Map(world.objects.map((o, i) => [o.id, i]));
-const full = new Set(world.objects.flatMap((o) => tilesUnder(world, o)));
+
 
 const walkers = new Walkers();
 walkers.use(world);
 for (const o of world.objects) walkers.add(o);
+const still = new Set(world.objects.filter((o) => !walkers.all.has(o.id)).flatMap((o) => tilesUnder(world, o)));
 const moved = new Set();
+const last = new Map();
+let [jump, rest] = [0, 0];
 let [lost, shared, pairs, wrong, steps] = [0, 0, 0, 0, 0];
 const worst = {};
 for (let t = 0; t < 300 * 20; t++) {
-  walkers.step(0.05, false);
-  const out = [...walkers.all.values()].filter(isAway);
+  walkers.step(0.05);
+  const out = [...walkers.all.values()].filter((w) => w.away);
   const held = [];
   for (const w of out) {
     moved.add(w.o.id);
-    for (const k of [w.trail.at(-1), w.to]) {
+    const [x, y] = walkers.at(w);
+    const was = last.get(w) ?? [x, y, t];
+    const d = Math.hypot(x - was[0], y - was[1]);
+    jump = Math.max(jump, d);
+    rest = Math.max(rest, t - was[2]);
+    last.set(w, [x, y, d > 1e-6 ? t : was[2]]);
+    for (const k of [w.here, w.to, w.on]) {
       if (k === null) continue;
-      held.push(k);
-      const swims = w.o.key === "animal.duck" || w.o.key === "animal.koi";
-      if (isWet(world.mat[k]) !== swims || world.level[k] !== world.level[w.trail[0]] || (full.has(k) && k !== w.trail[0]) || w.trail.length > 8) lost++;
+      if (k !== w.on) held.push(k);
+      const swims = w.o.key === "animal.duck" || w.o.key === "animal.koi" || w.o.key === "animal.manafish";
+      if (isWet(world.mat[k]) !== swims || world.level[k] !== world.level[w.home] || (still.has(k)) || Math.max(Math.abs((k % n) - (w.home % n)), Math.abs(Math.floor(k / n) - Math.floor(w.home / n))) > 10) lost++;
     }
   }
   if (new Set(held).size !== held.length) shared++;
@@ -74,8 +83,7 @@ check("they walk", moved.size >= 25, `${moved.size} of ${walkers.all.size}`);
 check("always on free ground of the right kind", !lost, lost);
 check("never two on a tile", !shared, shared);
 check("drawn in the right order", !wrong, `${wrong} of ${pairs} pairs in ${steps} places ${JSON.stringify(worst)}`);
-let back = 0;
-while ([...walkers.all.values()].some(isAway) && back < 200) walkers.step(0.05, true), back++;
-check("home soon when building starts", back < 60, `${(back * 0.05).toFixed(1)} s`);
+check("smoothly, a little further in every moment", jump < 0.12, `${jump.toFixed(3)} tiles in 0.05 s`);
+check("nobody rests for long", rest * 0.05 < 9, `${(rest * 0.05).toFixed(1)} s`);
 console.log(bad ? `${bad} failed` : "all passed");
 process.exit(bad ? 1 : 0);
