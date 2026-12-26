@@ -1,8 +1,8 @@
 import { buildLut, R } from "../art/palette";
 import { Mat, type World } from "../world/types";
 
-const W = 96;
-const H = 48;
+const W = 192;
+const H = 96;
 
 const GROUND: Record<Mat, number> = {
   [Mat.Water]: R.water[1], [Mat.Fresh]: R.water[3], [Mat.Sand]: R.sand[4], [Mat.Grass]: R.grass[3], [Mat.Paddy]: R.water[4], [Mat.Path]: R.sand[2],

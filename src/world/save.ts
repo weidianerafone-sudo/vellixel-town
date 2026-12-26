@@ -1,6 +1,7 @@
 import { defOf, isSpriteKey } from "../art/registry";
 import { packCity, unpackCity, type CityData } from "../city/state";
 import { claimed } from "./edit";
+import { OLD_SIZE, SIZE } from "./generate";
 import { MAT_COUNT, MAX_LEVEL, type Placed, type World } from "./types";
 
 /** Island as plain JSON. Positions are in hundredths of a tile. */
@@ -39,7 +40,7 @@ export function unpack(data: unknown): World {
   if (s.version !== 1) throw new Error("This island was made by a newer version of Vellixel.");
   const damaged = new Error("This island file is damaged.");
   const { size, ground, keys, objects } = s;
-  if (size !== 192 || !Array.isArray(ground) || !Array.isArray(keys) || !Array.isArray(objects) || ground.length % 2 || objects.length % 6) throw damaged;
+  if ((size !== OLD_SIZE && size !== SIZE) || !Array.isArray(ground) || !Array.isArray(keys) || !Array.isArray(objects) || ground.length % 2 || objects.length % 6) throw damaged;
   const mat = new Uint8Array(size * size);
   const level = new Uint8Array(size * size);
   let k = 0;

@@ -161,6 +161,7 @@ export class ChunkPool {
   forget(key: string): void {
     this.asked.delete(key);
     this.stale.delete(key);
+    this.wanted = this.wanted.filter((c) => chunkKey(c.cx, c.cy) !== key);
   }
 
   destroy(): void {

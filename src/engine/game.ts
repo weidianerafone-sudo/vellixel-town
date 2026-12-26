@@ -2,14 +2,17 @@ import { Application, Container, Particle, ParticleContainer, Rectangle, RenderT
 import { PixelCanvas } from "../art/canvas";
 import { LEVEL_H } from "../art/iso";
 import { fbm } from "../art/noise";
-import { buildLut, FIRE, lampsOn, LUT_H, LUT_W, R } from "../art/palette";
+import { buildLut, FIRE, lampsOn, LUT_H, LUT_W, R, type LookState } from "../art/palette";
 import { defOf, type SpriteKey } from "../art/registry";
+import { TIERS } from "../city/rules";
+import { GUIDE } from "../city/guide";
 import { foundTown } from "../city/start";
-import { Town } from "../city/town";
-import { tr } from "../i18n";
+import { Town, type Spot } from "../city/town";
+import { number, tr } from "../i18n";
 import { readPrefs, writePrefs } from "../state/prefs";
 import { firstZoom, useIsland, type Command, type IslandState } from "../state/store";
 import { CHUNK, worldSize } from "../world/chunk";
+import { shiftOf } from "../world/generate";
 import { applyEdit, tilesUnder, type Edit } from "../world/edit";
 import { pickTile, standing, toScreen, toTile, type Standing } from "../world/place";
 import { pack, unpack, type Snapshot } from "../world/save";
@@ -28,9 +31,11 @@ import { Editor, type Hand, type Stage } from "./editor";
 import { CLOUD_H, CLOUD_W, FinalPass } from "./finalPass";
 import { GroundMarks } from "./groundMarks";
 import { Mayor } from "./mayor";
+import { Notes } from "./notes";
 import { Sky } from "./sky";
 import { isAway, Walkers, type Walker } from "./walkers";
 import { windAt, windFrame } from "./wind";
+import { Works } from "./works";
 
 interface Actor {
   o: Placed;
@@ -43,6 +48,7 @@ interface Actor {
   shadow?: PixiSprite;
   glows: PixiSprite[];
   stand: Standing;
+  lift: number;
   /** Set on whoever walks about. */
   walker?: Walker;
   /** Away from the place in the depth order. */
@@ -52,7 +58,21 @@ interface Actor {
   red: boolean;
   /** Not drawn: out of season, or being moved. */
   gone: boolean;
+  /** Dressed for the winter, and when it changes. */
+  winter: boolean;
+  turnAt: number;
 }
+
+/** A chunk seen from far away, at a quarter of its size. It stays when the chunk itself is dropped. */
+interface Thumb {
+  node: PixiSprite;
+  texture: Texture;
+  /** The ground has changed since. */
+  old: boolean;
+}
+const FAR = 4;
+/** Chunks kept in full, half a megabyte each. The others keep their thumb. */
+const KEEP = matchMedia("(pointer: coarse)").matches ? 40 : 84;
 
 interface Cover {
   id: number;
@@ -74,7 +94,11 @@ interface Chunk {
 const BARE: SpriteKey[] = ["tree.sakura", "tree.maple", "tree.ginkgo"];
 
 /** Where a new town begins. */
-const TOWN_FOCUS: [number, number] = [121, 140];
+const townFocus = (world: World): [number, number] => [121 + shiftOf(world.size)[0], 140 + shiftOf(world.size)[1]];
+/** How fast people walk at each speed of the calendar. */
+const STRIDE = [0, 1, 1.35, 1.8];
+/** Seconds in which one season turns into the next. */
+const TURN = 2.8;
 
 /** The low picture gets no larger than this, or phones run out of breath. */
 const MAX_LOW = 5e6;
@@ -136,12 +160,26 @@ export class Game implements Stage {
   );
   private art = new ArtStore();
   private chunks = new Map<string, Chunk>();
+  private thumbs = new Map<string, Thumb>();
+  /** Chunks in or beside the view. */
+  private close = new Set<string>();
+  private notes!: Notes;
+  /** Buildings that a zone would get. */
+  private plans: PixiSprite[] = [];
+  private planned = "";
+  private coach = new Container();
+  private coachMid = 0;
+  private coachHeld = false;
+  private coachSpot: { from: number; to: number } | null = null;
+  private coachAt = -1;
+  private coachStep = "";
   private rough: PixiSprite | null = null;
   private grounds = new Container();
   private shadows = new Container();
   private grasses = new Container();
   /** Everything that stands or flies, ordered by zIndex: whole numbers for objects, fractions for what slots between. */
   private objects = new Container({ sortableChildren: true });
+  private works = new Works(this.art, this.objects);
   private halos = new Container();
   private marks = new Container();
   private sorted!: DepthOrder;
@@ -186,11 +224,24 @@ export class Game implements Stage {
   private glide: Point | null = null;
   private winter = false;
   private time = 0;
+  /** Runs on while motion is off. */
+  private clock = 0;
   private frame = 0;
   private drawnAt = 0;
   /** World pixels for each pixel of the low picture. More than 1 when the view is very wide. */
   private each = 1;
-  private lastLook = "";
+  /** The light that is there, the one it turns into, and how far that is. */
+  private from: LookState | null = null;
+  private to: LookState | null = null;
+  private turn = 1;
+  private turnFor = 1;
+  private lutFrom = new Uint8Array(LUT_W * LUT_H * 4);
+  private lutTime = 0;
+  private lutTick = -1;
+  private turning = 0;
+  /** Seconds of building work in this frame. */
+  private workDt = 0;
+  private lastZoom = 0;
   private dead = false;
   private started = false;
   private bakeMs = 0;
@@ -229,12 +280,13 @@ export class Game implements Stage {
     canvas.style.cssText = "display:block;width:100%;height:100%;touch-action:none;image-rendering:pixelated";
     canvas.dataset.island = "";
     this.host.appendChild(canvas);
+    this.notes = new Notes(this.host);
     this.cam = new Camera(canvas);
     this.build();
     this.show(world);
     this.resize();
     this.cam.glide(0);
-    const [fx, fy] = world.city && !new URLSearchParams(location.search).has("at") ? TOWN_FOCUS : useIsland.getState().focus;
+    const [fx, fy] = world.city && !new URLSearchParams(location.search).has("at") ? townFocus(world) : this.spotOf(world);
     const focus = toScreen(fx, fy, this.terrain);
     this.cam.x = focus.x;
     this.cam.y = focus.y - 3 * LEVEL_H;
@@ -249,6 +301,13 @@ export class Game implements Stage {
     this.app.stage.addChild(this.pass.mesh);
     useIsland.getState().set({ renderer: this.app.renderer.name });
     this.watchGraphics();
+  }
+
+  /** The place in the address, or the shrine. It is given in tiles of the first islands. */
+  private spotOf(world: World): [number, number] {
+    const { focus } = useIsland.getState();
+    const [sx, sy] = shiftOf(world.size);
+    return [focus[0] + sx, focus[1] + sy];
   }
 
   /** The system can take the graphics away: when its memory is full, or while the game waits in the background of a phone. */
@@ -292,9 +351,12 @@ export class Game implements Stage {
     const atlas = new AtlasBuilder();
     const marks = [diamond(FIRE[2]), diamond(FIRE[0])].map((c) => atlas.solid(c));
     const flat = GroundMarks.draw(atlas);
+    const dust = Works.draw(atlas);
     const { texture, slice } = atlas.build();
     this.markFrames = marks.map(slice);
     this.ground.use(flat.map(slice));
+    this.works.use(dust.map(slice));
+    this.works.onDone = (id) => this.finished(id);
     this.textures.push(this.lut, clouds, texture);
     this.art.load([...Array.from({ length: 6 }, (_, variant): ArtId => ({ key: "ground.tuft", variant, facing: 0 })), { key: "fx.petal", variant: 0, facing: 0 }]);
     this.tuftFrames = Array.from({ length: 6 }, (_, variant) => this.art.get({ key: "ground.tuft", variant, facing: 0 }).frames);
@@ -308,7 +370,7 @@ export class Game implements Stage {
     }
     this.ghost.visible = this.ghostShadow.visible = false;
     this.objects.addChild(this.ghost);
-    this.root.addChild(this.grounds, this.ground.node, this.shadows, this.ghostShadow, this.grasses, this.objects, this.halos, this.marks);
+    this.root.addChild(this.grounds, this.ground.node, this.shadows, this.ghostShadow, this.grasses, this.objects, this.halos, this.coach, this.marks);
     this.low = RenderTexture.create({ width: 64, height: 64, antialias: false, scaleMode: "nearest" });
     this.pass = new FinalPass(this.low, this.lut, clouds);
   }
@@ -316,10 +378,20 @@ export class Game implements Stage {
   /** Puts a whole island on screen in place of the last one. */
   private show(world: World): void {
     for (const c of [...this.chunks.keys()]) this.dropChunk(c);
+    for (const t of this.thumbs.values()) {
+      t.node.destroy();
+      t.texture.destroy(true);
+    }
+    this.thumbs.clear();
+    this.works.clear();
+    this.notes.clear();
+    this.plan([]);
+    this.coachSpot = null;
+    this.coachAt = -1;
     for (const a of this.actors.values()) this.dropActor(a);
     this.world = world;
     this.terrain = worldSize(world.size);
-    useIsland.getState().set({ ready: false, pack: () => pack(this.world) });
+    useIsland.getState().set({ ready: false, pack: () => pack(this.world), chart: () => ({ world: this.world, terrain: this.terrain, view: this.cam, revision: this.version }) });
     this.cam.frame(this.landOf(world));
     this.pool.use(world);
     this.walkers.use(world);
@@ -350,7 +422,7 @@ export class Game implements Stage {
     set({ mode: world.city ? "city" : "free" });
     if (world.city) {
       const town = new Town(world, (e) => this.commit(e));
-      const mayor = new Mayor(town, (k) => this.goTo(k));
+      const mayor = new Mayor(town, (k) => this.goTo(k), () => this.payday(town));
       this.mayor = mayor;
       const builder = new Builder(this, town, () => mayor.touch());
       this.editor = builder;
@@ -395,9 +467,8 @@ export class Game implements Stage {
         data.set([ROUGH_SLOT[m as Mat] ?? R.grass[2], 0, 0, 255], (y * w + x) * 4);
       }
     if (this.rough) {
-      (this.rough.texture.source.resource as Uint8Array).set(data);
-      this.rough.texture.source.update();
-      return;
+      this.rough.destroy();
+      this.rough = null;
     }
     const texture = dataTexture(data, w, h);
     this.textures.push(texture);
@@ -409,8 +480,8 @@ export class Game implements Stage {
   // Objects
 
   /** Art that an object shows in this season. */
-  private wear(o: Omit<Placed, "id">): ArtId {
-    const key = this.winter && BARE.includes(o.key) ? "tree.sakura.bare" : o.key;
+  private wear(o: Omit<Placed, "id">, winter = this.winter): ArtId {
+    const key = winter && BARE.includes(o.key) ? "tree.sakura.bare" : o.key;
     return { key, variant: o.variant, facing: o.facing };
   }
 
@@ -422,7 +493,7 @@ export class Game implements Stage {
     this.objects.addChild(node);
     if (shadow) this.shadows.addChild(shadow);
     if (glows.length) this.halos.addChild(...glows);
-    const a: Actor = { o, index: -1, art, worn: art, node, shadow, glows, stand: standing(this.world, o), walker: this.walkers.all.get(o.id), away: false, x: 0, y: 0, red: false, gone: false };
+    const a: Actor = { o, index: -1, art, worn: art, node, shadow, glows, stand: standing(this.world, o), lift: 0, winter: this.winter, turnAt: 0, walker: this.walkers.all.get(o.id), away: false, x: 0, y: 0, red: false, gone: false };
     this.actors.set(o.id, a);
     this.dress(a);
   }
@@ -438,11 +509,12 @@ export class Game implements Stage {
 
   /** Sets textures and position for the season and the ground an object stands on. */
   private dress(a: Actor): void {
-    const id = this.wear(a.o);
+    const id = this.wear(a.o, a.winter);
     a.worn = this.art.get({ ...id, red: a.red });
-    a.gone = this.winter && a.o.key === "nature.flowers" && !a.o.mine;
+    a.gone = a.winter && a.o.key === "nature.flowers" && !a.o.mine;
     a.stand = standing(this.world, a.o);
     const { lift, at } = a.stand;
+    a.lift = lift;
     const p = toScreen(...at, this.terrain);
     [a.x, a.y] = [p.x, p.y];
     const { sprite } = a.worn;
@@ -525,10 +597,13 @@ export class Game implements Stage {
   /** Makes a change to the island: data, workers and picture. A town that changes by itself does so in silence. */
   commit(e: Edit): void {
     this.version++;
+    const seen = useIsland.getState().ready && !useIsland.getState().still;
     const lifted = new Set(e.tiles.filter(([, , l0, , l1]) => l0 !== l1).map(([k]) => k));
     for (const o of e.remove) {
       const a = this.actors.get(o.id);
-      if (a) this.dropActor(a);
+      if (!a) continue;
+      if (seen && this.inView(a)) this.works.end(a, a.node.zIndex);
+      this.dropActor(a);
     }
     applyEdit(this.world, e);
     this.walkers.changed();
@@ -540,19 +615,131 @@ export class Game implements Stage {
         if (a.walker) this.walkers.reset(a.walker);
         this.dress(a);
       }
+    if (e.remove.length) this.list = this.list.filter((a) => this.actors.has(a.o.id));
+    let whole = false;
     for (const o of e.add) {
       this.walkers.add(o);
       this.addActor(o);
+      const a = this.actors.get(o.id)!;
+      const { reach } = a.art;
+      a.index = this.sorted.add({ box: a.stand.box, rect: { x: a.x + reach.x, y: a.y + reach.y - a.lift, w: reach.w, h: reach.h } });
+      if (a.index < 0) whole = true;
+      else {
+        a.node.zIndex = this.sorted.rank[a.index];
+        this.list.push(a);
+      }
+      if (seen) this.works.begin(a);
     }
-    if (e.add.length) this.sort();
-    else {
-      if (e.remove.length) this.list = this.list.filter((a) => this.actors.has(a.o.id));
-      if (moved.length) this.sortAt = performance.now() + 150;
-    }
-    this.pool.edit(e, dirtyRects(this.world, e, moved, this.terrain, (o) => this.art.get(o).reach));
+    if (whole) this.sort();
+    else if (moved.length) this.sortAt = performance.now() + 150;
+    const rects = dirtyRects(this.world, e, moved, this.terrain, (o) => this.art.get(o).reach);
+    this.pool.edit(e, rects);
+    // Ground that is only kept small has to be drawn again.
+    for (const r of rects)
+      for (let cy = Math.floor(r.y / CHUNK); cy * CHUNK < r.y + r.h; cy++)
+        for (let cx = Math.floor(r.x / CHUNK); cx * CHUNK < r.x + r.w; cx++) {
+          const t = this.thumbs.get(chunkKey(cx, cy));
+          if (t && !this.chunks.has(chunkKey(cx, cy))) t.old = true;
+        }
+    if (seen && this.hasHand && e.tiles.length) this.dustOver(e.tiles.map((t) => t[0]));
     if (!this.hasHand) return;
     const s = useIsland.getState();
     s.set({ revision: s.revision + 1, cue: { kind: e.add.length ? "place" : e.remove.length ? "erase" : "ground", at: performance.now() } });
+  }
+
+  private inView(a: Actor): boolean {
+    const { left, top, w, h } = this.cam;
+    return a.x > left - 100 && a.x < left + w + 100 && a.y > top - 60 && a.y < top + h + 200;
+  }
+
+  /** A little dust where the ground was worked. */
+  private dustOver(tiles: number[]): void {
+    const n = this.world.size;
+    const step = Math.max(1, Math.ceil(tiles.length / 24));
+    for (let i = 0; i < tiles.length; i += step) {
+      const p = toScreen((tiles[i] % n) + 0.5, Math.floor(tiles[i] / n) + 0.5, this.terrain);
+      this.works.cloud(p.x, p.y - this.world.level[tiles[i]] * LEVEL_H, 1e6);
+    }
+  }
+
+  /** A building is ready. In a young town its name says what has come. */
+  private finished(id: number): void {
+    const a = this.actors.get(id);
+    const lot = this.mayor?.town.city.lots.get(id);
+    if (!a || !lot || this.mayor!.town.city.lots.size > 40 || !this.inView(a)) return;
+    this.notes.add(tr(TIERS[lot.zone][lot.tier - 1].name), "good", a.x, a.y - a.lift - a.worn.sprite.frames[0].oy + 8);
+  }
+
+  /** A sum of money over a tile. */
+  float(sum: number, k: number): void {
+    const n = this.world.size;
+    const p = toScreen((k % n) + 0.5, Math.floor(k / n) + 0.5, this.terrain);
+    this.notes.add(`${sum > 0 ? "+" : "-"}${number(Math.abs(sum))}`, sum > 0 ? "gain" : "cost", p.x, p.y - this.world.level[k] * LEVEL_H - 14);
+  }
+
+  /** Shows a zone with the buildings that it would get. */
+  plan(spots: Spot[]): void {
+    const name = spots.map((s) => [s.key, s.facing, s.x, s.y].join()).join(";");
+    if (name === this.planned) return;
+    this.planned = name;
+    while (this.plans.length < spots.length) this.plans.push(this.objects.addChild(new PixiSprite(Texture.EMPTY)));
+    this.plans.forEach((node, i) => {
+      const s = spots[i];
+      node.visible = !!s;
+      if (!s) return;
+      const art = this.art.get({ key: s.key, variant: s.variant, facing: s.facing, thin: true });
+      const { at, box, lift } = standing(this.world, s);
+      const p = toScreen(...at, this.terrain);
+      const { sprite, reach } = art;
+      node.texture = art.frames[0];
+      node.position.set(p.x - sprite.frames[0].ox, p.y - sprite.frames[0].oy - lift);
+      node.zIndex = this.sorted.fit({ box, rect: { x: p.x + reach.x, y: p.y + reach.y - lift, w: reach.w, h: reach.h } }) + (box.x0 + box.y0) * 0.0002;
+    });
+  }
+
+  /** The guide shows on the ground what to do: the tiles glow, and a hand makes the move. */
+  private teach(town: Town, s: IslandState): void {
+    const step = GUIDE[town.city.guide];
+    if (!step?.room || s.welcome || s.panel) {
+      this.coach.visible = false;
+      this.notes.point(null);
+      return;
+    }
+    if (this.coachAt !== this.version || this.coachStep !== step.id) {
+      if (this.coachStep === step.id && this.frame % 20) return;
+      this.coachStep = step.id;
+      this.coachAt = this.version;
+      const was = this.coachSpot;
+      const spot = town.guideSpot();
+      this.coachSpot = spot;
+      if (!spot) {
+        this.coach.visible = false;
+        this.notes.point(null);
+        return;
+      }
+      const n = this.world.size;
+      const [x0, x1] = [Math.min(spot.from % n, spot.to % n), Math.max(spot.from % n, spot.to % n)];
+      const [y0, y1] = [Math.min(Math.floor(spot.from / n), Math.floor(spot.to / n)), Math.max(Math.floor(spot.from / n), Math.floor(spot.to / n))];
+      const tiles: number[] = [];
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles.push(y * n + x);
+      this.lay(this.coach, tiles, 0);
+      this.coachMid = Math.round((y0 + y1) / 2) * n + Math.round((x0 + x1) / 2);
+      if (was?.from !== spot.from) this.goTo(this.coachMid);
+    }
+    const move = this.coachSpot;
+    if (!move) return;
+    // The player may have looked elsewhere before the tool was in hand.
+    const held = s.item === step.item;
+    if (held && !this.coachHeld) this.goTo(this.coachMid);
+    this.coachHeld = held;
+    this.coach.visible = !s.still && Math.floor(this.clock * 3) % 3 === 0 ? false : true;
+    const { from, to } = move;
+    // One move takes two seconds, with a rest before the next.
+    const t = s.still ? 1 : Math.min(1, ((this.clock * 0.42) % 1) * 1.5);
+    const n = this.world.size;
+    const mix = (a: number, b: number) => a + (b - a) * (t * t * (3 - 2 * t)) + 0.5;
+    const p = toScreen(mix(from % n, to % n), mix(Math.floor(from / n), Math.floor(to / n)), this.terrain);
+    this.notes.point(s.item === step.item && !this.controls?.busy ? { x: p.x, y: p.y - this.world.level[from] * LEVEL_H } : null);
   }
 
   /** The change comes from the player and not from the calendar. */
@@ -583,7 +770,7 @@ export class Game implements Stage {
     const { town } = mayor;
     const before = this.version;
     this.hasHand = false;
-    if (s.ready) mayor.tick(dt);
+    if (s.ready && !s.curtain) mayor.tick(dt);
     this.hasHand = true;
     if (this.version !== before) (this.editor as Builder).grown();
     const now = useIsland.getState();
@@ -595,13 +782,19 @@ export class Game implements Stage {
       this.root.addChildAt(this.ground.node, map ? this.root.getChildIndex(this.marks) : this.root.getChildIndex(this.shadows));
     }
     this.ground.update(this.world, town, this.version, map || s.item?.startsWith("zone.") === true, now.layer, this.terrain);
-    this.walk(s.still || !s.speed ? 0 : dt * (s.speed === 2 ? 1.8 : 1), town, s);
+    this.walk(s.still ? 0 : dt * STRIDE[s.speed], town, s);
+    this.teach(town, s);
     this.burn(town);
   }
 
   private walk(dt: number, town: Town, s: IslandState): void {
     const { crowd, passers, cam } = this;
-    if (dt) crowd.step(dt, town, s.hour);
+    const n = this.world.size;
+    const near = (k: number) => {
+      const p = toScreen(k % n, Math.floor(k / n), this.terrain);
+      return Math.abs(p.x - cam.x) < cam.w * 0.6 && Math.abs(p.y - cam.y) < cam.h * 0.6;
+    };
+    if (dt) crowd.step(dt, town, s.hour, near);
     const out = new Set(crowd.all);
     for (const p of passers.keys()) if (!out.has(p)) this.dropPasser(p);
     crowd.all.forEach((p, i) => {
@@ -636,6 +829,17 @@ export class Game implements Stage {
         a.node.zIndex = a.z;
       }
     });
+  }
+
+  /** At the end of a month, some of the taxes show where they come from. */
+  private payday(town: Town): void {
+    const lots = [...town.city.lots.values()].filter((l) => l.pop >= 1 && this.actors.has(l.id) && this.inView(this.actors.get(l.id)!));
+    for (let i = 0; i < 6 && lots.length; i++) {
+      const [l] = lots.splice(Math.floor(Math.random() * lots.length), 1);
+      const a = this.actors.get(l.id)!;
+      const sum = Math.round(l.pop * TIERS[l.zone][l.tier - 1].tax * (town.city.tax / 10));
+      if (sum > 0) this.notes.add(`+${number(sum)}`, "gain", a.x, a.y - a.lift - 10);
+    }
   }
 
   private burn(town: Town): void {
@@ -686,7 +890,7 @@ export class Game implements Stage {
 
   /** Looks at the place where every town begins. */
   private goHome(): void {
-    const p = toScreen(...TOWN_FOCUS, this.terrain);
+    const p = toScreen(...townFocus(this.world), this.terrain);
     this.cam.x = p.x;
     this.cam.y = p.y - LEVEL_H;
   }
@@ -721,14 +925,18 @@ export class Game implements Stage {
   }
 
   outline(tiles: number[], ok: boolean): void {
+    this.lay(this.marks, tiles, ok ? 0 : 1);
+  }
+
+  private lay(into: Container, tiles: number[], frame: number): void {
     const n = this.world.size;
-    while (this.marks.children.length < tiles.length) this.marks.addChild(new PixiSprite(this.markFrames[0]));
-    this.marks.children.forEach((c, i) => {
+    while (into.children.length < tiles.length) into.addChild(new PixiSprite(this.markFrames[0]));
+    into.children.forEach((c, i) => {
       c.visible = i < tiles.length;
       if (!c.visible) return;
       const k = tiles[i];
       const p = toScreen(k % n, Math.floor(k / n), this.terrain);
-      (c as PixiSprite).texture = this.markFrames[ok ? 0 : 1];
+      (c as PixiSprite).texture = this.markFrames[frame];
       c.position.set(p.x - 16, p.y - this.world.level[k] * LEVEL_H);
     });
   }
@@ -752,6 +960,11 @@ export class Game implements Stage {
     if (this.dead) return;
     this.bakeMs += b.ms;
     this.bakes++;
+    if (b.chunk) this.shrink(b.chunk, b);
+    if (b.chunk && !this.chunks.has(b.chunk) && !this.close.has(b.chunk) && this.chunks.size >= KEEP) {
+      this.pool.forget(b.chunk);
+      return;
+    }
     if (b.chunk && !this.chunks.has(b.chunk)) {
       const texture = this.spare.pop() ?? dataTexture(new Uint8Array(CHUNK * CHUNK * 2), CHUNK, CHUNK, false, "rg8unorm");
       const ground = new PixiSprite(texture);
@@ -767,8 +980,48 @@ export class Game implements Stage {
     for (let cy = Math.floor(b.y / CHUNK); cy * CHUNK < b.y + b.h; cy++)
       for (let cx = Math.floor(b.x / CHUNK); cx * CHUNK < b.x + b.w; cx++) {
         const c = this.chunks.get(chunkKey(cx, cy));
-        if (c) this.patch(c, b);
+        if (!c) continue;
+        this.patch(c, b);
+        if (!b.chunk) this.shrinkPart(chunkKey(cx, cy), c, Math.max(c.x, b.x), Math.max(c.y, b.y), Math.min(c.x + CHUNK, b.x + b.w), Math.min(c.y + CHUNK, b.y + b.h));
       }
+  }
+
+  /** Keeps a small picture of a chunk for the view from far away. */
+  private shrink(key: string, b: Baked): void {
+    let t = this.thumbs.get(key);
+    if (!t) {
+      const texture = dataTexture(new Uint8Array((CHUNK / FAR) ** 2 * 2), CHUNK / FAR, CHUNK / FAR, false, "rg8unorm");
+      const node = new PixiSprite(texture);
+      node.position.set(b.x, b.y);
+      node.scale.set(FAR);
+      this.grounds.addChildAt(node, 1);
+      this.thumbs.set(key, (t = { node, texture, old: false }));
+    }
+    t.old = false;
+    const px = t.texture.source.resource as Uint8Array;
+    let to = 0;
+    for (let y = 1; y < CHUNK; y += FAR)
+      for (let x = 1; x < CHUNK; x += FAR) {
+        const from = (y * b.w + x) * 4;
+        px[to++] = b.data[from];
+        px[to++] = b.data[from + 1];
+      }
+    t.texture.source.update();
+  }
+
+  /** The same after a part of the chunk changed. */
+  private shrinkPart(key: string, c: Chunk, x0: number, y0: number, x1: number, y1: number): void {
+    const t = this.thumbs.get(key);
+    if (!t) return;
+    const [px, full] = [t.texture.source.resource as Uint8Array, c.texture.source.resource as Uint8Array];
+    const n = CHUNK / FAR;
+    for (let y = Math.floor((y0 - c.y) / FAR); y < n && y * FAR < y1 - c.y; y++)
+      for (let x = Math.floor((x0 - c.x) / FAR); x < n && x * FAR < x1 - c.x; x++) {
+        const from = ((y * FAR + 1) * CHUNK + x * FAR + 1) * 2;
+        px[(y * n + x) * 2] = full[from];
+        px[(y * n + x) * 2 + 1] = full[from + 1];
+      }
+    t.texture.source.update();
   }
 
   /** Copies baked ground into the part of a chunk that it covers. */
@@ -853,6 +1106,8 @@ export class Game implements Stage {
     let missing = 0;
     let inView = 0;
     const { ready } = useIsland.getState();
+    const wide = this.each > 1;
+    this.close.clear();
     // Far out there are thousands of tufts, so they take turns, and then they are too small to see.
     const turns = scale < 1 ? 6 : scale < 2 ? 3 : 1;
     for (let cy = 0; cy < rows; cy++)
@@ -861,18 +1116,19 @@ export class Game implements Stage {
         const y = cy * CHUNK;
         const seen = x < left + w && x + CHUNK > left && y < top + h && y + CHUNK > top;
         const d = Math.hypot(x + CHUNK / 2 - left - w / 2, y + CHUNK / 2 - top - h / 2);
-        const chunk = this.chunks.get(chunkKey(cx, cy));
+        const key = chunkKey(cx, cy);
+        const chunk = this.chunks.get(key);
+        const thumb = this.thumbs.get(key);
         // Bake a ring just past the view, so a normal pan never meets a gap.
         const soon = x < left + w + CHUNK / 2 && x + CHUNK * 1.5 > left && y < top + h + CHUNK / 2 && y + CHUNK * 1.5 > top;
-        if (soon || ready) wanted.push({ cx, cy, d: seen ? d : soon ? d + 1e5 : d + 2e5 });
+        if (soon && !wide) this.close.add(key);
+        if (thumb) thumb.node.visible = seen && (wide || !chunk);
+        if (chunk || (soon && !wide) || ((soon || ready) && (!thumb || thumb.old))) wanted.push({ cx, cy, d: seen ? d : soon ? d + 1e5 : d + 2e5 });
         if (seen) inView++;
-        if (!chunk) {
-          if (seen) missing++;
-          continue;
-        }
-        chunk.ground.visible = seen;
-        chunk.grass.visible = seen && this.each === 1;
-        for (const k of chunk.covers) k.node.visible = seen;
+        if (seen && !(wide ? thumb : chunk)) missing++;
+        if (!chunk) continue;
+        chunk.ground.visible = chunk.grass.visible = seen && !wide;
+        for (const k of chunk.covers) k.node.visible = seen && !wide;
         if (!chunk.grass.visible) continue;
         for (let i = this.frame % turns; i < chunk.tufts.length; i += turns) {
           const g = chunk.tufts[i];
@@ -880,6 +1136,11 @@ export class Game implements Stage {
           g.p.texture = g.frames[windFrame(windAt(g.x, g.y, this.time, this.sky.wind), 4)];
         }
       }
+    if (this.chunks.size > KEEP) {
+      const [mx, my] = [left + w / 2 - CHUNK / 2, top + h / 2 - CHUNK / 2];
+      const spare = [...this.chunks].filter(([k]) => !this.close.has(k)).sort(([, a], [, b]) => Math.hypot(b.x - mx, b.y - my) - Math.hypot(a.x - mx, a.y - my));
+      for (const [k] of spare.slice(0, this.chunks.size - KEEP)) this.dropChunk(k);
+    }
     this.pool.request(wanted.sort((a, b) => a.d - b.d));
     this.rough!.visible = missing > 0;
     const s = useIsland.getState();
@@ -920,14 +1181,34 @@ export class Game implements Stage {
     this.pass.setWorld(this.low);
   }
 
-  private look(s: IslandState): void {
+  private look(s: IslandState, dt: number): void {
     // One step every 180 ms drives foam, ripples and glints.
     const tick = Math.floor(this.time / 0.18);
     const { gloom, white } = this.sky;
-    const key = [Math.round(s.hour * 4), s.season, tick, white, Math.round(gloom * 8)].join();
-    if (key === this.lastLook) return;
-    this.lastLook = key;
-    buildLut({ hour: s.hour, season: s.season, tick, snow: white, gloom }, this.lutData);
+    const want: LookState = { hour: Math.round(s.hour * 4) / 4, season: s.season, tick, snow: white, gloom: Math.round(gloom * 8) / 8 };
+    const { to } = this;
+    if (!to || to.hour !== want.hour || to.season !== want.season || to.snow !== want.snow || to.gloom !== want.gloom) {
+      // Light and season melt into the next instead of jumping there.
+      this.from = to && this.turn < 0.5 ? this.from : to;
+      this.to = want;
+      const hours = to ? Math.abs(to.hour - want.hour) % 23.5 : 0;
+      this.turnFor = to?.season !== want.season || to?.snow !== want.snow ? TURN : hours && hours < 0.3 ? 4.6 : 0.9;
+      this.turn = !to || s.still || !s.ready ? 1 : 0;
+      this.lutTick = -1;
+    }
+    const now = performance.now();
+    if (this.turn < 1) {
+      this.turn = Math.min(1, this.turn + dt / this.turnFor);
+      if (now - this.lutTime < 45 && this.turn < 1) return;
+    } else if (tick === this.lutTick) return;
+    this.lutTick = tick;
+    this.lutTime = now;
+    buildLut({ ...this.to!, tick }, this.lutData);
+    if (this.turn < 1 && this.from) {
+      buildLut({ ...this.from, tick }, this.lutFrom);
+      const t = this.turn * this.turn * (3 - 2 * this.turn);
+      for (let i = 0; i < this.lutData.length; i++) this.lutData[i] = this.lutFrom[i] + (this.lutData[i] - this.lutFrom[i]) * t;
+    }
     this.lut.source.update();
   }
 
@@ -948,36 +1229,49 @@ export class Game implements Stage {
         return this.cam.zoomBy(c.by);
       case "photo":
         return this.photo();
+      case "goto":
+        this.glide = { x: c.x, y: c.y };
+        return;
       case "shrine": {
         const o = this.world.objects.find((q) => q.key === "building.shrine");
-        const p = toScreen(...((o ? [o.x - 2, o.y - 1.5] : s.focus) as [number, number]), this.terrain);
+        const p = toScreen(...((o ? [o.x - 2, o.y - 1.5] : this.spotOf(this.world)) as [number, number]), this.terrain);
         this.glide = { x: p.x, y: p.y - 3 * LEVEL_H };
         return;
       }
       case "open":
-        if (c.island)
-          try {
-            const world = unpack(c.island);
-            this.show(world);
-            if (world.city) this.goHome();
-            c.then?.();
-          } catch (e) {
-            c.then?.(e instanceof Error ? e.message : "This island could not be opened.");
-          }
-        else
-          void this.pool.make().then((w) => {
-            if (this.dead) return;
-            if (c.mode === "city") {
-              foundTown(w, Math.floor(Math.random() * 0xffffffff));
-            }
-            this.show(w);
-            if (c.mode === "city") {
-              useIsland.getState().set({ zoom: firstZoom() });
-              this.goHome();
-            }
-            c.then?.();
-          });
+        // The work holds the page, so the picture that covers it is drawn first.
+        useIsland.getState().set({ curtain: true, opening: true, drawn: 1 });
+        setTimeout(() => !this.dead && this.open(c), 120);
     }
+  }
+
+  private open(c: Extract<Command, { do: "open" }>): void {
+    const { set } = useIsland.getState();
+    if (c.island)
+      try {
+        const world = unpack(c.island);
+        this.show(world);
+        if (world.city) this.goHome();
+        set({ opening: false });
+        c.then?.();
+      } catch (e) {
+        set({ opening: false });
+        c.then?.(e instanceof Error ? e.message : "This island could not be opened.");
+      }
+    else
+      void this.pool.make().then((w) => {
+        if (this.dead) return;
+        if (c.mode === "city") {
+          foundTown(w, Math.floor(Math.random() * 0xffffffff));
+        }
+        this.show(w);
+        if (c.mode === "city") {
+          useIsland.getState().set({ zoom: firstZoom() });
+          this.goHome();
+        }
+        set({ opening: false });
+        c.then?.();
+      });
   }
 
   private photo(): void {
@@ -1012,7 +1306,14 @@ export class Game implements Stage {
     const { cam } = this;
     cam.glide(dt);
     if (cam.widest !== this.drawnAt) this.resizeLow();
-    const { x: kx, y: ky } = this.controls!.arrows;
+    this.clock += dt;
+    this.workDt = s.still ? 1e3 : dt * (1 + s.speed * 0.3);
+    this.works.step(this.workDt);
+    const arrows = this.controls!.arrows;
+    const edge = this.controls!.edge();
+    const [kx, ky] = [arrows.x + edge.x, arrows.y + edge.y];
+    if (this.mayor && (this.controls!.moved || arrows.x || arrows.y || (this.lastZoom && this.lastZoom !== s.zoom && s.ready))) this.mayor.town.seen.moved = true;
+    this.lastZoom = s.zoom;
     if (this.glide) {
       const t = s.still ? 1 : 1 - Math.exp(-5 * dt);
       const [dx, dy] = [this.glide.x - cam.x, this.glide.y - cam.y];
@@ -1021,17 +1322,30 @@ export class Game implements Stage {
       if (Math.hypot(dx, dy) < 1 || kx || ky || cam.grabbed) this.glide = null;
     }
     cam.move(dt, kx, ky, this.terrain);
+    if (edge.x || edge.y) this.controls!.again();
     if (this.sortAt && performance.now() > this.sortAt) this.sort();
     if ((s.season === "winter") !== this.winter) {
       this.winter = !this.winter;
       this.art.load(this.list.map((a) => this.wear(a.o)));
-      for (const a of this.list) this.dress(a);
+      // Trees lose and find their leaves one after another.
+      const now = performance.now();
+      this.turning = s.still || !s.ready ? now : now + TURN * 1000;
+      for (const a of this.list) a.turnAt = now + Math.random() * (this.turning - now);
+    }
+    if (this.turning) {
+      const now = performance.now();
+      for (const a of this.list) {
+        if (a.winter === this.winter || a.turnAt > now) continue;
+        a.winter = this.winter;
+        if (BARE.includes(a.o.key) || a.o.key === "nature.flowers") this.dress(a);
+      }
+      if (now > this.turning) this.turning = 0;
     }
     this.streamChunks();
     this.stroll(live, s);
     this.live(dt, s);
     if (live) this.movePetals(live, s);
-    this.look(s);
+    this.look(s, dt);
     this.draw();
     const { left, top, w, h } = cam;
     this.drawOverlay(s.showDepth && s.ready, left, top, w, h);
@@ -1049,10 +1363,12 @@ export class Game implements Stage {
     for (const a of this.list) {
       const e = a.worn.extent;
       const [x, y] = [a.x + e.x, a.y + e.y - a.stand.lift];
-      const seen = !a.gone && x < left + w && x + e.w > left && y < top + h && y + e.h > top;
+      // From very far, small things are less than a pixel.
+      const seen = !a.gone && !(each > 2 && a.art.reach.h < 15) && x < left + w && x + e.w > left && y < top + h && y + e.h > top;
       a.node.visible = seen;
       if (a.shadow) a.shadow.visible = seen;
       for (const g of a.glows) g.visible = seen;
+      if (this.works.busy(a.o.id) && this.works.dress(a, this.workDt)) continue;
       const { frames, sprite } = a.worn;
       // Seen from far away, the wind moves things a few at a time.
       if (!seen || frames.length < 2 || (each > 1 && !a.walker && (this.frame + a.o.id) % 8)) continue;
@@ -1065,6 +1381,8 @@ export class Game implements Stage {
             : windFrame(windAt(a.x, a.y, time, sky.wind), frames.length);
       if (a.node.texture !== frames[f]) a.node.texture = frames[f];
     }
+    this.workDt = 0;
+    this.notes.place(this.cam);
     const { width, height } = this.app.renderer;
     this.pass.vec("uView", width, height, Math.round(left * scale), Math.round(top * scale));
     this.pass.vec("uCam", ix, iy, scale * each, each);
@@ -1171,12 +1489,13 @@ export class Game implements Stage {
     this.editor?.destroy();
     this.mayor?.destroy();
     this.pool.destroy();
+    this.notes?.destroy();
     this.overlay?.destroy();
     if (!this.started) return;
-    useIsland.getState().set({ pack: null });
+    useIsland.getState().set({ pack: null, chart: null });
     this.app.ticker.stop();
     this.app.stage.removeChildren();
-    this.textures.push(...this.spare, ...[...this.chunks.values()].map((c) => c.texture));
+    this.textures.push(...this.spare, ...[...this.chunks.values()].map((c) => c.texture), ...[...this.thumbs.values()].map((t) => t.texture));
     this.pass.destroy();
     this.root.destroy({ children: true });
     this.low.destroy(true);

@@ -1,7 +1,7 @@
-import { RANKS } from "../../city/rules";
+import { useEffect, useRef, useState } from "react";
+import { DAYS, RANKS } from "../../city/rules";
 import { number, tr } from "../../i18n";
-import { useIsland, type TownView } from "../../state/store";
-import css from "../hud.module.css";
+import { togglePause, useIsland, type Speed, type TownView } from "../../state/store";
 import Icon, { type IconName } from "../Icon";
 import t from "./town.module.css";
 
@@ -23,29 +23,71 @@ function Demand({ town }: { town: TownView }) {
   );
 }
 
-/** What the town is worth at a glance: money, people, mood, date, speed and what is asked for. */
-export default function TopBar({ town }: { town: TownView }) {
+/** A number that counts up or down to its new value instead of jumping there. */
+function Rolling({ value }: { value: number }) {
+  const [shown, setShown] = useState(value);
+  const now = useRef(value);
+  useEffect(() => {
+    const from = now.current;
+    if (from === value) return;
+    if (useIsland.getState().still) {
+      now.current = value;
+      return setShown(value);
+    }
+    const start = performance.now();
+    let frame = requestAnimationFrame(function step(t) {
+      const k = Math.min(1, Math.max(0, t - start) / 420);
+      now.current = k < 1 ? from + (value - from) * k * (2 - k) : value;
+      setShown(now.current);
+      if (k < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <>{number(shown)}</>;
+}
+
+const PACE: [Speed, string, string][] = [[1, "Normal speed", "1x"], [2, "Double speed", "2x"], [3, "Four times as fast", "4x"]];
+
+/** The calendar with one large button to stop and start it. */
+function Clock({ town }: { town: TownView }) {
   const speed = useIsland((s) => s.speed);
-  const { set, panel } = useIsland.getState();
-  const date = tr("{month}, year {year}", { month: MONTHS[town.month], year: town.year });
-  const paces: [0 | 1 | 2, IconName, string][] = [[0, "pause", "Pause"], [1, "play", "Normal speed"], [2, "fast", "Fast"]];
+  const { set } = useIsland.getState();
+  const date = tr("{day} {month}, year {year}", { day: town.day, month: MONTHS[town.month], year: town.year });
   return (
-    <header className={t.bar} aria-label={tr("Town")}>
-      <h1 className={t.rank}><Icon name="logo" />{tr(RANKS[town.rank].name)}</h1>
-      <button type="button" className={`${t.fact} ${town.money < 0 ? t.debt : ""}`} data-opens="money" title={tr("Money book")} aria-label={tr("Money: {n} mon, {m} a month", { n: town.money, m: town.budget.net })} onClick={() => set({ panel: panel === "money" ? null : "money", item: null, erasing: false, selected: null })}>
-        <Icon name="coin" size={16} />
-        <b>{number(town.money)}</b>
-        <small className={town.budget.net < 0 ? t.minus : t.plus}>{signed(town.budget.net)}</small>
+    <div className={t.clock} role="group" aria-label={tr("Speed")} data-paused={!speed || undefined}>
+      <button type="button" className={t.halt} data-speed="0" title={`${tr(speed ? "Pause" : "Go on")} (${tr("Space")})`} aria-label={tr(speed ? "Pause" : "Go on")} onClick={togglePause}>
+        <Icon name={speed ? "pause" : "play"} />
+        <span className={t.when}>
+          <b>{speed ? date : `${tr("Paused")}: ${town.day} ${tr(MONTHS[town.month])}`}</b>
+          <span className={t.month}><i style={{ transform: `scaleX(${town.day / DAYS})`, transition: town.day === 1 ? "none" : undefined }} /></span>
+        </span>
       </button>
-      <span className={t.fact} role="img" title={tr("Residents")} aria-label={tr("Residents: {n}", { n: town.pop })}><Icon name="people" size={16} /><b>{number(town.pop)}</b></span>
-      <span className={t.fact} role="img" title={tr("Happiness")} aria-label={tr("Happiness: {n} of 100", { n: town.happy })}><Icon name="mood" size={16} /><b>{town.happy}</b></span>
-      <Demand town={town} />
-      <span className={t.date}>{date}</span>
-      <span className={t.speed} role="group" aria-label={tr("Speed")}>
-        {paces.map(([v, icon, name]) => (
-          <button key={v} type="button" aria-label={tr(name)} title={tr(name)} aria-pressed={speed === v} onClick={() => set({ speed: v })}><Icon name={icon} size={16} /></button>
-        ))}
-      </span>
-    </header>
+      {PACE.map(([v, name, sign]) => (
+        <button key={v} type="button" data-speed={v} aria-label={tr(name)} title={`${tr(name)} (${v})`} aria-pressed={speed === v} onClick={() => set({ speed: v })}>{sign}</button>
+      ))}
+    </div>
+  );
+}
+
+/** What the town is worth at a glance: money, people, mood, what is asked for, and the calendar. */
+export default function TopBar({ town }: { town: TownView }) {
+  const paused = useIsland((s) => !s.speed);
+  const { set, panel } = useIsland.getState();
+  return (
+    <>
+      {paused && <div className={t.frozen} aria-hidden="true" />}
+      <header className={t.bar} aria-label={tr("Town")}>
+        <h1 className={t.rank}><Icon name="logo" />{tr(RANKS[town.rank].name)}</h1>
+        <button type="button" className={`${t.fact} ${town.money < 0 ? t.debt : ""}`} data-opens="money" title={tr("Money book")} aria-label={tr("Money: {n} mon, {m} a month", { n: town.money, m: town.budget.net })} onClick={() => set({ panel: panel === "money" ? null : "money", item: null, erasing: false, selected: null })}>
+          <Icon name="coin" size={16} />
+          <b><Rolling value={Math.round(town.money)} /></b>
+          <small className={town.budget.net < 0 ? t.minus : t.plus}>{signed(town.budget.net)}</small>
+        </button>
+        <span className={t.fact} role="img" title={tr("Residents")} aria-label={tr("Residents: {n}", { n: town.pop })}><Icon name="people" size={16} /><b><Rolling value={town.pop} /></b></span>
+        <span className={t.fact} role="img" title={tr("Happiness")} aria-label={tr("Happiness: {n} of 100", { n: town.happy })}><Icon name="mood" size={16} /><b><Rolling value={town.happy} /></b></span>
+        <Demand town={town} />
+        <Clock town={town} />
+      </header>
+    </>
   );
 }

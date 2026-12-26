@@ -13,14 +13,23 @@ export async function open(browser, size = "laptop", query = "", context, dense 
   page.on("pageerror", (e) => problems.push(`${size}: ${e.stack?.slice(0, 500)}`));
   page.on("requestfailed", (r) => problems.push(`${size}: ${r.url()} ${r.failure()?.errorText}`));
   await page.goto(`${base}/?renderer=webgl${query}`);
-  await page.waitForSelector("[data-renderer]", { timeout: 60000 });
+  await opened(page);
   return page;
 }
 
-/** Screen position of the middle of a tile. */
+/** Waits until the first screen has gone. A key makes it hurry. */
+export async function opened(page) {
+  await page.waitForSelector("[data-renderer]", { timeout: 60000 });
+  if (await page.locator("[data-loading]").count()) await page.keyboard.press("Escape");
+  await page.waitForSelector("[data-loading]", { state: "detached", timeout: 60000 });
+}
+
+/** Screen position of the middle of a tile, counted as on the first, smaller island: the hamlet lies the same way on both. */
 export const spot = (page, x, y) =>
   page.evaluate(([x, y]) => {
     const { game } = window.vellixel;
+    const [sx, sy] = game.world.size > 192 ? [72, 52] : [0, 0];
+    [x, y] = [x + sx, y + sy];
     const at = (cx, cy) => {
       const p = game.cam.toWorld(cx, cy);
       return game.tileAt(p);
@@ -35,7 +44,8 @@ export const spot = (page, x, y) =>
       cx += (dx - dy) * 8 * z;
       cy += (dx + dy) * 4 * z;
     }
-    return { x: cx, y: cy, off: at(cx, cy) };
+    const off = at(cx, cy);
+    return { x: cx, y: cy, off: { x: off.x - sx, y: off.y - sy } };
   }, [x, y]);
 
 /** Puts a tile in the middle of the screen. */

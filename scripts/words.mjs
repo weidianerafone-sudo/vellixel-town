@@ -29,9 +29,10 @@ for (const f of walk("./")) {
       else if (text[i] === "," && !deep) break;
     }
   }
-  if (/town\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|error: |what: |"water", |"faith", |"fire", |"fun", |need: |\\? |: )${S}`, "g"))) if (/^[A-Z].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
+  if (/town\.ts|guide\.ts|builder\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|error: |what: |"water", |"faith", |"fire", |"fun", |need: |\\? |: )${S}`, "g"))) if (/^[A-Z].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
+  if (/LoadingScreen/.test(f)) for (const m of text.matchAll(new RegExp(`^  ${S},$`, "gm"))) add(m[1]);
   if (/ui\//.test(f)) {
-    for (const m of text.matchAll(new RegExp(`(?:label=|label=\\{city \\? |text: |title: |\\["[a-z]+", |\\[null, |, )${S}`, "g"))) if (/^[A-Z][a-z]/.test(m[1])) add(m[1]);
+    for (const m of text.matchAll(new RegExp(`(?:label=|label=\\{city \\? |text: |hold: |title: |\\["[a-z]+", |\\[null, |, )${S}`, "g"))) if (/^[A-Z][a-z]/.test(m[1])) add(m[1]);
     for (const m of text.matchAll(/\["([A-Z][^\]]*)\]/g)) for (const q of `"${m[1]}`.matchAll(new RegExp(S, "g"))) if (/[a-z]/.test(q[1])) add(q[1]);
   }
 }

@@ -94,7 +94,7 @@ export class Camera {
     const widest = this.zoom > 0 && this.goal === 0;
     const least = whole < 1 ? whole : Math.floor(whole);
     this.steps = [{ zoom: least / dpr, scale: least }];
-    for (const scale of [0.5, 1, ...ZOOMS.map((z) => Math.round(z * dpr))])
+    for (const scale of [0.25, 0.5, 1, ...ZOOMS.map((z) => Math.round(z * dpr))])
       if (scale > this.steps.at(-1)!.scale * APART || (this.steps.length > 1 && scale > this.steps.at(-1)!.scale)) this.steps.push({ zoom: scale / dpr, scale });
     this.zoom = 0;
     const s = useIsland.getState();

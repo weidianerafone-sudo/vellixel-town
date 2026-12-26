@@ -1,5 +1,6 @@
 import { isPlant, itemOf, type Item } from "../art/catalog";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
+import type { Spot } from "../city/town";
 import { tr } from "../i18n";
 import { useIsland, type IslandState } from "../state/store";
 import { brushTiles, canPlace, invert, isEmpty, merge, nextId, shapeGround, snap, tilesUnder, type Edit } from "../world/edit";
@@ -20,6 +21,10 @@ export interface Stage {
   redden(ids: number[]): void;
   /** Shows how far a service reaches. */
   reach(r: { at: number; range: number } | null): void;
+  /** Shows the buildings that a zone would get. */
+  plan(spots: Spot[]): void;
+  /** A sum of money over a tile. */
+  float(sum: number, k: number): void;
 }
 
 /** What the engine needs from the hand that builds, in a town or on a free island. */

@@ -1,5 +1,5 @@
 import type { World } from "../world/types";
-import { START_MONEY, TAX, Zone } from "./rules";
+import { RANKS, START_MONEY, TAX, Zone } from "./rules";
 
 /** A building that grew by itself. */
 export interface Lot {
@@ -70,11 +70,13 @@ export interface City {
   guide: number;
   reports: Report[];
   won: boolean;
+  /** Missions whose reward was taken. */
+  quests: Set<string>;
 }
 
 export const newCity = (size: number, seed: number): City => ({
   money: START_MONEY, day: 0, tax: TAX.start, rank: 0, seed: seed >>> 0, zones: new Uint8Array(size * size), lots: new Map(), closed: new Set(),
-  rice: 60, events: [], disasters: true, calm: 14, feast: -12, shame: 0, guide: 0, reports: [], won: false,
+  rice: 60, events: [], disasters: true, calm: 14, feast: -12, shame: 0, guide: 0, reports: [], won: false, quests: new Set(),
 });
 
 /** The town as plain JSON. Objects are named by their place in the list of the island. */
@@ -92,6 +94,8 @@ export interface CityData {
   shame: number;
   guide: number;
   won: boolean;
+  /** Not in towns from before there were missions. */
+  quests?: string[];
   /** Runs of equal zones. */
   zones: number[];
   /** Nine numbers for each lot. */
@@ -112,7 +116,7 @@ export function packCity(world: World, c: City): CityData {
   }
   const { day, tax, rank, seed, disasters, calm, feast, shame, guide, won } = c;
   return {
-    version: 1, day, tax, rank, seed, disasters, calm, feast, shame, guide, won, money: tenth(c.money), rice: tenth(c.rice), zones,
+    version: 1, day, tax, rank, seed, disasters, calm, feast, shame, guide, won, quests: [...c.quests], money: tenth(c.money), rice: tenth(c.rice), zones,
     lots: [...c.lots.values()].filter((l) => place.has(l.id)).flatMap((l) => [place.get(l.id)!, l.zone, l.tier, tenth(l.pop), tenth(l.happy), l.age, l.empty, l.burn, l.hurt]),
     closed: [...c.closed].filter((id) => place.has(id)).map((id) => place.get(id)!),
     events: c.events.map((e) => ({ ...e, lots: e.lots.filter((id) => place.has(id)).map((id) => place.get(id)!) })),
@@ -141,12 +145,15 @@ export function unpackCity(data: unknown, size: number, places: (number | undefi
   c.money = num(d.money, -1e9, 1e9);
   c.day = num(d.day, 0, 1e7, true);
   c.tax = num(d.tax, 0, TAX.most, true);
-  c.rank = num(d.rank, 0, 4, true);
+  c.rank = num(d.rank, 0, RANKS.length - 1, true);
   c.rice = num(d.rice, 0, 1e7);
   c.calm = num(d.calm, 0, 1e6, true);
   c.feast = num(d.feast, -12, 1e6, true);
   c.shame = num(d.shame, 0, 1e7, true);
-  c.guide = num(d.guide, -1, 10, true);
+  c.guide = num(d.guide, -1, 20, true);
+  if (d.quests !== undefined) for (const q of list<string>(d.quests, 200)) if (typeof q === "string" && q.length < 40) c.quests.add(q);
+  // The first guide had four steps.
+  if (d.quests === undefined && c.guide >= 0) c.guide = [1, 2, 4, 7][c.guide] ?? -1;
   c.disasters = d.disasters !== false;
   c.won = d.won === true;
   const zones = list<number>(d.zones, size * size * 2);

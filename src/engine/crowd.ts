@@ -28,11 +28,11 @@ export class Crowd {
   readonly all: Passer[] = [];
 
   /** Walks everybody. Returns false for somebody whose road is gone. */
-  step(dt: number, town: Town, hour: number): void {
+  step(dt: number, town: Town, hour: number, near: (k: number) => boolean): void {
     const awake = hour > 6 && hour < 20 ? 1 : 0.35;
     const want = town.trips.length ? Math.min(MOST, Math.ceil((town.pop / 5) * awake)) : 0;
     if (this.all.length < want && Math.random() < 0.3) {
-      const p = this.fresh(town, true);
+      const p = this.fresh(town, true, near);
       if (p) this.all.push(p);
     }
     for (let q = this.all.length - 1; q >= 0; q--) {
@@ -46,15 +46,17 @@ export class Crowd {
         this.face(p, town.world.size);
         continue;
       }
-      const next = this.all.length > want ? null : this.fresh(town, false);
+      const next = this.all.length > want ? null : this.fresh(town, false, near);
       if (next) Object.assign(p, next);
       else this.all.splice(q, 1);
     }
   }
 
-  private fresh(town: Town, anywhere: boolean): Passer | null {
+  /** Most of them walk where somebody looks. */
+  private fresh(town: Town, anywhere: boolean, near: (k: number) => boolean): Passer | null {
     const { trips } = town;
     let path = trips[Math.floor(Math.random() * trips.length)];
+    for (let q = 0; q < 5 && path && !near(path[path.length >> 1]); q++) path = trips[Math.floor(Math.random() * trips.length)];
     if (!path || path.length < 3 || path.some((k) => !town.isRoadAt(k))) return null;
     if (Math.random() < 0.5) path = [...path].reverse();
     const [key, variants, pace] = KINDS[Math.floor(Math.random() * KINDS.length)];

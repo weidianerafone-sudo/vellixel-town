@@ -10,7 +10,7 @@ import { ClosePanel } from "../PanelHead";
 import { Scroller } from "../Scroller";
 import t from "./town.module.css";
 
-const useTab = create<{ tab: CityTab }>(() => ({ tab: "Roads" }));
+export const useTab = create<{ tab: CityTab }>(() => ({ tab: "Roads" }));
 /** Opens the menu where a card is. */
 export const showTab = (item: string) => useTab.setState({ tab: cityItem(item)?.tab ?? "Roads" });
 
@@ -23,10 +23,11 @@ function Card({ item, rank, money }: { item: CityItem; rank: number; money: numb
   const { set, say } = useIsland.getState();
   const locked = item.rank > rank;
   const why = locked ? tr("Opens at {rank}", { rank: RANKS[item.rank].name }) : null;
-  // Roads and zones are drawn on the island, so only things can be dragged off their card.
-  const carries = !locked && !item.each;
+  const carries = !locked;
   const move = (e: PointerEvent) => {
     if (!carries || !from.current || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) < 7) return;
+    // A finger that moves along a row of cards scrolls it. Only one that pulls a card off the row takes it along.
+    if (e.pointerType === "touch" && Math.abs(e.clientX - from.current.x) > Math.abs(e.clientY - from.current.y) && e.currentTarget.closest('[data-across="true"]')) return;
     from.current = null;
     dragged.current = true;
     set({ item: item.id, carrying: true, erasing: false, selected: null });
@@ -54,8 +55,8 @@ function Card({ item, rank, money }: { item: CityItem; rank: number; money: numb
         else if (locked) say(`${tr(item.label)}: ${why}`);
         else {
           set({ item: on ? null : item.id, erasing: false, selected: null });
-          // On a small screen the menu makes room for the island.
-          if (!on && matchMedia("(max-width: 760px), (max-height: 520px)").matches) set({ panel: null });
+          // The menu makes room for the island. The bar below says what is in hand.
+          if (!on) set({ panel: null });
         }
       }}
     >
@@ -103,6 +104,10 @@ export default function BuildMenu({ rank, money }: { rank: number; money: number
 /** What the thing in hand costs and does. */
 export function Price({ item }: { item: CityItem }) {
   const quote = useIsland((s) => s.quote);
-  if (quote) return <b className={quote.why ? t.minus : undefined}>{quote.why ? tr(quote.why) : tr("{n} mon", { n: quote.cost })}</b>;
+  if (quote) {
+    const { builds, warn, why, cost } = quote;
+    if (why || warn) return <b className={t.minus}>{tr((why ?? warn)!)}</b>;
+    return <b>{tr("{n} mon", { n: cost })}{builds ? `, ${tr("room for {n}", { n: builds })}` : ""}</b>;
+  }
   return <b>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: number(item.price) }) : tr("Free")}</b>;
 }

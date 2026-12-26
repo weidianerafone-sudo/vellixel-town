@@ -1,7 +1,7 @@
 import { isPlant, itemOf } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
-import { cityItem, SERVICES, zoneOf } from "../city/rules";
-import { costOf, type Deal, type Offer, type Town } from "../city/town";
+import { cityItem, PLOT, SERVICES, Zone, ZONE_NAME, zoneOf } from "../city/rules";
+import { costOf, type Deal, type Offer, type Spot, type Town } from "../city/town";
 import { tr } from "../i18n";
 import { useIsland, type IslandState } from "../state/store";
 import { snap, tilesUnder } from "../world/edit";
@@ -41,6 +41,7 @@ export class Builder implements Hand {
   destroy(): void {
     this.stop();
     this.stage.reach(null);
+    this.stage.plan([]);
   }
 
   reset(): void {
@@ -74,9 +75,21 @@ export class Builder implements Hand {
   private span(p: Point, drag: Drag): number[] {
     const n = this.stage.world.size;
     const [bx, by] = this.tile(p);
-    const [ax, ay] = this.from ?? [bx, by];
-    const x = ax + Math.max(-SPAN, Math.min(SPAN, bx - ax));
-    const y = ay + Math.max(-SPAN, Math.min(SPAN, by - ay));
+    let [ax, ay] = this.from ?? [bx, by];
+    let x = ax + Math.max(-SPAN, Math.min(SPAN, bx - ax));
+    let y = ay + Math.max(-SPAN, Math.min(SPAN, by - ay));
+    const zone = drag === "rect" ? zoneOf(useIsland.getState().item) : null;
+    if (zone && !useIsland.getState().erasing) {
+      // No building fits on a strip or a single tile, so a zone is at least a whole plot.
+      const [w, d] = PLOT[zone];
+      if (x === ax && y === ay) {
+        [ax, ay] = [Math.max(MARGIN, ax - (w >> 1)), Math.max(MARGIN, ay - (d >> 1))];
+        [x, y] = [ax + w - 1, ay + d - 1];
+      } else {
+        if (Math.abs(x - ax) < 1) x = ax + 1;
+        if (Math.abs(y - ay) < 1) y = ay + 1;
+      }
+    }
     const out: number[] = [];
     if (drag === "line") {
       // The long way first, then one corner.
@@ -132,6 +145,7 @@ export class Builder implements Hand {
     const { world } = stage;
     const key = this.key(s);
     let quote: IslandState["quote"] = null;
+    let spots: Spot[] = [];
     const picked = s.selected ? world.objects.find((o) => o.id === s.selected!.id) : undefined;
     const range = (k: SpriteKey, o: Omit<Placed, "id">) => {
       const r = SERVICES[k]?.range;
@@ -158,10 +172,13 @@ export class Builder implements Hand {
         const { offer, tiles } = plan;
         const poor = offer.ok && offer.cost > 0 && offer.cost > town.city.money;
         stage.outline(tiles, offer.ok && !poor && !s.erasing);
-        if (this.from) quote = offer.ok ? { cost: offer.cost, why: poor ? "Not enough money" : null } : { cost: 0, why: offer.why };
+        const zone = s.erasing ? null : zoneOf(s.item);
+        if (zone && offer.ok) spots = town.sketch(zone, tiles);
+        if (this.from || zone) quote = offer.ok ? { cost: offer.cost, why: poor ? "Not enough money" : null, ...(zone ? { builds: spots.length, warn: spots.length ? undefined : "Needs a road beside it" } : {}) } : { cost: 0, why: offer.why };
       } else stage.outline(picked ? tilesUnder(world, picked) : [], true);
     }
-    if (quote?.cost !== s.quote?.cost || quote?.why !== s.quote?.why) s.set({ quote });
+    stage.plan(spots);
+    if (quote?.cost !== s.quote?.cost || quote?.why !== s.quote?.why || quote?.builds !== s.quote?.builds) s.set({ quote });
   }
 
   hover(p: Point, touch: boolean): void {
@@ -228,7 +245,8 @@ export class Builder implements Hand {
     if (key) this.take(this.town.offerThing(this.spot(key, p)));
     else if (this.press(p)) this.release(p);
     this.at = null;
-    useIsland.getState().set({ item: null });
+    // Zones and roads stay in hand to go on with.
+    if (key) useIsland.getState().set({ item: null });
     this.refresh();
   }
 
@@ -246,12 +264,30 @@ export class Builder implements Hand {
       s.say(tr(why));
       return;
     }
+    const cost = costOf(deal);
+    const k = deal.tiles[0]?.[0] ?? deal.zones[0]?.[0] ?? (deal.add[0] && tilesUnder(this.stage.world, deal.add[0])[0]);
+    if (cost && k !== undefined) this.stage.float(-cost, k);
+    const zone = deal.zones.length && !deal.tiles.length && !deal.add.length ? (deal.zones[0][2] as Zone) : Zone.None;
+    if (zone) this.tellZone(zone, deal.zones.map((z) => z[0]));
     town.roadsBuilt += deal.tiles.filter((t) => town.isRoadAt(t[0])).length;
     this.past.push(deal);
     if (this.past.length > HISTORY) this.past.shift();
     this.future = [];
     this.report();
     this.done(deal);
+  }
+
+  /** Says what happens to a zone now: people build there by themselves, or what they wait for. */
+  private tellZone(zone: 1 | 2 | 3, tiles: number[]): void {
+    const { town } = this;
+    // The guide has its own words for this.
+    if (town.city.guide >= 0) return;
+    const s = useIsland.getState();
+    const what = ZONE_NAME[zone];
+    if (!tiles.some((k) => town.hasRoad(k))) s.say(tr("Nothing is built here yet: draw a road beside it."));
+    else if (town.demand[zone] <= 0.02) s.say(tr(zone === Zone.Home ? "The plots are ready. People come when there is more work." : "The plots are ready. {what} come when more people live here.", { what }));
+    else if (!s.speed) s.say(tr("The plots are ready. Building starts when the days go on."));
+    else s.say(tr("The plots are ready. The first builders are on their way."));
   }
 
   private done(d: Deal): void {

@@ -1,30 +1,33 @@
 // Plays the town for years without a screen: node --no-warnings --experimental-transform-types --import ./scripts/hook.mjs scripts/sim.mjs [years] [seeds] [style]
 // The player here is an ordinary one: follows the advice, builds in blocks along roads, keeps a little money back.
 const src = (p) => new URL(`../src/${p}.ts`, import.meta.url).href;
-const { makeIsland } = await import(src("world/generate"));
+const { makeIsland, shiftOf, SIZE } = await import(src("world/generate"));
 const { foundTown } = await import(src("city/start"));
 const { Town } = await import(src("city/town"));
 const { RANKS, SERVICES, TIERS } = await import(src("city/rules"));
 const { Mat } = await import(src("world/types"));
-const N = 192;
 { let s = 12345; Math.random = () => ((s = (s * 48271) % 2147483647) / 2147483647); }
 const [years, seeds, style] = [Number(process.argv[2] ?? 20), Number(process.argv[3] ?? 5), process.argv[4] ?? "fair"];
 const first = Number(process.argv[5] ?? 1);
 
-/** Blocks of land between roads, nearest to the hamlet first. */
-export function plan() {
+/** Blocks of land between roads, nearest to the hamlet first. On the large island they go on to the east and the south. */
+export function plan(size = SIZE) {
+  const [sx, sy] = shiftOf(size);
   const list = [];
   for (let by = 0; by < 6; by++) for (let bx = 0; bx < 5; bx++) list.push({ x: 101 + bx * 9, y: 104 + by * 9 });
   for (let by = 0; by < 5; by++) for (let bx = 0; bx < 2; bx++) list.push({ x: 146 + bx * 9, y: 106 + by * 9 });
+  if (sx) for (let by = 0; by < 11; by++) for (let bx = 0; bx < 13; bx++) if (by > 5 || bx > 6) list.push({ x: 101 + bx * 9, y: 104 + by * 9 });
   const far = (b) => Math.hypot(b.x + 4 - 124, b.y + 4 - 140);
-  return list.sort((a, b) => far(a) - far(b));
+  return list.sort((a, b) => far(a) - far(b)).map((b) => ({ x: b.x + sx, y: b.y + sy }));
 }
 
 export class Player {
   constructor(town, style = "fair") {
     this.town = town;
     this.style = style;
-    this.blocks = plan();
+    this.n = town.world.size;
+    this.shift = shiftOf(this.n);
+    this.blocks = plan(this.n);
     this.used = 0;
     this.keep = 150;
     this.wait = 0;
@@ -36,7 +39,7 @@ export class Player {
   }
   rect(x, y, w, h) {
     const out = [];
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) out.push(j * N + i);
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) out.push(j * this.n + i);
     return out;
   }
   /** A road around the next block, then one kind of zone or field inside. */
@@ -61,15 +64,16 @@ export class Player {
     let best = null;
     // The castle needs a large plot and reaches nobody, so any free ground around the town will do.
     if (s.need === "castle") {
+      const [sx, sy] = this.shift;
       for (let y = 100; y < 158; y++) for (let x = 84; x < 166; x++) {
-        const o = town.offerThing({ key, variant: 0, facing: 0, x, y, mine: true });
+        const o = town.offerThing({ key, variant: 0, facing: 0, x: x + sx, y: y + sy, mine: true });
         if (o.ok) return this.buy(o);
       }
       return false;
     }
     for (const b of [...this.blocks.slice(0, this.used), ...this.blocks.slice(this.used, this.used + 4)])
       for (let j = b.y; j < b.y + 8; j += 1) for (let i = b.x; i < b.x + 8; i += 1) {
-        const near = lots.filter((k) => Math.hypot((k % N) - i, Math.floor(k / N) - j) <= s.range).length;
+        const near = lots.filter((k) => Math.hypot((k % this.n) - i, Math.floor(k / this.n) - j) <= s.range).length;
         if (best && near <= best.near) continue;
         const o = town.offerThing({ key, variant: 0, facing: 0, x: key.startsWith("decor") ? i + 0.5 : i, y: key.startsWith("decor") ? j + 0.5 : j, mine: true });
         if (o.ok) best = { near, o };
@@ -99,6 +103,9 @@ export class Player {
       if (hot.length && city.rank > 0) this.buy(town.offerGround("ground.flag", hot, 1));
     } else if (a.item === "building.castle") {
       this.service(a.item);
+      // While it saves for the castle, the town still grows where people ask for it.
+      const z = [1, 2, 3].filter((v) => town.demand[v] > 0.08 && !town.hasRoom(v)).sort((p, q) => town.demand[q] - town.demand[p])[0];
+      if (z && this.used < 60) this.block(["", "zone.home", "zone.shop", "zone.work"][z]);
     } else if (a.item?.startsWith("zone.") || a.item === "ground.paddy") this.block(a.item);
     else if (a.item) this.service({ "decor.hokora": city.money > 6000 && city.rank > 2 ? "building.temple" : "decor.hokora", "building.gazebo": city.money > 4000 && city.rank > 1 ? "building.hotspring" : "building.gazebo", "decor.well": city.money > 2500 && city.rank > 0 ? "decor.well" : "decor.well" }[a.item] ?? a.item);
     else if (city.rank === 3 && city.money > 36000) this.service("building.castle");
@@ -106,7 +113,7 @@ export class Player {
     if (city.money > town.feastPrice * 4) town.holdFeast();
     // With money to spare, people get a lower tax and a prettier town.
     if (city.money > 9000 && net > 200 && city.tax > 8) town.setTax(city.tax - 1);
-    if (city.rank === 4 && city.money > 20000 && !town.count("building.pagoda")) this.service("building.pagoda");
+    if (city.rank >= 4 && city.money > 20000 && !town.count("building.pagoda")) this.service("building.pagoda");
     else if (city.money > 1500 + city.rank * 1000 && (!town.nextRank()?.castle || city.money < 12000 || town.count("building.castle"))) {
       const b = this.blocks[Math.floor(Math.random() * this.used)];
       const [i, j] = [b.x + Math.floor(Math.random() * 8), b.y + Math.floor(Math.random() * 8)];
@@ -115,8 +122,8 @@ export class Player {
   }
 }
 
-export function play(seed, years, style, each = () => {}) {
-  const world = makeIsland();
+export function play(seed, years, style, each = () => {}, size = SIZE) {
+  const world = makeIsland(size);
   foundTown(world, seed);
   const town = new Town(world);
   const p = new Player(town, style);
@@ -124,6 +131,8 @@ export function play(seed, years, style, each = () => {}) {
   let [debt, fires] = [0, 0];
   for (let d = 0; d < years * 360; d++) {
     if (d % 4 === 0) p.act();
+    // A town with a full purse builds at more than one place at a time.
+    if (d % 4 === 2 && town.city.rank > 2 && town.city.money > 4000) p.act();
     town.step();
     for (const n of town.news.splice(0)) {
       if (n.rank) ranks[n.rank] = +(d / 360).toFixed(1);

@@ -1,8 +1,10 @@
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
 import { isPlant, itemOf } from "../art/catalog";
 import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edit, type TileChange } from "../world/edit";
+import { shiftOf } from "../world/generate";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { charm, cityItem, DAYS, FIRST_MONTH, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, TIERS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, zoneOf, type Need } from "./rules";
+import { GUIDE, QUESTS, type Quest } from "./guide";
 import type { Books, City, EventKind, Happening, Lot } from "./state";
 
 /** Text with its values, in English. The interface translates it. */
@@ -12,12 +14,16 @@ export interface Line {
 }
 
 export interface News extends Line {
-  kind: "good" | "bad" | "info";
+  /** "step" is a finished step of the guide, which says nothing. */
+  kind: "good" | "bad" | "info" | "step";
   /** Tile to look at. */
   at?: number;
   /** A new rank was reached. */
   rank?: number;
 }
+
+/** A building that is not there yet. */
+export type Spot = Pick<Placed, "key" | "variant" | "facing" | "x" | "y">;
 
 export interface Advice extends Line {
   /** Card in the building menu that helps. */
@@ -42,6 +48,9 @@ export interface Deal {
   /** Buildings that come back with `add` or leave with `remove`. */
   lots: Lot[];
 }
+
+/** What the player gets for finishing the guide. */
+export const GUIDE_GIFT = 300;
 
 export const noDeal = (): Deal => ({ tiles: [], tilePrice: [], add: [], addPrice: 0, remove: [], removePrice: 0, zones: [], zonePrice: 0, lots: [] });
 export const flip = (d: Deal): Deal => ({
@@ -116,7 +125,11 @@ export class Town {
   private ids: number;
   private roads = 0;
   private roadUpkeep = 0;
-  private paddies = 0;
+  paddies = 0;
+  /** Freshly painted zones, whose first building comes at once. */
+  private eager = new Set<Zone>();
+  /** What the player has seen or done since the island was opened. Only the guide asks. */
+  readonly seen = { moved: false, fast: false, paused: false, tax: false };
   private granaries = 0;
   private stale = true;
   private surveys = 0;
@@ -304,6 +317,7 @@ export class Town {
     const { city } = this;
     for (const [k, , z] of d.zones) city.zones[k] = z;
     if (d.zones.length) this.zoneRevision++;
+    for (const z of d.zones) if (z[2]) this.eager.add(z[2]);
     const e: Edit = { tiles: d.tiles, add: d.add, remove: d.remove };
     for (const o of d.remove) city.lots.delete(o.id);
     if (!isEmpty(e)) this.commit(e);
@@ -445,6 +459,36 @@ export class Town {
     }
     if (!d.zones.length) return { ok: false, why: z ? "Zones need free, dry ground" : "No empty zone here" };
     return { ok: true, deal: d, cost: costOf(d) };
+  }
+
+  /** The first buildings that would stand on tiles of a zone, for the picture that a drag shows. */
+  sketch(zone: 1 | 2 | 3, tiles: number[]): Spot[] {
+    this.fresh();
+    const { n, world, city } = this;
+    const [key] = TIERS[zone][0].keys;
+    const left = new Set(tiles.filter((k) => !this.full[k] && !isRoad(world.mat[k]) && !isWet(world.mat[k]) && world.mat[k] !== Mat.Paddy && this.door[k] >= 0));
+    const out: Spot[] = [];
+    const rows = [...left].sort((a, b) => this.doorFar[a] - this.doorFar[b] || a - b);
+    for (const k of rows) {
+      if (out.length >= 80) break;
+      for (const facing of this.sideRoad(k) ? [1, 0] : [0, 1]) {
+        const [w, d] = footprintOf(key, facing);
+        const here: number[] = [];
+        for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) here.push(k + j * n + i);
+        if (!here.every((q) => left.has(q) && world.level[q] === world.level[k])) continue;
+        for (const q of here) left.delete(q);
+        out.push({ key, variant: 0, facing, x: (k % n) + w, y: Math.floor(k / n) + d });
+        break;
+      }
+    }
+    return city.money < 0 ? [] : out;
+  }
+
+  /** The nearest road runs along x and not along y. */
+  private sideRoad(k: number): boolean {
+    const d = this.door[k];
+    const { n } = this;
+    return Math.abs((d % n) - (k % n)) > Math.abs(Math.floor(d / n) - Math.floor(k / n));
   }
 
   offerThing(spot: Omit<Placed, "id">): Offer {
@@ -867,6 +911,7 @@ export class Town {
       if (wish <= 0.02) continue;
       let tries = wish * (0.2 + Math.sqrt(this.pop) / 60);
       tries = Math.floor(tries) + (this.random() < tries % 1 ? 1 : 0);
+      if (this.eager.delete(zone)) tries = Math.max(1, tries);
       const open = tries > 0 ? this.openTiles(zone) : [];
       const [tier] = TIERS[zone];
       for (; tries > 0 && open.length; tries--) {
@@ -1150,7 +1195,8 @@ export class Town {
     if (city.tax > 13 && this.happy < 60) return { text: "The tax is high. A lower one makes people happier.", open: "money" };
     const next = this.nextRank();
     if (next) {
-      if (this.pop < next.pop) return { text: "Grow to {n} residents to become a {rank}.", with: { n: next.pop, rank: next.name } };
+      const land = ([[Zone.Home, "zone.home"], [Zone.Shop, "zone.shop"], [Zone.Work, "zone.work"]] as const).filter(([z]) => demand[z] >= 0.05 && !this.hasRoom(z)).sort((p, q) => demand[q[0]] - demand[p[0]])[0];
+      if (this.pop < next.pop) return { item: land?.[1], text: "Grow to {n} residents to become a {rank}.", with: { n: next.pop, rank: next.name } };
       if (this.happy < next.happy) return { text: "Raise happiness to {n} to become a {rank}.", with: { n: next.happy, rank: next.name } };
       if (next.castle) return { text: "The town is ready for its castle. It costs {n} mon.", with: { n: SERVICES["building.castle"]!.price }, item: "building.castle" };
     }
@@ -1162,18 +1208,82 @@ export class Town {
   guideStep(): void {
     const { city } = this;
     if (city.guide < 0) return;
-    const mine = (key: SpriteKey) => this.world.objects.some((o) => o.mine && o.key === key);
-    let home = 0;
-    for (const z of city.zones) if (z === Zone.Home) home++;
-    const done = [this.roadsBuilt > 5, home > 8 + 11, mine("decor.well"), this.taxSeen];
-    while (city.guide >= 0 && city.guide < done.length && done[city.guide]) city.guide++;
-    if (city.guide >= done.length) {
+    const at = city.guide;
+    while (city.guide < GUIDE.length && GUIDE[city.guide].done(this)) city.guide++;
+    if (city.guide === at) return;
+    if (city.guide >= GUIDE.length) {
       city.guide = -1;
-      this.news.push({ kind: "good", text: "Well done. The line at the top always says what the town needs most." });
-    }
+      city.money += GUIDE_GIFT;
+      this.news.push({ kind: "good", text: "Well done! Here are {n} mon to go on with. Missions bring more.", with: { n: GUIDE_GIFT } });
+    } else this.news.push({ kind: "step", text: "" });
   }
+
+  /** Where the guide wants something built: the ends of a road, the corners of a zone, or one tile. */
+  guideSpot(): { from: number; to: number } | null {
+    const step = GUIDE[this.city.guide];
+    if (!step?.room) return null;
+    const { n } = this;
+    const [w, d] = step.room;
+    const { mat, level } = this.world;
+    const tilesOf = (x: number, y: number, w: number, d: number) => Array.from({ length: w * d }, (_, i) => (y + Math.floor(i / w)) * n + x + (i % w));
+    const ok = (tiles: number[]) => {
+      if (!tiles.every((k) => !this.full[k] && !this.city.zones[k] && level[k] === level[tiles[0]] && !isWet(mat[k]) && !isRoad(mat[k]) && mat[k] !== Mat.Paddy)) return false;
+      if (step.item === "ground.path") return isRoad(mat[tiles[tiles.length - 1] + n]);
+      if (step.item === "decor.well") return this.near(tiles[0], 6) > 3;
+      return tiles.every((k) => this.door[k] >= 0);
+    };
+    this.fresh();
+    let best: { score: number; tiles: number[] } | null = null;
+    const [sx, sy] = shiftOf(n);
+    const [cx, cy] = [122 + sx, 135 + sy];
+    // A zone may lie along a road in either direction.
+    for (const [a, b] of w === d || w === 1 ? [[w, d]] : [[w, d], [d, w]])
+      for (let y = cy - 22; y < cy + 16; y++)
+        for (let x = cx - 24; x < cx + 26; x++) {
+          let score = Math.hypot(x + a / 2 - cx, (y + b / 2 - cy) * 1.2);
+          if (best && score >= best.score + (step.item === "decor.well" ? 30 : 0)) continue;
+          const tiles = tilesOf(x, y, a, b);
+          if (!ok(tiles)) continue;
+          // A well is worth most where the most homes are.
+          if (step.item === "decor.well") score -= this.near(tiles[0], 6) * 0.6;
+          // Whatever stands in front would hide it.
+          for (const k of tiles) for (let i = 1; i < 5; i++) if (this.full[k + i * (n + 1)]) score += 1.5;
+          if (!best || score < best.score) best = { score, tiles };
+        }
+    if (!best) return null;
+    const [first, last] = [best.tiles[0], best.tiles[best.tiles.length - 1]];
+    // A road is drawn away from the road that is there.
+    return step.item === "ground.path" ? { from: last, to: first } : { from: first, to: last };
+  }
+
+  /** Home tiles around a place. */
+  private near(at: number, range: number): number {
+    let c = 0;
+    this.within(at, range, (k) => (c += this.city.zones[k] === Zone.Home ? 1 : 0));
+    return c;
+  }
+
   /** Road tiles that the player laid since the island was opened. */
   roadsBuilt = 0;
-  taxSeen = false;
-}
 
+  // Missions
+
+  /** The next few missions with how far they are. */
+  quests(): { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string }[] {
+    this.fresh();
+    return QUESTS.filter((q) => !this.city.quests.has(q.id)).slice(0, 3).map((q: Quest) => {
+      const need = q.need;
+      return { id: q.id, text: q.text, with: { n: need, ...q.with }, have: Math.min(need, Math.floor(q.have(this))), need, gift: q.gift, item: q.item };
+    });
+  }
+
+  /** Takes the reward of a finished mission. */
+  claim(id: string): string | null {
+    const q = this.quests().find((x) => x.id === id);
+    if (!q || q.have < q.need) return "This mission is not finished yet";
+    this.city.quests.add(id);
+    this.city.money += q.gift;
+    this.news.push({ kind: "good", text: "Mission done! {n} mon from the lord.", with: { n: q.gift } });
+    return null;
+  }
+}

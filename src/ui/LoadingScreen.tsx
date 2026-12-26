@@ -1,101 +1,143 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { tr, useLang } from "../i18n";
 import { useIsland } from "../state/store";
 import css from "./loading.module.css";
+import { Opening } from "./opening";
 
-const BLOSSOMS = 5;
-/** Screen pixels per square of the transition. */
-const CELL = 12;
-const OPEN_MS = 1200;
-/** How long the full row of blossoms stays before the sea opens. */
-const HOLD_MS = 350;
-/** 4x4 Bayer order, the same dither the island uses. */
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-/** Deep water, then shallow, then foam at the edge that opens. As RGBA words. */
-const SEA = [0xff57331a, 0xff7a6724, 0xff93a967, 0xffb2d4a6];
+const TIPS = [
+  "Paint a zone beside a road. People build the houses themselves.",
+  "A well is cheap, and no home grows without water.",
+  "The space bar stops and starts the days.",
+  "Stone roads carry far more people than dirt paths.",
+  "Drag a card from the menu straight onto the island.",
+  "Bell towers keep a small fire from becoming a large one.",
+  "The maps panel shows which homes a service does not reach.",
+  "Missions bring gifts from the lord.",
+];
+/** How much of the way each step of the start is worth. */
+const STEPS = [0.08, 0.3, 0.45, 0.65, 0.85];
+/** Seconds that the whole bar takes at least: the first time, on later visits, and for another island. */
+const FILL = [2.6, 1.1, 0.7];
+const HOLD = 0.45;
+const CLOSE = 0.6;
+const PART = 1;
+const SEEN = "vellixel-opened";
 
-function Blossom({ state }: { state: "open" | "next" | "closed" }) {
-  return (
-    <svg data-state={state} className={css.blossom} width="36" height="36" viewBox="0 0 9 9" shapeRendering="crispEdges" aria-hidden="true">
-      <path className={css.petal} d="M3 0h3v3h3v3h-1v3h-3v-3h-1v3h-3v-3h-1v-3h3z" />
-      <path className={css.heart} d="M4 4h1v1h-1z" />
-    </svg>
-  );
-}
+const beenHere = () => {
+  try {
+    const before = localStorage.getItem(SEEN);
+    localStorage.setItem(SEEN, "1");
+    return !!before;
+  } catch {
+    return false;
+  }
+};
 
-/** Draws the sea opening from the middle of the screen. Returns a function that stops it. */
-function openSea(canvas: HTMLCanvasElement, done: () => void): () => void {
-  const w = (canvas.width = Math.ceil(innerWidth / CELL));
-  const h = (canvas.height = Math.ceil(innerHeight / CELL));
-  canvas.style.width = `${w * CELL}px`;
-  canvas.style.height = `${h * CELL}px`;
-  const g = canvas.getContext("2d")!;
-  const image = g.createImageData(w, h);
-  const cells = new Uint32Array(image.data.buffer);
-  // The moment each square opens, from 0 to about 1.
-  const at = Float32Array.from(cells, (_, k) => {
-    const [x, y] = [k % w, Math.floor(k / w)];
-    const far = Math.hypot((x + 0.5) / w - 0.5, (y + 0.5) / h - 0.5) / Math.SQRT1_2;
-    return far * 0.8 + (BAYER[(y & 3) * 4 + (x & 3)] / 16) * 0.2;
-  });
-  const paint = (t: number) => {
-    for (let k = 0; k < cells.length; k++) {
-      const left = at[k] - t;
-      cells[k] = left <= 0 ? 0 : SEA[left < 0.04 ? 3 : left < 0.1 ? 2 : left < 0.18 ? 1 : 0];
-    }
-    g.putImageData(image, 0, 0);
-  };
-  let t = -0.18;
-  let last = performance.now();
-  let frame = 0;
-  const step = (now: number) => {
-    // A slow frame holds the picture instead of skipping part of it.
-    t += (Math.min(50, Math.max(0, now - last)) / OPEN_MS) * 1.18;
-    last = now;
-    paint(t);
-    if (t < 1) frame = requestAnimationFrame(step);
-    else done();
-  };
-  paint(t);
-  frame = requestAnimationFrame(step);
-  return () => cancelAnimationFrame(frame);
-}
-
-/** Covers the page from the first paint until the first view is drawn, then opens onto the island. */
+/** Covers the page from the first paint. The castle grows with the bar; then golden clouds close the picture and part above the island. */
 export default function LoadingScreen() {
-  const ready = useIsland((s) => s.ready);
+  const curtain = useIsland((s) => s.curtain);
   const error = useIsland((s) => s.error);
-  const drawn = useIsland((s) => s.drawn);
-  const [phase, setPhase] = useState<"wait" | "open" | "gone">("wait");
-  const sea = useRef<HTMLCanvasElement>(null);
+  const first = useRef(true);
+  return curtain && !error ? <Screen first={first} /> : null;
+}
+
+function Screen({ first }: { first: RefObject<boolean> }) {
+  useLang((s) => s.lang);
+  const ready = useIsland((s) => s.ready && !s.opening);
+  const [phase, setPhase] = useState<"wait" | "open">("wait");
+  const [tip, setTip] = useState(0);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const hurry = useRef(false);
 
   useEffect(() => {
-    if (new URLSearchParams(location.search).has("shot")) setPhase("gone");
+    const { set } = useIsland.getState();
+    if (new URLSearchParams(location.search).has("shot")) return set({ curtain: false });
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fill = FILL[!first.current ? 2 : beenHere() ? 1 : 0];
+    first.current = false;
+    setTip(Math.floor(Math.random() * TIPS.length));
+    const el = canvas.current!;
+    const g = el.getContext("2d")!;
+    let scene: Opening;
+    let image: ImageData;
+    const fit = () => {
+      const cell = Math.max(2, Math.round(Math.min(innerWidth, innerHeight * 1.1) / 170));
+      scene = new Opening(Math.ceil(innerWidth / cell), Math.ceil(innerHeight / cell));
+      image = new ImageData(new Uint8ClampedArray(scene.cells.buffer), scene.w, scene.h);
+      el.width = scene.w;
+      el.height = scene.h;
+      el.style.width = `${scene.w * cell}px`;
+      el.style.height = `${scene.h * cell}px`;
+    };
+    fit();
+    addEventListener("resize", fit);
+    let [t, shown, full, close, frame] = [0, 0, 0, 0, 0];
+    let last = performance.now();
+    let drawn = -1;
+    let open = false;
+    const step = (now: number) => {
+      // A slow frame holds the picture instead of skipping part of it.
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      t += dt;
+      const s = useIsland.getState();
+      const done = s.ready && !s.opening;
+      const goal = done ? 1 : STEPS[Math.min(STEPS.length - 1, s.drawn)] + Math.min(0.08, t * 0.01);
+      shown = Math.min(goal, shown + dt / (hurry.current && done ? 0.3 : fill));
+      bar.current?.style.setProperty("--done", String(shown));
+      bar.current?.setAttribute("aria-valuenow", String(Math.round(shown * 100)));
+      if (shown >= 1) full += dt;
+      if (full > (hurry.current || calm ? 0 : HOLD) && done) {
+        if (calm) return set({ curtain: false });
+        if (!open) setPhase("open");
+        open = true;
+        close += dt;
+        if (close >= CLOSE + PART) return set({ curtain: false });
+      }
+      // The picture moves at 30 frames a second, the clouds at every frame.
+      const beat = Math.floor(now / 33);
+      if (open || beat !== drawn) {
+        drawn = beat;
+        if (close < CLOSE) {
+          scene.paint(calm ? 3 : t, shown);
+          if (open) scene.clouds(close / CLOSE, t, false);
+        } else scene.clouds(1 - (close - CLOSE) / PART, t, true);
+        g.putImageData(image, 0, 0);
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener("resize", fit);
+    };
   }, []);
 
   useEffect(() => {
-    if (!ready || phase !== "wait") return;
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = setTimeout(() => setPhase(calm ? "gone" : "open"), HOLD_MS);
-    return () => clearTimeout(t);
-  }, [ready, phase]);
-
-  useEffect(() => {
-    if (phase === "open") return openSea(sea.current!, () => setPhase("gone"));
+    if (phase !== "wait") return;
+    const timer = setInterval(() => setTip((v) => (v + 1) % TIPS.length), 5000);
+    const press = (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " " || e.key === "Escape") hurry.current = true;
+    };
+    addEventListener("keydown", press);
+    return () => {
+      clearInterval(timer);
+      removeEventListener("keydown", press);
+    };
   }, [phase]);
 
-  if (phase === "gone" || error) return null;
-  if (phase === "open") return <canvas ref={sea} className={css.sea} aria-hidden="true" />;
-  const full = ready ? BLOSSOMS : Math.min(BLOSSOMS - 1, drawn);
   return (
-    <div className={css.screen}>
-      <div className={css.row}>
-        {Array.from({ length: BLOSSOMS }, (_, i) => (
-          <Blossom key={i} state={i < full ? "open" : i === full ? "next" : "closed"} />
-        ))}
+    <div className={css.screen} data-phase={phase} data-loading="" onPointerDown={() => (hurry.current = true)}>
+      <canvas ref={canvas} className={css.scene} aria-hidden="true" />
+      <p className={css.title} aria-hidden="true"><span>Vellixel</span> <span>Town</span></p>
+      <div className={css.foot}>
+        <p className={css.tip} key={tip}>{tr(TIPS[tip])}</p>
+        <div ref={bar} className={css.bar} role="progressbar" aria-label={tr("Drawing the island")} aria-valuemin={0} aria-valuemax={100}><i /><b /></div>
+        <p role="status" className={css.text}>{tr(ready ? "The gates open" : "Drawing the island")}</p>
       </div>
-      <p role="status" className={css.text}>menggambar pulau</p>
     </div>
   );
 }

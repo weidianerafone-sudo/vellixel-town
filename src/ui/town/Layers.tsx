@@ -1,6 +1,7 @@
 import { tr } from "../../i18n";
 import { useIsland, type Layer } from "../../state/store";
 import css from "../hud.module.css";
+import MiniMap from "../MiniMap";
 import PanelHead from "../PanelHead";
 import t from "./town.module.css";
 
@@ -14,6 +15,7 @@ export default function Layers() {
   return (
     <section className={css.panel} aria-label={tr("Maps")}>
       <PanelHead title={tr("Maps")} />
+      <MiniMap inside />
       <div className={css.choices} role="group" aria-label={tr("Maps")}>
         {LAYERS.map(([id, name]) => <button key={name} type="button" aria-pressed={layer === id} onClick={() => set({ layer: id })}>{tr(name)}</button>)}
       </div>

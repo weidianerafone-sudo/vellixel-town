@@ -1,7 +1,7 @@
 // Plays the first year of a town by hand: node scripts/play.mjs [laptop|phone] [folder for pictures]
 // Needs a running game (npm start). BASE=url and BROWSER=path of a Chromium can be given.
 import { mkdirSync } from "node:fs";
-import { launch, live, lookAt, open, problems, spot, sweep, town } from "./_lib.mjs";
+import { launch, live, lookAt, open, opened, problems, spot, sweep, town } from "./_lib.mjs";
 
 const size = process.argv[2] ?? "laptop";
 const shots = process.argv[3];
@@ -34,7 +34,8 @@ const put = async (x, y) => {
 };
 
 await press(page.getByRole("button", { name: /Kota baru/ }));
-await page.waitForFunction(() => window.vellixel.game.world?.city && window.vellixel.state.getState().town);
+await page.waitForFunction(() => window.vellixel.game.world?.city && window.vellixel.state.getState().town, null, { timeout: 40000 });
+await opened(page);
 await page.evaluate(() => window.vellixel.state.getState().set({ speed: 0 }));
 await page.waitForTimeout(800);
 await shot("1-start");
@@ -102,8 +103,8 @@ check("months are closed with a report", report >= 6, `${report} months`);
 await tool("money");
 const home = await page.evaluate(() => {
   const { world } = window.vellixel.game;
-  const o = world.objects.find((o) => o.key === "building.hut" && o.y < 136);
-  return o && [Math.floor(o.x) - 1, Math.floor(o.y) - 1];
+  const o = world.objects.find((o) => o.key === "building.hut" && o.y < 136 + 52);
+  return o && [Math.floor(o.x) - 1 - 72, Math.floor(o.y) - 1 - 52];
 });
 if (home) {
   await put(...home);
@@ -121,7 +122,7 @@ for (const [n, id] of [["7-layers", "layers"], ["8-build", "inventory"], ["9-isl
 await page.waitForTimeout(2500);
 const k = await town(page);
 await page.reload();
-await page.waitForSelector("[data-renderer]");
+await opened(page);
 await page.waitForTimeout(500);
 const l = await town(page);
 check("the town is the same after a reload", JSON.stringify({ ...l, money: 0 }) === JSON.stringify({ ...k, money: 0 }) && Math.abs(l.money - k.money) < 2, JSON.stringify(l));
@@ -135,6 +136,7 @@ await page.waitForTimeout(400);
 await live(page, 40);
 await page.locator('input[type="file"]').first().setInputFiles(path);
 await page.waitForFunction((day) => window.vellixel.game.world.city?.day - day < 4, k.day, { timeout: 15000 });
+await opened(page);
 const m = await town(page);
 check("a file brings the town back", m.lots === l.lots && m.zones === l.zones && m.rank === l.rank, JSON.stringify(m));
 await page.evaluate(() => window.vellixel.state.getState().set({ panel: null }));

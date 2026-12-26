@@ -1,16 +1,26 @@
+import { useEffect, useState } from "react";
+import { GUIDE } from "../../city/guide";
 import type { EventKind } from "../../city/state";
+import { cityItem } from "../../city/rules";
 import { tr } from "../../i18n";
 import { useIsland, type TownView } from "../../state/store";
 import Icon from "../Icon";
+import { showTab, useTab } from "./BuildMenu";
+import Fox from "./Fox";
+import Pointer from "./Pointer";
 import t from "./town.module.css";
-import { showTab } from "./BuildMenu";
 
-const GUIDE: { text: string; item?: string; open?: "money" }[] = [
-  { text: "Build a road: choose the dirt path, then drag over the grass.", item: "ground.path" },
-  { text: "Paint a home zone beside the road: drag a rectangle.", item: "zone.home" },
-  { text: "Put a well near the homes. The ring shows how far it reaches.", item: "decor.well" },
-  { text: "Open the money book and set the tax. High taxes make people unhappy.", open: "money" },
-];
+/** What Kon says at each step: first why, and then what to do with the tool in hand. */
+const TALK: Record<(typeof GUIDE)[number]["id"], { text: string; hold?: string }> = {
+  look: { text: "Hello, I am Kon! This whole island is yours. Drag it to look around, and pinch or scroll to zoom." },
+  road: { text: "Everything starts with a road. Take the dirt path from the build menu.", hold: "Now drag along the glowing tiles. My hand shows you how." },
+  home: { text: "People want to live here. Take the zone for homes.", hold: "Drag over the glowing field. You only paint the plot: people build the houses themselves." },
+  fast: { text: "The first families are coming. Press 4x and watch their houses go up." },
+  well: { text: "Homes need water to grow. Take a well from the services.", hold: "Put it on the glowing tile. The ring shows how far it reaches." },
+  pause: { text: "Need time to think? Press the large button to stop the days. You can go on building meanwhile." },
+  shop: { text: "People like to shop. Take the zone for shops.", hold: "Drag over the glowing field. The pale shops show what will fit there." },
+  tax: { text: "Taxes pay for all of this. Open the money book and move the tax a little." },
+};
 
 const TEXT: Partial<Record<EventKind, [text: string, act: string]>> = {
   fire: ["A building is burning.", "Pay firemen"],
@@ -19,33 +29,80 @@ const TEXT: Partial<Record<EventKind, [text: string, act: string]>> = {
   festival: ["Festival: {d} more days of joy.", ""],
 };
 
+const showMe = (item?: string, open?: "money") => {
+  const { set } = useIsland.getState();
+  if (item) {
+    showTab(item);
+    set({ panel: "inventory", item: null, erasing: false, selected: null });
+  } else if (open) set({ panel: open, item: null, erasing: false, selected: null });
+};
+
+/** Kon stands beside the island, says one thing at a time and points at the button or the ground that it is about. */
+function Guide({ step: n }: { step: number }) {
+  const { item: held, panel, speed, send, set } = useIsland();
+  const { tab } = useTab();
+  const step = GUIDE[n];
+  const talk = TALK[step.id];
+  const holds = !!step.item && held === step.item;
+  const text = tr(holds && talk.hold ? talk.hold : talk.text);
+  const [said, setSaid] = useState(0);
+  useEffect(() => {
+    if (useIsland.getState().still) return setSaid(text.length);
+    setSaid(0);
+    const timer = setInterval(() => setSaid((v) => (v >= text.length ? (clearInterval(timer), v) : v + 2)), 24);
+    return () => clearInterval(timer);
+  }, [text]);
+  const at: string[] = [];
+  if (step.item && !holds) at.push(panel !== "inventory" ? 'nav [data-opens="inventory"]' : cityItem(step.item)!.tab === tab ? `[data-item="${step.item}"]` : `#tab-${cityItem(step.item)!.tab}`);
+  else if (step.id === "fast") at.push('[data-speed="3"]');
+  else if (step.id === "pause") at.push('[data-speed="0"]');
+  else if (step.id === "tax") at.push(panel === "money" ? 'input[type="range"]' : 'header [data-opens="money"]');
+  // The lesson about speed needs the days to run.
+  useEffect(() => {
+    if (step.id === "pause" && !useIsland.getState().speed) set({ speed: 1 });
+  }, [step.id, set]);
+  return (
+    <>
+      <section className={t.guide} aria-label={tr("Guide")} data-step={step.id}>
+        <span className={t.fox} data-talks={said < text.length || undefined}><Fox /></span>
+        <div className={t.talk}>
+          <p role="status" aria-label={text}><span aria-hidden="true">{text.slice(0, said)}</span><span aria-hidden="true" className={t.unsaid}>{text.slice(said)}</span></p>
+          <div className={t.steps}>
+            <span className={t.dots} role="img" aria-label={tr("Step {n} of {m}", { n: n + 1, m: GUIDE.length })}>{GUIDE.map((s, i) => <i key={s.id} data-state={i < n ? "done" : i === n ? "now" : undefined} />)}</span>
+            {step.item && !holds && panel !== "inventory" && <button type="button" className={t.go} onClick={() => showMe(step.item)}>{tr("Show me")}</button>}
+            <button type="button" onClick={() => send({ do: "skip" })}>{tr("Skip guide")}</button>
+          </div>
+        </div>
+      </section>
+      {at.length > 0 && !(step.id === "fast" && speed > 1) && <Pointer at={at} />}
+    </>
+  );
+}
+
 /** The guide for new players, then the one thing that the town needs most, and whatever is happening. */
 export default function Advice({ town }: { town: TownView }) {
   const { set, send } = useIsland.getState();
   const help = (item?: string, open?: "money", at?: number) => {
     if (item) {
       showTab(item);
-      set({ panel: "inventory", item, erasing: false, selected: null });
+      set({ panel: null, item, erasing: false, selected: null });
     } else if (open) set({ panel: open, item: null, erasing: false, selected: null });
     if (at !== undefined) send({ do: "look", at });
   };
-  const step = town.guide >= 0 ? GUIDE[town.guide] : null;
+  const guided = town.guide >= 0 && town.guide < GUIDE.length;
   const { advice } = town;
+  const ready = town.quests.filter((q) => q.have >= q.need).length;
   return (
     <div className={t.news}>
-      {step ? (
+      {!guided && (
         <div className={t.line} role="status">
-          <Icon name="lamp" size={16} />
-          <span>{tr("Step {n} of 4", { n: town.guide + 1 })}: {tr(step.text)}</span>
-          <button type="button" className={t.go} onClick={() => help(step.item, step.open)}>{tr("Show me")}</button>
-          <button type="button" onClick={() => send({ do: "skip" })}>{tr("Skip guide")}</button>
-        </div>
-      ) : (
-        <div className={t.line} role="status">
-          <Icon name="lamp" size={16} />
+          <span className={t.kon}><Fox size={36} /></span>
           <span>{tr(advice.text, advice.with)}</span>
           {(advice.item || advice.open || advice.at !== undefined) && (
             <button type="button" className={t.go} onClick={() => help(advice.item, advice.open, advice.at)}>{advice.item ? tr("Build") : tr("Look")}</button>
+          )}
+          {town.quests.length > 0 && (
+            <button type="button" className={t.mission} data-opens="quests" data-ready={ready > 0 || undefined} onClick={() => set({ panel: "quests", item: null, erasing: false, selected: null })}><Icon name="scroll" size={16} />{ready > 0 ? tr("Reward!") : tr("Missions")}</button>
           )}
         </div>
       )}
@@ -60,6 +117,7 @@ export default function Advice({ town }: { town: TownView }) {
           </div>
         );
       })}
+      {guided && <Guide step={town.guide} />}
     </div>
   );
 }

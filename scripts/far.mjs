@@ -1,10 +1,11 @@
 // The whole island at the widest zoom, on the pixel density of real screens: node scripts/far.mjs phone|small|side|laptop [density] [folder for pictures]
 // Needs a running game, and big.json in $FILES.
-import { launch, open, problems, spot } from "./_lib.mjs";
+import { launch, open, opened, problems, spot } from "./_lib.mjs";
 
 const [size = "phone", dense = "3", shots] = process.argv.slice(2);
 const browser = await launch();
 const page = await open(browser, size, "&test", undefined, Number(dense));
+page.setDefaultTimeout(60000);
 let bad = 0;
 const check = (name, ok, more = "") => {
   if (!ok) bad++;
@@ -12,17 +13,18 @@ const check = (name, ok, more = "") => {
 };
 await page.locator('input[type="file"]').first().setInputFiles(`${process.env.FILES ?? "/tmp"}/big.json`);
 await page.waitForFunction(() => window.vellixel.game.world?.city && !window.vellixel.state.getState().welcome, null, { timeout: 20000 });
+await opened(page);
 await page.evaluate(() => window.vellixel.state.getState().set({ speed: 0 }));
 const minus = page.getByRole("button", { name: "Perkecil" });
 let presses = 0;
 for (; presses < 10 && (await minus.isEnabled()); presses++) {
-  await minus.click();
+  await minus.click({ timeout: 60000 });
   await page.waitForTimeout(700);
 }
 /** On a slow computer the zoom takes a while to come to rest. */
 const rest = () => page.waitForFunction(() => window.vellixel.game.cam.pos === window.vellixel.game.cam.goal && !window.vellixel.game.cam.restAt, null, { timeout: 15000 });
 await rest();
-check("the minus button gets to the end", presses > 0 && presses < 6, presses);
+check("the minus button gets to the end", presses > 0 && presses < 8, presses);
 const view = () =>
   page.evaluate(() => {
     const { cam, host } = window.vellixel.game;

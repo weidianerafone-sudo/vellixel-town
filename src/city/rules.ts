@@ -11,7 +11,8 @@ export const ZONE_NAME = ["", "Homes", "Shops", "Workshops"] as const;
 export const DAYS = 30;
 /** Seconds that one day takes at normal speed. */
 export const DAY_SECONDS = 1;
-export const FAST = 4;
+/** How much faster than normal the calendar runs at each speed. */
+export const PACES = [0, 1, 2, 4] as const;
 /** The first day is the first of March. */
 export const FIRST_MONTH = 2;
 
@@ -88,6 +89,8 @@ export const RANKS: Rank[] = [
   { name: "Post town", pop: 300, happy: 52, gift: 1500, office: 90 },
   { name: "Merchant town", pop: 700, happy: 56, gift: 3500, office: 330 },
   { name: "Castle town", pop: 1200, happy: 60, gift: 10000, office: 650 },
+  { name: "Provincial capital", pop: 3500, happy: 61, gift: 20000, office: 1500 },
+  { name: "Great capital", pop: 6000, happy: 62, gift: 50000, office: 3200 },
 ];
 
 export const START_MONEY = 3000;
@@ -101,6 +104,8 @@ export const ROAD: Partial<Record<Mat, { cap: number; price: number; upkeep: num
   [Mat.Gravel]: { cap: 90, price: 6, upkeep: 0.06 },
 };
 export const ZONE_PRICE = 3;
+/** Tiles that one click paints: room for the first building and for a better one later. */
+export const PLOT: Record<1 | 2 | 3, [number, number]> = { [Zone.Home]: [4, 4], [Zone.Shop]: [3, 3], [Zone.Work]: [3, 3] };
 
 export const RICE = {
   /** Meals for a month from one paddy tile. */

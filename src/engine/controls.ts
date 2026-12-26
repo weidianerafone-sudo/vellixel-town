@@ -1,4 +1,4 @@
-import { MAX_BRUSH, useIsland } from "../state/store";
+import { MAX_BRUSH, togglePause, useIsland, type Speed } from "../state/store";
 import type { Camera, Point } from "./camera";
 
 /** What the tool in hand does with the pointer. Positions are in world pixels. */
@@ -27,9 +27,42 @@ export class Controls {
   private keys = new Set<string>();
   private pointers = new Map<number, { x: number; y: number; from: Point; mode: "wait" | "pan" | "tool" | "pinch" }>();
   private pinch = 0;
+  /** The island was dragged, pinched or scrolled. */
+  moved = false;
+  private last: { x: number; y: number; since: number } | null = null;
 
   constructor(private el: HTMLElement, private cam: Camera, private tool: Tool) {
     this.listen();
+  }
+
+  /** A drag of the tool is under way. */
+  get busy(): boolean {
+    return this.touches.some((p) => p.mode === "tool");
+  }
+
+  /** While a drag rests at the rim of the screen, the island moves on under it. */
+  edge(): { x: number; y: number } {
+    const none = { x: 0, y: 0 };
+    const p = this.touches.find((q) => q.mode === "tool");
+    if (!p) {
+      this.last = null;
+      return none;
+    }
+    const rim = Math.min(46, innerWidth / 9);
+    const x = p.x < rim ? -1 : p.x > innerWidth - rim ? 1 : 0;
+    const y = p.y < rim ? -1 : p.y > innerHeight - rim ? 1 : 0;
+    if (!x && !y) {
+      this.last = null;
+      return none;
+    }
+    this.last ??= { x: p.x, y: p.y, since: performance.now() };
+    return performance.now() - this.last.since > 260 ? { x: x * 0.6, y: y * 0.6 } : none;
+  }
+
+  /** Tells the tool again where the pointer is, after the island moved under it. */
+  again(): void {
+    const p = this.touches.find((q) => q.mode === "tool");
+    if (p) this.tool.drag(this.cam.toWorld(p.x, p.y));
   }
 
   private get touches() {
@@ -54,6 +87,7 @@ export class Controls {
       if (e.pointerType === "touch" && pointers.size) {
         if (this.touches.some((p) => p.mode === "tool")) tool.cancel();
         for (const p of this.touches) p.mode = "pinch";
+        this.moved = true;
         pointers.set(e.pointerId, { ...from, from, mode: "pinch" });
         this.pinch = this.spread();
         cam.grab();
@@ -76,6 +110,7 @@ export class Controls {
       if (p.mode === "wait") {
         if (Math.hypot(e.clientX - p.from.x, e.clientY - p.from.y) < SLOP) return;
         p.mode = "pan";
+        this.moved = true;
         this.cursor();
       }
       Object.assign(p, { x: e.clientX, y: e.clientY });
@@ -123,7 +158,11 @@ export class Controls {
       const s = useIsland.getState();
       if (!s.carrying) return;
       s.set({ carrying: false });
-      if (document.elementFromPoint(e.clientX, e.clientY) === el) tool.drop(at(e));
+      if (document.elementFromPoint(e.clientX, e.clientY) === el) {
+        tool.drop(at(e));
+        // What stays in hand is drawn on the island, so the menu makes room.
+        if (useIsland.getState().mode === "city" && useIsland.getState().item) s.set({ panel: null });
+      }
       else {
         s.set({ item: null });
         tool.leave();
@@ -135,6 +174,7 @@ export class Controls {
 
     el.addEventListener("wheel", (e) => {
       e.preventDefault();
+      this.moved = true;
       // One notch of a wheel is about 100. Trackpads send many small ones, and a trackpad pinch even smaller.
       const pixels = e.deltaMode ? e.deltaY * 33 : e.deltaY;
       cam.scroll((-pixels / 100) * (e.ctrlKey && Math.abs(pixels) < 50 ? 6 : 1), { x: e.clientX, y: e.clientY });
@@ -175,10 +215,13 @@ export class Controls {
     else if (key === "b") s.set({ panel: s.panel === "inventory" ? null : "inventory", erasing: false });
     else if (key === "p") s.set({ still: !s.still });
     else if (s.mode === "city" && key === " ") {
-      if ((e.target as HTMLElement).closest?.("button")) return;
-      s.set({ speed: s.speed ? 0 : 1 });
+      // A button keeps the focus after a click. Only one that was reached with the keyboard may have the space bar.
+      const button = (e.target as HTMLElement).closest?.<HTMLElement>("button");
+      if (button?.matches(":focus-visible")) return;
+      button?.blur();
+      togglePause();
       e.preventDefault();
-    } else if (s.mode === "city" && (key === "1" || key === "2")) s.set({ speed: Number(key) as 1 | 2 });
+    } else if (s.mode === "city" && /^[123]$/.test(key)) s.set({ speed: Number(key) as Speed });
     else if (key === "escape") {
       if (s.carrying || s.item) s.set({ item: null, carrying: false });
       else if (s.selected) s.set({ selected: null });

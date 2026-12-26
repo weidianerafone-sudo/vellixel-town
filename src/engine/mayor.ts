@@ -1,5 +1,6 @@
 import type { Season } from "../art/palette";
-import { DAYS, DAY_SECONDS, FAST, SERVICES } from "../city/rules";
+import { GUIDE, QUESTS } from "../city/guide";
+import { DAYS, DAY_SECONDS, PACES, SERVICES } from "../city/rules";
 import type { Town } from "../city/town";
 import { tr } from "../i18n";
 import { useIsland, type Command, type LotView, type TownView, type Weather } from "../state/store";
@@ -14,7 +15,11 @@ export class Mayor {
   private storm: { until: number; before: Weather } | null = null;
   private month = -1;
 
-  constructor(readonly town: Town, private look: (tile: number) => void) {
+  /** Days in a second right now, which grows gently towards the speed that was asked for. */
+  private pace = 0;
+  private beat = 0;
+
+  constructor(readonly town: Town, private look: (tile: number) => void, private payday: () => void) {
     useIsland.getState().set({ look: (id) => this.lotView(id) });
   }
 
@@ -35,8 +40,10 @@ export class Mayor {
     const { town } = this;
     const s = useIsland.getState();
     // The town waits while the page asks something.
-    const pace = s.welcome || s.promoted !== null ? 0 : [0, 1, FAST][s.speed];
-    this.since += (dt * pace) / DAY_SECONDS;
+    const goal = s.welcome || s.promoted !== null ? 0 : PACES[s.speed] / DAY_SECONDS;
+    // Pausing is immediate, going faster takes a moment.
+    this.pace = goal < this.pace ? goal : this.pace + (goal - this.pace) * Math.min(1, dt * 3);
+    this.since += dt * this.pace;
     let days = 0;
     while (this.since >= 1 && days < 2) {
       this.since--;
@@ -45,7 +52,12 @@ export class Mayor {
     }
     if (this.since > 1) this.since = 0;
     if (days || this.stale) this.season();
-    town.guideStep();
+    if (!s.welcome && this.beat++ % 6 === 0) {
+      const step = GUIDE[town.city.guide]?.id;
+      if (step === "fast" && s.speed > 1) town.seen.fast = true;
+      if (step === "pause" && !s.speed) town.seen.paused = true;
+      town.guideStep();
+    }
     this.tell();
     const now = performance.now();
     if (this.stale || (days && now - this.shownAt > 240)) {
@@ -61,7 +73,10 @@ export class Mayor {
     const s = useIsland.getState();
     if (this.month !== town.month) {
       // A new month is written into the save.
-      if (this.month >= 0) s.set({ revision: s.revision + 1 });
+      if (this.month >= 0) {
+        s.set({ revision: s.revision + 1 });
+        this.payday();
+      }
       this.month = town.month;
       const season = SEASON[town.monthOfYear];
       if (season !== s.season) s.set({ season });
@@ -77,6 +92,10 @@ export class Mayor {
     if (!news.length) return;
     const s = useIsland.getState();
     for (const n of news.splice(0)) {
+      if (n.kind === "step") {
+        s.set({ cue: { kind: "good", at: performance.now() } });
+        continue;
+      }
       if (n.rank !== undefined) s.set({ promoted: n.rank });
       else s.say(tr(n.text, n.with));
       if (n.kind !== "info") s.set({ cue: { kind: n.kind, at: performance.now() } });
@@ -93,7 +112,7 @@ export class Mayor {
     const { city } = town;
     return {
       money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, fed: town.fed, crowded: town.crowded, rice: city.rice,
-      demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide,
+      demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide, quests: town.quests(), questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
       events: city.events.map((e) => ({ kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, days: Math.max(0, e.until - city.day), lots: e.lots.length, at: e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined })),
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
     };
@@ -108,7 +127,7 @@ export class Mayor {
     switch (c.do) {
       case "tax":
         town.setTax(c.to);
-        town.taxSeen = true;
+        town.seen.tax = true;
         break;
       case "feast":
         answer(town.holdFeast());
@@ -118,6 +137,15 @@ export class Mayor {
         break;
       case "skip":
         city.guide = -1;
+        break;
+      case "claim":
+        answer(town.claim(c.id));
+        break;
+      case "guide":
+        // Once more from the start: what was learnt before does not count.
+        Object.assign(town.seen, { moved: false, fast: false, paused: false, tax: false });
+        town.roadsBuilt = 0;
+        city.guide = 0;
         break;
       case "fix":
         answer(town.fix(c.what));

@@ -1,58 +1,137 @@
 .screen {
   position: fixed;
+  z-index: 20;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  background: #1a3357;
-}
-
-.row {
-  display: flex;
-  gap: 12px;
-}
-
-.text {
-  margin: 0;
+  /* The night sky, until the picture itself is drawn. */
+  background: linear-gradient(#131129, #1a3357 40%, #24677a 66%, #1a2849 66%, #131129);
   color: #fbf0d8;
-  font: 1.25rem/1 "Jersey 10", system-ui, sans-serif;
+  font: 1.25rem/1.2 "Jersey 10", system-ui, sans-serif;
+  touch-action: none;
+  user-select: none;
 }
 
-.sea {
-  position: fixed;
-  top: 0;
-  left: 0;
-  image-rendering: pixelated;
+.screen[data-phase="open"] {
+  background: none;
   pointer-events: none;
 }
 
-.petal {
-  fill: #fcb0ac;
+.scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
 }
 
-.heart {
-  fill: #e0703a;
+.title,
+.foot {
+  position: absolute;
+  transition: opacity 0.25s steps(4);
 }
 
-.blossom[data-state="closed"] path {
-  fill: #1f4b6a;
+.screen[data-phase="open"] :is(.title, .foot) {
+  opacity: 0;
 }
 
-.blossom[data-state="next"] path {
-  fill: #24677a;
+.title {
+  left: max(6vw, env(safe-area-inset-left));
+  top: max(8vh, env(safe-area-inset-top));
+  margin: 0;
+  font-size: clamp(3.5rem, min(9.5vw, 17vh), 9rem);
+  line-height: 0.82;
+  text-shadow: 0 0.045em 0 #cf4035, 0 0.09em 0 #4c2a3a;
 }
 
-/* The blossom being worked on blinks between two water colours, so a long step does not look stuck. */
+.title span {
+  display: inline-block;
+}
+
+.foot {
+  left: 0;
+  right: 0;
+  bottom: max(5vh, calc(env(safe-area-inset-bottom) + 16px));
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 0 20px;
+}
+
+.foot p {
+  margin: 0;
+  text-align: center;
+  text-shadow: 0 2px 0 #131129, 2px 0 0 #131129, -2px 0 0 #131129, 0 -2px 0 #131129;
+}
+
+.tip {
+  max-width: 34ch;
+  font-size: 1.5rem;
+}
+
+.text {
+  color: #ffe193;
+}
+
+.bar {
+  position: relative;
+  box-sizing: border-box;
+  width: min(440px, 100%);
+  height: 20px;
+  border: 4px solid #131129;
+  background: #33305a;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#fff3c4 33%, #ffe193 33% 66%, #fdb04e 66%);
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+}
+
+/* A paper lantern rides along on the bar. */
+.bar b {
+  position: absolute;
+  left: calc(var(--done, 0) * 100% - 12px);
+  top: -10px;
+  width: 24px;
+  height: 32px;
+  background: linear-gradient(#4c2a3a 4px, #cf4035 4px 8px, #ee7440 8px 12px, #ffe193 12px 20px, #ee7440 20px 24px, #cf4035 24px 28px, #4c2a3a 28px);
+  clip-path: polygon(4px 0, 20px 0, 20px 4px, 24px 4px, 24px 28px, 20px 28px, 20px 32px, 4px 32px, 4px 28px, 0 28px, 0 4px, 4px 4px);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .blossom[data-state="next"] path {
-    animation: work 1.2s steps(1) infinite;
+  .title span {
+    animation: land 0.5s steps(8) backwards;
+  }
+
+  .title span + span {
+    animation-delay: 0.15s;
+  }
+
+  .tip {
+    animation: appear 0.3s steps(4);
   }
 }
 
-@keyframes work {
-  50% {
-    fill: #3a8689;
+@keyframes land {
+  from {
+    opacity: 0;
+    translate: 0 -0.4em;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A tall screen has its free sky in the middle. */
+@media (max-aspect-ratio: 1/1) {
+  .title {
+    left: 0;
+    right: 0;
+    top: 17vh;
+    font-size: min(27vw, 9rem);
+    text-align: center;
   }
 }

@@ -41,6 +41,7 @@ export default function IslandCanvas() {
   const host = useRef<HTMLDivElement>(null);
   const error = useIsland((s) => s.error);
   const ready = useIsland((s) => s.ready);
+  const curtain = useIsland((s) => s.curtain);
   const lang = useLang((s) => s.lang);
   const [begun, setBegun] = useState(false);
   if (ready && !begun) setBegun(true);
@@ -113,7 +114,7 @@ export default function IslandCanvas() {
         style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#1a3357" }}
       />
       {!shot && !error && begun && <Hud key={lang} />}
-      {begun && !ready && !error && <p role="status" className={css.loading}>{tr("Drawing the island")}</p>}
+      {begun && !ready && !curtain && !error && <p role="status" className={css.loading}>{tr("Drawing the island")}</p>}
       {error && (
         <div role="alert" className={css.failure}>
           <p>{tr(error)}</p>

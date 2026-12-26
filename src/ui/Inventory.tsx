@@ -55,6 +55,8 @@ function Card({ item }: { item: Item }) {
   const { set } = useIsland.getState();
   const move = (e: PointerEvent) => {
     if (!from.current || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) < 7) return;
+    // A finger that moves along a row of cards scrolls it. Only one that pulls a card off the row takes it along.
+    if (e.pointerType === "touch" && Math.abs(e.clientX - from.current.x) > Math.abs(e.clientY - from.current.y) && e.currentTarget.closest('[data-across="true"]')) return;
     from.current = null;
     dragged.current = true;
     set({ item: item.id, carrying: true, erasing: false, selected: null });

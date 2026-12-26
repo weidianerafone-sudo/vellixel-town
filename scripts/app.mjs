@@ -1,5 +1,5 @@
 // Installing the game and playing it without internet: node scripts/app.mjs. Needs the built game: npm run build && npm start.
-import { base, launch, live, open, problems, town } from "./_lib.mjs";
+import { base, launch, live, open, opened, problems, town } from "./_lib.mjs";
 
 const browser = await launch();
 let bad = 0;
@@ -34,6 +34,7 @@ check("it asks the browser, and is gone once installed", (await page.evaluate(()
 
 await page.getByRole("button", { name: /Kota baru/ }).click();
 await page.waitForFunction(() => window.vellixel.game.world?.city, null, { timeout: 30000 });
+await opened(page);
 await live(page, 40);
 await page.evaluate(() => navigator.serviceWorker.ready);
 await page.waitForFunction(async () => !!(await caches.match("/")) && !!(await caches.match("/_kept")), null, { timeout: 60000 });
@@ -42,7 +43,7 @@ const day = (await town(page)).day;
 await page.context().setOffline(true);
 const before = problems.length;
 await page.reload();
-await page.waitForSelector("[data-renderer]", { timeout: 60000 });
+await opened(page);
 await page.waitForTimeout(1000);
 const t = await town(page);
 check("it opens without internet, in the same town", t && t.day >= day - 15, [day, t]);
@@ -59,7 +60,7 @@ await page.evaluate(async () => {
   await c.put("/", new Response("<p>old</p>", { headers: { "content-type": "text/html" } }));
 });
 await page.reload();
-await page.waitForSelector("[data-renderer]", { timeout: 60000 });
+await opened(page);
 await page.waitForFunction(async () => (await (await caches.match("/")).text()).includes("_next"), null, { timeout: 30000 });
 check("with internet the newest version comes first", true);
 

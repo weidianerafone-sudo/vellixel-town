@@ -4,10 +4,13 @@ import type { SpriteKey } from "../art/registry";
 import type { Advice, Budget, Checkup } from "../city/town";
 import type { EventKind, Report } from "../city/state";
 import type { Snapshot } from "../world/save";
+import type { World } from "../world/types";
 
 export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests";
 export type Mode = "city" | "free";
+/** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
+export type Speed = 0 | 1 | 2 | 3;
 export type Layer = "water" | "fire" | "faith" | "fun" | "happy" | "traffic";
 
 /** What the interface shows of the town. A new object each time something changed. */
@@ -32,6 +35,8 @@ export interface TownView {
   advice: Advice;
   /** Step of the guide, or -1. */
   guide: number;
+  quests: { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string }[];
+  questsDone: number;
   events: { kind: EventKind; price: number; handled: boolean; days: number; lots: number; at?: number }[];
   feastPrice: number;
   /** Months until another festival may be held. */
@@ -47,10 +52,13 @@ export type Command =
   | { do: "open"; island: Snapshot | null; mode?: Mode; then?: (error?: string) => void }
   | { do: "tax"; to: number }
   | { do: "feast" | "help" | "skip" }
+  | { do: "claim"; id: string }
+  | { do: "guide" }
   | { do: "fix"; what: EventKind }
   | { do: "shut"; id: number }
   | { do: "disasters"; on: boolean }
-  | { do: "look"; at: number };
+  | { do: "look"; at: number }
+  | { do: "goto"; x: number; y: number };
 
 export interface LotView {
   key: SpriteKey;
@@ -62,6 +70,10 @@ export interface IslandState {
   ready: boolean;
   /** Steps of the first load that are done, 0 to 4. */
   drawn: number;
+  /** The first screen covers the page: at the start, and while another island is opened. */
+  curtain: boolean;
+  /** Another island is on its way. */
+  opening: boolean;
   error: string | null;
   renderer: string;
 
@@ -110,15 +122,16 @@ export interface IslandState {
   /** Asks what to play. Shown when no island is kept yet. */
   welcome: boolean;
   town: TownView | null;
-  /** 0 stops the calendar of the town, 1 is normal and 2 fast. */
-  speed: 0 | 1 | 2;
+  speed: Speed;
   layer: Layer | null;
   /** What the drag under way would cost, or why it does not work. */
-  quote: { cost: number; why: string | null } | null;
+  quote: { cost: number; why: string | null; builds?: number; warn?: string } | null;
   /** Rank that was just reached. */
   promoted: number | null;
   /** Looks up what a building on the island is like. */
   look: ((id: number) => LotView | null) | null;
+  /** What the small map shows. */
+  chart: (() => { world: World; terrain: { w: number; h: number; ox: number; oy: number }; view: { left: number; top: number; w: number; h: number }; revision: number }) | null;
   /** The island as data. Null until it is on screen. */
   pack: (() => Snapshot) | null;
 
@@ -137,6 +150,8 @@ export const MAX_BRUSH = 4;
 export const useIsland = create<IslandState>((set) => ({
   ready: false,
   drawn: 0,
+  curtain: true,
+  opening: false,
   error: null,
   renderer: "",
   hour: 12.5,
@@ -164,6 +179,7 @@ export const useIsland = create<IslandState>((set) => ({
   revision: 0,
   cue: null,
   pack: null,
+  chart: null,
   mode: "free",
   welcome: false,
   town: null,
@@ -177,3 +193,13 @@ export const useIsland = create<IslandState>((set) => ({
   say: (text) => set({ notice: { text, at: Date.now() } }),
   set: (patch) => set(patch),
 }));
+
+let before: Speed = 1;
+useIsland.subscribe((s) => {
+  if (s.speed) before = s.speed;
+});
+/** Stops the days, or lets them go on as fast as before. */
+export function togglePause(): void {
+  const { speed, set } = useIsland.getState();
+  set({ speed: speed ? 0 : before });
+}

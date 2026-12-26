@@ -1,17 +1,18 @@
 // How much work a large town is: node scripts/pace.mjs town.json   (needs a running game)
-import { launch, open, problems } from "./_lib.mjs";
+import { launch, open, opened, problems } from "./_lib.mjs";
 const browser = await launch();
 const page = await open(browser, "laptop", "&test");
 await page.locator('input[type="file"]').first().setInputFiles(process.argv[2]);
 await page.waitForFunction(() => window.vellixel.game.world?.city && !window.vellixel.state.getState().welcome, null, { timeout: 20000 });
+await opened(page);
 // The ground of the whole island is drawn in the background first.
-await page.waitForFunction(() => Number(window.vellixel.game.host.dataset.chunks) >= 84, null, { timeout: 60000 });
+await page.waitForFunction(() => window.vellixel.game.host.dataset.busy === "false", null, { timeout: 60000 });
 await page.waitForTimeout(1500);
 const cdp = await page.context().newCDPSession(page);
 await cdp.send("Performance.enable");
 const read = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
-for (const [name, speed, zoom] of [["paused", 0, 2], ["fast", 2, 2], ["fast, far away", 2, 0.5]]) {
-  await page.evaluate(([speed, zoom]) => window.vellixel.state.getState().set({ speed, zoom }), [speed, zoom]);
+for (const [name, speed, zoom] of [["paused", 0, 2], ["4x", 3, 2], ["4x, half", 3, 0.5], ["4x, quarter", 3, 0.25], ["4x, whole island", 3, 0]]) {
+  await page.evaluate(([speed, zoom]) => window.vellixel.state.getState().set({ speed, zoom: Math.max(zoom, window.vellixel.state.getState().widest) }), [speed, zoom]);
   await page.waitForTimeout(2500);
   await page.evaluate(() => {
     window.frames = [];

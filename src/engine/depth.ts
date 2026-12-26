@@ -54,6 +54,14 @@ class Grid {
     return this.cells.get(Math.floor(y / this.size) * 4096 + Math.floor(x / this.size)) ?? [];
   }
 
+  /** Everything in the cells that a rectangle touches. */
+  around(r: Rect): Set<number> {
+    const out = new Set<number>();
+    for (let y = Math.floor(r.y / this.size); y <= Math.floor((r.y + r.h) / this.size); y++)
+      for (let x = Math.floor(r.x / this.size); x <= Math.floor((r.x + r.w) / this.size); x++) for (const i of this.cells.get(y * 4096 + x) ?? []) out.add(i);
+    return out;
+  }
+
   /** Calls `fn` once for each pair that shares a cell. */
   pairs(fn: (a: number, b: number) => void): void {
     const seen = new Set<number>();
@@ -77,16 +85,18 @@ class Grid {
  */
 export class DepthOrder {
   /** Place of each item in the draw order. */
-  readonly rank: Int32Array;
-  readonly items: readonly Sortable[];
+  readonly rank: number[];
+  readonly items: Sortable[];
   private grid = new Grid(96);
-  private gone: Uint8Array;
+  private gone: number[];
+  /** Gaps between two ranks where something was put later. */
+  private filled = new Set<number>();
 
   constructor(items: readonly Sortable[]) {
-    this.items = items;
+    this.items = [...items];
     const n = items.length;
-    this.rank = new Int32Array(n);
-    this.gone = new Uint8Array(n);
+    this.rank = new Array<number>(n).fill(0);
+    this.gone = new Array<number>(n).fill(0);
     const placed = new Uint8Array(n);
     const waits = new Int32Array(n);
     const frees: number[][] = Array.from({ length: n }, () => []);
@@ -155,10 +165,32 @@ export class DepthOrder {
     this.gone[i] = 1;
   }
 
+  /** Puts one more item between those behind and those in front of it. Returns its number, or -1 when only a new order for all will do. */
+  add(it: Sortable): number {
+    let [lo, hi] = [-1, this.items.length + 1];
+    for (const i of this.grid.around(it.rect)) {
+      if (this.gone[i] || !touches(it.rect, this.items[i].rect)) continue;
+      const o = order(it.box, this.items[i].box);
+      if (o > 0) lo = Math.max(lo, this.rank[i]);
+      else if (o < 0) hi = Math.min(hi, this.rank[i]);
+    }
+    // Every gap between two whole ranks takes one newcomer.
+    for (let g = Math.floor(lo); g < hi && g < lo + 400; g++) {
+      if (g + 0.5 <= lo || g + 0.5 >= hi || this.filled.has(g)) continue;
+      this.filled.add(g);
+      const i = this.items.push(it) - 1;
+      this.rank.push(g + 0.5);
+      this.gone.push(0);
+      this.grid.add(i, it.rect);
+      return i;
+    }
+    return -1;
+  }
+
   /** Place for something the size of a real object that is not part of the order yet: just after all it covers. */
   fit(it: Sortable, skip?: (i: number) => boolean): number {
     let r = -1;
-    for (let i = 0; i < this.items.length; i++) {
+    for (const i of this.grid.around(it.rect)) {
       if (this.gone[i] || skip?.(i) || !touches(it.rect, this.items[i].rect)) continue;
       const o = order(it.box, this.items[i].box) || Math.sign(depth(it.box) - depth(this.items[i].box));
       if (o > 0) r = Math.max(r, this.rank[i]);

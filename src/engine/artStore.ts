@@ -30,13 +30,21 @@ export interface ArtId {
   facing: number;
   /** Painted in reds, for things about to be removed or that do not fit. */
   red?: boolean;
+  /** Every other pixel left out, for things that are only planned. */
+  thin?: boolean;
 }
 
-const name = (a: ArtId) => `${a.key}/${a.variant}/${a.facing}${a.red ? "/red" : ""}`;
+const name = (a: ArtId) => `${a.key}/${a.variant}/${a.facing}${a.red ? "/red" : ""}${a.thin ? "/thin" : ""}`;
 
 function reddened(c: PixelCanvas): PixelCanvas {
   const out = new PixelCanvas(c.w, c.h, c.ox, c.oy);
   for (let i = 0; i < c.px.length; i++) if (c.px[i]) out.px[i] = R.lacquer[Math.min(3, Math.floor(slotLight(c.px[i]) * 5))];
+  return out;
+}
+
+function thinned(c: PixelCanvas): PixelCanvas {
+  const out = new PixelCanvas(c.w, c.h, c.ox, c.oy);
+  for (let i = 0; i < c.px.length; i++) if ((i + Math.floor(i / c.w)) & 1) out.px[i] = c.px[i];
   return out;
 }
 
@@ -64,7 +72,7 @@ export class ArtStore {
       const reach = reachOf(sprite);
       const art: Art = { sprite, frames: [], glows: [], reach, extent: extentOf(sprite, reach) };
       this.known.set(name(id), art);
-      const frames = sprite.frames.map((f) => atlas.solid(id.red ? reddened(f) : f));
+      const frames = sprite.frames.map((f) => atlas.solid(id.red ? reddened(f) : id.thin ? thinned(f) : f));
       const shadow = sprite.shadow && atlas.shadow(sprite.shadow);
       const glows = (sprite.glows ?? []).map((g) => atlas.glow(g.r));
       finish.push((slice) => {
@@ -77,6 +85,15 @@ export class ArtStore {
     const { texture, slice } = atlas.build();
     this.pages.push(texture);
     for (const f of finish) f(slice);
+  }
+
+  /** Pictures that are not in the registry, on a page of their own. */
+  extra(list: PixelCanvas[]): Texture[] {
+    const atlas = new AtlasBuilder();
+    const frames = list.map((c) => atlas.solid(c));
+    const { texture, slice } = atlas.build();
+    this.pages.push(texture);
+    return frames.map(slice);
   }
 
   get(id: ArtId): Art {

@@ -14,14 +14,17 @@ Perlu Node 22 atau lebih baru.
 
 ## Cara main
 
-1. Buat jalan, lalu warnai zona rumah, toko, dan bengkel di tepinya. Bangunan tumbuh sendiri jika ada permintaan, jalan, dan tanah rata.
+Kota baru dibuka oleh Kon, rubah yang memandu delapan langkah pertama. Panah menunjuk tombolnya dan tangan memberi contoh di pulau. Panduan bisa dilewati, dan diulang dari panel Misi.
+
+1. Buat jalan, lalu geser zona rumah, toko, dan bengkel di tepinya. Saat digeser, bayangan bangunan dan harganya sudah terlihat. Satu ketukan melukis satu petak utuh. Bangunan tumbuh sendiri jika ada permintaan, jalan, dan tanah rata.
 2. Pajak masuk setiap bulan. Pakai uangnya untuk air, jaga api, kuil, hiburan, sawah, dan hiasan.
 3. Baris di bawah bar atas selalu menyebut kebutuhan terbesar kota.
-4. Naik peringkat: Dusun, Desa, Kota pos, Kota dagang, Kota kastel. Kastel adalah tujuan akhir, tetapi permainan boleh terus berjalan.
+4. Naik peringkat: Dusun, Desa, Kota pos, Kota dagang, Kota kastel, Ibu kota provinsi, Ibu kota besar.
+5. Dua puluh misi memberi hadiah uang.
 
-Tombol: `B` bangun, `E` penghapus, `Ctrl+Z` urungkan, `Ctrl+Y` ulangi, spasi jeda, `1` normal, `2` cepat, `Esc` tutup. Di HP: satu jari menggeser, dua jari untuk zoom.
+Tombol: `B` bangun, `E` penghapus, `Ctrl+Z` urungkan, `Ctrl+Y` ulangi, spasi jeda, `1` `2` `3` untuk kecepatan 1x, 2x, 4x, `Esc` tutup. Di HP: satu jari menggeser, dua jari untuk zoom.
 
-Tombol minus (atau cubit dua jari) mundur sampai seluruh pulau terlihat, di HP dan laptop.
+Tombol minus (atau cubit dua jari) mundur sampai seluruh pulau terlihat, di HP dan laptop. Peta kecil ada di pojok layar lebar dan di panel Peta. Pulau baru berukuran 384 x 384 petak. Simpanan lama tetap memakai pulaunya sendiri (192 x 192).
 
 "Membangun bebas" adalah cara main lama tanpa uang. Simpanan lama tetap bisa dibuka.
 
@@ -39,12 +42,15 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `npm run sim 10 3 fair` | Simulasi 10 tahun untuk 3 kota. Gaya lain: `greedy` (pajak dari `TAX=18`) dan `idle` |
 | `npm run words` | Mencari teks yang belum punya bahasa Indonesia |
 | `node scripts/play.mjs laptop` | Main setahun di browser sungguhan. Ganti `laptop` dengan `phone` untuk HP |
+| `node scripts/guide.mjs` | Pemain baru mengikuti seluruh panduan di empat ukuran layar |
+| `node scripts/zones.mjs laptop` | Zona, tombol jeda dan kecepatan, bangunan yang naik bertahap, peta kecil. Juga `phone` |
+| `node scripts/loading.mjs` | Layar pembuka |
 | `node scripts/more.mjs free` | Mode bebas, simpanan lama, bahasa Inggris. `look-phone`, `look-small`, `look-side`, `look-laptop` memeriksa semua panel |
 | `node scripts/far.mjs phone 3` | Seluruh pulau terlihat pada layar rapat (3 titik per piksel), cubit, dan memutar HP |
 | `node scripts/app.mjs` | Pemasangan aplikasi, bermain tanpa internet, versi baru, dan grafik yang dimatikan sistem |
 | `node scripts/pace.mjs kota.json` | Beban kota besar |
 
-Tes browser perlu permainan yang sedang berjalan (`BASE=alamat`). `more.mjs` memakai `old.json` dan `big.json` di folder `FILES`, yang dibuat oleh `npm run towns`.
+Tes browser perlu permainan yang sedang berjalan (`BASE=alamat`). `more.mjs` memakai `old.json`, `oldtown.json`, dan `big.json` di folder `FILES`, yang dibuat oleh `npm run towns`.
 
 ## Isi folder
 

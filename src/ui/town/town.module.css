@@ -61,19 +61,74 @@
   color: #ffb59a;
 }
 
-.date {
-  min-width: 142px;
-  padding: 0 8px;
-  text-align: center;
+.clock {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  margin-left: 4px;
+}
+
+.bar .clock button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 6px;
+  touch-action: manipulation;
+}
+
+.bar .clock .halt {
+  gap: 10px;
+  padding: 0 12px 0 8px;
+  background: var(--hover);
+}
+
+.bar .clock .halt:hover {
+  background: var(--press);
+}
+
+.clock[data-paused] .halt.halt.halt {
+  background: #ffe193;
+  color: #232241;
+}
+
+.clock[data-paused] .month {
+  background: #d4a24e;
+}
+
+.clock[data-paused] .month i {
+  background: #cf4035;
+}
+
+.when {
+  display: grid;
+  gap: 6px;
+  width: 148px;
+  text-align: left;
   white-space: nowrap;
 }
 
-.speed {
-  display: inline-flex;
+.when b {
+  font-weight: 400;
 }
 
-.bar .speed button {
-  padding: 0;
+.month {
+  height: 4px;
+  background: #131129;
+}
+
+.month i {
+  display: block;
+  height: 100%;
+  background: #ffe193;
+  transform-origin: left;
+  transition: transform 0.35s linear;
+}
+
+/* While the days stand still, the whole screen says so. */
+.frozen {
+  position: absolute;
+  inset: 0;
+  border: 4px solid #ffe193;
+  pointer-events: none;
 }
 
 .demand {
@@ -154,6 +209,245 @@
 
 .line button {
   flex: none;
+}
+
+.kon {
+  flex: none;
+  height: 36px;
+}
+
+.line:has(.kon) {
+  position: relative;
+  padding-left: 52px;
+}
+
+.line > .kon {
+  position: absolute;
+  left: 8px;
+  top: 4px;
+  padding: 0;
+}
+
+.line .mission {
+  color: #d4c5b2;
+}
+
+.line .mission[data-ready] {
+  background: #ffe193;
+  color: #232241;
+}
+
+/* Kon and what he says. */
+.guide {
+  display: flex;
+  align-items: flex-end;
+  width: min(620px, 100%);
+  pointer-events: none;
+}
+
+.fox {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  margin-right: 8px;
+}
+
+.fox [data-lid],
+.kon [data-lid] {
+  visibility: hidden;
+}
+
+.talk {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 4px 2px 14px;
+  background: #fbf0d8;
+  color: #232241;
+  pointer-events: auto;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 4px 4px);
+}
+
+.talk p {
+  padding-right: 8px !important;
+}
+
+.unsaid {
+  opacity: 0;
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.dots {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.dots i {
+  width: 8px;
+  height: 8px;
+  background: #d4c5b2;
+}
+
+.dots i[data-state="done"] { background: #4f8148; }
+.dots i[data-state="now"] { background: #cf4035; }
+
+.talk button:hover {
+  background: #e5d2bc;
+}
+
+.talk button:active {
+  background: #d4c5b2;
+}
+
+.talk :focus-visible {
+  outline-color: #232241;
+}
+
+.steps .go {
+  color: #95243b;
+}
+
+/* A frame around the button that is meant, and an arrow that points at it. */
+.pointer {
+  position: fixed;
+  z-index: 3;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  border: 4px solid #ffe193;
+  pointer-events: none;
+}
+
+.pointer[hidden] {
+  display: none;
+}
+
+.pointer i {
+  position: absolute;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  background: #ffe193;
+  clip-path: polygon(35% 0, 65% 0, 65% 45%, 100% 45%, 50% 100%, 0 45%, 35% 45%);
+}
+
+.pointer[data-side="above"] i {
+  bottom: calc(100% + 8px);
+}
+
+.pointer[data-side="below"] i {
+  top: calc(100% + 8px);
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pointer {
+    animation: glow 0.9s steps(2) infinite;
+  }
+
+  .pointer i {
+    animation: nudge 0.7s ease-in-out infinite alternate;
+  }
+
+  .fox {
+    animation: arrive 0.35s steps(5);
+  }
+
+  .fox[data-talks] {
+    animation: talk 0.24s steps(2) infinite;
+  }
+
+  .fox [data-lid] {
+    animation: blink 3.4s steps(1) infinite;
+  }
+
+  .line .mission[data-ready] {
+    animation: glow 0.9s steps(2) infinite;
+  }
+}
+
+@keyframes glow {
+  50% { filter: brightness(0.82); }
+}
+
+@keyframes nudge {
+  to { translate: 0 -8px; }
+}
+
+.pointer[data-side="below"] i {
+  animation-direction: alternate-reverse;
+}
+
+@keyframes arrive {
+  from { translate: 0 40px; }
+}
+
+@keyframes talk {
+  50% { translate: 0 -3px; }
+}
+
+@keyframes blink {
+  94% { visibility: visible; }
+}
+
+.quests.quests {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  list-style: none;
+}
+
+.quests li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 72px;
+  padding: 8px 8px 8px 12px;
+  background: rgb(84 91 126 / 0.28);
+}
+
+.goal {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.goal b {
+  font-weight: 400;
+}
+
+.bar2 {
+  grid-column: 1 / -1;
+  height: 8px;
+  background: #131129;
+}
+
+.bar2 i {
+  display: block;
+  height: 100%;
+  background: #98a640;
+}
+
+.gift {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffe193;
+}
+
+.quests li .take.take {
+  background: #ffe193;
+  color: #232241;
 }
 
 .alarm {
@@ -395,13 +689,39 @@
     gap: 2px;
   }
 
-  .date {
+  .clock {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+
+  .clock .halt {
     flex: 1;
-    text-align: left;
+    justify-content: flex-start;
+  }
+
+  .when {
+    flex: 1;
+    width: auto;
   }
 
   .news {
-    top: calc(max(8px, env(safe-area-inset-top)) + 100px);
+    top: calc(max(8px, env(safe-area-inset-top)) + 104px);
+  }
+
+  .fox {
+    width: 48px;
+    height: 48px;
+    margin-right: 4px;
+  }
+
+  /* The arrow shows it already, and the words need the room. */
+  .steps .go {
+    display: none;
+  }
+
+  .fox svg {
+    width: 48px;
+    height: 48px;
   }
 
   .line {
@@ -448,7 +768,14 @@
 
 /* A small screen shows either the news or what was opened. */
 @media (max-width: 760px), (max-height: 520px) {
-  :global([data-open]) .news {
+  :global([data-open]) .line {
+    display: none;
+  }
+}
+
+/* The build menu needs the height of a phone that lies on its side. */
+@media (max-height: 520px) {
+  :global([data-open]) .news > :not(.pointer) {
     display: none;
   }
 }

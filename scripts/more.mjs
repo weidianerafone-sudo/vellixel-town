@@ -1,7 +1,7 @@
 // Free building, old saves, languages, pinching and every panel on every screen: node scripts/more.mjs part [folder for pictures]
 // part is free, look-laptop, look-phone, look-small or look-side. Needs a running game, and town.json / old.json in $FILES.
 import { mkdirSync } from "node:fs";
-import { launch, lookAt, open, problems, sweep, town } from "./_lib.mjs";
+import { launch, live, lookAt, open, opened, problems, sweep, town } from "./_lib.mjs";
 
 const part = process.argv[2] ?? "free";
 const shots = process.argv[3];
@@ -17,6 +17,7 @@ const load = async (page, name, city) => {
   await page.evaluate(() => window.vellixel.state.getState().welcome || window.vellixel.state.getState().set({ panel: "island" }));
   await page.locator('input[type="file"]').first().setInputFiles(`${files}/${name}`);
   await page.waitForFunction((city) => !!window.vellixel.game.world?.city === city && !window.vellixel.state.getState().welcome, city, { timeout: 20000 });
+  await opened(page);
   await page.evaluate(() => window.vellixel.state.getState().set({ panel: null }));
   await page.waitForTimeout(1200);
 };
@@ -50,6 +51,8 @@ const faults = (page) =>
 if (part === "free") {
   const page = await open(browser, "laptop", "&test");
   await page.getByRole("button", { name: /Membangun bebas/ }).click();
+  await page.waitForFunction(() => !window.vellixel.state.getState().welcome, null, { timeout: 20000 });
+  await opened(page);
   await page.waitForTimeout(1500);
   check("free building has no town", (await town(page)) === null);
   await page.evaluate(() => window.vellixel.state.getState().set({ panel: "inventory" }));
@@ -69,9 +72,14 @@ if (part === "free") {
   if (shots) await page.screenshot({ path: `${shots}/free.png` });
   await load(page, "old.json", false);
   check("an island saved by the old game opens", (await count()) > 2000);
+  await load(page, "oldtown.json", true);
+  const was = await town(page);
+  check("a town of the first version opens with its own small island", (await page.evaluate(() => window.vellixel.game.world.size)) === 192 && was.pop > 300, JSON.stringify(was));
+  await live(page, 40);
+  check("and goes on living", (await town(page)).day === was.day + 40 || (await town(page)).day > was.day + 39);
   await load(page, "big.json", true);
   const t = await town(page);
-  check("a town opens from there", t.rank === 4 && t.pop > 1000);
+  check("a town opens from there", t.rank >= 4 && t.pop > 1000);
   await page.locator('nav [data-opens="island"]').click();
   await page.waitForTimeout(700);
   const saves = page.locator("ul li").filter({ has: page.locator("img") });
@@ -83,9 +91,9 @@ if (part === "free") {
   check("English is spoken everywhere", /Island menu/.test(text) && !/Simpan|Bencana|Warga/.test(text));
   if (shots) await page.screenshot({ path: `${shots}/english.png` });
   await page.reload();
-  await page.waitForSelector("[data-renderer]");
+  await opened(page);
   await page.waitForTimeout(1500);
-  check("and still after a reload, in the town that was open", (await page.evaluate(() => document.documentElement.lang)) === "en" && (await town(page))?.rank === 4);
+  check("and still after a reload, in the town that was open", (await page.evaluate(() => document.documentElement.lang)) === "en" && (await town(page))?.rank >= 4);
 } else {
   const size = part.slice(5);
   const page = await open(browser, size, "&test");
@@ -103,7 +111,7 @@ if (part === "free") {
   await page.waitForTimeout(4000);
   await see("town");
   await page.evaluate(() => window.vellixel.state.getState().send({ do: "skip" }));
-  for (const panel of ["inventory", "money", "layers", "sky", "sound", "island"]) {
+  for (const panel of ["inventory", "quests", "money", "layers", "sky", "sound", "island"]) {
     await set({ panel });
     await see(panel);
     if (panel === "inventory")
@@ -125,7 +133,7 @@ if (part === "free") {
     }, key);
     await see(`card-${name}`);
   }
-  await set({ selected: null, promoted: 4 });
+  await set({ selected: null, promoted: 6 });
   await see("promotion");
   await set({ promoted: null });
   await page.evaluate(() => {
