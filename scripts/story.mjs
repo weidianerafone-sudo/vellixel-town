@@ -59,7 +59,7 @@ const hear = async () => {
   }
   await page.waitForTimeout(500);
 };
-const quests = () => set({ panel: "quests", item: null, selected: null });
+const quests = () => set({ panel: "story", item: null, selected: null });
 
 await press(page.getByRole("button", { name: /Kota baru/ }));
 await page.waitForFunction(() => window.vellixel.game.world?.city && window.vellixel.state.getState().town, null, { timeout: 40000 });

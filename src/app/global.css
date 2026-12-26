@@ -10,3 +10,70 @@ body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+
+/* Bubbles over people. They keep their size at every zoom. */
+.vellixel-talk {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: #232241;
+  font: 1.25rem/1 "Jersey 10", system-ui, sans-serif;
+}
+
+.vellixel-talk > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  width: max-content;
+  padding: 5px 6px 12px;
+  background: #fbf0d8;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 11px), calc(100% - 4px) calc(100% - 11px), calc(100% - 4px) calc(100% - 7px), calc(50% + var(--tail, 0px) + 5px) calc(100% - 7px), calc(50% + var(--tail, 0px)) 100%, calc(50% + var(--tail, 0px) - 5px) calc(100% - 7px), 4px calc(100% - 7px), 4px calc(100% - 11px), 0 calc(100% - 11px), 0 4px, 4px 4px);
+}
+
+.vellixel-talk > div[data-words] {
+  box-sizing: border-box;
+  padding: 8px 12px 15px 8px;
+  background: linear-gradient(90deg, #98a640 4px, #fbf0d8 4px);
+}
+
+.vellixel-talk > div[data-words][data-mood="bad"] {
+  background: linear-gradient(90deg, #ee7440 4px, #fbf0d8 4px);
+}
+
+.vellixel-talk svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.vellixel-talk [data-words] svg {
+  width: 27px;
+  height: 27px;
+  margin-left: 4px;
+}
+
+.vellixel-talk span {
+  overflow-wrap: anywhere;
+}
+
+.vellixel-talk b {
+  display: block;
+  margin-bottom: 3px;
+  color: #95243b;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vellixel-talk > div {
+    animation: speak 0.18s steps(3);
+  }
+}
+
+@keyframes speak {
+  from { scale: 0.4; }
+}

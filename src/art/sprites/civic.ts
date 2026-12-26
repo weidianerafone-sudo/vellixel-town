@@ -397,6 +397,19 @@ const ICONS = [
   ".sss...|sssss..|.sss...|..oo...|...oo..|....oo.|.....o.",
   "..o.o..|..o.o..|.oo.oo.|.o...o.|.o.y.o.|oo.y.oo|o..y..o",
   "..y.y..|.y.y.y.|..yyy..|...g...|...g...|..ggg..|...g...",
+  // Rubbish, grave, heart, joy, sorrow, anger, illness, song, money, sleep, surprise, star.
+  "..sss..|sssssss|.dllld.|.dldld.|.dldld.|.dldld.|.ddddd.",
+  "..sss..|.sslss.|.slsls.|.sslss.|.sssss.|.sssss.|ggggggg",
+  ".rr.rr.|rwrrrrr|rrrrrrr|rrrrrrr|.rrrrr.|..rrr..|...r...",
+  ".yyyyy.|yyyyyyy|yeyyyey|yyyyyyy|yeyyyey|yyeeeyy|.yyyyy.",
+  ".lllll.|lllllll|lelllel|lllllbl|lleeell|lellleb|.lllll.",
+  ".rrrrr.|rerrrer|rrererr|rerrrer|rrrrrrr|rreeerr|.rrrrr.",
+  ".ggggg.|gegggeg|ggggggg|gegggeg|ggggggg|gewewwg|.ggggg.",
+  "...oooo|...o..o|...o..o|...o..o|.ooo.oo|oooooo.|.oo....",
+  "..yyy..|.yyyyy.|yyoooyy|yyoyyyy|yyoooyy|.yyyyy.|..yyy..",
+  "ssss...|..s....|.s.....|ssssss.|...ss..|..ss...|.sssss.",
+  "...r...|...r...|...r...|...r...|...r...|.......|...r...",
+  "...y...|...y...|.yyyyy.|yyyyyyy|..yyy..|.yy.yy.|.y...y.",
 ];
 /** Bubble over a building that shows what it misses. */
 export const bubble = (v: number): Sprite =>

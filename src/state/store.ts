@@ -8,13 +8,16 @@ import type { Trade } from "../city/mana";
 import type { Gate, Good, Land, Ware, Way } from "../city/realm";
 import type { Stop } from "../city/region";
 import type { Ending, Move, TaleView } from "../city/story";
+import type { FavourView } from "../city/favours";
+import type { LifeView } from "../city/life";
+import type { Mood } from "../city/voices";
 import type { Decree, Need, Zone } from "../city/rules";
 import type { Plain } from "../world/plain";
 import type { Snapshot } from "../world/save";
 import type { World } from "../world/types";
 
 export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -74,6 +77,9 @@ export interface TownView {
   guard: [have: number, need: number];
   region: Stop[];
   tale: TaleView;
+  life: LifeView;
+  mood: Mood;
+  favours: { list: FavourView[]; helped: number; title?: string };
   /** The gate has been built, or this is the world behind it. */
   magic: boolean;
 }
@@ -98,6 +104,7 @@ export type Command =
   | { do: "travel"; to: Land }
   | { do: "feast" | "help" | "skip" }
   | { do: "claim"; id: string }
+  | { do: "accept" | "thank"; id: number }
   | { do: "guide" | "begin" }
   | { do: "finish"; end?: Ending }
   | { do: "fight"; move: Move }
@@ -112,6 +119,8 @@ export interface LotView {
   check: Checkup | null;
   /** `mana` is missing for what needs none. */
   service: { shut: boolean; mana?: boolean } | null;
+  /** What it does for the town, or how the people in it are. */
+  duty: { text: string; with?: Record<string, string | number>; bad?: boolean }[];
   /** Name that the player gave it. */
   given?: string;
 }

@@ -1,3 +1,4 @@
+import { findPet } from "../city/favours";
 import { isPlant, itemOf } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
 import { cityItem, PLOT, SERVICES, Zone, ZONE_NAME, zoneOf, type Land } from "../city/rules";
@@ -231,7 +232,8 @@ export class Builder implements Hand {
       this.take(this.town.offerThing(this.spot(key, p)));
       if (isPlant(key)) this.variant = Math.floor(Math.random() * defOf(key).variants);
     } else if (s.layer) s.set({ layer: null, panel: null });
-    else {
+    else if (findPet(this.town, this.tile(p)[1] * this.stage.world.size + this.tile(p)[0])) this.changed();
+    else if (!this.stage.chat(p)) {
       const o = this.stage.objectAt(p);
       if (o && !o.key.startsWith("nature.flowers")) s.set({ selected: { id: o.id, label: defOf(o.key).label }, panel: null });
       else s.set({ selected: null, panel: null });

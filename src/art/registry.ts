@@ -11,6 +11,7 @@ import { farmhouse, storehouse } from "./sprites/house";
 import * as p from "./sprites/people";
 import * as m from "./sprites/moon";
 import * as g from "./sprites/glade";
+import * as l from "./sprites/life";
 import * as k from "./sprites/folk";
 import * as n from "./sprites/plants";
 import * as w from "./sprites/spells";
@@ -110,6 +111,16 @@ export const SPRITES = {
   "building.firetower": def("Fire tower", 2, 2, [2, 2], c.firetower),
   "building.bathhouse": def("Public bath", 2, 2, [3, 3], c.bathhouse),
   "building.wasteyard": def("Waste yard", 2, 2, [3, 2], c.wasteyard),
+  "building.dump": def("Dump", 4, 2, [4, 4], l.dump),
+  "building.graveyard": def("Graveyard", 4, 2, [4, 4], l.graveyard),
+  "building.funeral": def("Farewell hall", 2, 2, [4, 3], l.funeral),
+  "decor.trashbin": turns("Trash bin", 4, l.trashbin),
+  "people.coffin": turns("Coffin bearers", 2, l.coffin),
+  "people.mourner": turns("Mourner", 3, l.mourner),
+  "people.healer": turns("Doctor on the way", 2, l.healer),
+  "people.fireman": turns("Fireman", 2, l.fireman),
+  "people.trashcart": turns("Trash collector", 3, l.trashcart),
+  "people.pupil": turns("Pupil", 4, l.pupil),
   "building.theatre": def("Playhouse", 2, 2, [5, 4], c.theatre),
   "building.sumo": def("Sumo ring", 2, 2, [4, 4], c.sumo),
   "building.fishery": def("Fishers' hut", 2, 2, [3, 3], c.fishery),
@@ -376,7 +387,7 @@ export const SPRITES = {
   "animal.manafish": turns("Mana fish", 3, k.manafish),
   "ground.tuft": small("Grass tuft", 6, (v) => tuft(v)),
   "fx.petal": small("Petal", 1, () => petal()),
-  "fx.bubble": small("Bubble", 11, (v) => c.bubble(v)),
+  "fx.bubble": small("Bubble", 23, (v) => c.bubble(v)),
   "fx.saucer": small("Hollow ship", 1, m.saucer),
   "fx.star": small("Falling star", 1, () => m.star()),
   "fx.imp": turns("Imp", 3, m.imp),

@@ -25,6 +25,8 @@ export interface Stage {
   plan(spots: Spot[]): void;
   /** A sum of money over a tile. */
   float(sum: number, k: number): void;
+  /** Whoever walks or stands at a world pixel says something. True when it was somebody on the way, whom nobody can pick. */
+  chat(p: Point): boolean;
 }
 
 /** What the engine needs from the hand that builds, in a town or on a free island. */
@@ -247,6 +249,7 @@ export class Editor implements Hand {
       else s.set(s.selected ? { selected: null } : { panel: null });
     } else if (!s.item && !s.erasing && this.stage.objectAt(p)?.key === GATE) s.set({ panel: "gate" });
     else if (s.panel && !s.item) s.set({ panel: null });
+    else if (!s.item && !s.erasing) this.stage.chat(p);
     this.at = touch ? null : p;
     this.refresh();
   }

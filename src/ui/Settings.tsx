@@ -92,6 +92,7 @@ function Picture() {
       <Flip id="shake" label="Shaking" about="The picture shakes in an earthquake." />
       <Flip id="petals" label="Falling petals and leaves" />
       <Flip id="notes" label="Rising numbers" about="Costs, taxes and the names of new buildings." />
+      <Flip id="voices" label="Speech bubbles" about="People and animals show what they feel." />
       <Slide id="light" label="Brightness" />
       <Slide id="colour" label="Colours" />
       <Slide id="clouds" label="Clouds" about="In clear weather." />

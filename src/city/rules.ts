@@ -82,7 +82,7 @@ export const NEEDS: Need[] = ["water", "fire", "faith", "fun", "clean", "health"
 export const NEED_NAME: Record<Need, string> = { water: "Water", fire: "Fire watch", faith: "Shrine or temple", fun: "Entertainment", clean: "Cleanliness", health: "Doctor", learn: "School", safety: "Night watch" };
 
 export interface Service {
-  need: Need | "ride" | "post" | "ward" | "rice" | "castle" | "food" | "trade" | "pride" | "power" | "gate" | "mana" | "folk" | "guild";
+  need: Need | "ride" | "post" | "ward" | "rice" | "castle" | "food" | "trade" | "pride" | "power" | "gate" | "mana" | "folk" | "guild" | "trash" | "grave";
   /** Tiles from its middle. */
   range: number;
   price: number;
@@ -106,6 +106,10 @@ export const SERVICES: Partial<Record<SpriteKey, Service>> = {
   "building.castle": { need: "castle", range: 0, price: 20000, upkeep: 416, rank: 3 },
   "building.wasteyard": { need: "clean", range: 16, price: 260, upkeep: 14, rank: 1 },
   "building.bathhouse": { need: "clean", range: 22, price: 1600, upkeep: 52, rank: 2 },
+  "decor.trashbin": { need: "trash", range: 7, price: 30, upkeep: 1, rank: 0 },
+  "building.dump": { need: "trash", range: 0, price: 900, upkeep: 26, rank: 1 },
+  "building.graveyard": { need: "grave", range: 0, price: 500, upkeep: 8, rank: 1 },
+  "building.funeral": { need: "grave", range: 0, price: 1300, upkeep: 30, rank: 2 },
   "building.watchhouse": { need: "safety", range: 13, price: 240, upkeep: 14, rank: 1 },
   "building.magistrate": { need: "safety", range: 30, price: 7500, upkeep: 180, rank: 4 },
   "building.clinic": { need: "health", range: 15, price: 650, upkeep: 28, rank: 2 },
@@ -272,7 +276,7 @@ export interface CityItem {
 }
 
 const ground = (id: string, tab: CityTab, price: number, rank: number, label?: string, about?: string): CityItem => ({ id, label: label ?? itemOf(id)!.label, tab, price, rank, each: true, about });
-const SERVICE_ORDER: SpriteKey[] = ["decor.well", "building.watermill", "decor.hokora", "building.shrine", "building.temple", "building.pagoda", "building.bell", "building.firetower", "building.wasteyard", "building.bathhouse", "building.watchhouse", "building.magistrate", "building.clinic", "building.hospital", "building.school", "building.academy"];
+const SERVICE_ORDER: SpriteKey[] = ["decor.well", "building.watermill", "decor.hokora", "building.shrine", "building.temple", "building.pagoda", "building.bell", "building.firetower", "decor.trashbin", "building.dump", "building.wasteyard", "building.bathhouse", "building.watchhouse", "building.magistrate", "building.clinic", "building.hospital", "building.school", "building.academy", "building.graveyard", "building.funeral"];
 const LEISURE: SpriteKey[] = ["building.gazebo", "building.hotspring", "building.park", "building.sumo", "building.theatre", "building.observatory", "building.goldhall"];
 const TRADES: SpriteKey[] = ["building.granary", "building.fishery", "building.relay", "building.harbor", "building.windmill", "building.kiln", "building.castle"];
 const TRAFFIC: SpriteKey[] = ["building.cornerpost", "building.mound", "building.tollgate", "building.kago", "building.landing", "building.station", "building.warpstone"];
@@ -307,7 +311,7 @@ const extras: CityItem[] = ITEMS.flatMap((i) => {
 const ABOUT: Partial<Record<SpriteKey, string>> = {
   "decor.well": "Water nearby", "building.watermill": "Water far around, beside water", "decor.hokora": "A place to pray", "building.shrine": "Prayer for a district", "building.temple": "Prayer for a large district",
   "building.pagoda": "Prayer for a whole town", "building.bell": "Puts fires out", "building.gazebo": "Rest and fun", "building.hotspring": "Fun for a district", "building.granary": "Keeps rice for bad years", "building.castle": "Makes a castle town",
-  "building.firetower": "Sees fires from far away", "building.wasteyard": "Carts the dirt away", "building.bathhouse": "Keeps a district clean", "building.watchhouse": "Keeps thieves away", "building.magistrate": "Law for a whole district",
+  "building.firetower": "Sees fires from far away", "building.wasteyard": "Carts the dirt away", "decor.trashbin": "For the rubbish of 7 tiles around", "building.dump": "Three carts empty the bins into it", "building.graveyard": "A last rest for 60 people", "building.funeral": "Leads families to the graveyard", "building.bathhouse": "Keeps a district clean", "building.watchhouse": "Keeps thieves away", "building.magistrate": "Law for a whole district",
   "building.clinic": "Heals the sick nearby", "building.hospital": "Heals a whole district", "building.school": "Children learn to read", "building.academy": "Learning for a whole district",
   "building.park": "Pond, bridge and trees", "building.sumo": "Wrestlers draw a crowd", "building.theatre": "Plays for a whole town", "building.observatory": "Visitors come to see the stars", "building.goldhall": "Visitors come from everywhere",
   "building.fishery": "Fish for 70 people, beside water", "building.relay": "Travellers bring money to shops", "building.harbor": "Ships sell what workshops make, beside water",

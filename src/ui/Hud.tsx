@@ -26,6 +26,8 @@ import MoneyBook from "./town/MoneyBook";
 import Promotion from "./town/Promotion";
 import Quests from "./town/Quests";
 import { Scene } from "./town/Story";
+import { Feelings, Favours, StoryBook } from "./town/Folk";
+import Side from "./town/Side";
 import Region from "./town/Region";
 import Rules from "./town/Rules";
 import Stats from "./town/Stats";
@@ -148,7 +150,7 @@ export default function Hud() {
   const askNew = () => setStarting(true);
   return (
     <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected ? "" : undefined}>
-      {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}</> : <h1 className={css.name}><Icon name="logo" />Vellixel Town</h1>}
+      {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && <Side town={city} open={open} />}</> : <h1 className={css.name}><Icon name="logo" />Vellixel Town</h1>}
       <div className={css.stack}>
         <Hint askClear={askClear} askFlat={askFlat} />
         {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} chapter={city.tale.at} /> : <Inventory />)}
@@ -162,6 +164,9 @@ export default function Hud() {
         {!city && panel === "gate" && <FreeGate />}
         {city && panel === "region" && <Region town={city} />}
         {city && panel === "quests" && <Quests town={city} />}
+        {city && panel === "story" && <StoryBook town={city} />}
+        {city && panel === "mood" && <Feelings town={city} />}
+        {city && panel === "favours" && <Favours town={city} />}
         {city && selected && !panel && <LotCard />}
         {panel === "sky" && <SkyPanel />}
         {panel === "sound" && <SoundPanel />}

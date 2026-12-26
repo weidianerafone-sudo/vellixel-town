@@ -7,6 +7,8 @@ import { capOfKey, charm, cityItem, CROSSING, DAYS, DECREE_SLOTS, DECREES, DIRT,
 import { daily, fixPriceOf, monthly, settleEvent, unleash } from "./affairs";
 import { KINS, ORE, WAYS } from "./realm";
 import { flowOf, tradeOf, type Flow } from "./mana";
+import { tendFavours } from "./favours";
+import { gloom, live, skill, type Errand } from "./life";
 import { GUIDE, QUESTS, type Quest } from "./guide";
 import type { Books, City, EventKind, Happening, Lot } from "./state";
 
@@ -174,6 +176,11 @@ export class Town {
   readonly seen = { moved: false, fast: false, paused: false, tax: false };
   private granaries = 0;
   stale = true;
+  /** What people carry through the streets now. The picture takes them from here. */
+  errands: Errand[] = [];
+  /** Homes that somebody left for the last time, until the funeral. */
+  farewells: number[] = [];
+  private luck: number;
   private surveys = 0;
   private staleTrips = true;
   private readonly employedOf = new Map<number, number>();
@@ -182,6 +189,7 @@ export class Town {
   constructor(readonly world: World, readonly commit: (e: Edit) => void = (e) => applyEdit(world, e), private newId?: () => number) {
     if (!world.city) throw new Error("No town here");
     this.city = world.city;
+    this.luck = this.city.seed ^ 0x51f15e;
     this.n = world.size;
     const n2 = this.n * this.n;
     this.full = new Int32Array(n2);
@@ -238,6 +246,13 @@ export class Town {
     return 1 + Math.floor((this.month + FIRST_MONTH) / 12);
   }
 
+  /** Dice for small things, apart from those of the great ones. */
+  chance(): number {
+    this.luck = (Math.imul(this.luck, 1664525) + 1013904223) >>> 0;
+    const v = this.luck ^ (this.luck >>> 15);
+    return ((v ^ (v << 7)) >>> 0) / 4294967296;
+  }
+
   random(): number {
     const c = this.city;
     c.seed = (c.seed + 0x6d2b79f5) >>> 0;
@@ -263,6 +278,21 @@ export class Town {
   tileOfId(id: number): number | undefined {
     const o = this.objectOf(id);
     return o && this.tileOf(o);
+  }
+
+  /** Goes up whenever the island was read again. */
+  get looked(): number {
+    return this.surveys;
+  }
+  rangeOf(key: SpriteKey): number {
+    return SERVICES[key]?.range ?? 0;
+  }
+  /** Part of the people of a home who found work, and of their trips on crowded roads. */
+  jobOf(id: number): number {
+    return this.employedOf.get(id) ?? 1;
+  }
+  crowdAt(id: number): number {
+    return this.crowdOf.get(id) ?? 0;
   }
 
   fresh(): void {
@@ -954,6 +984,8 @@ export class Town {
     this.burn();
     if (city.day % 2 === 0) this.grow();
     daily(this);
+    live(this);
+    tendFavours(this);
     city.events = city.events.filter((e) => {
       if (e.until > city.day) return true;
       if (e.kind === "harvest") this.news.push({ kind: "good", text: "The fields give a full harvest again." });
@@ -1106,6 +1138,48 @@ export class Town {
     return best;
   }
 
+  /** The building that somebody on a road most likely belongs to. */
+  nearestLot(k: number): Lot | undefined {
+    let best: Lot | undefined;
+    let far = 8;
+    for (const l of this.city.lots.values()) {
+      const o = this.objects.get(l.id);
+      if (!o || l.pop < 0.5) continue;
+      const d = Math.abs(o.x - (k % this.n)) + Math.abs(o.y - Math.floor(k / this.n)) - (l.zone === Zone.Home ? 1.5 : 0);
+      if (d < far) [best, far] = [l, d];
+    }
+    return best;
+  }
+
+  /** The way along the roads from one building to another, or null when no road joins them. */
+  route(from: number, to: number): number[] | null {
+    this.fresh();
+    const doorAt = (k: number) => {
+      const o = this.full[k] ? this.objects.get(this.full[k] - 1) : undefined;
+      return o ? this.doorOf(o) : this.door[k];
+    };
+    const [a, b] = [doorAt(from), doorAt(to)];
+    if (a === undefined || b === undefined || a < 0 || b < 0 || a === b) return null;
+    const { world, n } = this;
+    const back = new Map<number, number>([[a, -1]]);
+    const queue = [a];
+    for (let q = 0; q < queue.length && q < 9000; q++) {
+      const k = queue[q];
+      if (k === b) {
+        const path: number[] = [];
+        for (let m = k; m >= 0; m = back.get(m)!) path.push(m);
+        return path.reverse();
+      }
+      for (const [dx, dy] of WAYS4) {
+        const m = k + dx + dy * n;
+        if (back.has(m) || !isRoad(world.mat[m]) || Math.abs(world.level[m] - world.level[k]) > 1) continue;
+        back.set(m, k);
+        queue.push(m);
+      }
+    }
+    return null;
+  }
+
   capOf(l: Lot): number {
     const o = this.objects.get(l.id);
     const tier = this.tiers[l.zone][l.tier - 1];
@@ -1152,6 +1226,7 @@ export class Town {
     if (this.hasEvent("festival")) h += 9;
     if (city.shame > city.day) h -= 9;
     if (l.hurt) h -= 12;
+    h -= gloom(this, l);
     return clamp(h, 0, 100);
   }
 
@@ -1512,14 +1587,15 @@ export class Town {
     const b: Books = { homes: 0, shops: 0, works: 0, farms: 0, trade: 0, gate: 0, region: 0, services: 0, roads: this.roadUpkeep, fields: this.paddies * RICE.upkeep, office: RANKS[city.rank].office * (city.place === "home" ? 1 : 0.35 * Math.min(1, this.pop / 900)), loans: 0, decrees: 0 };
     const [home, shop, work] = [city.tax, city.shopTax, city.workTax].map((v) => v / TAX.start);
     const lift = 1 + 0.2 * this.drive;
+    const clever = skill(this);
     const market = (this.hasEvent("festival") ? 1.4 : 1) * (this.rules("market") ? 1.15 : 1);
     const craft = (this.rules("guild") ? 1.15 : 1) * (1 + Math.min(0.5, this.kinShare("dwarf") * 2));
     for (const l of city.lots.values()) {
       const t = l.pop * this.tiers[l.zone][l.tier - 1].tax;
       if (l.zone === Zone.Home) b.homes += t * home;
-      else if (l.zone === Zone.Shop) b.shops += t * shop * market * (l.tier > 2 ? lift : 1);
+      else if (l.zone === Zone.Shop) b.shops += t * shop * market * clever * (l.tier > 2 ? lift : 1);
       else if (l.zone === Zone.Farm) b.farms += t * work;
-      else b.works += t * work * craft * (l.tier > 2 ? lift : 1);
+      else b.works += t * work * craft * clever * (l.tier > 2 ? lift : 1);
     }
     for (const o of this.world.objects) {
       const s = SERVICES[o.key];

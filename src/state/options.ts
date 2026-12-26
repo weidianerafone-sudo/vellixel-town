@@ -9,6 +9,8 @@ export interface Options {
   petals: boolean;
   /** Words that rise from the island, such as the taxes. */
   notes: boolean;
+  /** Bubbles over people who feel something. */
+  voices: boolean;
   clouds: number;
   light: number;
   colour: number;
@@ -35,7 +37,7 @@ export interface Options {
 }
 
 export const NORMAL: Options = {
-  people: 1, shake: true, petals: true, notes: true, clouds: 0.42, light: 1, colour: 1, ui: 1, map: true, tips: true, rate: 0, counter: false, intro: true, zones: false,
+  people: 1, shake: true, petals: true, notes: true, voices: true, clouds: 0.42, light: 1, colour: 1, ui: 1, map: true, tips: true, rate: 0, counter: false, intro: true, zones: false,
   pan: 1, wheel: 1, flip: false, rim: false, away: false, menus: false,
 };
 

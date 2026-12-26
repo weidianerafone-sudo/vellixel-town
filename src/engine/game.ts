@@ -7,6 +7,9 @@ import { defOf, type SpriteKey } from "../art/registry";
 import { Zone } from "../city/rules";
 import type { Land } from "../city/realm";
 import { crossFree, heartOf, travel } from "../city/region";
+import { fillOf, MAGIC_NAMES, NAMES } from "../city/life";
+import { feel, IDLE, ON_DUTY, VOICES } from "../city/voices";
+import { itemOf } from "../art/catalog";
 import { GUIDE } from "../city/guide";
 import { foundTown } from "../city/start";
 import { Town, type Spot } from "../city/town";
@@ -38,10 +41,14 @@ import { Mayor } from "./mayor";
 import { Notes } from "./notes";
 import { Sky } from "./sky";
 import { light, Spectacle } from "./spectacle";
+import { Talk, type Head } from "./talk";
 import { Walkers, type Walker } from "./walkers";
 import { windAt, windFrame } from "./wind";
 import { Works } from "./works";
 
+const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+/** Their picture follows what is in them. */
+const FILLED: SpriteKey[] = ["decor.trashbin", "building.dump", "building.graveyard"];
 interface Actor {
   o: Placed;
   /** Place in the depth order. */
@@ -172,6 +179,7 @@ export class Game implements Stage {
   /** Chunks in or beside the view. */
   private close = new Set<string>();
   private notes!: Notes;
+  private talk!: Talk;
   /** Buildings that a zone would get. */
   private plans: PixiSprite[] = [];
   private planned = "";
@@ -294,6 +302,7 @@ export class Game implements Stage {
     canvas.dataset.island = "";
     this.host.appendChild(canvas);
     this.notes = new Notes(this.host);
+    this.talk = new Talk(this.host);
     this.cam = new Camera(canvas);
     this.build();
     this.show(world);
@@ -430,6 +439,8 @@ export class Game implements Stage {
     this.mayor?.destroy();
     this.mayor = null;
     this.crowd.clear();
+    this.talk.clear();
+    this.filledAt = -1;
     this.begun = [];
     this.floats.clear();
     for (const p of this.passers.keys()) this.dropPasser(p);
@@ -508,6 +519,8 @@ export class Game implements Stage {
   /** Art that an object shows in this season. */
   private wear(o: Omit<Placed, "id">, winter = this.winter): ArtId {
     const key = winter && BARE.includes(o.key) ? "tree.sakura.bare" : o.key;
+    // Bins, dumps and graveyards show how full they are.
+    if (this.mayor && FILLED.includes(key)) return { key, variant: fillOf(this.mayor.town, key, (o as Placed).id ?? -1), facing: o.facing };
     return { key, variant: o.variant, facing: o.facing };
   }
 
@@ -799,6 +812,85 @@ export class Game implements Stage {
     this.fires.delete(id);
   }
 
+  /** Day on which bins and graveyards were last looked at. */
+  private filledAt = -1;
+  private chatAt = 0;
+
+  /** Somewhere to put a bubble: over the head of whoever walks there. */
+  private headOf(node: PixiSprite, gone: () => boolean): Head {
+    return () => (gone() || !node.visible ? null : { x: node.x + node.width / 2, y: node.y + 1 });
+  }
+
+  /** Lets somebody in view say or show what they feel. */
+  private speak(who: Passer | Actor, aloud: boolean): void {
+    const { talk, mayor } = this;
+    if ("gait" in who) {
+      const a = this.passers.get(who);
+      if (!a || !mayor) return;
+      const head = this.headOf(a.node, () => this.passers.get(who) !== a);
+      const { town } = mayor;
+      if (who.gait === "errand" || who.gait === "pet" || who.gait === "haunt") {
+        const [sign, text] = who.gait === "pet" ? [13, undefined] : who.gait === "haunt" ? [16, undefined] : (ON_DUTY[who.key] ?? [14, undefined]);
+        return talk.say(who, head, sign, sign === 15 ? -1 : 1, aloud ? text : undefined);
+      }
+      const k = who.path[who.i];
+      const home = town.nearestLot(k);
+      if (!home) return;
+      const id = feel(town, home);
+      const v = VOICES[id];
+      const names = who.key === "people.elf" || who.key === "people.dwarf" || who.key === "people.mage" || who.key === "people.beast" ? MAGIC_NAMES : NAMES;
+      return talk.say(who, head, v.sign, v.mood, aloud ? any(v.lines) : undefined, aloud ? names[(home.id + who.variant) % names.length] : undefined);
+    }
+    const { o } = who;
+    const kind = o.key.startsWith("animal.") ? "animal" : itemOf(o.key)?.realm === "Magic" ? "magic" : "people";
+    const { sign, lines } = any(IDLE[kind]);
+    talk.say(who, this.headOf(who.node, () => this.actors.get(o.id) !== who), sign, sign === 15 ? -1 : 1, aloud && lines.length ? any(lines) : undefined);
+  }
+
+  /** Now and then somebody in view opens their mouth. */
+  private chatter(dt: number, s: IslandState): void {
+    const { talk } = this;
+    const size = { w: this.host.clientWidth, h: this.host.clientHeight };
+    const { voices } = useOptions.getState();
+    const busy = s.curtain || s.welcome || s.scene || !voices || this.each > 1;
+    if (busy) talk.clear();
+    else if (!s.still && (this.chatAt -= dt) < 0) {
+      this.chatAt = 0.5 + Math.random() * 0.9;
+      const small = size.w < 760;
+      const close = s.zoom >= 1.5;
+      const inside = (n: PixiSprite) => n.visible && n.x > this.cam.left + 12 && n.x < this.cam.left + this.cam.w - 24 && n.y > this.cam.top + this.cam.h * 0.2 && n.y < this.cam.top + this.cam.h * 0.85;
+      const crowd: (Passer | Actor)[] = [];
+      for (const [p, a] of this.passers) if (inside(a.node) && p.site === undefined && p.gait !== "tram" && p.gait !== "caravan" && !talk.busy(p)) crowd.push(p);
+      for (const a of this.list) if (/^(people|animal)\./.test(a.o.key) && inside(a.node) && !talk.busy(a)) crowd.push(a);
+      if (crowd.length) {
+        const aloud = close && talk.words < (small ? 1 : 3) && Math.random() < 0.6;
+        const who = any(crowd);
+        const node = "gait" in who ? this.passers.get(who)!.node : who.node;
+        const free = !talk.crowded(node, this.cam.scale / (window.devicePixelRatio || 1));
+        if (free && (aloud || talk.signs < (small ? 4 : 7))) this.speak(who, aloud);
+      }
+    }
+    talk.place(this.cam, dt, size);
+  }
+
+  chat(p: Point): boolean {
+    let best: Passer | null = null;
+    let top = -1;
+    for (const [w, a] of this.passers) {
+      const f = this.art.get({ key: w.key, variant: w.variant, facing: w.facing }).sprite.frames[0];
+      if (!a.node.visible || a.node.zIndex < top) continue;
+      const [x, y] = [p.x - a.node.x - f.ox, p.y - a.node.y - f.oy];
+      if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0]].some(([dx, dy]) => f.get(Math.floor(x) + dx, Math.floor(y) + dy))) [best, top] = [w, a.node.zIndex];
+    }
+    const o = this.objectAt(p);
+    if (best && !(o && this.actors.get(o.id)!.node.zIndex > top)) {
+      this.speak(best, true);
+      return true;
+    }
+    if (o && /^(people|animal)\./.test(o.key)) this.speak(this.actors.get(o.id)!, true);
+    return false;
+  }
+
   /** The town: its calendar, zones on the ground, people on the roads and flames. */
   private live(dt: number, s: IslandState): void {
     const { mayor } = this;
@@ -828,6 +920,10 @@ export class Game implements Stage {
     const calm = s.still || map || this.each > 1;
     this.spectacle.update(s.still ? 0 : dt, this.time, town, this.terrain, this.cam, (id) => this.actors.get(id), calm);
     this.hover(town, s.still);
+    if (town.city.day !== this.filledAt) {
+      this.filledAt = town.city.day;
+      for (const a of this.list) if (FILLED.includes(a.o.key) && a.worn !== this.art.get(this.wear(a.o))) this.dress(a);
+    }
   }
 
   /** Lifts whatever is light around a mana leak, and puts it down again afterwards. */
@@ -1459,6 +1555,7 @@ export class Game implements Stage {
     this.streamChunks();
     this.stroll(live, s);
     this.live(dt, s);
+    this.chatter(dt, s);
     if (live) this.movePetals(live, s);
     this.look(s, dt);
     this.draw();

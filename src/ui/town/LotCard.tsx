@@ -19,7 +19,7 @@ export default function LotCard() {
   useEffect(() => setNaming(null), [id]);
   const v = selected && look?.(selected.id);
   if (!selected || !v) return null;
-  const { check, service, key, given } = v;
+  const { check, service, key, given, duty } = v;
   const s = SERVICES[key];
   const about = cityItem(key)?.about;
   const kind = tr(check?.name ?? defOf(key).label);
@@ -54,8 +54,9 @@ export default function LotCard() {
           {check.waits ? <p className={css.aside}>{tr(check.waits.text, check.waits.with)}</p> : check.lot.tier < check.levels && <p className={css.aside}>{tr("Ready to grow when there is room beside it")}</p>}
         </>
       )}
+      {duty.map((d) => <p key={d.text} className={d.bad ? css.problem : undefined} data-duty="">{tr(d.text, d.with)}</p>)}
       {s && (
-        <p>
+        <p className={css.aside}>
           {about && `${tr(about)}. `}{s.range > 0 && `${tr("Reaches {n} tiles", { n: s.range })}. `}{tr("Costs {n} mon a month", { n: number(service?.shut ? s.upkeep / 4 : s.upkeep) })}{service?.shut && `. ${tr("It is shut now")}`}.
           {service?.mana !== undefined && ` ${tr(service.mana ? "It gets the mana it needs." : "It has no mana. Join it to a gate or mana works with conduits.")}`}
         </p>

@@ -12,6 +12,9 @@ const { RANKS, SERVICES } = await import(src("city/rules"));
 const { travel, link, regionOf } = await import(src("city/region"));
 const { COUNTRIES } = await import(src("city/realm"));
 const { tradeOf } = await import(src("city/mana"));
+const { fillOf } = await import(src("city/life"));
+const { moodOf } = await import(src("city/voices"));
+const { ASKING, accept, findPet, thank } = await import(src("city/favours"));
 const { DISASTERS } = await import(src("city/affairs"));
 const { play } = await import(new URL("./sim.mjs", import.meta.url).href);
 
@@ -394,6 +397,90 @@ test("every disaster can be called down, passes, and leaves a town that works", 
   }
   assert.ok(town.pop > 0);
   assert.ok(unpack(JSON.parse(JSON.stringify(pack(town.world)))).city);
+});
+
+/** Puts a building on the first free ground below the hamlet. */
+const near = (town, key) => {
+  for (let y = 136; y < 160; y++)
+    for (let x = 114; x < 140; x++) {
+      const offer = town.offerThing(thing(key, x, y));
+      if (offer.ok) return buy(town, offer);
+    }
+  assert.fail(`no room for ${key}`);
+};
+
+test("bins fill and are emptied, the dead find a grave, schools teach, and all of it is saved", () => {
+  const town = begin();
+  settle(town);
+  town.city.money = 90000;
+  town.city.rank = 2;
+  town.city.disasters = false;
+  buy(town, town.offerThing(thing("decor.trashbin", 117.5, 134.5)));
+  const bin = town.world.objects.find((o) => o.key === "decor.trashbin");
+  town.city.life.bins.set(bin.id, 0);
+  live(town, 260);
+  const { life } = town.city;
+  assert.ok((life.bins.get(bin.id) ?? 0) > 20, "rubbish in the bin");
+  life.bins.set(bin.id, 100);
+  buy(town, town.offerGround("ground.path", rect(119, 141, 130, 141), 1));
+  near(town, "building.dump");
+  live(town, 6);
+  assert.ok(life.bins.get(bin.id) < 60, "the bin was emptied");
+  assert.ok(life.dump > 0 && life.hauled > 0);
+  assert.equal(fillOf(town, "decor.trashbin", bin.id), life.bins.get(bin.id) < 12 ? 0 : 1);
+  life.dead = 5;
+  const sad = town.happy;
+  live(town, 30);
+  assert.ok(life.dead >= 5, "nobody is buried without a graveyard");
+  assert.ok(town.happy < sad);
+  near(town, "building.graveyard");
+  live(town, 30);
+  assert.ok(life.dead < 2 && life.graves > 4, `${life.dead} ${life.graves}`);
+  assert.equal(life.wits, 0);
+  near(town, "building.school");
+  live(town, 120);
+  assert.ok(life.wits > 3);
+  const copy = new Town(unpack(JSON.parse(JSON.stringify(pack(town.world)))));
+  for (const k of ["dead", "died", "hauled"]) assert.equal(copy.city.life[k], life[k], k);
+  assert.ok(Math.abs(copy.city.life.wits - life.wits) < 0.1);
+  assert.equal(copy.city.life.bins.size, life.bins.size);
+});
+
+test("people feel what is so, and ask for favours that can be done", () => {
+  const town = begin();
+  settle(town);
+  town.city.guide = -1;
+  town.city.disasters = false;
+  town.city.money = 90000;
+  town.city.rank = 1;
+  live(town, 200);
+  const m = moodOf(town);
+  assert.ok(m.wishes.some((w) => w.id === "water"));
+  assert.ok(m.said.length === 3);
+  buy(town, town.offerThing(thing("decor.well", 122.5, 124.5)));
+  assert.ok(!moodOf(town).wishes.some((w) => w.id === "water" && w.n > town.pop / 2));
+  const seen = new Set();
+  for (let q = 0; q < 160 && seen.size < Object.keys(ASKING).length; q++) {
+    town.city.rice = 80;
+    town.city.favours.rest = 0;
+    live(town, 3);
+    for (const f of [...town.city.favours.list]) {
+      seen.add(f.kind);
+      assert.equal(typeof ASKING[f.kind].text, "string");
+      if (f.kind === "pet") {
+        assert.equal(accept(town, f.id), null);
+        assert.ok(findPet(town, f.at));
+      } else if (["rice", "loan", "tale"].includes(f.kind)) assert.equal(accept(town, f.id), null);
+      else if (f.kind === "feast") town.feast(20);
+      else f.done = true;
+      const before = town.city.money;
+      assert.equal(thank(town, f.id), null);
+      assert.ok(town.city.money >= before);
+    }
+  }
+  assert.ok(seen.size >= 10, [...seen].join());
+  assert.ok(town.city.favours.helped > 9);
+  assert.ok(unpack(JSON.parse(JSON.stringify(pack(town.world)))).city.favours.helped > 9);
 });
 
 for (const seed of [1, 2, 3].slice(0, Number(process.env.SEEDS ?? 3)))

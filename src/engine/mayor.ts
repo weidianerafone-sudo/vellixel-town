@@ -5,6 +5,9 @@ import { strength, threat } from "../city/affairs";
 import { tradeOf } from "../city/mana";
 import { COUNTRIES, MANA_USE, type Land } from "../city/realm";
 import { barred, link, regionOf } from "../city/region";
+import { accept, favourView, thank } from "../city/favours";
+import { duty, lifeView, stateOf } from "../city/life";
+import { moodOf, type Mood } from "../city/voices";
 import { begin, check, fight, finish, taleView } from "../city/story";
 import type { Town } from "../city/town";
 import { tr } from "../i18n";
@@ -41,11 +44,19 @@ export class Mayor {
     this.stale = true;
   }
 
+  private mood: { day: number; is: Mood } | null = null;
+  /** Asking everybody takes a while, so it is not done every day. */
+  private moods(): Mood {
+    const { day } = this.town.city;
+    if (!this.mood || day < this.mood.day || day - this.mood.day > 3 || !this.stale) this.mood = { day, is: moodOf(this.town) };
+    return this.mood.is;
+  }
+
   private lotView(id: number): LotView | null {
     const o = this.town.objectOf(id);
     if (!o) return null;
     const s = SERVICES[o.key];
-    return { key: o.key, check: this.town.checkup(id), service: s && s.need !== "castle" ? { shut: this.town.city.closed.has(id), ...(MANA_USE[o.key] ? { mana: this.town.flow.live.has(id) } : {}) } : null, given: this.town.city.names.get(id) };
+    return { key: o.key, check: this.town.checkup(id), service: s && s.need !== "castle" && o.key !== "decor.trashbin" ? { shut: this.town.city.closed.has(id), ...(MANA_USE[o.key] ? { mana: this.town.flow.live.has(id) } : {}) } : null, duty: this.town.city.lots.has(id) ? stateOf(this.town, id) : duty(this.town, id), given: this.town.city.names.get(id) };
   }
 
   /** True when a day went by. */
@@ -131,7 +142,7 @@ export class Mayor {
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, power: town.flow.power, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
-      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), magic: city.place === "moon" || town.open("building.moongate") > 0,
+      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), favours: favourView(town), magic: city.place === "moon" || town.open("building.moongate") > 0,
     };
   }
 
@@ -207,6 +218,12 @@ export class Mayor {
         break;
       case "claim":
         answer(town.claim(c.id));
+        break;
+      case "accept":
+        answer(accept(town, c.id));
+        break;
+      case "thank":
+        answer(thank(town, c.id));
         break;
       case "begin":
         answer(begin(town));

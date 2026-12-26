@@ -109,7 +109,6 @@ export default function Advice({ town }: { town: TownView }) {
   const tips = useOptions((s) => s.tips);
   const guided = town.guide >= 0 && town.guide < GUIDE.length;
   const { advice } = town;
-  const ready = town.quests.filter((q) => q.have >= q.need).length;
   // The newest first, and only two of them, so that a bad day does not hide the town.
   const events = town.events.filter((e) => TEXT[e.kind] && !(MENDED.includes(e.kind) && !e.lots) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
   return (
@@ -120,9 +119,6 @@ export default function Advice({ town }: { town: TownView }) {
           <span>{tr(advice.text, advice.with)}</span>
           {(advice.item || advice.open || advice.at !== undefined) && (
             <button type="button" className={t.go} onClick={() => help(advice.item, advice.open, advice.at)}>{advice.item ? tr("Build") : tr("Look")}</button>
-          )}
-          {town.quests.length > 0 && (
-            <button type="button" className={t.mission} data-opens="quests" data-ready={ready > 0 || undefined} onClick={() => set({ panel: "quests", item: null, erasing: false, selected: null })}><Icon name="scroll" size={16} />{ready > 0 ? tr("Reward!") : tr("Missions")}</button>
           )}
         </div>
       )}
@@ -139,7 +135,7 @@ export default function Advice({ town }: { town: TownView }) {
             <div key="boss" className={`${t.line} ${t.alarm}`} role="status" data-boss="">
               <span className={t.kon}><Face who="kagero" size={36} /></span>
               <span>{tr("Kagero circles over the town. Strength: {n} of 100", { n: town.tale.hp })}</span>
-              <button type="button" className={t.go} onClick={() => set({ panel: "quests", item: null, erasing: false, selected: null })}>{tr("Fight")}</button>
+              <button type="button" className={t.go} onClick={() => set({ panel: "story", item: null, erasing: false, selected: null })}>{tr("Fight")}</button>
               {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
             </div>
           );

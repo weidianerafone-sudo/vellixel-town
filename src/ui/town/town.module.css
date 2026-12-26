@@ -181,11 +181,49 @@
   margin-right: 6px;
 }
 
+/* A column at the left, beside the news and never under them. */
+.side {
+  position: absolute;
+  z-index: 1;
+  left: max(8px, env(safe-area-inset-left));
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--bar, 52px) + 4px);
+  display: grid;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.side > button {
+  position: relative;
+  flex-direction: column;
+  gap: 4px;
+  width: 88px;
+  min-height: 60px;
+  padding: 4px 2px;
+  background: var(--base);
+}
+
+.side > button > i {
+  position: absolute;
+  right: 0;
+  top: 0;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 1px 5px;
+  background: #545b7e;
+  font-style: normal;
+}
+
+.side > button > i[data-hot] {
+  background: #ffe193;
+  color: #232241;
+}
+
 .news {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  top: calc(max(8px, env(safe-area-inset-top)) + 56px);
+  left: 104px;
+  right: 104px;
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--bar, 52px) + 4px);
   display: grid;
   justify-items: center;
   gap: 4px;
@@ -719,8 +757,28 @@
     width: auto;
   }
 
+  .news,
+  .side {
+    top: calc(max(8px, env(safe-area-inset-top)) + var(--bar, 100px) + 4px);
+  }
+
   .news {
-    top: calc(max(8px, env(safe-area-inset-top)) + 104px);
+    left: 64px;
+    right: 8px;
+  }
+
+  /* Kon needs the room, and the column is not there yet. */
+  .news:has(.guide) {
+    left: 8px;
+  }
+
+  .side > button {
+    width: 48px;
+    min-height: 48px;
+  }
+
+  .side > button > span {
+    display: none;
   }
 
   .fox {
@@ -875,7 +933,8 @@
 
 /* A small screen shows either the news or what was opened. */
 @media (max-width: 760px), (max-height: 520px) {
-  :global([data-open]) .line {
+  :global([data-open]) .line,
+  :global([data-open]) .side {
     display: none;
   }
 }
@@ -890,6 +949,19 @@
 @media (max-height: 520px) and (min-width: 761px) {
   .news {
     right: 72px;
+  }
+
+  .side > button {
+    width: 48px;
+    min-height: 48px;
+  }
+
+  .side > button > span {
+    display: none;
+  }
+
+  :global([data-open]) .side {
+    display: none;
   }
 }
 

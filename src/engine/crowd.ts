@@ -1,5 +1,6 @@
 import type { SpriteKey } from "../art/registry";
 import { KINS, type Kin } from "../city/realm";
+import type { Errand } from "../city/life";
 import type { Town } from "../city/town";
 import { LEVEL_H } from "../art/iso";
 import { along } from "./way";
@@ -12,15 +13,24 @@ const KINDS: [key: SpriteKey, variants: number, pace: number][] = [
 const GOODS: [key: SpriteKey, variants: number, pace: number][] = [["people.carter", 6, 9], ["people.packhorse", 6, 11], ["people.carter", 6, 10], ["people.packhorse", 6, 12]];
 const PEOPLE: Record<Kin, [key: SpriteKey, variants: number, pace: number]> = { elf: ["people.elf", 6, 13], dwarf: ["people.dwarf", 3, 9], mage: ["people.mage", 3, 10], beast: ["people.beast", 3, 14] };
 const BUILDER: [key: SpriteKey, variants: number, pace: number] = ["people.carpenter", 3, 12];
+/** Who goes on each errand, the first in front, and how fast. */
+const ERRANDS: Record<Errand["kind"], { pace: number; who: [key: SpriteKey, variants: number][] }> = {
+  trash: { pace: 10, who: [["people.trashcart", 3]] },
+  doctor: { pace: 19, who: [["people.healer", 2]] },
+  fire: { pace: 26, who: [["people.fireman", 2], ["people.fireman", 2], ["people.fireman", 2]] },
+  funeral: { pace: 7, who: [["people.monk", 2], ["people.coffin", 2], ["people.mourner", 3], ["people.mourner", 3], ["people.mourner", 3]] },
+};
+const PUPIL: [key: SpriteKey, variants: number, pace: number] = ["people.pupil", 4, 16];
+const PETS: SpriteKey[] = ["animal.cat", "animal.shiba", "animal.rabbit"];
 /** Everybody who may turn up, so that their pictures are ready. */
-export const FACES: [key: SpriteKey, variants: number][] = [...KINDS, ...GOODS.slice(0, 2), BUILDER].map(([k, v]) => [k, v]);
+export const FACES: [key: SpriteKey, variants: number][] = [...[...KINDS, ...GOODS.slice(0, 2), BUILDER, PUPIL].map(([k, v]): [SpriteKey, number] => [k, v]), ...Object.values(ERRANDS).flatMap((e) => e.who), ...PETS.map((k): [SpriteKey, number] => [k, 1])];
 const TILE = 18;
 /** Tiles beside the middle of the road, so those who meet pass each other. */
 const LANE = 0.2;
 export const MOST = 150;
 
 /** On foot, looking over a plot, in a caravan, on rails, or something that came out of a rift. */
-type Gait = "walk" | "plan" | "caravan" | "tram" | "haunt";
+type Gait = "walk" | "plan" | "caravan" | "tram" | "haunt" | "errand" | "pet";
 
 export interface Passer {
   key: SpriteKey;
@@ -35,8 +45,12 @@ export interface Passer {
   t: number;
   run: number;
   facing: number;
+  /** Tiles that those in front are ahead at the start. */
+  late?: number;
   /** The first tile of the path only says where they came from. */
   led?: boolean;
+  /** Side quest that this pet belongs to. */
+  favour?: number;
   /** Building that goes up here, while it does. */
   site?: number;
 }
@@ -68,6 +82,10 @@ export class Crowd {
     for (let q = this.all.length - 1; q >= 0; q--) {
       const p = this.all[q];
       p.run += p.pace * dt;
+      if (p.gait === "pet") {
+        if (!town.city.favours.list.some((f) => f.id === p.favour && !f.done)) this.all.splice(q, 1);
+        continue;
+      }
       if (p.site !== undefined) {
         if (busy(p.site)) continue;
         // The work is done, and the builders go home.
@@ -77,6 +95,10 @@ export class Crowd {
           Object.assign(p, { path: way, i: 0, t: 0, yard: true, site: undefined });
           this.face(p, town.world.size);
         }
+        continue;
+      }
+      if (p.late && p.late > 0) {
+        p.late -= (p.pace * dt) / TILE;
         continue;
       }
       p.t += (p.pace * dt) / TILE;
@@ -132,6 +154,7 @@ export class Crowd {
   }
 
   private goesOn(p: Passer, town: Town): boolean {
+    if (p.gait === "errand") return false;
     if (p.gait === "plan") return town.site() >= 0;
     if (p.gait === "caravan") return town.caravans.length > 0;
     return p.gait === "tram" ? town.rails.some((r) => r.includes(p.path[0])) : town.hasEvent(p.key === "fx.imp" ? "rift" : "leak");
@@ -147,6 +170,22 @@ export class Crowd {
       p.i = Math.floor(Math.random() * Math.max(1, path.length - 2));
       this.face(p, town.world.size);
       this.all.push(p);
+    }
+    for (const f of town.city.favours.list)
+      if (f.kind === "pet" && f.on && !f.done && !this.all.some((p) => p.favour === f.id)) this.all.push({ ...this.born("pet", [PETS[f.id % PETS.length], 1, 0], [f.at, f.at], town), favour: f.id });
+    for (const e of town.errands.splice(0)) {
+      if (count("errand") > 24) break;
+      const path = town.route(e.from, e.to);
+      if (!path || path.length < 3 || !path.some(near)) continue;
+      const { pace, who } = ERRANDS[e.kind];
+      who.forEach(([key, variants], q) => {
+        const p = this.born("errand", [key, variants, pace], path, town);
+        // One behind the other: whoever is further back leaves a little later.
+        p.pace = pace;
+        p.t = 0;
+        p.late = q * 0.8;
+        this.all.push(p);
+      });
     }
     if (town.caravans.length && count("caravan") < Math.min(12, town.caravans.length * 3)) {
       const path = any(town.caravans);
@@ -214,6 +253,7 @@ export class Crowd {
     if (town.city.place === "moon" && Math.random() < 0.75) return PEOPLE[any(KINS)];
     let dice = Math.random();
     for (const q of KINS) if ((dice -= town.kinShare(q)) < 0) return PEOPLE[q];
+    if (town.open("building.school") + town.open("building.academy") && Math.random() < 0.14) return PUPIL;
     return any(KINDS);
   }
 
@@ -244,6 +284,7 @@ export class Crowd {
   /** Place in tiles, and height in pixels. */
   at(p: Passer, town: Town): [x: number, y: number, lift: number] {
     const n = town.world.size;
+    if (p.gait === "pet") return [(p.path[0] % n) + 0.5, Math.floor(p.path[0] / n) + 0.5, town.world.level[p.path[0]] * LEVEL_H];
     if (p.site !== undefined) {
       // Close to the wall.
       const k = p.path[0];
