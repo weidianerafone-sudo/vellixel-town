@@ -296,7 +296,9 @@ test("the player goes to every country and back, with one purse", () => {
   let town = gated();
   const pop = town.pop;
   let money;
-  for (const { id, price } of COUNTRIES.slice(1)) {
+  // The land above the clouds needs a rocket. It has a test of its own.
+  const lands = COUNTRIES.filter((c) => c.id !== "home" && c.id !== "sky");
+  for (const { id, price } of lands) {
     money = town.city.money;
     town = new Town(travel(town, id, 5));
     assert.equal(town.city.place, id);
@@ -315,9 +317,9 @@ test("the player goes to every country and back, with one purse", () => {
   assert.equal(town.city.sisters.length, 4);
   town.city.money = 90000;
   const before = town.budget().region;
-  for (const { id, ways } of COUNTRIES) for (const w of ways) if (w !== "gate") assert.equal(link(town, id, w), null, `${id} ${w}`);
+  for (const { id, ways } of lands) for (const w of ways) if (w !== "gate") assert.equal(link(town, id, w), null, `${id} ${w}`);
   assert.ok(town.budget().region > before);
-  assert.equal(regionOf(town, COUNTRIES.map((c) => c.id)).length, 5);
+  assert.equal(regionOf(town, COUNTRIES.map((c) => c.id)).length, 6);
 });
 
 test("the main story is told from the first light to the last choice, also across the gate and a save", async () => {
@@ -560,4 +562,67 @@ test("the town goes from age to age, changes its looks and keeps some of the old
   assert.deepEqual(again.city.eras, city.eras);
   assert.deepEqual([...again.city.finds], [...city.finds]);
   assert.ok(craftOf(city) > 1.12);
+});
+
+test("the land above the clouds: the way there, stars, wishes, the sun and constellations", async () => {
+  const { barred, travel, crossFree } = await import(src("city/region"));
+  const { ALTAR, askOf, boon, gather, grant, heavenView, kindle, newHeaven } = await import(src("city/heaven"));
+  const town = begin();
+  settle(town);
+  town.city.sandbox = true;
+  town.city.disasters = false;
+  assert.equal(barred(town, "sky"), "Build a rocket base first");
+  const offer = town.offerThing({ key: "building.rocket", variant: 0, facing: 0, x: 60, y: 70 });
+  const spots = [];
+  for (let y = 40; y < 150 && !spots.length; y += 3) for (let x = 40; x < 150; x += 3) if (town.offerThing({ key: "building.rocket", variant: 0, facing: 0, x, y }).ok) { spots.push([x, y]); break; }
+  const [[x, y]] = spots;
+  assert.equal(town.buy((offer.ok ? offer : town.offerThing({ key: "building.rocket", variant: 0, facing: 0, x, y })).deal), null);
+  live(town, 2);
+  assert.equal(barred(town, "sky"), null);
+  const sky = new Town(travel(town, "sky", 7), () => {});
+  assert.equal(sky.city.place, "sky");
+  assert.equal(barred(sky, "home"), null);
+  assert.equal(barred(sky, "bay"), "Go home first");
+  assert.ok(lookOf(sky.city, { key: "building.hut", variant: 0, x: 3, y: 4 }).key.startsWith("kingdom.4."));
+  // Stars fall and can be picked up.
+  for (let d = 0; d < 200 && !sky.city.heaven.stars.length; d++) sky.step();
+  const [[at]] = sky.city.heaven.stars;
+  assert.ok(gather(sky, at % sky.n, Math.floor(at / sky.n)) > 0);
+  assert.equal(gather(sky, 1, 1), 0);
+  // A wish that is not fulfilled is not granted.
+  assert.equal(grant(sky, 1), "Something is still missing");
+  const { heaven } = sky.city;
+  for (const k of [1, 2, 3, 4]) heaven.courts[k] = 3;
+  assert.ok(sky.offerThing({ key: ALTAR, variant: 0, facing: 0, x: 90, y: 90 }).ok || sky.city.sandbox);
+  sky.city.sandbox = false;
+  assert.equal(sky.offerThing({ key: ALTAR, variant: 0, facing: 0, x: 90, y: 90 }).why, "Still locked");
+  sky.city.rank = 5;
+  assert.equal(sky.offerThing({ key: ALTAR, variant: 0, facing: 0, x: 90, y: 90 }).why, "Needs all four pieces of the sun");
+  heaven.dust = 40;
+  assert.equal(grant(sky, 3), null);
+  assert.equal(heaven.dust, 0);
+  assert.equal(askOf(heaven, 3), null);
+  for (const k of [1, 2, 4]) heaven.courts[k] = 4;
+  sky.world.objects.push({ id: 1e6, key: ALTAR, variant: 0, facing: 0, x: 90, y: 90, mine: true });
+  sky.stale = true;
+  sky.step();
+  assert.ok(heaven.sun && heaven.dust >= 60);
+  assert.ok(askOf(heaven, 3) && askOf({ ...newHeaven(), courts: { 1: 400, 2: 0, 3: 0, 4: 0 }, sun: true }, 1).want.n > 1000);
+  assert.equal(kindle(sky, "crane"), null);
+  assert.equal(boon(sky.city, "crane"), 4);
+  assert.equal(heavenView(sky, null).signs[0].level, 1);
+  // It all survives a save, and the way home.
+  const back = unpack(JSON.parse(JSON.stringify(pack(sky.world))));
+  assert.deepEqual(back.city.heaven, heaven);
+  const home = new Town(travel(sky, "home", 1), () => {});
+  assert.equal(home.city.place, "home");
+  assert.equal(boon(home.city, "crane"), 4);
+  assert.deepEqual(home.city.links.sky, ["rocket"]);
+  // The same trip on a free island.
+  const free = makeIsland();
+  const up = crossFree(free, "sky");
+  assert.equal(up.place, "sky");
+  const saved = unpack(JSON.parse(JSON.stringify(pack(up))));
+  assert.equal(saved.place, "sky");
+  assert.equal(crossFree(saved, "home").place, undefined);
 });

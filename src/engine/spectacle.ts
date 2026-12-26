@@ -52,6 +52,8 @@ export class Spectacle {
   private ray: PixiSprite | null = null;
   private seen = new Set<string>();
   private falls: { at: number; t: number; node: PixiSprite }[] = [];
+  /** How far each star has come down, from 0 to 1. */
+  private fallen = new Map<string, number>();
   private quake = 0;
   private serpent: Serpent | null = null;
   /** Seconds since the dragon turned away. */
@@ -133,6 +135,16 @@ export class Spectacle {
         this.fly("courier", out, "animal.wyvern", 1 + (pad.id % 2), c.x + Math.sin(a) * 330, c.y - (1 - Math.cos(a)) * 120, Math.min(1, go * 9, (1 - go) * 9) * 84 + 8, Math.cos(a) > 0 ? 0 : 1, time);
       }
     }
+    if (city.place === "sky")
+      for (const [k, day] of city.heaven.stars) {
+        // A new one comes down in a slant, all others lie where they fell.
+        const name = `star${k}`;
+        if (!this.fallen.has(name)) this.fallen.set(name, day >= city.day - 1 && !quiet ? 0 : 1);
+        const t = Math.min(1, this.fallen.get(name)! + dt / FALL);
+        this.fallen.set(name, t);
+        const to = at(k);
+        this.fly(name, out, t < 1 ? "fx.star" : "fx.fallen", 0, to.x + (1 - t) * 210, to.y, (1 - t) * 290, 0, time);
+      }
     const ship = city.events.find((e) => e.kind === "visitor" && !e.handled);
     if (ship?.at !== undefined) {
       const c = at(ship.at);
@@ -153,6 +165,7 @@ export class Spectacle {
         f.node.destroy();
         f.shadow.destroy();
         this.flyers.delete(name);
+        this.fallen.delete(name);
       }
     this.sign(time, town, cam, roof, quiet);
   }
@@ -229,6 +242,7 @@ export class Spectacle {
     this.wanted = [];
     if (this.ray) this.ray.visible = false;
     this.seen.clear();
+    this.fallen.clear();
     this.quake = 0;
   }
 }

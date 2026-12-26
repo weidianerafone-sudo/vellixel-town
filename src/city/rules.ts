@@ -279,6 +279,8 @@ export interface CityItem {
   chapter?: number;
   /** Age that brings it. */
   era?: number;
+  /** Needs the four pieces of the sun. */
+  sun?: boolean;
 }
 
 const ground = (id: string, tab: CityTab, price: number, rank: number, label?: string, about?: string): CityItem => ({ id, label: label ?? itemOf(id)!.label, tab, price, rank, each: true, about });
@@ -308,7 +310,7 @@ const priceOf = (i: Item & { id: SpriteKey }): [number, number] => {
 export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "building.storystone", "building.elfharp", "building.runeanvil", "building.heroes", "building.manaprism", "building.worldbell"];
 
 const extras: CityItem[] = ITEMS.flatMap((i) => {
-  if ("ground" in i || SERVICES[i.id] || isHouse(i.category) || i.category === "People" || i.category === "Vehicles" || i.id.startsWith("ages.") || i.id === "decor.rack" || i.id === "decor.rift" || PRIZES.includes(i.id)) return [];
+  if ("ground" in i || SERVICES[i.id] || isHouse(i.category) || i.category === "People" || i.category === "Vehicles" || i.id.startsWith("ages.") || i.id === "decor.rack" || i.id === "decor.rift" || i.id === "building.sunaltar" || PRIZES.includes(i.id)) return [];
   const tab: CityTab = i.realm === "Magic" && i.id !== "animal.wyvern" && i.id !== "animal.wisp" ? "Magic decor" : i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
   const [price, rank] = priceOf(i as Item & { id: SpriteKey });
   return [{ id: i.id, label: i.label, tab, price, rank }];
@@ -348,6 +350,7 @@ export const CITY_ITEMS: CityItem[] = [
   { id: "zone.none", label: "Clear zone", tab: "Zones", price: 0, rank: 0, each: true, about: "Empty tiles only" },
   ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Trade", TRADES], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id], ...(ERA_OF[id] ? { era: ERA_OF[id] } : {}) }))),
   ...PRIZES.map((id, i): CityItem => ({ id, label: defOf(id).label, tab: "Story", price: 250, rank: 0, chapter: i + 1, about: "Everybody around it is proud" })),
+  { id: "building.sunaltar", label: defOf("building.sunaltar").label, tab: "Story", price: 50000, rank: 5, sun: true, about: "Brings the sun back above the clouds" },
   ground("ground.paddy", "Fields", RICE.price, 0, undefined, "Feeds 5 people a tile"),
   ground("ground.flatten", "Fields", 10, 0, undefined, "Same height as the start"),
   ground("ground.raise", "Fields", 14, 1),

@@ -528,6 +528,7 @@ export const SPRITES = {
   "fx.bubble": small("Bubble", 23, (v) => c.bubble(v)),
   "fx.saucer": small("Hollow ship", 1, m.saucer),
   "fx.star": small("Falling star", 1, () => m.star()),
+  "fx.fallen": small("Star on the ground", 1, (v) => pl.fallen(v, false)),
   "fx.imp": turns("Imp", 3, m.imp),
   "fx.fire": small("Fire", 1, d.blaze),
 } satisfies Record<string, SpriteDef>;

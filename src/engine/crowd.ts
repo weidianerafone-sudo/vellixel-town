@@ -1,4 +1,5 @@
 import type { SpriteKey } from "../art/registry";
+import { settled, type Court } from "../city/heaven";
 import { KINS, type Kin } from "../city/realm";
 import { ageOf } from "../city/eras";
 import type { Errand } from "../city/life";
@@ -32,8 +33,11 @@ const LATER: Record<1 | 2 | 3 | 4, [key: SpriteKey, variants: number, pace: numb
 const KEEN = [0, 0.45, 0.78, 0.88, 0.92];
 const RIDES = { 1: ["people.ride1", 4, 22], 2: ["people.ride2", 4, 32], 3: ["people.ride3", 4, 36], 4: ["people.ride4", 4, 42] } as const satisfies Record<number, [SpriteKey, number, number]>;
 const RAILS = { 1: ["people.rail1", 3, 24], 2: ["people.rail2", 3, 30], 3: ["people.rail3", 3, 36], 4: ["people.rail4", 3, 46] } as const satisfies Record<number, [SpriteKey, number, number]>;
-/** Lies along its way, and its designs count twice: towards the viewer and away. */
-const rolls = (key: SpriteKey) => /^people\.(tram|ride|rail)/.test(key);
+/** Folk of the clouds, and those who come with each court. */
+const CLOUDS: [key: SpriteKey, variants: number, pace: number][] = [["people.angel", 3, 11], ["people.cloudsailor", 3, 13], ["people.moonrabbit", 3, 15], ["people.starkeeper", 3, 10], ["people.angel", 3, 12]];
+const COURTIERS: Record<Court, [key: SpriteKey, variants: number, pace: number]> = { 1: ["people.frostling", 3, 12], 2: ["people.emberkin", 3, 14], 3: ["people.mermaid", 3, 10], 4: ["people.puppet", 3, 11] };
+/** Lies along its way. Most designs count twice: towards the viewer and away. */
+const rolls = (key: SpriteKey) => /^people\.(tram|ride|rail|craft)/.test(key);
 const PUPIL: [key: SpriteKey, variants: number, pace: number] = ["people.pupil", 4, 16];
 const PETS: SpriteKey[] = ["animal.cat", "animal.shiba", "animal.rabbit"];
 /** Everybody who may turn up, so that their pictures are ready. */
@@ -260,13 +264,14 @@ export class Crowd {
     if (!path || path.length < 3 || path.some((k) => !town.isRoadAt(k))) return null;
     const dice = Math.random();
     const age = ageOf(town.city);
-    const who: [SpriteKey, number, number] = age && dice < 0.3 + age * 0.06 ? [...RIDES[age]] : dice < 0.14 && town.staff.work > 6 ? any(GOODS) : !age && dice > 0.93 && town.open("building.kago") ? ["people.palanquin", 2, 15] : this.who(town);
+    const who: [SpriteKey, number, number] = town.city.place === "sky" && dice < 0.22 ? [`people.craft${any(settled(town.city.heaven))}0`, 4, 20] : age && dice < 0.3 + age * 0.06 ? [...RIDES[age]] : dice < 0.14 && town.staff.work > 6 ? any(GOODS) : !age && dice > 0.93 && town.open("building.kago") ? ["people.palanquin", 2, 15] : this.who(town);
     return this.start(this.born("walk", who, Math.random() < 0.5 ? [...path].reverse() : path, town), anywhere, town);
   }
 
   /** One of the townsfolk, from this world or the other. */
   private who(town: Town): [SpriteKey, number, number] {
     if (town.city.place === "moon" && Math.random() < 0.75) return PEOPLE[any(KINS)];
+    if (town.city.place === "sky" && Math.random() < 0.85) return Math.random() < 0.5 ? any(CLOUDS) : COURTIERS[any(settled(town.city.heaven))];
     let dice = Math.random();
     for (const q of KINS) if ((dice -= town.kinShare(q)) < 0) return PEOPLE[q];
     if (town.open("building.school") + town.open("building.academy") && Math.random() < 0.14) return PUPIL;
@@ -291,6 +296,7 @@ export class Crowd {
     if (rolls(p.key)) {
       // What rolls lies along its way, with the ox or the nose in front.
       if (!d) return;
+      if (p.key.startsWith("people.craft")) return void (p.facing = Math.abs(d) === 1 ? 0 : 1);
       const half = p.key.startsWith("people.ride") ? 4 : 3;
       p.facing = Math.abs(d) === 1 ? 0 : 1;
       p.variant = (p.variant % half) + (d < 0 ? half : 0);

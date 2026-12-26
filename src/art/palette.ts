@@ -26,12 +26,17 @@ const HEX = {
 type SlotRamp = keyof typeof HEX;
 const RAMPS = Object.keys(HEX) as SlotRamp[];
 
-/** Colours of the magic world. Nothing is painted in them: there, the ramps above turn into these. */
+/** Colours of the magic world and of the land above the clouds. Nothing is painted in them: there, the ramps above turn into these. */
 const MOON = {
   moon: ["#1f1f4a", "#29375f", "#2f566f", "#437f84", "#65a78d", "#a9cf9f"],
   violet: ["#241a45", "#472a74", "#7444a6", "#b06fd4", "#e0a6ec"],
   sea: ["#171c4f", "#222f74", "#2f5198", "#4283ba", "#6cbbd0", "#bdf0e0"],
   dust: ["#5a4a78", "#83709f", "#a893be", "#cbb9d8", "#ebdff0"],
+  // Above the clouds: mint meadows, pink leaves, and a sea of white.
+  mint: ["#2f5870", "#41767f", "#5a948a", "#7bb092", "#a0c99b", "#d0e4ad"],
+  blush: ["#5b4583", "#8c5a9c", "#c47db0", "#eba8bd", "#fbd3d0"],
+  billow: ["#7fa3d4", "#94b8e0", "#abcdea", "#c8e0f3", "#e2f0f9", "#f8fcff"],
+  mist: ["#8f93bd", "#b0b4d4", "#cfd3e8", "#e6e9f4", "#f8fafd"],
 } as const;
 const ALL = { ...HEX, ...MOON };
 export type RampName = keyof typeof ALL;
@@ -80,8 +85,9 @@ export const PALETTE: Rgb[] = [...new Set(Object.values(ALL).flatMap((r) => [...
 type Ref = [RampName, number];
 const same = (ramp: RampName): Ref[] => ALL[ramp].map((_, i): Ref => [ramp, i]);
 /** The magic world has no seasons, only this look. */
-const SEASON_RAMPS: Record<Season | "moon", Partial<Record<RampName, Ref[]>>> = {
+const SEASON_RAMPS: Record<Season | "moon" | "sky", Partial<Record<RampName, Ref[]>>> = {
   moon: { grass: same("moon"), foliage: same("violet"), maple: same("violet"), water: same("sea"), sand: same("dust"), crop: [["moon", 2], ["violet", 3], ["moon", 5]] },
+  sky: { grass: same("mint"), foliage: same("blush"), maple: same("blush"), water: same("billow"), sand: same("mist"), crop: [["mint", 2], ["mint", 4], ["blush", 4]] },
   spring: {},
   summer: {
     sakura: [["foliage", 0], ["foliage", 1], ["foliage", 2], ["foliage", 3], ["foliage", 4], ["grass", 5]],
@@ -121,7 +127,7 @@ const SHADE: Partial<Record<RampName, number[]>> = {
 export interface LookState {
   /** 0 to 24. */
   hour: number;
-  season: Season | "moon";
+  season: Season | "moon" | "sky";
   /** Water animation clock in steps. */
   tick: number;
   snow: boolean;
@@ -134,7 +140,7 @@ const step = (r: Ref, shaded: boolean): Ref =>
   shaded ? [r[0], (SHADE[r[0]] ?? [])[r[1]] ?? Math.max(0, r[1] - 1)] : r;
 
 /** Water and shores have a colour of their own in the magic world. */
-const abroad = (r: Ref, look: LookState): Ref => (look.season === "moon" ? (SEASON_RAMPS.moon[r[0]]?.[r[1]] ?? r) : r);
+const abroad = (r: Ref, look: LookState): Ref => (look.season === "moon" || look.season === "sky" ? (SEASON_RAMPS[look.season][r[0]]?.[r[1]] ?? r) : r);
 
 function resolve(slot: number, look: LookState, shaded: boolean, glowing: boolean): Ref {
   const base = slotRamp[slot];
@@ -215,6 +221,10 @@ const KIN: Partial<Record<RampName, RampName[]>> = {
   violet: ["violet"],
   sea: ["sea"],
   dust: ["dust"],
+  mint: ["mint"],
+  blush: ["blush"],
+  billow: ["billow"],
+  mist: ["mist"],
 };
 /** Colours that only their own ramp may use, so the first world looks as it always did. */
 const FOREIGN = new Set(Object.values(MOON).flatMap((r) => [...r]).map((h) => parse(h).join()));

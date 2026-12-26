@@ -15,7 +15,7 @@ export interface Snapshot {
   /** Six numbers for each object: key, variant, facing, x, y, 1 when the player placed it. */
   objects: number[];
   /** A free island behind the magic gate. */
-  place?: "moon";
+  place?: "moon" | "sky";
   /** The town, when there is one. */
   city?: CityData;
   /** Other towns of the same player, each a snapshot written as text. */
@@ -75,5 +75,5 @@ export function unpack(data: unknown): World {
   }
   const others: Record<string, string> = {};
   for (const [id, text] of Object.entries(s.others ?? {})) if (typeof text === "string") others[id] = text;
-  return { size, mat, level, taken: claimed(size, list), objects: list, ...(s.place === "moon" && !s.city ? { place: s.place } : {}), ...(s.city ? { city: unpackCity(s.city, size, places) } : {}), ...(Object.keys(others).length ? { others } : {}) };
+  return { size, mat, level, taken: claimed(size, list), objects: list, ...((s.place === "moon" || s.place === "sky") && !s.city ? { place: s.place } : {}), ...(s.city ? { city: unpackCity(s.city, size, places) } : {}), ...(Object.keys(others).length ? { others } : {}) };
 }

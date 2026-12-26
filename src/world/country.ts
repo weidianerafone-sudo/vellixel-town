@@ -1,5 +1,5 @@
 import { fbm, hash } from "../art/noise";
-import type { SpriteKey } from "../art/registry";
+import { defOf, type SpriteKey } from "../art/registry";
 import type { Land } from "../city/realm";
 import { claimed } from "./edit";
 import { OLD_SIZE } from "./generate";
@@ -77,7 +77,24 @@ const SHAPES: Record<Abroad, Shape> = {
     river: [[118, 36], [130, 58], [124, 78], [142, 98], [156, 110], [180, 124]],
     trees: [["tree.moon", 0.49, 0.32], ["nature.glowcap", 0.44, 0.08], ["nature.crystal", 0.4, 0.012]],
   },
+  sky: {
+    // One wide cloud with land on it, and small ones that drift around.
+    land: (x, y) => {
+      let d = blob(x, y, 100, 98, 58, 471, 0.3);
+      for (const [a, b, r] of [[30, 52, 16], [26, 108, 13], [54, 164, 17], [112, 174, 14], [168, 150, 17], [174, 92, 13], [160, 40, 16], [100, 22, 14], [58, 26, 10]]) d = Math.min(d, blob(x, y, a, b, r, 481 + a, 0.5));
+      return d;
+    },
+    height: (x, y) => 1.4 + Math.max(0, fbm(x * 0.03, y * 0.03, 491) - 0.52) * 15 * Math.min(1, Math.max(0, Math.hypot(x - 100, y - 100) - 18) / 16),
+    most: 4,
+    beach: 0.09,
+    lakes: [[72, 70, 9, 6], [132, 128, 10, 7]],
+    river: [[112, 50], [122, 68], [118, 84], [138, 100], [150, 116], [164, 128]],
+    trees: [["tree.star", 0.52, 0.045], ["tree.spirit", 0.5, 0.07], ["tree.maple", 0.47, 0.03], ["nature.puffball", 0.42, 0.02]],
+  },
 };
+
+/** Stars and crystals that shine in groups, in the worlds where such things grow. */
+const GROVES: Partial<Record<Abroad, [a: SpriteKey, b: SpriteKey]>> = { moon: ["nature.crystal", "nature.glowcap"], sky: ["nature.starbloom", "nature.crystal"] };
 
 export function makeCountry(place: Abroad): World {
   const s = SHAPES[place];
@@ -174,17 +191,17 @@ export function makeCountry(place: Abroad): World {
       const p = h(5);
       let from = 0;
       const found = s.trees.find(([, least, share]) => wood > least && (from += share) > p);
-      if (found) add(found[0], v % (found[0] === "nature.glowcap" || found[0] === "nature.crystal" ? 6 : 4), x, y);
+      if (found) add(found[0], v % (found[0] === "nature.glowcap" || found[0] === "nature.crystal" ? 6 : Math.min(4, defOf(found[0]).variants)), x, y);
       else if (h(6) < 0.02) add("nature.bush", v % 4, x, y);
       else if (h(7) < (fbm(i * 0.11, j * 0.11, 441) > 0.6 ? 0.12 : 0.004)) add("nature.flowers", v % 3, x, y);
       else if (h(8) < 0.006) add("nature.rock", v % 4, x, y);
     }
-  // Groves of crystal shine in the hills of the magic world.
-  if (place === "moon")
+  const grove = GROVES[place];
+  if (grove)
     for (const [cx, cy] of [[74, 84], [128, 62], [70, 120], [118, 134], [146, 82], [96, 64]])
       for (let q = 0; q < 9; q++) {
         const [i, j] = [cx + Math.floor(hash(q, cx, 451) * 9) - 4, cy + Math.floor(hash(q, cy, 452) * 9) - 4];
-        if (free(i, j) && !objects.some((o) => Math.abs(o.x - i - 0.5) < 1 && Math.abs(o.y - j - 0.5) < 1)) add(q % 3 ? "nature.crystal" : "nature.glowcap", q % 6, i + 0.5, j + 0.5);
+        if (free(i, j) && !objects.some((o) => Math.abs(o.x - i - 0.5) < 1 && Math.abs(o.y - j - 0.5) < 1)) add(grove[q % 3 ? 0 : 1], q % Math.min(6, defOf(grove[q % 3 ? 0 : 1]).variants), i + 0.5, j + 0.5);
       }
   return { size: SIZE, mat, level, taken: claimed(SIZE, objects), objects };
 }

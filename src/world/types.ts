@@ -65,11 +65,11 @@ export enum Mat {
 }
 export const MAT_COUNT = 44;
 
-/** What a road looks like in each age after Edo. */
-export const REPAVED: Partial<Record<Mat, [Mat, Mat, Mat, Mat]>> = {
-  [Mat.Path]: [Mat.Path, Mat.Path, Mat.Paver, Mat.Paver],
-  [Mat.Flag]: [Mat.Setts, Mat.Asphalt, Mat.Asphalt, Mat.Glide],
-  [Mat.Grand]: [Mat.Setts, Mat.Avenue, Mat.Avenue, Mat.Glide],
+/** What a road looks like in each age after Edo, and last above the clouds. */
+export const REPAVED: Partial<Record<Mat, [Mat, Mat, Mat, Mat, Mat]>> = {
+  [Mat.Path]: [Mat.Path, Mat.Path, Mat.Paver, Mat.Paver, Mat.Shell],
+  [Mat.Flag]: [Mat.Setts, Mat.Asphalt, Mat.Asphalt, Mat.Glide, Mat.Glide],
+  [Mat.Grand]: [Mat.Setts, Mat.Avenue, Mat.Avenue, Mat.Glide, Mat.Rainbow],
 };
 export const seenAs = (m: Mat, age: number | undefined): Mat => (age ? (REPAVED[m]?.[age - 1] ?? m) : m);
 
@@ -105,7 +105,7 @@ export interface World {
   /** Age that the roads are paved in. Only a picture of the town's age: it is never saved. */
   age?: number;
   /** Set on the free island behind the magic gate. A town knows its own country. */
-  place?: "moon";
+  place?: "moon" | "sky";
   /** The other towns of the player, packed, by the country they stand in. */
   others?: Record<string, string>;
 }

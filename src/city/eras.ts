@@ -1,3 +1,5 @@
+import { boon, courtOf, inCloud } from "./heaven";
+import { isElsewhere } from "./realm";
 import { AGED, defOf, type Aged, type SpriteKey } from "../art/registry";
 import type { Placed } from "../world/types";
 import { DAYS } from "./rules";
@@ -76,8 +78,11 @@ export const EPOCHS: [Epoch, Epoch, Epoch, Epoch, Epoch] = [
   },
 ];
 
-/** The age the town lives in. The magic world has a time of its own. */
-export const ageOf = (c: City): Age => (c.place === "moon" ? 0 : (c.eras.length as Age));
+/** The age the town lives in. The other worlds have a time of its own. */
+export const ageOf = (c: City): Age => (isElsewhere(c.place) ? 0 : (c.eras.length as Age));
+
+/** How the roads are paved: by the age, or in the way of the clouds. */
+export const roadsOf = (c: City): number => (c.place === "sky" ? 5 : ageOf(c));
 
 /** Days in an age before the next can begin. */
 const LEAST = 4 * DAYS;
@@ -95,7 +100,7 @@ const LAMPS: SpriteKey[] = ["light.post", "light.street"];
 
 /** One house in seven keeps its old face for ever, and so does whatever the player wants to stay as it is. */
 export function dressAge(c: City, o: Pick<Placed, "key" | "x" | "y"> & { id?: number }): Age {
-  if (!c.eras.length || c.place === "moon") return 0;
+  if (!c.eras.length || isElsewhere(c.place)) return 0;
   const lot: Lot | undefined = o.id === undefined ? undefined : c.lots.get(o.id);
   if (lot?.keep || (lot && mix(o.x, o.y, 9) < 0.14)) return 0;
   let age: Age = 0;
@@ -111,6 +116,11 @@ export function lookOf(c: City, o: Pick<Placed, "key" | "variant" | "x" | "y"> &
   const kind = LOOKS.get(o.key);
   const lamp = !kind && LAMPS.includes(o.key);
   if (!kind && !lamp) return null;
+  if (c.place === "sky") {
+    const court = courtOf(c.heaven, mix(o.x, o.y, 11));
+    const key: SpriteKey = lamp ? `light.beacon${court}` : inCloud(court, kind!);
+    return { key, variant: (o.variant * 5 + Math.floor(mix(o.x, o.y, 5) * 60)) % defOf(key).variants };
+  }
   const age = dressAge(c, o);
   if (!age) return null;
   const key: SpriteKey = lamp ? `ages.${age}.lamp` : `ages.${age}.${kind!}`;
@@ -118,10 +128,10 @@ export function lookOf(c: City, o: Pick<Placed, "key" | "variant" | "x" | "y"> &
 }
 
 /** Shops and workshops earn more with steam, and with everything that was found since. */
-export const craftOf = (c: City) => 1 + (c.eras.length > 0 ? 0.12 : 0) + c.finds.size * 0.01;
-export const illOf = (c: City) => (c.eras.length > 1 ? 0.5 : 1);
-export const roomOf = (c: City) => (c.eras.length > 2 && c.place !== "moon" ? 1.25 : 1);
-export const upkeepOf = (c: City) => (c.eras.length > 3 ? 0.7 : 1);
+export const craftOf = (c: City) => 1 + (c.eras.length > 0 ? 0.12 : 0) + c.finds.size * 0.01 + boon(c, "crane") / 100;
+export const illOf = (c: City) => (c.eras.length > 1 ? 0.5 : 1) * (1 - boon(c, "phoenix") / 100);
+export const roomOf = (c: City) => (c.eras.length > 2 && !isElsewhere(c.place) ? 1.25 : 1) * (1 + boon(c, "whale") / 100);
+export const upkeepOf = (c: City) => (c.eras.length > 3 ? 0.7 : 1) * (1 - boon(c, "turtle") / 100);
 
 export interface EraNeed {
   text: string;
@@ -157,7 +167,7 @@ function needsOf(t: Town): EraNeed[] {
 const barredBy = (t: Town, needs: EraNeed[]): string | null => {
   const next = EPOCHS[t.city.eras.length + 1];
   if (!next) return "This is the last age";
-  if (t.city.place === "moon") return "The magic world has a time of its own";
+  if (isElsewhere(t.city.place)) return "The other worlds have a time of their own";
   if (t.city.sandbox) return null;
   if (needs.some((q) => q.have < q.need)) return "Something is still missing";
   return t.affords(next.price) ? null : "Not enough money";

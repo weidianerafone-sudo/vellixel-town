@@ -25,6 +25,8 @@ export interface Stage {
   plan(spots: Spot[]): void;
   /** A sum of money over a tile. */
   float(sum: number, k: number): void;
+  /** Dust of a star that was picked up at a world pixel. */
+  sparkle(dust: number, p: Point): void;
   /** Whoever walks or stands at a world pixel says something. True when it was somebody on the way, whom nobody can pick. */
   chat(p: Point): boolean;
 }
@@ -41,6 +43,8 @@ export interface Hand extends Tool {
 
 const HISTORY = 200;
 const GATE: SpriteKey = "building.moongate";
+/** What leads to another world, and the panel that asks for the way. */
+const WAY: Partial<Record<SpriteKey, "gate" | "heaven">> = { [GATE]: "gate", "building.rocket": "heaven" };
 const none = (): Edit => ({ tiles: [], add: [], remove: [] });
 const isPaved = (m: number) => isWay(m) || m === Mat.Step || m === Mat.Moss || m === Mat.Paddy || m >= Mat.Crystal;
 
@@ -241,13 +245,15 @@ export class Editor implements Hand {
 
   tap(p: Point, touch: boolean): void {
     const s = useIsland.getState();
+    const on = s.item || s.erasing ? undefined : this.stage.objectAt(p);
+    const way = on && WAY[on.key];
     if (this.key(s)) this.place(p);
     else if (s.panel === "inventory" && !s.item) {
       const o = this.stage.objectAt(p);
-      if (o) s.set({ selected: { id: o.id, label: defOf(o.key).label, gate: o.key === GATE } });
+      if (o) s.set({ selected: { id: o.id, label: defOf(o.key).label, way: WAY[o.key] } });
       // The first click on open ground lets go of what is picked, the next puts the inventory away.
       else s.set(s.selected ? { selected: null } : { panel: null });
-    } else if (!s.item && !s.erasing && this.stage.objectAt(p)?.key === GATE) s.set({ panel: "gate" });
+    } else if (way) s.set({ panel: way });
     else if (s.panel && !s.item) s.set({ panel: null });
     else if (!s.item && !s.erasing) this.stage.chat(p);
     this.at = touch ? null : p;
@@ -274,6 +280,7 @@ export class Editor implements Hand {
       return;
     }
     this.do({ tiles: [], add: [{ ...spot, id: this.ids++ }], remove: verdict.clears });
+    if (key === "building.rocket") s.say(tr("The rocket is ready. Put the tool away and click it to fly above the clouds."));
     if (key === GATE) s.say(tr("The gate is open. Put the tool away and click it to step through."));
     if (isPlant(key)) this.variant = Math.floor(Math.random() * defOf(key).variants);
   }
@@ -289,7 +296,7 @@ export class Editor implements Hand {
     }
     const made = { ...to, id: this.ids++ };
     this.do({ tiles: [], add: [made], remove: [o, ...verdict.clears] });
-    s.set({ selected: { id: made.id, label: defOf(o.key).label, gate: o.key === GATE } });
+    s.set({ selected: { id: made.id, label: defOf(o.key).label, way: WAY[o.key] } });
   }
 
   turn(): void {

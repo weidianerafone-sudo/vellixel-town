@@ -552,3 +552,15 @@ export const sunaltar: Make = (v, mirror) =>
     }
     orb(p, 24, 24, z, 10, v % 2 ? [FIRE[0], FIRE[1], FIRE[2]] : [R.lamp[1], GOLD, WHITE], 1.4);
   }, { frames: 4, fps: 4 });
+
+/** A star that fell and waits for somebody to pick it up. */
+export const fallen: Make = (_v, mirror) =>
+  draw("fx.fallen", [1, 1], 40, mirror, [[0, 0, 12, 20]], (p, f) => {
+    const z = 13 + [0, 1, 2, 1][f % 4];
+    for (let i = -11; i <= 11; i++) for (let j = -11; j <= 11; j++) {
+      const [a, b] = [abs(i) * 0.7, abs(j) * 0.7];
+      if (a * b < 5 && a + b < 8) p.dot(i * 0.5, -i * 0.5, z + j, a + b < 3 ? WHITE : a + b < 6 ? GOLD : R.lamp[2]);
+    }
+    p.turn(0, 0, 0, 1, () => 4, [GOLD, GOLD, GOLD], 1, (t, q) => (hash(round(q * 9), f, 2) > 0.5 ? WHITE : 0));
+    sparks(p, 0, 0, 9, 2, 26, 7, f, [GOLD, WHITE, MANA]);
+  }, { frames: 4, fps: 5 });

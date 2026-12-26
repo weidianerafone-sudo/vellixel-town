@@ -1,4 +1,5 @@
 import { findPet } from "../city/favours";
+import { gather } from "../city/heaven";
 import { isPlant, itemOf } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
 import { cityItem, PLOT, SERVICES, Zone, ZONE_NAME, zoneOf, type Land } from "../city/rules";
@@ -227,12 +228,17 @@ export class Builder implements Hand {
 
   tap(p: Point, touch: boolean): void {
     const s = useIsland.getState();
+    const { x, y } = this.stage.tileAt(p);
+    let star = 0;
     const key = this.key(s);
     if (key) {
       this.take(this.town.offerThing(this.spot(key, p)));
       if (isPlant(key)) this.variant = Math.floor(Math.random() * defOf(key).variants);
     } else if (s.layer) s.set({ layer: null, panel: null });
-    else if (findPet(this.town, this.tile(p)[1] * this.stage.world.size + this.tile(p)[0])) this.changed();
+    else if ((star = gather(this.town, x, y))) {
+      this.stage.sparkle(star, p);
+      this.changed();
+    } else if (findPet(this.town, this.tile(p)[1] * this.stage.world.size + this.tile(p)[0])) this.changed();
     else if (!this.stage.chat(p)) {
       const o = this.stage.objectAt(p);
       if (o && !o.key.startsWith("nature.flowers")) s.set({ selected: { id: o.id, label: defOf(o.key).label }, panel: null });

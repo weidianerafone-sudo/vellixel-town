@@ -3,20 +3,21 @@ import { GUIDE, QUESTS } from "../city/guide";
 import { DAYS, DAY_SECONDS, PACES, SERVICES } from "../city/rules";
 import { strength, threat } from "../city/affairs";
 import { tradeOf } from "../city/mana";
-import { COUNTRIES, MANA_USE, type Land } from "../city/realm";
+import { COUNTRIES, isElsewhere, MANA_USE, type Land } from "../city/realm";
 import { barred, link, regionOf } from "../city/region";
 import { accept, favourView, thank } from "../city/favours";
 import { advance, eraView, lookOf } from "../city/eras";
+import { grant, heavenView, kindle } from "../city/heaven";
 import { duty, lifeView, stateOf } from "../city/life";
 import { moodOf, type Mood } from "../city/voices";
 import { begin, check, fight, finish, taleView } from "../city/story";
 import type { Town } from "../city/town";
 import { tr } from "../i18n";
-import { useIsland, type Command, type LotView, type TownView, type Weather } from "../state/store";
+import { SUNRISE, useIsland, type Command, type LotView, type TownView, type Weather } from "../state/store";
 
 const SEASON: Season[] = ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"];
 /** Winter lasts for eight months in the Snow Country, and never comes to the magic world. */
-const seasonOf = (place: Land, month: number): Season => (place === "moon" ? "spring" : place === "snow" ? (month < 5 || month > 8 ? "winter" : month < 6 ? "spring" : month < 8 ? "summer" : "autumn") : SEASON[month]);
+const seasonOf = (place: Land, month: number): Season => (isElsewhere(place) ? "spring" : place === "snow" ? (month < 5 || month > 8 ? "winter" : month < 6 ? "spring" : month < 8 ? "summer" : "autumn") : SEASON[month]);
 
 /** Reasons that name a rank carry it in their text. */
 export const whyText = (why: string) => {
@@ -121,7 +122,8 @@ export class Mayor {
         s.set({ cue: { kind: "good", at: performance.now() } });
         continue;
       }
-      if (n.age !== undefined) s.set({ dawn: n.age, panel: null });
+      if (n.sun) s.set({ dawn: SUNRISE, panel: null });
+      else if (n.age !== undefined) s.set({ dawn: n.age, panel: null });
       else if (n.rank !== undefined) s.set({ promoted: n.rank });
       else s.say(tr(n.text, n.with));
       if (n.kind !== "info") s.set({ cue: { kind: n.kind, at: performance.now() } });
@@ -144,7 +146,7 @@ export class Mayor {
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, power: town.flow.power, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
-      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), magic: city.place === "moon" || town.open("building.moongate") > 0,
+      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
     };
   }
 
@@ -164,6 +166,12 @@ export class Mayor {
         break;
       case "advance":
         answer(advance(town));
+        break;
+      case "grant":
+        answer(grant(town, c.court));
+        break;
+      case "kindle":
+        answer(kindle(town, c.sign));
         break;
       case "repay":
         answer(town.repay(c.id));

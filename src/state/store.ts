@@ -10,6 +10,7 @@ import type { Stop } from "../city/region";
 import type { Ending, Move, TaleView } from "../city/story";
 import type { FavourView } from "../city/favours";
 import type { EraView } from "../city/eras";
+import type { Court, HeavenView, Sign } from "../city/heaven";
 import type { LifeView } from "../city/life";
 import type { Mood } from "../city/voices";
 import type { Decree, Need, Zone } from "../city/rules";
@@ -18,7 +19,10 @@ import type { Snapshot } from "../world/save";
 import type { World } from "../world/types";
 
 export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras";
+/** Stands in for the number of an age when the sun returns above the clouds. */
+export const SUNRISE = 99;
+
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "heaven";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -81,6 +85,7 @@ export interface TownView {
   life: LifeView;
   mood: Mood;
   era: EraView;
+  heaven: HeavenView;
   favours: { list: FavourView[]; helped: number; title?: string };
   /** The gate has been built, or this is the world behind it. */
   magic: boolean;
@@ -105,6 +110,8 @@ export type Command =
   | { do: "order"; ware: Ware; step: number }
   | { do: "link"; to: Land; way: Way }
   | { do: "travel"; to: Land }
+  | { do: "grant"; court: Court }
+  | { do: "kindle"; sign: Sign }
   | { do: "feast" | "help" | "skip" }
   | { do: "claim"; id: string }
   | { do: "accept" | "thank"; id: number }
@@ -172,7 +179,7 @@ export interface IslandState {
   erasing: boolean;
   brush: number;
   /** Object picked on the island, with what the hint bar says about it. */
-  selected: { id: number; label: string; gate?: boolean } | null;
+  selected: { id: number; label: string; way?: "gate" | "heaven" } | null;
   /** Why the last action did nothing, or what it did. */
   notice: { text: string; at: number } | null;
   canUndo: boolean;

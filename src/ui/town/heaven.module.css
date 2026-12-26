@@ -1,0 +1,154 @@
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.top p {
+  margin: 0;
+}
+
+.dust {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dust b {
+  color: #ffe193;
+}
+
+/* The sun: four quarters around a middle, each lit once its court gave it back. */
+.sun {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: 76px;
+  height: 76px;
+}
+
+.sun i {
+  background: #0005;
+}
+
+.sun i[data-has] {
+  background: #fdb04e;
+  box-shadow: inset 0 0 0 4px #ffe193;
+}
+
+.sun i:nth-child(1) {
+  border-top-left-radius: 100%;
+}
+
+.sun i:nth-child(2) {
+  border-top-right-radius: 100%;
+}
+
+.sun i:nth-child(3) {
+  border-bottom-left-radius: 100%;
+}
+
+.sun i:nth-child(4) {
+  border-bottom-right-radius: 100%;
+}
+
+.courts,
+.signs {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.courts li {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  background: #0003;
+}
+
+.courts li[data-ready] {
+  box-shadow: inset 0 0 0 2px #fdb04e;
+}
+
+.courts li > div {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.courts q {
+  display: block;
+  quotes: none;
+}
+
+.face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 60px;
+}
+
+.gems {
+  display: flex;
+  gap: 4px;
+}
+
+.gems i {
+  width: 14px;
+  height: 8px;
+  background: #0006;
+}
+
+.gems i[data-has] {
+  background: #fdb04e;
+}
+
+.signs {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.signs li {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px;
+  background: #0003;
+  text-align: center;
+}
+
+.signs li button {
+  align-self: end;
+  margin-top: 4px;
+}
+
+.signs svg {
+  width: 112px;
+  height: 84px;
+}
+
+.signs line {
+  stroke: #ffffff22;
+  stroke-width: 0.25;
+}
+
+.signs line[data-lit] {
+  stroke: #ffe193;
+}
+
+.signs path {
+  fill: #ffffff44;
+}
+
+.signs path[data-lit] {
+  fill: #ffe193;
+}
+
+.courts small {
+  opacity: 0.8;
+}

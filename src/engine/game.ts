@@ -7,7 +7,7 @@ import { defOf, type SpriteKey } from "../art/registry";
 import { Zone } from "../city/rules";
 import type { Land } from "../city/realm";
 import { crossFree, heartOf, travel } from "../city/region";
-import { ageOf, lookOf } from "../city/eras";
+import { lookOf, roadsOf } from "../city/eras";
 import { fillOf, MAGIC_NAMES, NAMES } from "../city/life";
 import { feel, IDLE, ON_DUTY, VOICES } from "../city/voices";
 import { itemOf } from "../art/catalog";
@@ -416,7 +416,7 @@ export class Game implements Stage {
     this.coachAt = -1;
     for (const a of this.actors.values()) this.dropActor(a);
     this.world = world;
-    if (world.city) world.age = ageOf(world.city);
+    if (world.city) world.age = roadsOf(world.city);
     this.terrain = worldSize(world.size);
     useIsland.getState().set({ ready: false, pack: () => pack(this.world), chart: () => ({ world: this.world, terrain: this.terrain, view: this.cam, revision: this.version }), frames: () => this.frame });
     this.cam.frame(this.landOf(world));
@@ -527,9 +527,15 @@ export class Game implements Stage {
     return later ? { ...later, facing: o.facing } : { key: o.key, variant: o.variant, facing: o.facing };
   }
 
+  /** Other worlds have one look all year. */
+  private elsewhere(): "moon" | "sky" | null {
+    const place = placeOf(this.world);
+    return place === "moon" || place === "sky" ? place : null;
+  }
+
   /** Buildings take on the looks of a new age one after another, and all roads at once. */
   private follow(town: Town): void {
-    const age = ageOf(town.city);
+    const age = roadsOf(town.city);
     if ((this.world.age ?? 0) !== age) {
       this.world.age = age;
       this.pool.repave(age);
@@ -772,6 +778,12 @@ export class Game implements Stage {
     const n = this.world.size;
     const p = toScreen((k % n) + 0.5, Math.floor(k / n) + 0.5, this.terrain);
     this.notes.add(`${sum > 0 ? "+" : "-"}${number(Math.abs(sum))}`, sum > 0 ? "gain" : "cost", p.x, p.y - this.world.level[k] * LEVEL_H - 14);
+  }
+
+  /** Dust of a star that was picked up at a place. */
+  sparkle(dust: number, p: { x: number; y: number }): void {
+    this.notes.add(tr("+{n} star dust", { n: dust }), "gain", p.x, p.y - 14);
+    useIsland.getState().set({ cue: { kind: "good", at: performance.now() } });
   }
 
   /** Shows a zone with the buildings that it would get. */
@@ -1400,7 +1412,9 @@ export class Game implements Stage {
     const { gloom } = this.sky;
     // Snow lies all winter long in the Snow Country, also under a clear sky.
     const white = this.sky.white || (this.world.city?.place === "snow" && s.season === "winter");
-    const want: LookState = { hour: Math.round(s.hour * 4) / 4, season: placeOf(this.world) === "moon" ? "moon" : s.season, tick, snow: white, gloom: Math.round(gloom * 8) / 8 };
+    // Without its sun, the land above the clouds lies in twilight.
+    const dim = this.world.city?.place === "sky" && !this.world.city.heaven.sun ? 0.5 : 0;
+    const want: LookState = { hour: Math.round(s.hour * 4) / 4, season: this.elsewhere() ?? s.season, tick, snow: white, gloom: Math.round(Math.max(gloom, dim) * 8) / 8 };
     const { to } = this;
     if (!to || to.hour !== want.hour || to.season !== want.season || to.snow !== want.snow || to.gloom !== want.gloom) {
       // Light and season melt into the next instead of jumping there.
@@ -1450,7 +1464,7 @@ export class Game implements Stage {
         this.glide = { x: c.x, y: c.y };
         return;
       case "shrine": {
-        const o = this.world.objects.find((q) => q.key === (this.world.place ? "building.moongate" : "building.shrine"));
+        const o = this.world.objects.find((q) => q.key === (this.world.place === "sky" ? "building.rocket" : this.world.place ? "building.moongate" : "building.shrine"));
         const p = toScreen(...((o ? [o.x - 2, o.y - 1.5] : this.spotOf(this.world)) as [number, number]), this.terrain);
         this.glide = { x: p.x, y: p.y - 3 * LEVEL_H };
         return;
@@ -1461,7 +1475,7 @@ export class Game implements Stage {
         setTimeout(() => !this.dead && this.open(c), 120);
         return;
       case "travel":
-        if (!this.mayor && !this.world.objects.some((o) => o.key === "building.moongate")) return;
+        if (!this.mayor && !this.world.objects.some((o) => o.key === (c.to === "sky" || placeOf(this.world) === "sky" ? "building.rocket" : "building.moongate"))) return;
         useIsland.getState().set({ curtain: true, opening: true, drawn: 1, voyage: c.to });
         setTimeout(() => !this.dead && this.depart(c.to), 260);
     }
@@ -1517,7 +1531,7 @@ export class Game implements Stage {
   private depart(to: Land): void {
     const { set, say } = useIsland.getState();
     try {
-      const world = this.mayor ? travel(this.mayor.town, to, Math.floor(Math.random() * 0xffffffff)) : crossFree(this.world);
+      const world = this.mayor ? travel(this.mayor.town, to, Math.floor(Math.random() * 0xffffffff)) : crossFree(this.world, to);
       this.show(world);
       set({ zoom: firstZoom(), panel: null, layer: null });
       this.goHome();

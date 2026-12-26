@@ -64,11 +64,12 @@ export default function LotCard() {
       {ORE[key] && <p className={css.aside}>{tr("Took {n} magic steel", { n: ORE[key]! })}</p>}
       <div className={css.actions}>
         {key === "building.moongate" && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "gate", selected: null })}><Icon name="gate" size={16} /> {tr("Enter the gate")}</button>}
+        {key === "building.rocket" && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "heaven", selected: null })}><Icon name="rocket" size={16} /> {tr("Board the rocket")}</button>}
         {service && <button type="button" onClick={() => send({ do: "shut", id: selected.id })}>{service.shut ? tr("Open again") : tr("Shut")}</button>}
         {check && <button type="button" aria-pressed={!!check.lot.keep} onClick={() => send({ do: "keep", id: selected.id })}><Icon name="lock" size={16} /> {tr("Keep as it is")}</button>}
         {building && defOf(key).variants > 1 && key !== "building.castle" && <button type="button" data-redesign="" onClick={() => send({ do: "redesign", id: selected.id })}><Icon name="turn" size={16} /> {tr("Other design")}</button>}
         {building && <button type="button" onClick={() => setNaming(naming === null ? (given ?? "") : null)}>{tr("Give a name")}</button>}
-        {!(key === "building.moongate" && town?.place === "moon") && <button type="button" className={css.danger} onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>}
+        {!(key === "building.moongate" && town?.place === "moon") && !(key === "building.rocket" && town?.place === "sky") && <button type="button" className={css.danger} onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>}
       </div>
     </section>
   );

@@ -4,6 +4,7 @@ import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edi
 import { shiftOf } from "../world/generate";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { capOfKey, charm, cityItem, CROSSING, DAYS, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
+import { altarBarred, ALTAR, boon, shine } from "./heaven";
 import { craftOf, ponder, roomOf, upkeepOf } from "./eras";
 import { daily, fixPriceOf, monthly, settleEvent, unleash } from "./affairs";
 import { KINS, ORE, WAYS } from "./realm";
@@ -28,6 +29,8 @@ export interface News extends Line {
   rank?: number;
   /** Age that begins. */
   age?: number;
+  /** The sun came back above the clouds. */
+  sun?: boolean;
 }
 
 /** A building that is not there yet. */
@@ -750,6 +753,11 @@ export class Town {
     if (!this.allows(card.rank)) return { ok: false, why: "Still locked" };
     if (card.chapter && !this.city.sandbox && this.city.tale.at < card.chapter) return { ok: false, why: "The main story brings this" };
     if (card.era && !this.city.sandbox && this.city.eras.length < card.era) return { ok: false, why: "A later age brings this" };
+    if (spot.key === ALTAR) {
+      const why = this.city.place === "sky" ? altarBarred(this.city) : "Only above the clouds";
+      if (why || this.count(ALTAR)) return { ok: false, why: why ?? "One altar is enough" };
+    }
+    if (spot.key === "building.rocket" && this.count("building.rocket")) return { ok: false, why: "One rocket base is enough" };
     const verdict = canPlace(this.world, spot);
     if (!verdict.ok) return verdict;
     const under = tilesUnder(this.world, spot as Placed);
@@ -990,6 +998,7 @@ export class Town {
     daily(this);
     live(this);
     tendFavours(this);
+    shine(this);
     city.events = city.events.filter((e) => {
       if (e.until > city.day) return true;
       if (e.kind === "harvest") this.news.push({ kind: "good", text: "The fields give a full harvest again." });
@@ -1231,6 +1240,7 @@ export class Town {
     if (city.shame > city.day) h -= 9;
     if (l.hurt) h -= 12;
     h -= gloom(this, l);
+    h += boon(city, "lantern");
     return clamp(h, 0, 100);
   }
 
@@ -1279,7 +1289,7 @@ export class Town {
     this.staff = staff;
     this.classes = classes;
     const poor = this.hasEvent("harvest") ? (this.rules("store") ? 0.68 : 0.35) : 1;
-    const paddies = (this.paddies * RICE.yield + staff.farm * FARM_FOOD * (1 + this.kinShare("beast") * 1.5)) * poor * (city.place === "valley" ? 1.33 : 1) + this.open("building.fishery") * FISH_FOOD * (city.place === "bay" ? 1.5 : 1);
+    const paddies = (this.paddies * RICE.yield + staff.farm * FARM_FOOD * (1 + this.kinShare("beast") * 1.5)) * poor * (city.place === "valley" ? 1.33 : 1) * (1 + boon(city, "carp") / 100) + this.open("building.fishery") * FISH_FOOD * (city.place === "bay" ? 1.5 : 1);
     this.harvest = paddies;
     // Rice: what the fields give goes to the people first, and the rest into the store.
     const eat = pop || 1;

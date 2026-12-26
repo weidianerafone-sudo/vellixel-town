@@ -1,4 +1,4 @@
-// Building freely after a town, and the magic gate there: node scripts/portal.mjs laptop|phone [folder for pictures]   (BASE=url)
+// Building freely after a town, and the magic gate and the rocket there: node scripts/portal.mjs laptop|phone [folder for pictures]   (BASE=url)
 import { launch, open, opened, problems } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 const touch = size !== "laptop";
@@ -120,6 +120,31 @@ await press(page.locator('[data-travel="home"]'));
 await until(() => window.vellixel.state.getState().realm === "home");
 await there();
 check("the island at home is as it was left", (await count()) === mine && (await count("building.moongate")) === 1, [mine, await count()]);
+
+// A rocket base does the same for the land above the clouds.
+await page.evaluate(() => {
+  const { game, state } = window.vellixel;
+  const o = game.world.objects.find((q) => q.key === "building.moongate");
+  state.getState().set({ selected: null, item: null, panel: null });
+  const rocket = { ...o, id: 1e6, key: "building.rocket", mine: true };
+  game.commit({ tiles: [], add: [rocket], remove: [o] });
+});
+await page.waitForTimeout(600);
+await set({ panel: "heaven" });
+await press(page.locator('[data-travel="sky"]'));
+await until(() => window.vellixel.state.getState().realm === "sky");
+await there();
+check("the land above the clouds is on screen, without a town", (await state("realm")) === "sky" && (await state("mode")) === "free");
+check("with a rocket, folk and houses of its own", (await count("building.rocket")) === 1 && (await count("people.angel")) > 0 && (await count("kingdom.4.hut")) > 0);
+await page.waitForTimeout(2500);
+await shot("sky");
+await press(page.locator('nav [data-opens="inventory"]'));
+check("the inventory opens with the magic half", (await page.locator('[data-realm="Magic"]').getAttribute("aria-pressed")) === "true");
+await set({ panel: "heaven" });
+await press(page.locator('[data-travel="home"]'));
+await until(() => window.vellixel.state.getState().realm === "home");
+await there();
+check("and the rocket flies home", (await count("building.rocket")) === 1 && (await count("people.angel")) === 0);
 check("nothing in the console", problems.length === 0, problems);
 await browser.close();
 process.exit(bad ? 1 : 0);

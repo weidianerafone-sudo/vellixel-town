@@ -4,7 +4,7 @@ import type { Town } from "./town";
 /** Everything about the gate to the magic world: trade, mana, the folk who come through, and what follows them. */
 
 /** Kinds of country a town can stand in. */
-export type Land = "home" | "bay" | "snow" | "valley" | "moon";
+export type Land = "home" | "bay" | "snow" | "valley" | "moon" | "sky";
 
 export interface Country {
   id: Land;
@@ -16,7 +16,9 @@ export interface Country {
   /** Ways that can lead there. */
   ways: Way[];
 }
-export type Way = "road" | "sea" | "rail" | "gate";
+export type Way = "road" | "sea" | "rail" | "gate" | "rocket";
+/** Worlds that ages and seasons do not reach. */
+export const isElsewhere = (place: Land) => place === "moon" || place === "sky";
 
 export const COUNTRIES: Country[] = [
   { id: "home", name: "Home island", about: "Where it all began", price: 0, rank: 0, ways: [] },
@@ -24,6 +26,7 @@ export const COUNTRIES: Country[] = [
   { id: "valley", name: "Rice Valley", about: "Wide plains. Fields give a third more", price: 9000, rank: 3, ways: ["road", "rail", "sea"] },
   { id: "snow", name: "Snow Country", about: "High terraces and hot springs. Visitors spend twice as much", price: 14000, rank: 4, ways: ["road", "rail"] },
   { id: "moon", name: "Magic World", about: "Beyond the gate: elves, dwarfs, crystals and dragons", price: 5000, rank: 3, ways: ["gate"] },
+  { id: "sky", name: "Cloud Kingdom", about: "Above the clouds: falling stars, four proud courts and a broken sun", price: 20000, rank: 5, ways: ["rocket"] },
 ];
 export const countryOf = (id: Land) => COUNTRIES.find((c) => c.id === id)!;
 
@@ -33,6 +36,7 @@ export const WAYS: Record<Way, { name: string; price: number; share: number; ran
   road: { name: "Mountain road", price: 4000, share: 0.1, rank: 2 },
   rail: { name: "Tram line", price: 12000, share: 0.18, rank: 4 },
   gate: { name: "Magic gate", price: 0, share: 0.15, rank: 3 },
+  rocket: { name: "Rocket line", price: 0, share: 0.2, rank: 5 },
 };
 
 /** A town of the player that is not on screen. */

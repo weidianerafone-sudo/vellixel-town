@@ -7,6 +7,7 @@ import { useOptions } from "../state/options";
 import { useIsland } from "../state/store";
 import css from "./loading.module.css";
 import { Opening } from "./opening";
+import { Launch } from "./launch";
 import { Voyage } from "./voyage";
 
 const TIPS = [
@@ -69,9 +70,11 @@ function Screen({ first }: { first: RefObject<boolean> }) {
 
   useEffect(() => {
     const { set, voyage } = useIsland.getState();
-    // Only the gate has a scene of its own. Other towns are reached by road or ship.
-    const portal = voyage !== null && (voyage === "moon" || useIsland.getState().realm === "moon");
-    const Scene = portal ? Voyage : Opening;
+    // Only the gate and the rocket have a scene of their own. Other towns are reached by road or ship.
+    const ends = [voyage, useIsland.getState().realm];
+    const flight = voyage !== null && ends.includes("sky");
+    const portal = voyage !== null && (flight || ends.includes("moon"));
+    const Scene = flight ? Launch : portal ? Voyage : Opening;
     if (new URLSearchParams(location.search).has("shot")) return set({ curtain: false });
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fill = portal ? 1.4 : FILL[!first.current ? 2 : beenHere() ? 1 : 0];
