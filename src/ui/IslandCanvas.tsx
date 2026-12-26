@@ -12,7 +12,7 @@ import css from "./hud.module.css";
 import Hud from "./Hud";
 
 const WEATHERS: Weather[] = ["auto", "clear", "rain", "snow", "windy"];
-const KEPT = ["hour", "flow", "weather", "season", "zoom"] as const;
+const KEPT = ["hour", "flow", "weather", "season", "zoom", "still"] as const;
 
 /** Settings from the last visit, then those in the address. */
 function settings(q: URLSearchParams, kept: Record<string, unknown>): Partial<IslandState> {
@@ -33,7 +33,8 @@ function settings(q: URLSearchParams, kept: Record<string, unknown>): Partial<Is
   if (x && y) out.focus = [x, y];
   if (q.get("debug") === "depth") out.showDepth = true;
   if (q.get("clouds")) out.clouds = Number(q.get("clouds"));
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) out.still = true;
+  // The device may ask for calm. A choice made here counts for more.
+  out.still = typeof kept.still === "boolean" ? kept.still : matchMedia("(prefers-reduced-motion: reduce)").matches;
   return out;
 }
 

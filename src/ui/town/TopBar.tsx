@@ -71,11 +71,9 @@ function Clock({ town }: { town: TownView }) {
 
 /** What the town is worth at a glance: money, people, mood, what is asked for, and the calendar. */
 export default function TopBar({ town }: { town: TownView }) {
-  const paused = useIsland((s) => !s.speed);
   const { set, panel } = useIsland.getState();
   return (
     <>
-      {paused && <div className={t.frozen} aria-hidden="true" />}
       <header className={t.bar} aria-label={tr("Town")}>
         <h1 className={t.rank}><Icon name="logo" />{tr(RANKS[town.rank].name)}</h1>
         <button type="button" className={`${t.fact} ${town.money < 0 ? t.debt : ""}`} data-opens="money" title={tr("Money book")} aria-label={tr("Money: {n} mon, {m} a month", { n: town.money, m: town.budget.net })} onClick={() => set({ panel: panel === "money" ? null : "money", item: null, erasing: false, selected: null })}>

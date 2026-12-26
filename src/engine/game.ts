@@ -95,8 +95,8 @@ const BARE: SpriteKey[] = ["tree.sakura", "tree.maple", "tree.ginkgo"];
 
 /** Where a new town begins. */
 const townFocus = (world: World): [number, number] => [121 + shiftOf(world.size)[0], 140 + shiftOf(world.size)[1]];
-/** How fast people walk at each speed of the calendar. */
-const STRIDE = [0, 1, 1.35, 1.8];
+/** How fast people walk at each speed of the calendar. They go about their business while the days stand still. */
+const STRIDE = [1, 1, 1.35, 1.8];
 /** Seconds in which one season turns into the next. */
 const TURN = 2.8;
 
@@ -453,7 +453,11 @@ export class Game implements Stage {
   private goTo(k: number): void {
     const n = this.world.size;
     const p = toScreen((k % n) + 0.5, Math.floor(k / n) + 0.5, this.terrain);
-    this.glide = { x: p.x, y: p.y - this.world.level[k] * LEVEL_H };
+    // An open menu covers the ground, so the tile goes to the middle of what is left.
+    const menu = document.querySelector("[data-menu]")?.getBoundingClientRect().top;
+    const news = document.querySelector("[data-news]")?.getBoundingClientRect().bottom ?? 0;
+    const off = menu ? (innerHeight - menu - news) / 2 : 0;
+    this.glide = { x: p.x, y: p.y - this.world.level[k] * LEVEL_H + (off * window.devicePixelRatio) / this.cam.scale };
   }
 
   private drawRough(): void {
@@ -700,7 +704,7 @@ export class Game implements Stage {
   /** The guide shows on the ground what to do: the tiles glow, and a hand makes the move. */
   private teach(town: Town, s: IslandState): void {
     const step = GUIDE[town.city.guide];
-    if (!step?.room || s.welcome || s.panel) {
+    if (!step?.room || s.welcome || (s.panel && s.panel !== "inventory")) {
       this.coach.visible = false;
       this.notes.point(null);
       return;

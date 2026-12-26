@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { tr } from "../i18n";
 import type { Season } from "../art/palette";
 import type { SpriteKey } from "../art/registry";
 import type { Advice, Budget, Checkup } from "../city/town";
@@ -193,6 +194,13 @@ export const useIsland = create<IslandState>((set) => ({
   say: (text) => set({ notice: { text, at: Date.now() } }),
   set: (patch) => set(patch),
 }));
+
+/** Stops or starts everything that moves by itself: people, trees, water and clouds. The calendar has its own button. */
+export function toggleMotion(): void {
+  const { still, set, say } = useIsland.getState();
+  set({ still: !still });
+  say(tr(still ? "Motion is on" : "Motion is off. The days still go on."));
+}
 
 let before: Speed = 1;
 useIsland.subscribe((s) => {

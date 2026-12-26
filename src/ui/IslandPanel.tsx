@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { copySave, deleteSave, openFile, openSave, renameSave, saveNew, saveToFile, useSaves, type Save } from "../state/saves";
 import { RANKS } from "../city/rules";
 import { setLang, tr, useLang } from "../i18n";
-import { useIsland } from "../state/store";
+import { toggleMotion, useIsland } from "../state/store";
 import css from "./hud.module.css";
 import { InstallButton } from "./Install";
 import PanelHead from "./PanelHead";
@@ -79,7 +79,7 @@ export default function IslandPanel({ askClear, askNew }: { askClear: () => void
       {town && (
         <div className={css.choices} role="group" aria-label={tr("Settings")}>
           <button type="button" aria-pressed={town.disasters} onClick={() => send({ do: "disasters", on: !town.disasters })}>{tr("Disasters")}: {town.disasters ? tr("On") : tr("Off")}</button>
-          <button type="button" aria-pressed={still} onClick={() => set({ still: !still })}>{tr("Calm picture")}: {still ? tr("On") : tr("Off")}</button>
+          <button type="button" aria-pressed={!still} onClick={toggleMotion}>{tr("Motion")}: {still ? tr("Off") : tr("On")}</button>
           <button type="button" onClick={() => set({ panel: "sky" })}>{tr("Time and weather")}</button>
           <button type="button" onClick={() => set({ panel: "sound" })}>{tr("Sound")}</button>
         </div>

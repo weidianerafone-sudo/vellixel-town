@@ -23,6 +23,10 @@ await page.evaluate(() => window.vellixel.state.getState().set({ item: "ground.p
 await sweep(page, [131, 141], [131, 131], touch);
 
 // A card is pulled from the menu onto the island.
+const goTo = async (x, y) => {
+  await page.evaluate(([x, y]) => window.vellixel.game.goTo((y + 52) * window.vellixel.game.world.size + x + 72), [x, y]);
+  await page.waitForTimeout(1500);
+};
 const menu = async () => {
   await press(page.locator('nav [data-opens="inventory"]'));
   await press(page.locator("#tab-Zones"));
@@ -34,18 +38,36 @@ const down = (p) => (touch ? cdp.send("Input.dispatchTouchEvent", { type: "touch
 const move = (p) => (touch ? cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [p] }) : page.mouse.move(p.x, p.y));
 const up = () => (touch ? cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }) : page.mouse.up());
 await menu();
+await goTo(126, touch ? 131 : 134);
 const card = await page.locator('[data-item="zone.shop"]').boundingBox();
 const from = { x: card.x + card.width / 2, y: card.y + card.height / 2 };
 const to = await spot(page, 126, 134);
 const shops = await zonesOf(2);
 await down(from);
+// A finger pulls the card up first, for sideways it scrolls the row.
+if (touch) for (let i = 1; i <= 3; i++) await move({ x: from.x, y: from.y - i * 12 }), await page.waitForTimeout(30);
 for (let i = 1; i <= 10; i++) await move({ x: from.x + ((to.x - from.x) * i) / 10, y: from.y + ((to.y - from.y) * i) / 10 }), await page.waitForTimeout(30);
 await page.waitForTimeout(300);
 await shot("card");
 await up();
 await page.waitForTimeout(300);
 check("a card that is dropped paints a whole plot", (await zonesOf(2)) - shops >= 6, (await zonesOf(2)) - shops);
-check("the zone stays in hand and the menu is gone", (await state("item")) === "zone.shop" && (await state("panel")) === null, [await state("item"), await state("panel")]);
+check("the zone stays in hand and the menu stays open", (await state("item")) === "zone.shop" && (await state("panel")) === "inventory", [await state("item"), await state("panel")]);
+await press(page.locator('[data-item="zone.home"]'));
+await press(page.locator('[data-item="zone.shop"]'));
+check("so it does when a card is pressed", (await state("item")) === "zone.shop" && (await page.locator("#cards").count()) === 1);
+await page.waitForTimeout(300);
+await shot("menu");
+const free = await page.evaluate(() => document.querySelector("[data-menu]").getBoundingClientRect().top - (document.querySelector("header").getBoundingClientRect().bottom));
+check("there is ground left to build on", free >= 110, free);
+if (!touch) {
+  await page.hover('[data-item="zone.work"]');
+  const [colour] = await page.evaluate(() => [getComputedStyle(document.querySelector('[data-item="zone.work"]')).backgroundColor]);
+  check("a card under the mouse turns see-through orange", /rgba\(253, 146, 64, 0\.4/.test(colour) || /253.*0\.4/.test(colour), colour);
+}
+await press(page.getByRole("button", { name: "Tutup panel" }));
+
+await goTo(128, 134);
 
 // A thin drag still gives plots that a building fits on, and shows them before the finger is up.
 const [a, b] = [await spot(page, 128, 131), await spot(page, 128, 138)];
@@ -80,7 +102,40 @@ check("the space bar goes on at the same pace", (await state("speed")) === 3, aw
 await page.waitForTimeout(300);
 await page.keyboard.press("Space");
 check("and stops again", (await state("speed")) === 0);
-check("the screen shows that it is paused", (await page.locator("[data-paused]").count()) === 1 && (await page.locator("[class*=frozen]").count()) === 1);
+check("the calendar shows that it is paused, without a frame", (await page.locator("[data-paused]").count()) === 1 && (await page.locator("[class*=frozen]").count()) === 0);
+
+// People walk about, also in a hamlet and while the days stand still.
+await page.keyboard.press("Escape");
+const people = () => page.evaluate(() => [...window.vellixel.game.passers.values()].filter((a) => a.node.visible).map((a) => [a.node.x, a.node.y]));
+await page.waitForFunction(() => [...window.vellixel.game.passers.values()].filter((a) => a.node.visible).length >= 4, null, { timeout: 40000 }).catch(() => {});
+const p0 = await people();
+check("people are out between the houses", p0.length >= 4, p0.length);
+const moved = async () => {
+  const a = await page.evaluate(() => window.vellixel.game.crowd.all.reduce((n, p) => n + p.run, 0));
+  await page.waitForTimeout(1500);
+  return (await page.evaluate(() => window.vellixel.game.crowd.all.reduce((n, p) => n + p.run, 0))) !== a;
+};
+check("and they walk", await moved());
+await shot("people");
+await press(page.getByRole("button", { name: "Gerakan", exact: true }));
+await page.waitForTimeout(200);
+check("a button stops all motion", !(await moved()) && (await state("still")));
+await shot("still");
+await press(page.getByRole("button", { name: "Gerakan", exact: true }));
+check("and starts it again", (await moved()) && !(await state("still")));
+
+// What the advice asks for is in hand with one press, with its card in the open menu.
+const act = page.locator("[data-news] button").filter({ hasText: "Bangun" });
+if (await act.count()) {
+  await press(act.first());
+  await page.waitForTimeout(700);
+  const it = await state("item");
+  const card = await page.locator(`[data-item="${it}"]`).boundingBox();
+  check("the advice opens the menu at the right card", it && card && card.x >= 0 && card.x + card.width <= page.viewportSize().width && (await page.locator('nav [data-opens="inventory"][aria-pressed="true"]').count()) === 1, [it, card]);
+  await shot("advice");
+  await press(page.getByRole("button", { name: "Tutup panel" }));
+  await page.keyboard.press("Escape");
+} else check("the advice has something to build", false);
 
 // Houses go up behind poles and do not pop into view.
 const jobs = () => page.evaluate(() => window.vellixel.game.works.jobs.size);

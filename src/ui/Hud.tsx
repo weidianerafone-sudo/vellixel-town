@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { itemOf } from "../art/catalog";
 import { cityItem } from "../city/rules";
 import { tr } from "../i18n";
-import { MAX_BRUSH, useIsland, ZOOMS, type Panel } from "../state/store";
+import { MAX_BRUSH, toggleMotion, useIsland, ZOOMS, type Panel } from "../state/store";
 import Ask, { type Question } from "./Ask";
 import css from "./hud.module.css";
+import t from "./town/town.module.css";
 import Icon, { type IconName } from "./Icon";
 import { InstallHelp } from "./Install";
 import Inventory from "./Inventory";
@@ -126,7 +127,7 @@ export default function Hud() {
           ) : (
             <>
               <Tool icon="sun" label="Time, weather and season" opens="sky" on={panel === "sky"} act={() => open("sky")} />
-              <Tool icon={still ? "play" : "pause"} label="Pause motion" keys="P" on={still} act={() => set({ still: !still })} />
+              <Tool icon={still ? "play" : "pause"} label="Pause motion" keys="P" on={still} act={toggleMotion} />
               <Tool icon="note" label="Sound" opens="sound" on={panel === "sound"} act={() => open("sound")} />
               <Tool icon="camera" label="Take a photo" className={css.camera} act={() => send({ do: "photo" })} />
             </>
@@ -135,6 +136,7 @@ export default function Hud() {
         </nav>
       </div>
       <div className={`${css.zoom} ${city ? css.under : ""}`} role="group" aria-label={tr("Zoom")}>
+        {city && <button type="button" className={t.motion} data-still={still || undefined} aria-pressed={!still} aria-label={tr("Motion")} title={`${tr(still ? "Turn motion on" : "Turn motion off")} (P)`} onClick={toggleMotion}><Icon name="walk" />{tr(still ? "Still" : "Moving")}</button>}
         <button type="button" aria-label={tr("Zoom in")} title={`${tr("Zoom in")} (+)`} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => send({ do: "zoom", by: 1 })}><Icon name="plus" size={16} /></button>
         <output aria-label={tr("Zoom")}>{zoom <= widest ? tr("All") : `${Number(zoom.toFixed(2))}x`}</output>
         <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= widest} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>

@@ -58,6 +58,9 @@ export const flip = (d: Deal): Deal => ({
   add: d.remove, addPrice: -d.removePrice, remove: d.add, removePrice: -d.addPrice,
   zones: d.zones.map(([k, a, b]) => [k, b, a]), zonePrice: -d.zonePrice, lots: d.lots,
 });
+/** The four ways, each a quarter turn from the last. */
+const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+
 export const costOf = (d: Deal) => d.tilePrice.reduce((a, b) => a + b, 0) + d.add.length * d.addPrice + d.remove.length * d.removePrice + d.zones.length * d.zonePrice;
 const nothing = (d: Deal) => !d.tiles.length && !d.add.length && !d.remove.length && !d.zones.length;
 
@@ -292,6 +295,52 @@ export class Town {
   lotAt(k: number): Lot | undefined {
     this.fresh();
     return this.city.lots.get(this.full[k] - 1);
+  }
+
+  /** Roads and open ground, where nothing stands and nothing grows on a field. */
+  canWalk(k: number): boolean {
+    const m = this.world.mat[k];
+    return isRoad(m) || (!this.full[k] && !this.wood[k] && !isWet(m) && m !== Mat.Paddy);
+  }
+
+  /** An open tile at the foot of some building of the town, on a side that can be seen. Or -1. */
+  yardOf(): number {
+    const lots = [...this.city.lots.keys()];
+    const o = this.objects.get(lots[Math.floor(Math.random() * lots.length)]);
+    if (!o) return -1;
+    const tiles = tilesUnder(this.world, o);
+    const last = tiles[tiles.length - 1];
+    const [w, d] = [(last % this.n) - (tiles[0] % this.n), Math.floor(last / this.n) - Math.floor(tiles[0] / this.n)];
+    const k = Math.random() < 0.5 ? last + 1 - this.n * Math.floor(Math.random() * (d + 1)) : last + this.n - Math.floor(Math.random() * (w + 1));
+    return this.canWalk(k) ? k : -1;
+  }
+
+  /** A short walk from a tile, mostly straight on and never over itself. */
+  stroll(from: number): number[] | null {
+    const path = [from];
+    let way = Math.floor(Math.random() * 4);
+    const long = 5 + Math.floor(Math.random() * 10);
+    while (path.length < long) {
+      const here = path[path.length - 1];
+      const side = Math.random() < 0.5 ? 1 : 3;
+      const turn = (Math.random() < 0.75 ? [0, side, 4 - side] : [side, 0, 4 - side]).find((q) => {
+        const [dx, dy] = STEPS[(way + q) % 4];
+        const k = here + dx + dy * this.n;
+        // Nobody strays far from the houses.
+        return this.canWalk(k) && !path.includes(k) && this.world.level[k] === this.world.level[here] && (isRoad(this.world.mat[k]) || this.homely(k));
+      });
+      if (turn === undefined) break;
+      way = (way + turn) % 4;
+      path.push(here + STEPS[way][0] + STEPS[way][1] * this.n);
+    }
+    return path.length > 2 ? path : null;
+  }
+
+  private homely(k: number): boolean {
+    const x = k % this.n;
+    if (x < 5 || x > this.n - 6 || k < this.n * 5 || k > this.n * (this.n - 5)) return false;
+    for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (this.city.lots.has(this.full[k + b * this.n + a] - 1)) return true;
+    return false;
   }
 
   isRoadAt(k: number): boolean {

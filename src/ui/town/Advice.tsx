@@ -85,15 +85,16 @@ export default function Advice({ town }: { town: TownView }) {
   const help = (item?: string, open?: "money", at?: number) => {
     if (item) {
       showTab(item);
-      set({ panel: null, item, erasing: false, selected: null });
+      set({ panel: "inventory", item, erasing: false, selected: null });
     } else if (open) set({ panel: open, item: null, erasing: false, selected: null });
-    if (at !== undefined) send({ do: "look", at });
+    // The menu has to be there first: the view keeps clear of it.
+    if (at !== undefined) requestAnimationFrame(() => send({ do: "look", at }));
   };
   const guided = town.guide >= 0 && town.guide < GUIDE.length;
   const { advice } = town;
   const ready = town.quests.filter((q) => q.have >= q.need).length;
   return (
-    <div className={t.news}>
+    <div className={t.news} data-news="">
       {!guided && (
         <div className={t.line} role="status">
           <span className={t.kon}><Fox size={36} /></span>

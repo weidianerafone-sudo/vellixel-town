@@ -123,14 +123,6 @@
   transition: transform 0.35s linear;
 }
 
-/* While the days stand still, the whole screen says so. */
-.frozen {
-  position: absolute;
-  inset: 0;
-  border: 4px solid #ffe193;
-  pointer-events: none;
-}
-
 .demand {
   display: inline-flex;
   gap: 8px;
@@ -162,6 +154,25 @@
 .good { background: #a6d4b2; }
 .fair { background: #fdb04e; }
 .poor { background: #ee7440; }
+
+.motion.motion {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 48px;
+  min-height: 56px;
+  padding: 4px;
+  margin-bottom: 4px;
+  background: var(--hover);
+}
+
+.motion.motion[data-still] {
+  background: #ffe193;
+  color: #232241;
+}
+
+.motion[data-still] svg {
+  filter: grayscale(1);
+}
 
 .swatch {
   display: inline-block;
@@ -763,6 +774,98 @@
   .cards.cards {
     grid-template-rows: 144px;
     max-height: none;
+  }
+}
+
+/* With something in hand on a small screen, the cards shrink so that there is ground to build on. */
+/* What is in hand must not hide the ground: small cards then, and always on a phone that lies on its side. */
+@media (max-width: 760px) and (min-height: 521px) {
+  .menu[data-held] {
+    --small: 84px;
+  }
+}
+
+@media (max-height: 520px) {
+  .menu {
+    --small: 64px;
+  }
+
+  .price.price,
+  .locked.locked {
+    display: none;
+  }
+
+  /* The menu can be shut by itself, so the tools make way for the ground. */
+  .menu ~ nav {
+    display: none;
+  }
+
+  .menu[data-held] [role="tablist"] {
+    margin-right: 270px;
+  }
+}
+
+@media (max-width: 760px) and (min-height: 521px) {
+  .menu[data-held] .card.card.card {
+    flex-direction: column;
+    height: var(--small);
+    gap: 0;
+    padding: 4px;
+  }
+
+  .menu[data-held] .cards.cards {
+    grid-template-rows: var(--small);
+    grid-auto-columns: 124px;
+    padding-bottom: 12px;
+  }
+
+  .menu[data-held] .card > span:first-child {
+    height: 32px;
+    overflow: hidden;
+  }
+
+  .menu[data-held] .card canvas {
+    width: auto !important;
+    height: 32px !important;
+  }
+
+  .menu[data-held] .card > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-height: 520px) {
+  .menu .card.card.card {
+    flex-direction: column;
+    height: var(--small);
+    gap: 0;
+    padding: 4px;
+  }
+
+  .menu .cards.cards {
+    grid-template-rows: var(--small);
+    grid-auto-columns: 124px;
+    padding-bottom: 12px;
+  }
+
+  .menu .card > span:first-child {
+    height: 32px;
+    overflow: hidden;
+  }
+
+  .menu .card canvas {
+    width: auto !important;
+    height: 32px !important;
+  }
+
+  .menu .card > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

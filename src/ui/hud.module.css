@@ -332,8 +332,12 @@
   touch-action: pan-x;
 }
 
-.hud .card:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .hud .card:hover,
+  .hud .tabs button:hover {
+    background: rgb(253 146 64 / 0.4);
+    box-shadow: inset 0 0 0 2px rgb(253 176 78 / 0.75);
+  }
 }
 
 .hud .card[aria-pressed="true"] {
@@ -874,4 +878,21 @@
 
 .town .hint > button {
   flex: none;
+}
+
+/* On a phone on its side, what is in hand is told in the free end of the menu's first row. */
+@media (max-height: 520px) {
+  .hint:has(~ [data-held]) {
+    position: absolute;
+    z-index: 1;
+    right: calc((100% - min(904px, 100vw - 16px)) / 2 + 56px);
+    bottom: max(12px, env(safe-area-inset-bottom));
+    max-width: 260px;
+    margin-bottom: 92px;
+    background: none;
+  }
+
+  .hint:has(~ [data-held]) small {
+    display: none;
+  }
 }

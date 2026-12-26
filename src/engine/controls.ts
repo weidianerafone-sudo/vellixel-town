@@ -1,4 +1,4 @@
-import { MAX_BRUSH, togglePause, useIsland, type Speed } from "../state/store";
+import { MAX_BRUSH, toggleMotion, togglePause, useIsland, type Speed } from "../state/store";
 import type { Camera, Point } from "./camera";
 
 /** What the tool in hand does with the pointer. Positions are in world pixels. */
@@ -158,11 +158,7 @@ export class Controls {
       const s = useIsland.getState();
       if (!s.carrying) return;
       s.set({ carrying: false });
-      if (document.elementFromPoint(e.clientX, e.clientY) === el) {
-        tool.drop(at(e));
-        // What stays in hand is drawn on the island, so the menu makes room.
-        if (useIsland.getState().mode === "city" && useIsland.getState().item) s.set({ panel: null });
-      }
+      if (document.elementFromPoint(e.clientX, e.clientY) === el) tool.drop(at(e));
       else {
         s.set({ item: null });
         tool.leave();
@@ -213,7 +209,7 @@ export class Controls {
     else if (key === "]") s.set({ brush: Math.min(MAX_BRUSH, s.brush + 1) });
     else if (key === "e") s.set({ erasing: !s.erasing, item: null, selected: null, panel: null });
     else if (key === "b") s.set({ panel: s.panel === "inventory" ? null : "inventory", erasing: false });
-    else if (key === "p") s.set({ still: !s.still });
+    else if (key === "p") toggleMotion();
     else if (s.mode === "city" && key === " ") {
       // A button keeps the focus after a click. Only one that was reached with the keyboard may have the space bar.
       const button = (e.target as HTMLElement).closest?.<HTMLElement>("button");

@@ -178,7 +178,7 @@ export class Builder implements Hand {
       } else stage.outline(picked ? tilesUnder(world, picked) : [], true);
     }
     stage.plan(spots);
-    if (quote?.cost !== s.quote?.cost || quote?.why !== s.quote?.why || quote?.builds !== s.quote?.builds) s.set({ quote });
+    if (quote?.cost !== s.quote?.cost || quote?.why !== s.quote?.why || quote?.builds !== s.quote?.builds || quote?.warn !== s.quote?.warn) s.set({ quote });
   }
 
   hover(p: Point, touch: boolean): void {
@@ -245,8 +245,6 @@ export class Builder implements Hand {
     if (key) this.take(this.town.offerThing(this.spot(key, p)));
     else if (this.press(p)) this.release(p);
     this.at = null;
-    // Zones and roads stay in hand to go on with.
-    if (key) useIsland.getState().set({ item: null });
     this.refresh();
   }
 

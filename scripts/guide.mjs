@@ -1,5 +1,5 @@
 // A new player follows the guide from the first step to the last with the mouse or a finger, then takes a mission: node scripts/guide.mjs [size ...]   (BASE=url)
-import { launch, open, problems, SIZES, sweep, town } from "./_lib.mjs";
+import { launch, open, problems, SIZES, spot as spotOf, sweep, town } from "./_lib.mjs";
 const browser = await launch();
 let bad = 0;
 const check = (name, ok, extra = "") => (ok || bad++, console.log(ok ? "PASS" : "FAIL", name, extra));
@@ -32,7 +32,7 @@ for (const size of sizes) {
   const take = async (id) => {
     for (let i = 0; i < 4 && (await page.evaluate(() => window.vellixel.state.getState().item)) !== id; i++) await pointed();
     check(`${size}: the arrow leads to ${id}`, (await page.evaluate(() => window.vellixel.state.getState().item)) === id);
-    check(`${size}: the menu makes room`, !(await page.locator("#tab-Zones").count()));
+    check(`${size}: the menu stays open`, (await page.locator("#cards").count()) === 1);
   };
   const follow = async (n) => {
     await page.waitForTimeout(900);
@@ -44,6 +44,12 @@ for (const size of sizes) {
       return s && [s.from, s.to].map((k) => [(k % n) - off[0], Math.floor(k / n) - off[1]]);
     });
     if (n) await shot(n);
+    const bare = [];
+    for (const [x, y] of spot) {
+      const p = await spotOf(page, x, y);
+      bare.push(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName === "CANVAS" || !!document.elementFromPoint(x, y)?.closest("[role=img]"), p));
+    }
+    check(`${size}: nothing covers the glowing ground`, bare.every(Boolean), bare.join());
     await sweep(page, spot[0], spot[1], touch);
   };
   if (touch) {

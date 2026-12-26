@@ -16,6 +16,8 @@ export interface Passer {
   variant: number;
   pace: number;
   path: number[];
+  /** Strolls between the houses, off the roads too. */
+  yard: boolean;
   /** Step of the path, and how far along it is. */
   i: number;
   t: number;
@@ -29,8 +31,8 @@ export class Crowd {
 
   /** Walks everybody. Returns false for somebody whose road is gone. */
   step(dt: number, town: Town, hour: number, near: (k: number) => boolean): void {
-    const awake = hour > 6 && hour < 20 ? 1 : 0.35;
-    const want = town.trips.length ? Math.min(MOST, Math.ceil((town.pop / 5) * awake)) : 0;
+    const awake = hour > 6 && hour < 20 ? 1 : 0.5;
+    const want = town.pop >= 1 ? Math.min(MOST, Math.ceil((7 + town.pop * 0.22) * awake)) : 0;
     if (this.all.length < want && Math.random() < 0.3) {
       const p = this.fresh(town, true, near);
       if (p) this.all.push(p);
@@ -42,7 +44,16 @@ export class Crowd {
       if (p.t < 1) continue;
       p.t = 0;
       p.i++;
-      if (p.i < p.path.length - 1 && town.isRoadAt(p.path[p.i + 1]) && town.isRoadAt(p.path[p.i])) {
+      const ok = (k: number) => (p.yard ? town.canWalk(k) : town.isRoadAt(k));
+      if (p.i < p.path.length - 1 && ok(p.path[p.i + 1]) && ok(p.path[p.i])) {
+        this.face(p, town.world.size);
+        continue;
+      }
+      // Whoever is still in view walks on from where they stand and does not vanish.
+      const here = p.path[Math.min(p.i, p.path.length - 1)];
+      const on = town.canWalk(here) && near(here) && (p.yard || Math.random() < 0.5) ? town.stroll(here) : null;
+      if (on) {
+        Object.assign(p, { path: on, i: 0, yard: true });
         this.face(p, town.world.size);
         continue;
       }
@@ -55,12 +66,23 @@ export class Crowd {
   /** Most of them walk where somebody looks. */
   private fresh(town: Town, anywhere: boolean, near: (k: number) => boolean): Passer | null {
     const { trips } = town;
+    let yard = !trips.length || Math.random() < 0.45;
+    if (yard) {
+      let from = -1;
+      for (let q = 0; q < 6 && (from < 0 || !near(from)); q++) from = town.yardOf();
+      const path = from < 0 ? null : town.stroll(from);
+      if (path) return this.born(path, true, anywhere, town);
+      yard = false;
+    }
     let path = trips[Math.floor(Math.random() * trips.length)];
     for (let q = 0; q < 5 && path && !near(path[path.length >> 1]); q++) path = trips[Math.floor(Math.random() * trips.length)];
     if (!path || path.length < 3 || path.some((k) => !town.isRoadAt(k))) return null;
-    if (Math.random() < 0.5) path = [...path].reverse();
+    return this.born(Math.random() < 0.5 ? [...path].reverse() : path, yard, anywhere, town);
+  }
+
+  private born(path: number[], yard: boolean, anywhere: boolean, town: Town): Passer {
     const [key, variants, pace] = KINDS[Math.floor(Math.random() * KINDS.length)];
-    const p: Passer = { key, variant: Math.floor(Math.random() * variants), pace: pace * (0.9 + Math.random() * 0.25), path, i: anywhere ? Math.floor(Math.random() * (path.length - 1)) : 0, t: 0, run: 0, facing: 0 };
+    const p: Passer = { key, variant: Math.floor(Math.random() * variants), pace: pace * (0.9 + Math.random() * 0.25), path, yard, i: anywhere ? Math.floor(Math.random() * (path.length - 1)) : 0, t: 0, run: 0, facing: 0 };
     this.face(p, town.world.size);
     return p;
   }

@@ -54,9 +54,8 @@ function Card({ item, rank, money }: { item: CityItem; rank: number; money: numb
         if (dragged.current) dragged.current = false;
         else if (locked) say(`${tr(item.label)}: ${why}`);
         else {
+          // The menu stays open until the player closes it.
           set({ item: on ? null : item.id, erasing: false, selected: null });
-          // The menu makes room for the island. The bar below says what is in hand.
-          if (!on) set({ panel: null });
         }
       }}
     >
@@ -70,11 +69,17 @@ function Card({ item, rank, money }: { item: CityItem; rank: number; money: numb
 export default function BuildMenu({ rank, money }: { rank: number; money: number }) {
   const { tab } = useTab();
   const carried = useIsland((s) => (s.carrying ? s.item : null));
+  const held = useIsland((s) => !!s.item);
+  const asked = useIsland((s) => s.item);
   const tabs = useRef<HTMLDivElement>(null);
   const open = (c: CityTab) => useTab.setState({ tab: c });
   useEffect(() => {
     tabs.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [tab]);
+  // What the advice asks for may lie outside the row of cards.
+  useEffect(() => {
+    if (asked) document.querySelector(`#cards [data-item="${asked}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [asked, tab, held]);
   const arrow = (e: KeyboardEvent) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -84,7 +89,7 @@ export default function BuildMenu({ rank, money }: { rank: number; money: number
     (tabs.current!.children[i] as HTMLElement).focus();
   };
   return (
-    <section className={`${css.panel} ${css.wide}`} aria-label={tr("Build")}>
+    <section data-menu="" data-held={held || undefined} className={`${css.panel} ${css.wide} ${t.menu}`} aria-label={tr("Build")}>
       <div className={css.shelf}>
         <div ref={tabs} className={css.tabs} role="tablist" aria-label={tr("Kinds of things")} onKeyDown={arrow}>
           {CITY_TABS.map((c) => (
