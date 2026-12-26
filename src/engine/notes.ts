@@ -13,6 +13,8 @@ const INK: Record<string, string> = { d: "#232241", w: "#fbf0d8", r: "#cf4035" }
 export class Notes {
   private layer = document.createElement("div");
   private hand = document.createElement("canvas");
+  /** No words rise. The hand of the guide still points. */
+  quiet = false;
   private at: { x: number; y: number } | null = null;
   private list: { el: HTMLElement; x: number; y: number; born: number }[] = [];
 
@@ -34,6 +36,7 @@ export class Notes {
 
   /** `x` and `y` are world pixels. */
   add(text: string, kind: Kind, x: number, y: number): void {
+    if (this.quiet) return;
     if (this.list.length >= MOST) this.list.shift()!.el.remove();
     const el = document.createElement("span");
     el.textContent = text;

@@ -466,8 +466,8 @@
 }
 
 .cards.cards {
-  max-height: clamp(172px, 34vh, 326px);
-  max-height: clamp(172px, 34dvh, 326px);
+  max-height: clamp(172px, calc(34vh / var(--ui, 1)), 326px);
+  max-height: clamp(172px, calc(34dvh / var(--ui, 1)), 326px);
 }
 
 .card.card.card {
@@ -501,7 +501,7 @@
 }
 
 .lot {
-  width: min(400px, calc(100vw - 16px));
+  width: min(400px, calc(calc(100vw / var(--ui, 1)) - 16px));
 }
 
 .lot > p,
@@ -624,7 +624,7 @@
 }
 
 .welcome {
-  width: min(480px, calc(100vw - 24px));
+  width: min(480px, calc(calc(100vw / var(--ui, 1)) - 24px));
 }
 
 .welcome h2 {

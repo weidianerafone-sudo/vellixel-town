@@ -93,7 +93,7 @@ for (const size of sizes) {
   await page.keyboard.press("ArrowRight");
   await at(-1, "the tax ends the guide");
   await page.waitForTimeout(500);
-  if (await page.locator('nav [data-opens="money"][aria-pressed="true"]').count()) await press(page.locator('nav [data-opens="money"]'));
+  await page.evaluate(() => window.vellixel.state.getState().set({ panel: null }));
   await page.evaluate(() => document.activeElement?.blur());
   await page.locator('[data-speed="0"]').first().waitFor();
   await press(page.locator('[data-speed="0"]').first());

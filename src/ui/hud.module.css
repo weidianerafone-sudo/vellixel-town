@@ -127,7 +127,7 @@
   flex: none;
   flex-wrap: wrap;
   justify-content: center;
-  max-width: calc(100vw - 8px);
+  max-width: calc(calc(100vw / var(--ui, 1)) - 8px);
   padding: 4px;
 }
 
@@ -147,7 +147,7 @@
   box-sizing: border-box;
   flex: 0 1 auto;
   min-height: 0;
-  width: min(464px, calc(100vw - 16px));
+  width: min(464px, calc(calc(100vw / var(--ui, 1)) - 16px));
   overflow-y: auto;
   padding: 12px;
 }
@@ -155,7 +155,7 @@
 .wide {
   display: flex;
   flex-direction: column;
-  width: min(904px, calc(100vw - 16px));
+  width: min(904px, calc(calc(100vw / var(--ui, 1)) - 16px));
   padding: 8px;
   overflow: hidden;
 }
@@ -164,9 +164,9 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  width: min(560px, calc(100vw - 16px));
-  max-height: min(640px, calc(100vh - 160px));
-  max-height: min(640px, calc(100dvh - 160px));
+  width: min(560px, calc(calc(100vw / var(--ui, 1)) - 16px));
+  max-height: min(640px, calc(calc(100vh / var(--ui, 1)) - 160px));
+  max-height: min(640px, calc(calc(100dvh / var(--ui, 1)) - 160px));
 }
 
 .shelf {
@@ -214,8 +214,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 4px;
-  max-height: clamp(176px, 24vh, 264px);
-  max-height: clamp(176px, 24dvh, 264px);
+  max-height: clamp(176px, calc(24vh / var(--ui, 1)), 264px);
+  max-height: clamp(176px, calc(24dvh / var(--ui, 1)), 264px);
   padding-right: 20px;
   overflow-y: auto;
 }
@@ -381,7 +381,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  max-width: calc(100vw - 16px);
+  max-width: calc(calc(100vw / var(--ui, 1)) - 16px);
   min-height: 44px;
   padding: 0 4px 0 16px;
 }
@@ -605,7 +605,7 @@
 }
 
 .ask {
-  width: min(400px, calc(100vw - 32px));
+  width: min(400px, calc(calc(100vw / var(--ui, 1)) - 32px));
   box-sizing: border-box;
   padding: 0;
   border: 2px solid var(--line);
@@ -702,7 +702,7 @@
   left: 50%;
   top: 40%;
   box-sizing: border-box;
-  max-width: calc(100vw - 32px);
+  max-width: calc(calc(100vw / var(--ui, 1)) - 32px);
   margin: 0;
   padding: 12px 20px;
   transform: translateX(-50%);
@@ -725,7 +725,7 @@
   left: 50%;
   top: 30%;
   box-sizing: border-box;
-  width: min(420px, calc(100vw - 32px));
+  width: min(420px, calc(calc(100vw / var(--ui, 1)) - 32px));
   padding: 20px;
   transform: translateX(-50%);
   background: #1e1b30;
@@ -792,8 +792,8 @@
 }
 
 .town .menu {
-  max-height: min(640px, calc(100vh - 290px));
-  max-height: min(640px, calc(100dvh - 290px));
+  max-height: min(640px, calc(calc(100vh / var(--ui, 1)) - 290px));
+  max-height: min(640px, calc(calc(100dvh / var(--ui, 1)) - 290px));
 }
 
 @media (max-width: 480px) {
@@ -818,8 +818,8 @@
   }
 
   .town .menu {
-    max-height: calc(100vh - 136px);
-    max-height: calc(100dvh - 136px);
+    max-height: calc(calc(100vh / var(--ui, 1)) - 136px);
+    max-height: calc(calc(100dvh / var(--ui, 1)) - 136px);
   }
 }
 
@@ -885,7 +885,7 @@
   .hint:has(~ [data-held]) {
     position: absolute;
     z-index: 1;
-    right: calc((100% - min(904px, 100vw - 16px)) / 2 + 56px);
+    right: calc((100% - min(904px, calc(100vw / var(--ui, 1)) - 16px)) / 2 + 56px);
     bottom: max(12px, env(safe-area-inset-bottom));
     max-width: 260px;
     margin-bottom: 92px;
@@ -894,5 +894,74 @@
 
   .hint:has(~ [data-held]) small {
     display: none;
+  }
+}
+
+/* Settings: what it does on the left, and its switch on the right. */
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.option span {
+  display: grid;
+  gap: 4px;
+}
+
+.option b {
+  font-weight: 400;
+}
+
+.option small,
+.field small {
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.hud .option .toggle {
+  flex: none;
+}
+
+.menu .field + .field,
+.menu .field + .row {
+  margin-top: 0;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px 16px;
+  margin: 8px 0 0;
+}
+
+.keys div {
+  display: flex;
+  gap: 12px;
+}
+
+.keys dt {
+  min-width: 92px;
+  color: var(--edge);
+}
+
+.keys dd {
+  margin: 0;
+}
+
+.counter {
+  position: absolute;
+  top: max(76px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  padding: 6px 8px;
+  background: var(--base);
+}
+
+/* Eight buttons in one row, also on a small phone. */
+@media (max-width: 389px) {
+  .hud .tool {
+    width: 41px;
+    min-width: 41px;
   }
 }

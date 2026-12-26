@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { copySave, deleteSave, openFile, openSave, renameSave, saveNew, saveToFile, useSaves, type Save } from "../state/saves";
 import { RANKS } from "../city/rules";
 import { setLang, tr, useLang } from "../i18n";
-import { toggleMotion, useIsland } from "../state/store";
+import { useIsland } from "../state/store";
 import css from "./hud.module.css";
 import { InstallButton } from "./Install";
 import PanelHead from "./PanelHead";
@@ -63,7 +63,7 @@ export default function IslandPanel({ askClear, askNew }: { askClear: () => void
   const [name, setName] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const { lang } = useLang();
-  const { mode, town, set, send, still } = useIsland();
+  const { mode, set } = useIsland();
   const here = list?.find((s) => s.id === current);
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -76,14 +76,7 @@ export default function IslandPanel({ askClear, askNew }: { askClear: () => void
         <button type="button" lang="id" aria-pressed={lang === "id"} onClick={() => setLang("id")}>Bahasa Indonesia</button>
         <button type="button" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
       </div>
-      {town && (
-        <div className={css.choices} role="group" aria-label={tr("Settings")}>
-          <button type="button" aria-pressed={town.disasters} onClick={() => send({ do: "disasters", on: !town.disasters })}>{tr("Disasters")}: {town.disasters ? tr("On") : tr("Off")}</button>
-          <button type="button" aria-pressed={!still} onClick={toggleMotion}>{tr("Motion")}: {still ? tr("Off") : tr("On")}</button>
-          <button type="button" onClick={() => set({ panel: "sky" })}>{tr("Time and weather")}</button>
-          <button type="button" onClick={() => set({ panel: "sound" })}>{tr("Sound")}</button>
-        </div>
-      )}
+      <button type="button" className={css.install} onClick={() => set({ panel: "settings" })}>{tr("Settings")}</button>
       <InstallButton className={css.install} />
       <p>{here ? tr("You are building in \"{name}\". Changes are saved into it by themselves.", { name: here.name }) : tr("This island is in no save yet. Name it once, and changes are saved into it by themselves.")}</p>
       <form className={css.saveform} onSubmit={save}>

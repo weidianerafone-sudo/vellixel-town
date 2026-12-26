@@ -60,6 +60,7 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `node scripts/guide.mjs` | Pemain baru mengikuti seluruh panduan di empat ukuran layar |
 | `node scripts/realm.mjs laptop` | Balai kota, pinjaman, sandbox, bencana, gerbang bulan, teleport, wilayah, dan kartu bangunan. Juga `phone`, `small`, `side` |
 | `node scripts/zones.mjs laptop` | Zona, tombol jeda dan kecepatan, bangunan yang naik bertahap, peta kecil. Juga `phone` |
+| `node scripts/settings.mjs laptop` | Semua pilihan di menu Pengaturan bekerja dan diingat. Juga `phone`, `small` dan `side` |
 | `node scripts/loading.mjs` | Layar pembuka |
 | `node scripts/more.mjs free` | Mode bebas, simpanan lama, bahasa Inggris. `look-phone`, `look-small`, `look-side`, `look-laptop` memeriksa semua panel |
 | `node scripts/far.mjs phone 3` | Seluruh pulau terlihat pada layar rapat (3 titik per piksel), cubit, dan memutar HP |

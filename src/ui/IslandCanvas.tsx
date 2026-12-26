@@ -5,9 +5,10 @@ import { wakeSound } from "../audio/sound";
 import { SEASONS, TIMES } from "../art/palette";
 import { Game } from "../engine/game";
 import { tr, useLang, wakeLang } from "../i18n";
+import { useOptions, wakeOptions } from "../state/options";
 import { readPrefs, writePrefs } from "../state/prefs";
 import { autosave, loadWorking } from "../state/saves";
-import { firstZoom, useIsland, ZOOMS, type IslandState, type Weather } from "../state/store";
+import { firstZoom, useIsland, ZOOMS, type IslandState, type Speed, type Weather } from "../state/store";
 import css from "./hud.module.css";
 import Hud from "./Hud";
 
@@ -38,12 +39,42 @@ function settings(q: URLSearchParams, kept: Record<string, unknown>): Partial<Is
   return out;
 }
 
+/** Stops the days while a menu is open or another window is in use, where the player wants that, and lets them go on as before. */
+function restful(): () => void {
+  let held: Speed = 0;
+  let away = false;
+  const see = () => {
+    const { menus, away: leaves } = useOptions.getState();
+    const { panel, speed, set, town } = useIsland.getState();
+    const rest = !!town && ((menus && panel !== null) || (leaves && away));
+    if (rest && !resting && speed) [held] = [speed, set({ speed: 0 })];
+    else if (!rest && resting && held) {
+      // Whoever pressed a speed in the meantime has chosen it.
+      if (!speed) set({ speed: held });
+      held = 0;
+    }
+    resting = rest;
+  };
+  let resting = false;
+  const leave = () => ((away = true), see());
+  const back = () => ((away = false), see());
+  window.addEventListener("blur", leave);
+  window.addEventListener("focus", back);
+  const stops = [useIsland.subscribe((s, was) => (s.panel !== was.panel || !s.town !== !was.town) && see()), useOptions.subscribe(see)];
+  return () => {
+    stops.forEach((stop) => stop());
+    window.removeEventListener("blur", leave);
+    window.removeEventListener("focus", back);
+  };
+}
+
 export default function IslandCanvas() {
   const host = useRef<HTMLDivElement>(null);
   const error = useIsland((s) => s.error);
   const ready = useIsland((s) => s.ready);
   const curtain = useIsland((s) => s.curtain);
   const lang = useLang((s) => s.lang);
+  const { light, colour } = useOptions();
   const [begun, setBegun] = useState(false);
   if (ready && !begun) setBegun(true);
   const query = new URLSearchParams(location.search);
@@ -55,6 +86,7 @@ export default function IslandCanvas() {
     // Pictures for checks always start from the same island and settings.
     const bare = q.has("shot");
     wakeLang();
+    if (!bare) wakeOptions();
     set({ ...(bare ? {} : { zoom: firstZoom() }), ...settings(q, bare ? {} : readPrefs("sky")), drawn: 1 });
     const game = new Game(host.current!);
     // The browser tests look inside the game here.
@@ -72,7 +104,7 @@ export default function IslandCanvas() {
       console.error(e);
       set({ error: "The island could not start. This browser needs WebGL 2 or WebGPU." });
     });
-    const stops = [wakeSound()];
+    const stops = [wakeSound(), restful()];
     if (!bare) {
       stops.push(autosave());
       let timer = 0;
@@ -112,7 +144,7 @@ export default function IslandCanvas() {
         ref={host}
         role="img"
         aria-label={tr("Pixel-art Japanese island. Drag or use the arrow keys to look around, scroll or press plus and minus to zoom.")}
-        style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#1a3357" }}
+        style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#1a3357", filter: light === 1 && colour === 1 ? undefined : `brightness(${light}) saturate(${colour})` }}
       />
       {!shot && !error && begun && <Hud key={lang} />}
       {begun && !ready && !curtain && !error && <p role="status" className={css.loading}>{tr("Drawing the island")}</p>}

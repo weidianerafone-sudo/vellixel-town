@@ -1,4 +1,5 @@
 import { MAX_BRUSH, toggleMotion, togglePause, useIsland, type Speed } from "../state/store";
+import { useOptions } from "../state/options";
 import type { Camera, Point } from "./camera";
 
 /** What the tool in hand does with the pointer. Positions are in world pixels. */
@@ -29,6 +30,8 @@ export class Controls {
   private pinch = 0;
   /** The island was dragged, pinched or scrolled. */
   moved = false;
+  /** The mouse rests against this side of the window. */
+  private rim = { x: 0, y: 0 };
   private last: { x: number; y: number; since: number } | null = null;
 
   constructor(private el: HTMLElement, private cam: Camera, private tool: Tool) {
@@ -173,8 +176,17 @@ export class Controls {
       this.moved = true;
       // One notch of a wheel is about 100. Trackpads send many small ones, and a trackpad pinch even smaller.
       const pixels = e.deltaMode ? e.deltaY * 33 : e.deltaY;
-      cam.scroll((-pixels / 100) * (e.ctrlKey && Math.abs(pixels) < 50 ? 6 : 1), { x: e.clientX, y: e.clientY });
+      const { wheel, flip } = useOptions.getState();
+      cam.scroll(((flip ? pixels : -pixels) / 100) * wheel * (e.ctrlKey && Math.abs(pixels) < 50 ? 6 : 1), { x: e.clientX, y: e.clientY });
     }, { ...o, passive: false });
+
+    window.addEventListener("pointermove", (e) => {
+      const side = (v: number, end: number) => (v < 6 ? -1 : v > end - 7 ? 1 : 0);
+      this.rim = e.pointerType === "mouse" && !e.buttons ? { x: side(e.clientX, innerWidth), y: side(e.clientY, innerHeight) } : { x: 0, y: 0 };
+    }, o);
+    const off = () => (this.rim = { x: 0, y: 0 });
+    window.addEventListener("blur", off, o);
+    document.documentElement.addEventListener("pointerleave", off, o);
 
     window.addEventListener("keydown", (e) => this.key(e), o);
     window.addEventListener("keyup", (e) => this.keys.delete(e.key), o);
@@ -210,6 +222,7 @@ export class Controls {
     else if (key === "e") s.set({ erasing: !s.erasing, item: null, selected: null, panel: null });
     else if (key === "b") s.set({ panel: s.panel === "inventory" ? null : "inventory", erasing: false });
     else if (key === "p") toggleMotion();
+    else if (key === "o") s.set({ panel: s.panel === "settings" ? null : "settings", erasing: false, item: null, selected: null });
     else if (s.mode === "city" && key === " ") {
       // A button keeps the focus after a click. Only one that was reached with the keyboard may have the space bar.
       const button = (e.target as HTMLElement).closest?.<HTMLElement>("button");
@@ -228,9 +241,11 @@ export class Controls {
   }
 
   get arrows(): { x: number; y: number } {
+    const { pan, rim } = useOptions.getState();
+    const one = (v: number, r: number) => Math.max(-1, Math.min(1, v + (rim ? r : 0))) * pan;
     return {
-      x: +this.keys.has("ArrowRight") - +this.keys.has("ArrowLeft"),
-      y: +this.keys.has("ArrowDown") - +this.keys.has("ArrowUp"),
+      x: one(+this.keys.has("ArrowRight") - +this.keys.has("ArrowLeft"), this.rim.x),
+      y: one(+this.keys.has("ArrowDown") - +this.keys.has("ArrowUp"), this.rim.y),
     };
   }
 

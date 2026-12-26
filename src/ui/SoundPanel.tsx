@@ -5,11 +5,10 @@ import PanelHead from "./PanelHead";
 
 const TEXT: Record<Channel, string> = { music: "Music", nature: "Wind, sea and birds", effects: "Building sounds" };
 
-export default function SoundPanel() {
+export function Channels() {
   const sound = useSound();
   return (
-    <section className={css.panel} aria-label={tr("Sound")}>
-      <PanelHead title={tr("Sound")} />
+    <>
       {CHANNELS.map((c) => (
         <div key={c} className={css.field}>
           <div className={css.head}>
@@ -23,6 +22,15 @@ export default function SoundPanel() {
           <input id={`volume-${c}`} type="range" min={0} max={1} step={0.05} value={sound[c].volume} aria-valuetext={`${Math.round(sound[c].volume * 100)}%`} onChange={(e) => setChannel(c, { volume: Number(e.target.value), on: true })} />
         </div>
       ))}
+    </>
+  );
+}
+
+export default function SoundPanel() {
+  return (
+    <section className={css.panel} aria-label={tr("Sound")}>
+      <PanelHead title={tr("Sound")} />
+      <Channels />
     </section>
   );
 }

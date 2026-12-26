@@ -3,6 +3,7 @@ import { GUIDE } from "../../city/guide";
 import type { EventKind } from "../../city/state";
 import { cityItem } from "../../city/rules";
 import { tr } from "../../i18n";
+import { useOptions } from "../../state/options";
 import { useIsland, type TownView } from "../../state/store";
 import Icon, { type IconName } from "../Icon";
 import { showTab, useTab } from "./BuildMenu";
@@ -102,6 +103,7 @@ export default function Advice({ town }: { town: TownView }) {
     if (at !== undefined) requestAnimationFrame(() => send({ do: "look", at }));
   };
   const [all, setAll] = useState(false);
+  const tips = useOptions((s) => s.tips);
   const guided = town.guide >= 0 && town.guide < GUIDE.length;
   const { advice } = town;
   const ready = town.quests.filter((q) => q.have >= q.need).length;
@@ -109,7 +111,7 @@ export default function Advice({ town }: { town: TownView }) {
   const events = town.events.filter((e) => TEXT[e.kind] && !(MENDED.includes(e.kind) && !e.lots) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
   return (
     <div className={t.news} data-news="">
-      {!guided && (
+      {!guided && tips && (
         <div className={t.line} role="status">
           <span className={t.kon}><Fox size={36} /></span>
           <span>{tr(advice.text, advice.with)}</span>

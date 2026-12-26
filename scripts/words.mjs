@@ -36,12 +36,12 @@ for (const f of walk("./")) {
   if (/town\.ts|affairs\.ts|region\.ts|mayor\.ts|guide\.ts|builder\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|\\b(?:say|answer)\\(|close\\(t, e, |error: |what: |"water", |"faith", |"fire", |"fun", |need: |\\? |: )${S}`, "g"))) if (/^[A-Z{].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
   if (/LoadingScreen/.test(f)) for (const m of text.matchAll(new RegExp(`^  ${S},$`, "gm"))) add(m[1]);
   if (/ui\//.test(f)) {
-    for (const m of text.matchAll(new RegExp(`(?:label=| name=|label=\\{city \\? |text: |hold: |title: |\\["[a-z]+", |\\[null, |, )${S}`, "g"))) if (/^[A-Z][a-z]/.test(m[1])) add(m[1]);
+    for (const m of text.matchAll(new RegExp(`(?:label=|about=| name=|label=\\{city \\? |text: |hold: |title: |\\["[a-z]+", |\\[null, |, )${S}`, "g"))) if (/^[A-Z][a-z]/.test(m[1])) add(m[1]);
     for (const m of text.matchAll(/\["([A-Z][^\]]*)\]/g)) for (const q of `"${m[1]}`.matchAll(new RegExp(S, "g"))) if (/[a-z]/.test(q[1])) add(q[1]);
   }
 }
 for (const w of ["On the way to {place}", "Dawn", "Noon", "Dusk", "Night", "Auto", "Clear", "Rain", "Snow", "Windy", "Spring", "Summer", "Autumn", "Winter", "Music", "Wind, sea and birds", "Building sounds", "high", "some", "none", "too many"]) words.add(w);
-for (const w of ["Jersey 10", "Bahasa Indonesia", "English", "Opens at ", "Escape", "Enter", ""]) words.delete(w);
+for (const w of ["Jersey 10", "Ctrl+Z  Ctrl+Y", "Esc", "Bahasa Indonesia", "English", "Opens at ", "Escape", "Enter", ""]) words.delete(w);
 const missing = [...words].filter((w) => !(w in ID));
 const spare = Object.keys(ID).filter((w) => !words.has(w));
 const holes = [...words].filter((w) => ID[w] && [...w.matchAll(/\{\w+\}/g)].map(String).sort().join() !== [...ID[w].matchAll(/\{\w+\}/g)].map(String).sort().join());

@@ -12,6 +12,7 @@ import { foundTown } from "../city/start";
 import { Town, type Spot } from "../city/town";
 import { number, tr } from "../i18n";
 import { readPrefs, writePrefs } from "../state/prefs";
+import { useOptions } from "../state/options";
 import { firstZoom, useIsland, type Command, type IslandState } from "../state/store";
 import { CHUNK, worldSize } from "../world/chunk";
 import { shiftOf } from "../world/generate";
@@ -98,8 +99,6 @@ const BARE: SpriteKey[] = ["tree.sakura", "tree.maple", "tree.ginkgo"];
 
 /** How fast people walk at each speed of the calendar. They go about their business while the days stand still. */
 const STRIDE = [1, 1, 1.35, 1.8];
-/** The device asks for less motion: the picture does not shake. People still walk, unless the button stops them. */
-const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Seconds in which one season turns into the next. */
 const TURN = 2.8;
 
@@ -399,7 +398,7 @@ export class Game implements Stage {
     for (const a of this.actors.values()) this.dropActor(a);
     this.world = world;
     this.terrain = worldSize(world.size);
-    useIsland.getState().set({ ready: false, pack: () => pack(this.world), chart: () => ({ world: this.world, terrain: this.terrain, view: this.cam, revision: this.version }) });
+    useIsland.getState().set({ ready: false, pack: () => pack(this.world), chart: () => ({ world: this.world, terrain: this.terrain, view: this.cam, revision: this.version }), frames: () => this.frame });
     this.cam.frame(this.landOf(world));
     this.pool.use(world);
     this.walkers.use(world);
@@ -799,7 +798,7 @@ export class Game implements Stage {
       this.root.removeChild(this.ground.node);
       this.root.addChildAt(this.ground.node, map ? this.root.getChildIndex(this.marks) : this.root.getChildIndex(this.shadows));
     }
-    this.ground.update(this.world, town, this.version, map || s.item?.startsWith("zone.") === true, now.layer, this.terrain);
+    this.ground.update(this.world, town, this.version, map || s.item?.startsWith("zone.") === true || useOptions.getState().zones, now.layer, this.terrain);
     this.walk(s.still ? 0 : dt * STRIDE[s.speed], town, s);
     this.teach(town, s);
     this.burn(town);
@@ -838,7 +837,7 @@ export class Game implements Stage {
     // The town enters a new building in its books after it is on the island.
     for (const o of this.begun.splice(0)) if (town.city.lots.has(o.id)) crowd.build(o.id, tilesUnder(this.world, o), town);
     // With motion off they stand where they are, but they are there.
-    crowd.step(dt, town, s.hour, near, (id) => this.works.busy(id));
+    crowd.step(dt, town, s.hour, near, (id) => this.works.busy(id), useOptions.getState().people);
     const out = new Set(crowd.all);
     for (const p of passers.keys()) if (!out.has(p)) this.dropPasser(p);
     crowd.all.forEach((p, i) => {
@@ -1370,6 +1369,9 @@ export class Game implements Stage {
       for (const c of inbox) if (!this.mayor?.run(c)) this.run(c);
     }
     this.frame++;
+    const { rate, notes } = useOptions.getState();
+    if (this.app.ticker.maxFPS !== rate) this.app.ticker.maxFPS = rate;
+    this.notes.quiet = !notes;
     this.sky.update(dt, useIsland.getState());
     const s = useIsland.getState();
     const live = s.still ? 0 : dt;
@@ -1429,7 +1431,7 @@ export class Game implements Stage {
     // Counted in pixels of the low picture, which never reaches past the world.
     const ix = Math.max(0, Math.floor(left / each));
     const iy = Math.max(0, Math.floor(top / each));
-    const [sx, sy] = s.still || CALM ? [0, 0] : this.spectacle.shake();
+    const [sx, sy] = s.still || !useOptions.getState().shake ? [0, 0] : this.spectacle.shake();
     this.root.position.set(sx - ix, sy - iy);
     this.root.scale.set(1 / each);
     for (const a of this.list) {
@@ -1515,7 +1517,7 @@ export class Game implements Stage {
 
   private movePetals(dt: number, s: IslandState): void {
     const trees = this.list.filter((a) => a.node.visible && (a.o.key === "tree.sakura" || (a.o.key === "tree.maple" && s.season === "autumn")));
-    const active = s.season === "spring" || s.season === "autumn";
+    const active = useOptions.getState().petals && (s.season === "spring" || s.season === "autumn");
     for (const p of this.petals) {
       p.node.visible = active && p.z >= 0;
       if (!active) continue;
@@ -1565,7 +1567,7 @@ export class Game implements Stage {
     this.notes?.destroy();
     this.overlay?.destroy();
     if (!this.started) return;
-    useIsland.getState().set({ pack: null, chart: null });
+    useIsland.getState().set({ pack: null, chart: null, frames: null });
     this.app.ticker.stop();
     this.app.stage.removeChildren();
     this.textures.push(...this.spare, ...[...this.chunks.values()].map((c) => c.texture), ...[...this.thumbs.values()].map((t) => t.texture));

@@ -44,11 +44,14 @@ const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 export class Crowd {
   readonly all: Passer[] = [];
   private since = 0;
+  private amount = 1;
 
   /** Walks everybody. Returns false for somebody whose road is gone. */
-  step(dt: number, town: Town, hour: number, near: (k: number) => boolean, busy: (id: number) => boolean): void {
+  step(dt: number, town: Town, hour: number, near: (k: number) => boolean, busy: (id: number) => boolean, amount = 1): void {
+    this.amount = amount;
     const awake = hour > 6 && hour < 20 ? 1 : 0.5;
-    const want = town.pop >= 1 ? Math.min(MOST, Math.ceil((11 + town.pop * 0.28) * awake)) : 0;
+    const want = town.pop >= 1 ? Math.ceil(Math.min(MOST, (11 + town.pop * 0.28) * awake) * amount) : 0;
+    if (!amount) for (let q = this.all.length - 1; q >= 0; q--) if (this.all[q].gait === "walk" || this.all[q].gait === "plan") this.all.splice(q, 1);
     const walkers = this.all.reduce((c, p) => c + (p.gait === "walk" ? 1 : 0), 0);
     if (walkers < want && Math.random() < 0.3) {
       const p = this.fresh(town, true, near);
@@ -107,7 +110,7 @@ export class Crowd {
 
   /** Builders with mallets come to a building that goes up, on the sides that can be seen. */
   build(id: number, tiles: number[], town: Town): void {
-    if (this.all.reduce((c, p) => c + (p.site !== undefined ? 1 : 0), 0) > 24) return;
+    if (!this.amount || this.all.reduce((c, p) => c + (p.site !== undefined ? 1 : 0), 0) > 24) return;
     const n = town.world.size;
     const here = new Set(tiles);
     const feet = tiles.flatMap((k) => [[k + 1, 0], [k + n, 1]]).filter(([k]) => !here.has(k) && town.canWalk(k));
@@ -148,7 +151,7 @@ export class Crowd {
       }
     }
     // Plots that wait are looked over, so it shows that somebody is coming to build.
-    if (count("plan") < 4) {
+    if (this.amount && count("plan") < 4) {
       const at = town.site();
       const path = at >= 0 && near(at) ? this.prowl(town, at, 2) : null;
       if (path) this.all.push({ ...this.born("plan", BUILDER, path, town), yard: true });

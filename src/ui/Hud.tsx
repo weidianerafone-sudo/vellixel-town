@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { itemOf } from "../art/catalog";
 import { cityItem } from "../city/rules";
 import { tr } from "../i18n";
+import { roomy, useOptions } from "../state/options";
 import { MAX_BRUSH, toggleMotion, useIsland, ZOOMS, type Panel } from "../state/store";
 import Ask, { type Question } from "./Ask";
 import css from "./hud.module.css";
@@ -10,6 +11,7 @@ import Icon, { type IconName } from "./Icon";
 import { InstallHelp } from "./Install";
 import Inventory from "./Inventory";
 import IslandPanel from "./IslandPanel";
+import Settings from "./Settings";
 import SkyPanel from "./SkyPanel";
 import SoundPanel from "./SoundPanel";
 import Advice from "./town/Advice";
@@ -47,6 +49,25 @@ function Brush() {
       <button type="button" aria-label={tr("Larger brush")} disabled={brush >= MAX_BRUSH} onClick={() => set({ brush: brush + 1 })}><Icon name="plus" size={16} /></button>
     </span>
   );
+}
+
+/** Pictures a second, as the screen gets them. */
+function Counter() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let [run, count, since] = [0, 0, performance.now()];
+    let frame = useIsland.getState().frames?.() ?? 0;
+    const step = (now: number) => {
+      run = requestAnimationFrame(step);
+      count = (useIsland.getState().frames?.() ?? 0) - frame;
+      if (now - since < 1000) return;
+      setN(Math.round((count * 1000) / (now - since)));
+      [frame, since] = [frame + count, now];
+    };
+    run = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(run);
+  }, []);
+  return <output className={css.counter} aria-label={tr("Pictures a second")}>{n} fps</output>;
 }
 
 /** Rooms of the town hall. */
@@ -89,6 +110,8 @@ function Hint({ askClear }: { askClear: () => void }) {
 
 export default function Hud() {
   const { panel, erasing, canUndo, canRedo, count, zoom, widest, still, mode, town, selected, promoted, welcome, curtain, set, send } = useIsland();
+  const { ui: size, map, counter } = useOptions();
+  const ui = roomy() ? size : Math.min(1, size);
   const [starting, setStarting] = useState(false);
   const city = mode === "city" && town;
   const [question, setQuestion] = useState<Question | null>(null);
@@ -108,7 +131,7 @@ export default function Hud() {
     });
   const askNew = () => setStarting(true);
   return (
-    <div className={`${css.hud} ${city ? css.town : ""}`} data-mode={mode} data-open={panel || selected ? "" : undefined}>
+    <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected ? "" : undefined}>
       {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}</> : <h1 className={css.name}><Icon name="logo" />Vellixel Town</h1>}
       <div className={css.stack}>
         <Hint askClear={askClear} />
@@ -125,6 +148,7 @@ export default function Hud() {
         {city && selected && !panel && <LotCard />}
         {panel === "sky" && <SkyPanel />}
         {panel === "sound" && <SoundPanel />}
+        {panel === "settings" && <Settings />}
         {panel === "island" && <IslandPanel askClear={askClear} askNew={askNew} />}
         <nav className={css.toolbar} aria-label={tr("Tools")}>
           <Tool icon={city ? "home" : "torii"} label={city ? "Build" : "Inventory"} keys="B" opens="inventory" on={panel === "inventory"} act={() => open("inventory")} />
@@ -134,7 +158,7 @@ export default function Hud() {
           <span className={css.gap} />
           {city ? (
             <>
-              <Tool icon="coin" label="Money book" opens="money" on={panel === "money"} act={() => open("money")} />
+              <Tool icon="coin" label="Money book" className={css.extra} opens="money" on={panel === "money"} act={() => open("money")} />
               <Tool icon="layers" label="Maps" opens="layers" on={panel === "layers"} act={() => open("layers")} />
               <Tool icon="hall" label="Town hall" opens="hall" on={panel !== null && HALL.includes(panel)} act={() => open("hall")} />
               <Tool icon="sun" label="Time and weather" className={css.extra} opens="sky" on={panel === "sky"} act={() => open("sky")} />
@@ -143,11 +167,12 @@ export default function Hud() {
           ) : (
             <>
               <Tool icon="sun" label="Time, weather and season" opens="sky" on={panel === "sky"} act={() => open("sky")} />
-              <Tool icon={still ? "play" : "pause"} label="Pause motion" keys="P" on={still} act={toggleMotion} />
-              <Tool icon="note" label="Sound" opens="sound" on={panel === "sound"} act={() => open("sound")} />
+              <Tool icon={still ? "play" : "pause"} label="Pause motion" className={css.extra} keys="P" on={still} act={toggleMotion} />
+              <Tool icon="note" label="Sound" className={css.extra} opens="sound" on={panel === "sound"} act={() => open("sound")} />
               <Tool icon="camera" label="Take a photo" className={css.camera} act={() => send({ do: "photo" })} />
             </>
           )}
+          <Tool icon="gear" label="Settings" keys="O" opens="settings" on={panel === "settings"} act={() => open("settings")} />
           <Tool icon="island" label="Island menu" opens="island" on={panel === "island"} act={() => open("island")} />
         </nav>
       </div>
@@ -157,9 +182,10 @@ export default function Hud() {
         <output aria-label={tr("Zoom")}>{zoom <= widest ? tr("All") : `${Number(zoom.toFixed(2))}x`}</output>
         <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= widest} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>
       </div>
-      {!welcome && <MiniMap />}
+      {!welcome && map && <MiniMap />}
       {promoted !== null && <Promotion rank={promoted} />}
       {!curtain && (welcome || starting) && <Welcome close={welcome ? undefined : () => setStarting(false)} />}
+      {counter && <Counter />}
       <InstallHelp />
       {question && <Ask q={question} close={() => setQuestion(null)} />}
     </div>

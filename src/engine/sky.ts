@@ -1,4 +1,5 @@
 import { hash } from "../art/noise";
+import { NORMAL, useOptions } from "../state/options";
 import type { IslandState, Weather } from "../state/store";
 
 /** Seconds that a day takes while the clock runs. */
@@ -35,7 +36,7 @@ export class Sky {
       rain: kind === "rain" ? 1 : 0,
       snow: kind === "snow" ? 1 : 0,
       wind: kind === "windy" ? 1 : kind === "rain" ? 0.75 : s.wind,
-      clouds: kind === "rain" ? 0.62 : kind === "snow" ? 0.54 : kind === "windy" ? 0.47 : s.clouds,
+      clouds: kind === "rain" ? 0.62 : kind === "snow" ? 0.54 : kind === "windy" ? 0.47 : s.clouds * (useOptions.getState().clouds / NORMAL.clouds),
       gloom: kind === "rain" ? 1 : kind === "snow" ? 0.5 : 0,
     };
     // With motion paused, or on the first frame, the weather is simply there.

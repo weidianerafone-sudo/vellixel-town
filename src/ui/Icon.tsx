@@ -45,6 +45,7 @@ const ART = {
   map: ["", "  ww            ", " wwwwww    wwww ", " wllllwwwwwwllw ", " wlhhllllllhhlw ", " wlhhhllaaahhlw ", " wllhhllaaalllw ", " wlllllaaaalllw ", " wllraaaallrllw ", " wlrrraallrrrlw ", " wllrllhhllrllw ", " wlllllhhhllllw ", " wwwwllllllwwww ", "    wwwwwwww    "],
   farm: ["", "       l        ", "   l  lyl  l    ", "  lyl lyl lyl   ", "  lyl lyl lyl   ", "  lyl  y  lyl   ", "   y   g   y    ", "   g g g g g    ", "   gg  g  gg    ", "    g  g  g     ", "    gg g gg     ", "     ggggg      ", "    rrrrrrr     ", "      ggg       ", "     g g g      "],
   no: ["", "", "  oo        oo  ", "  ooo      ooo  ", "   ooo    ooo   ", "    ooo  ooo    ", "     oooooo     ", "      oooo      ", "     oooooo     ", "    ooo  ooo    ", "   ooo    ooo   ", "  ooo      ooo  ", "  oo        oo  "],
+  gear: ["", "      wwww      ", "      wccs      ", "  ww wwccss ss  ", "  wwwwccccssss  ", "   wwcccccccs   ", "  wwcccddcccss  ", "wwwccdd ddccsss ", "wwcccd   dcccss ", "wcccdd  ddcccss ", "  cccdddddccs   ", "  wccccdccccs   ", "  wwcccccccsss  ", "  cc sccccs ss  ", "      cccs      ", "      ssss      "],
   lamp: ["", "     llllll     ", "    llllllll    ", "   llllllllll   ", "   llwwllllll   ", "   llwllllyyl   ", "   llllllyyyl   ", "    lllllyyl    ", "     llllll     ", "      yyyy      ", "      ssss      ", "      ssss      ", "       ss       "],
 } satisfies Record<string, string[]>;
 

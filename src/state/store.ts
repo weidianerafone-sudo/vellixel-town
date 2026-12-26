@@ -12,7 +12,7 @@ import type { Snapshot } from "../world/save";
 import type { World } from "../world/types";
 
 export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -178,6 +178,8 @@ export interface IslandState {
   look: ((id: number) => LotView | null) | null;
   /** What the small map shows. */
   chart: (() => { world: World; terrain: { w: number; h: number; ox: number; oy: number }; view: { left: number; top: number; w: number; h: number }; revision: number }) | null;
+  /** Pictures drawn so far. */
+  frames: (() => number) | null;
   /** The island as data. Null until it is on screen. */
   pack: (() => Snapshot) | null;
 
@@ -227,6 +229,7 @@ export const useIsland = create<IslandState>((set) => ({
   cue: null,
   pack: null,
   chart: null,
+  frames: null,
   mode: "free",
   welcome: false,
   town: null,

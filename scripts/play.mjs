@@ -17,6 +17,8 @@ const page = await open(browser, size, "&test");
 const shot = (name) => shots && page.screenshot({ path: `${shots}/${size}-${name}.png` });
 const press = (loc) => (touch ? loc.tap() : loc.click());
 const tool = (id) => press(page.locator(`nav [data-opens="${id}"]`));
+// On a phone the money book opens from the top bar.
+const money = async () => ((await page.locator('nav [data-opens="money"]').isVisible()) ? tool("money") : press(page.locator('header [data-opens="money"]')));
 const wants = async (tab, item) => {
   if (!(await page.locator("#cards").count())) await tool("inventory");
   await press(page.locator(`#tab-${tab}`));
@@ -89,7 +91,7 @@ for (let i = 0; i < 9; i++) {
 }
 const i = await town(page);
 check("undo leaves grown buildings alone", i.lots === h.lots && i.money >= h.money, `${i.lots} buildings, ${i.money - h.money} mon back`);
-await tool("money");
+await money();
 await page.waitForTimeout(300);
 await shot("5-money");
 const slider = page.locator('input[type="range"]').first();
@@ -100,7 +102,7 @@ const j = await town(page);
 check("the tax can be changed", String(j.tax) !== String(i.tax), `${i.tax} to ${j.tax}`);
 const report = await page.evaluate(() => window.vellixel.game.world.city.reports.length);
 check("months are closed with a report", report >= 6, `${report} months`);
-await tool("money");
+await money();
 const home = await page.evaluate(() => {
   const { world } = window.vellixel.game;
   const o = world.objects.find((o) => o.key === "building.hut" && o.y < 136 + 52);
