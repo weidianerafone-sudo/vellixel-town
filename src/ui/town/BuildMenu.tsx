@@ -14,7 +14,7 @@ export const useTab = create<{ tab: CityTab }>(() => ({ tab: "Roads" }));
 /** Opens the menu where a card is. */
 export const showTab = (item: string) => useTab.setState({ tab: cityItem(item)?.tab ?? "Roads" });
 
-const COLOUR: Record<string, string> = { "zone.home": t.homes, "zone.shop": t.shops, "zone.work": t.works };
+const COLOUR: Record<string, string> = { "zone.home": t.homes, "zone.shop": t.shops, "zone.work": t.works, "zone.farm": t.farms };
 
 function Card({ item, rank, money }: { item: CityItem; rank: number; money: number }) {
   const on = useIsland((s) => s.item === item.id);
@@ -66,7 +66,7 @@ function Card({ item, rank, money }: { item: CityItem; rank: number; money: numb
   );
 }
 
-export default function BuildMenu({ rank, money }: { rank: number; money: number }) {
+export default function BuildMenu({ rank, money, sandbox }: { rank: number; money: number; sandbox: boolean }) {
   const { tab } = useTab();
   const carried = useIsland((s) => (s.carrying ? s.item : null));
   const held = useIsland((s) => !!s.item);
@@ -99,7 +99,7 @@ export default function BuildMenu({ rank, money }: { rank: number; money: number
         <ClosePanel />
       </div>
       <Scroller key={tab} className={`${css.cards} ${t.cards}`} id="cards" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {CITY_ITEMS.filter((i) => i.tab === tab).map((i) => <Card key={i.id} item={i} rank={rank} money={money} />)}
+        {CITY_ITEMS.filter((i) => i.tab === tab).map((i) => <Card key={i.id} item={i} rank={sandbox ? 99 : rank} money={sandbox ? Infinity : money} />)}
       </Scroller>
       {carried && <Dragged id={carried} />}
     </section>

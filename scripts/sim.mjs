@@ -32,6 +32,7 @@ export class Player {
     this.keep = 150;
     this.wait = 0;
     this.why = {};
+    this.tried = {};
   }
   buy(offer, spare = this.keep) {
     if (!offer.ok || offer.cost + spare > this.town.city.money) return false;
@@ -57,10 +58,19 @@ export class Player {
   }
   /** Puts a service where most homes that miss it are. */
   service(key) {
+    const { town } = this;
+    // Where nothing fitted a moment ago, nothing will fit now.
+    if (town.city.day < (this.tried[key] ?? 0)) return false;
+    if (SERVICES[key].price + this.keep > town.city.money) return false;
+    const done = this.place(key);
+    if (!done) this.tried[key] = town.city.day + 60;
+    return done;
+  }
+  place(key) {
     const s = SERVICES[key];
     const { town } = this;
     if (s.price + this.keep > town.city.money) return false;
-    const lots = [...town.city.lots.values()].filter((l) => s.need !== "fun" && s.need !== "faith" || l.zone === 1).map((l) => town.tileOfId(l.id)).filter((k) => s.need === "rice" || s.need === "castle" || !town.covers(s.need, k));
+    const lots = [...town.city.lots.values()].filter((l) => s.need !== "fun" && s.need !== "faith" || l.zone === 1).map((l) => town.tileOfId(l.id)).filter((k) => !s.range || !town.covers(s.need, k));
     let best = null;
     // The castle needs a large plot and reaches nobody, so any free ground around the town will do.
     if (s.need === "castle") {
@@ -104,10 +114,15 @@ export class Player {
     } else if (a.item === "building.castle") {
       this.service(a.item);
       // While it saves for the castle, the town still grows where people ask for it.
-      const z = [1, 2, 3].filter((v) => town.demand[v] > 0.08 && !town.hasRoom(v)).sort((p, q) => town.demand[q] - town.demand[p])[0];
-      if (z && this.used < 60) this.block(["", "zone.home", "zone.shop", "zone.work"][z]);
+      const z = [1, 2, 3, 4].filter((v) => town.demand[v] > 0.08 && !town.hasRoom(v)).sort((p, q) => town.demand[q] - town.demand[p])[0];
+      if (z && this.used < 60) this.block(["", "zone.home", "zone.shop", "zone.work", "zone.farm"][z]);
     } else if (a.item?.startsWith("zone.") || a.item === "ground.paddy") this.block(a.item);
+    else if (a.item === "building.gazebo" && city.money > 9000 && city.rank > 2) this.service("building.theatre");
     else if (a.item) this.service({ "decor.hokora": city.money > 6000 && city.rank > 2 ? "building.temple" : "decor.hokora", "building.gazebo": city.money > 4000 && city.rank > 1 ? "building.hotspring" : "building.gazebo", "decor.well": city.money > 2500 && city.rank > 0 ? "decor.well" : "decor.well" }[a.item] ?? a.item);
+    else if (a.open === "gate" && this.used) {
+      const o = town.world.objects.find((q) => q.key === "building.moongate");
+      if (o) this.buy(town.offerThing({ key: "tree.pine", variant: 0, facing: 0, x: Math.floor(o.x) + 0.5 + Math.floor(Math.random() * 12 - 6), y: Math.floor(o.y) + 0.5 + Math.floor(Math.random() * 12 - 6), mine: true }));
+    }
     else if (city.rank === 3 && city.money > 36000) this.service("building.castle");
     else if (city.rank > 0 && city.money > 1500 && town.granaryless !== true && town.count("building.granary") < city.rank) this.service("building.granary");
     if (city.money > town.feastPrice * 4) town.holdFeast();
@@ -151,13 +166,13 @@ if (process.argv[1].endsWith("sim.mjs")) {
     const { town, p, ranks, debt, fires } = play(seed * 7919, years, style, (t, d, p) => {
       if (seed === first && d % 360 === 359) {
         const b = t.budget();
-        const c = [1, 2, 3].map((z) => [1, 2, 3].map((q) => [...t.city.lots.values()].filter((l) => l.zone === z && l.tier === q).length).join("/"));
+        const c = [1, 2, 3, 4].map((z) => [1, 2, 3, 4].map((q) => [...t.city.lots.values()].filter((l) => l.zone === z && l.tier === q).length).join("/"));
         lines.push(`y${String((d + 1) / 360).padStart(2)} ${RANKS[t.city.rank].name.padEnd(13)} pop ${String(Math.round(t.pop)).padStart(5)} happy ${Math.round(t.happy)} money ${String(Math.round(t.city.money)).padStart(6)} net ${String(Math.round(b.net)).padStart(5)} (homes ${Math.round(b.homes)} shops ${Math.round(b.shops)} works ${Math.round(b.works)} | serv ${Math.round(b.services)} road ${Math.round(b.roads)} field ${Math.round(b.fields)} office ${b.office}) tax ${t.city.tax} jobs ${t.employed.toFixed(2)} fed ${t.fed.toFixed(2)} crowd ${t.crowded.toFixed(2)} D ${t.demand.slice(1).map((v) => v.toFixed(1))} lots ${c.join(" ")} blocks ${p.used} ${t.advice().text}`);
       }
     });
     if (lines.length) console.log(lines.join("\n"));
     console.log(`seed ${seed}: ranks at year ${ranks.slice(1).join(", ") || "-"} | pop ${Math.round(town.pop)} money ${Math.round(town.city.money)} | months in debt ${debt}, burnt ${fires}, blocks ${p.used}/${p.blocks.length}`);
-    if (seed === first) { const w = {}; for (const l of town.city.lots.values()) { const q = l.tier + " " + ["", "home", "shop", "work"][l.zone] + ": " + (town.waits(l)?.text + " " + JSON.stringify(town.waits(l)?.with ?? "")); w[q] = (w[q] ?? 0) + 1; } if (process.env.WHY) console.log(w); }
+    if (seed === first) { const w = {}; for (const l of town.city.lots.values()) { const q = l.tier + " " + ["", "home", "shop", "work", "farm"][l.zone] + ": " + (town.waits(l)?.text + " " + JSON.stringify(town.waits(l)?.with ?? "")); w[q] = (w[q] ?? 0) + 1; } if (process.env.WHY) console.log(w); }
     if (seed === first && process.env.WHY) console.log(Object.entries(p.why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `  ${v} ${k}`).join("\n"));
   }
   console.log(`${Date.now() - start} ms`);

@@ -410,7 +410,7 @@ export const lanternString = make("light.string", { size: [4, 1], height: 48, fr
   }
 });
 
-const flame = (p: Pen, x: number, y: number, z: number, f: number, size = 1) => {
+export const flame = (p: Pen, x: number, y: number, z: number, f: number, size = 1) => {
   const [sx, sy] = p.at(x, y, z);
   const h = [9, 11, 8, 10][f % 4] * size;
   for (let i = 0; i < h; i++) {

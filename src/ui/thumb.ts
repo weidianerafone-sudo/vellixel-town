@@ -12,7 +12,7 @@ interface Picture {
 }
 
 /** Zones show what grows in them. */
-const ZONE_PICTURE: Record<string, string> = { "zone.home": "building.hut", "zone.shop": "building.market", "zone.work": "building.workshop", "zone.none": "ground.grass" };
+const ZONE_PICTURE: Record<string, string> = { "zone.home": "building.hut", "zone.shop": "building.market", "zone.work": "building.workshop", "zone.farm": "building.plot", "zone.none": "ground.grass" };
 
 const known = new Map<string, ImageData>();
 let lut: Uint8Array | null = null;

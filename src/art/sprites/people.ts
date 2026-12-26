@@ -1,17 +1,17 @@
 import type { Sprite } from "../canvas";
 import { castSheet, figure, lay, rows, stamp, type Inks, type Look, type Rows } from "../figure";
-import { R } from "../palette";
+import { MARK, R } from "../palette";
 import { piece } from "../piece";
 import { HORSE, HORSE_INKS } from "./animals";
 
 type Make = (variant: number, mirror: boolean) => Sprite;
 
 /** Inks that everyone shares. */
-const SKIN: Inks = {
+export const SKIN: Inks = {
   s: [R.sand, 3], e: R.bark[0], c: R.sand[2], h: [R.tile, 0], f: R.bark[1], w: R.plaster[3], b: [R.wood, 2], d: R.bark[1], m: R.stone[3], g: R.lamp[1], r: [R.lacquer, 2], y: [R.sand, 3],
 };
 
-const FACE = rows(`
+export const FACE = rows(`
   .ssssss.
   ssssssss
   ssssssss
@@ -19,7 +19,7 @@ const FACE = rows(`
   csssscs.
   .sssss..
 `);
-const TOPKNOT = rows(`
+export const TOPKNOT = rows(`
   .....hh..
   ....hhh..
   ..hhhhhh.
@@ -29,7 +29,7 @@ const TOPKNOT = rows(`
   ......sh.
   .......h.
 `);
-const BUN = rows(`
+export const BUN = rows(`
   .....hhh.
   ...ghhhhh
   ..hhhhhh.
@@ -39,7 +39,7 @@ const BUN = rows(`
   ......hhh
   .......h.
 `);
-const BOB = rows(`
+export const BOB = rows(`
   ..hhhhhh.
   .hhhhhhhh
   hhhhhhhhh
@@ -49,7 +49,7 @@ const BOB = rows(`
   ......hh.
 `);
 /** Wide straw hat. */
-const KASA = rows(`
+export const KASA = rows(`
   ......yy......
   ....yyyyyy....
   ..yyyyyyyyyy..
@@ -58,7 +58,7 @@ const KASA = rows(`
 `);
 
 /** Kimono top with both sleeves. The front hand rests at the belt. */
-const TORSO = rows(`
+export const TORSO = rows(`
   ...kkwskkk..
   ..kkkwwkkkk.
   .kkkkkwkkkkk
@@ -68,7 +68,7 @@ const TORSO = rows(`
   .ssooooooKss
   ...oooooo...
 `);
-const HAKAMA: Rows[] = [
+export const HAKAMA: Rows[] = [
   `
   ..pppppppp.
   ..pppppppp.
@@ -95,7 +95,7 @@ const HAKAMA: Rows[] = [
 `,
 ].map(rows);
 /** Bare legs under a short work coat. */
-const LEGS: Rows[] = [
+export const LEGS: Rows[] = [
   `
   ..kkkkkkkk.
   ..kkkkkkkk.
@@ -122,7 +122,7 @@ const LEGS: Rows[] = [
 `,
 ].map(rows);
 /** Long narrow kimono down to the feet. */
-const GOWN: Rows[] = [
+export const GOWN: Rows[] = [
   `
   ..kkkkkkkk..
   ..kkkkkKkk..
@@ -152,7 +152,7 @@ const GOWN: Rows[] = [
 const [X, FOOT] = [18, 42];
 
 /** Puts a person together. `front` and `back` are held things, with offsets from the belt. */
-function person(o: { legs: Rows[]; hair: [Rows, number, number]; back?: [Rows, number, number]; front?: [Rows, number, number]; torso?: Rows; face?: Rows; inks: Inks }): Look {
+export function person(o: { legs: Rows[]; hair: [Rows, number, number]; back?: [Rows, number, number]; front?: [Rows, number, number]; torso?: Rows; face?: Rows; inks: Inks }): Look {
   const torso = o.torso ?? TORSO;
   const pose = (leg: number, dip: number) => {
     const top = FOOT - torso.length + dip;
@@ -162,8 +162,8 @@ function person(o: { legs: Rows[]; hair: [Rows, number, number]; back?: [Rows, n
   return { idle: [pose(0, 0), pose(0, 1)], walk: [pose(1, 0), pose(0, -1), pose(2, 0), pose(0, -1)], inks: { ...SKIN, ...o.inks } };
 }
 
-const cloth = (ramp: readonly number[], step: number): Inks => ({ k: [ramp, step], K: ramp[Math.max(0, step - 2)] });
-const trousers = (ramp: readonly number[], step: number): Inks => ({ p: [ramp, step], P: ramp[Math.max(0, step - 1)] });
+export const cloth = (ramp: readonly number[], step: number): Inks => ({ k: [ramp, step], K: ramp[Math.max(0, step - 2)] });
+export const trousers = (ramp: readonly number[], step: number): Inks => ({ p: [ramp, step], P: ramp[Math.max(0, step - 1)] });
 
 /** Sword in its sheath, with the hilt in front. */
 const KATANA = rows(`
@@ -540,3 +540,191 @@ export const rickshaw: Make = (v, mirror) => {
     },
   });
 };
+
+const slide = (sheet: Rows, d: number): Rows => sheet.map((l) => (d < 0 ? l.slice(-d) + ".".repeat(-d) : ".".repeat(d) + l.slice(0, l.length - d)));
+
+/** Litter that two men carry on a pole. */
+export const palanquin: Make = (v, mirror) => {
+  const man = person({ legs: LEGS, hair: [TOPKNOT, 0, 0], inks: { ...cloth(v ? R.foliage : R.tile, 2), ...trousers(R.sand, 3), o: R.plaster[3] } });
+  const box = rows(`
+  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  ...............xx....xx.................
+  ............zzzzzzzzzzzzzz..............
+  ...........zzzzzzzzzzzzzzzz.............
+  ............vvvvvvvvvvvvvv..............
+  ............vqqqqvvvvqqqqv..............
+  ............vqqqqvvvvqqqqv..............
+  ............vqqqqvvvvqqqqv..............
+  ............vqqqqvvvvqqqqv..............
+  ............vvvvvvvvvvvvvv..............
+  ............vjvvjvvjvvjvvv..............
+  ............vvvvvvvvvvvvvv..............
+  ............zzzzzzzzzzzzzz..............
+`);
+  const pose = (a: Rows, dip: number) => lay([slide(a, -16), 0, 0], [slide(a, 13), 0, 0], [box, 4, 31 + dip]);
+  return figure("people.palanquin", {
+    idle: man.idle.map((m, i) => pose(m, i)), walk: man.walk!.map((m, i) => pose(m, i & 1 ? -1 : 0)),
+    inks: { ...man.inks, x: [R.wood, 2], z: R.bark[0], v: v ? [R.lacquer, 1] : [R.tile, 1], q: R.plaster[3], j: R.lamp[1] },
+  }, mirror);
+};
+
+/** Horse with bales on its back. */
+export const packhorse: Make = (v, mirror) => {
+  const load = rows(`
+  ..zzzzzzz..
+  .zzzxzzzzz.
+  zzzzxzzzzzz
+  zzzzxzzzzzz
+  .zzzxzzzzz.
+  ..zzxzzzz..
+`);
+  const pose = (horse: Rows, dip: number) => lay([horse, 0, 0], [load, 22, 31 + dip]);
+  return figure("people.packhorse", {
+    idle: HORSE.idle.map((h, i) => pose(h, i ? 1 : 0)), walk: HORSE.walk.map((h, i) => pose(h, i & 1 ? -1 : 0)),
+    inks: { ...HORSE_INKS[v % 3], z: v % 2 ? [R.lacquer, 2] : [R.sand, 2], x: R.bark[1] },
+  }, mirror);
+};
+
+/** Man who pulls a cart full of goods. */
+export const carter: Make = (v, mirror) => {
+  const man = person({ legs: LEGS, hair: v ? [KASA, -3, -1] : [TOPKNOT, 0, 0], inks: { ...cloth([R.tile, R.earth, R.foliage][v % 3], 2), ...trousers(R.plaster, 2), o: R.lacquer[2] } });
+  const cart = rows(`
+  .........gg..gggg..gg....
+  ........gggggggggggggggg.
+  .......gggGgggggGgggggggg
+  ..........................
+  xxxxxxxxxxxxxxxxxxxxxxxxxx
+  .......xxxxxxxxxxxxxxxxxx.
+  ............zzzzz.........
+  ...........zz.z.zz........
+  ...........z..z..z........
+  ...........zzzxzzz........
+  ...........z..z..z........
+  ...........zz.z.zz........
+  ............zzzzz.........
+`);
+  const pose = (m: Rows) => lay([slide(m, -13), 0, 0], [cart, 18, 35]);
+  return figure("people.carter", {
+    idle: man.idle.map(pose), walk: man.walk!.map(pose),
+    inks: { ...man.inks, x: [R.wood, 2], z: R.bark[0], g: [[R.sand, R.wood, R.foliage][v % 3], 2], G: R.bark[1] },
+  }, mirror);
+};
+
+// Folk of the moonlit world
+
+const EARS = rows(`
+  .....hhhh..
+  ...ghhhhhh.
+  ..hhhhhhhhh
+  .hhhhhhhhhh
+  hhhhhhhhhhh
+  h..s..hhhhh
+  .....sshhhh
+  ........hhh
+  ........hhh
+  ........hh.
+`);
+const BOW = rows(`
+  .bb..
+  ..bb.
+  ...bb
+  ....b
+  ....b
+  ....b
+  ...bb
+  ..bb.
+  .bb..
+`);
+/** Tall, with long hair and pointed ears. */
+export const elf: Make = (v, mirror) =>
+  figure("people.elf", person({ legs: v % 2 ? GOWN : HAKAMA, hair: [EARS, 0, 0], back: v % 2 ? undefined : [BOW, 8, -8], inks: { ...cloth([R.foliage, R.water, R.plaster][v % 3], 2), ...trousers(R.sand, 2), o: R.lamp[1], h: [[R.lamp, 1], [R.plaster, 2], [R.water, 4]][v % 3] as never } }), mirror);
+
+const BEARD = rows(`
+  ..hhhhhh..
+  .hhhhhhhh.
+  hhhhhhhhhh
+  hsessesshh
+  hhsssshhhh
+  hhhhhhhhh.
+  .hhhhhhh..
+  ..hhhhh...
+  ...hhh....
+`);
+const HELM = rows(`
+  ....mm....
+  ..mmmmmm..
+  .mmmmmmmm.
+  mgmmmmmmgm
+`);
+const HAMMER = rows(`
+  mmmm
+  mmmm
+  mmmm
+  .bb.
+  .bb.
+  .bb.
+  .bb.
+  .bb.
+`);
+/** Short and broad, with a beard and a hammer. */
+export const dwarf: Make = (v, mirror) => {
+  const man = person({ legs: LEGS, hair: [HELM, 0, 3], face: BEARD, front: [HAMMER, -2, -7], inks: { ...cloth([R.lacquer, R.tile, R.earth][v % 3], 2), ...trousers(R.bark, 2), o: R.lamp[1], h: [[R.earth, 3], [R.stone, 3], [R.lamp, 0]][v % 3] as never, m: [R.tile, 3], g: R.lamp[1] } });
+  // Two rows of the legs and two of the chest go, which makes them short.
+  const short = (s: Rows) => {
+    const cut = s.filter((_, i) => i !== 43 && i !== 44 && i !== 38 && i !== 39);
+    return [...Array<string>(s.length - cut.length).fill(".".repeat(s[0].length)), ...cut];
+  };
+  return figure("people.dwarf", { ...man, idle: man.idle.map(short), walk: man.walk!.map(short) }, mirror);
+};
+
+const HAT = rows(`
+  .........hh..
+  ........hhh..
+  ......hhhh...
+  .....hhhhh...
+  ....hhghhh...
+  ...hhhhhhhh..
+  hhhhhhhhhhhhh
+  ...x....xxx..
+`);
+const WAND = rows(`
+  .z.
+  zzz
+  .z.
+  .b.
+  .b.
+  .b.
+  .b.
+  .b.
+  .b.
+  .b.
+  .b.
+  .b.
+  .b.
+  .b.
+  .b.
+`);
+/** Robe, pointed hat and a staff with a light on it. */
+export const mage: Make = (v, mirror) =>
+  figure("people.mage", person({ legs: GOWN, hair: [HAT, -1, -1], front: [WAND, -3, -8], inks: { ...cloth([R.tile, R.lacquer, R.water][v % 3], 1), o: R.lamp[1], h: [[R.tile, 1], [R.lacquer, 1], [R.water, 1]][v % 3] as never, x: [R.plaster, 2], z: MARK[3] } }), mirror);
+
+const FOXEARS = rows(`
+  .hh....hh.
+  .hhh..hhh.
+  .hhhhhhhh.
+  hhhhhhhhhh
+  hhhhhhhhhh
+  h......hhh
+  .......hh.
+`);
+const TAIL = rows(`
+  ....hhh.
+  ...hhhhh
+  ..hhhhhh
+  .hhhhhww
+  hhhhh.w.
+  hhh.....
+`);
+/** With the ears and the tail of a fox, a wolf or a cat. */
+export const beast: Make = (v, mirror) =>
+  figure("people.beast", person({ legs: LEGS, hair: [FOXEARS, -1, 0], back: [TAIL, 10, -4], inks: { ...cloth([R.foliage, R.earth, R.tile][v % 3], 2), ...trousers(R.sand, 1), o: R.bark[1], h: [[R.lamp, 0], [R.stone, 2], [R.plaster, 2]][v % 3] as never } }), mirror);

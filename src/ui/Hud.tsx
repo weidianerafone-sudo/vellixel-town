@@ -17,10 +17,16 @@ import BuildMenu, { Price } from "./town/BuildMenu";
 import MiniMap from "./MiniMap";
 import Layers from "./town/Layers";
 import LotCard from "./town/LotCard";
+import GatePanel from "./town/GatePanel";
+import Hall from "./town/Hall";
 import MoneyBook from "./town/MoneyBook";
 import Promotion from "./town/Promotion";
 import Quests from "./town/Quests";
+import Region from "./town/Region";
+import Rules from "./town/Rules";
+import Stats from "./town/Stats";
 import TopBar from "./town/TopBar";
+import Trouble from "./town/Trouble";
 import Welcome from "./town/Welcome";
 
 function Tool(p: { icon: IconName; label: string; keys?: string; on?: boolean; disabled?: boolean; opens?: Panel; className?: string; act: () => void }) {
@@ -42,6 +48,9 @@ function Brush() {
     </span>
   );
 }
+
+/** Rooms of the town hall. */
+const HALL: Panel[] = ["hall", "stats", "rules", "trouble", "gate", "region"];
 
 const coarse = () => matchMedia("(pointer: coarse)").matches;
 
@@ -103,9 +112,15 @@ export default function Hud() {
       {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}</> : <h1 className={css.name}><Icon name="logo" />Vellixel Town</h1>}
       <div className={css.stack}>
         <Hint askClear={askClear} />
-        {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} /> : <Inventory />)}
+        {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} /> : <Inventory />)}
         {city && panel === "money" && <MoneyBook town={city} />}
         {city && panel === "layers" && <Layers />}
+        {city && panel === "hall" && <Hall town={city} />}
+        {city && panel === "stats" && <Stats town={city} />}
+        {city && panel === "rules" && <Rules town={city} />}
+        {city && panel === "trouble" && <Trouble town={city} />}
+        {city && panel === "gate" && <GatePanel town={city} />}
+        {city && panel === "region" && <Region town={city} />}
         {city && panel === "quests" && <Quests town={city} />}
         {city && selected && !panel && <LotCard />}
         {panel === "sky" && <SkyPanel />}
@@ -121,6 +136,7 @@ export default function Hud() {
             <>
               <Tool icon="coin" label="Money book" opens="money" on={panel === "money"} act={() => open("money")} />
               <Tool icon="layers" label="Maps" opens="layers" on={panel === "layers"} act={() => open("layers")} />
+              <Tool icon="hall" label="Town hall" opens="hall" on={panel !== null && HALL.includes(panel)} act={() => open("hall")} />
               <Tool icon="sun" label="Time and weather" className={css.extra} opens="sky" on={panel === "sky"} act={() => open("sky")} />
               <Tool icon="note" label="Sound" className={css.extra} opens="sound" on={panel === "sound"} act={() => open("sound")} />
             </>

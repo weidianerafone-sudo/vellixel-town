@@ -316,6 +316,53 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
         if (along - Math.floor(along / 2) * 2 < 0.06) return R.bark[1];
         return vnoise(along * 1.4, row * 3.7, 169) > 0.62 ? R.wood[1] : f > 0.8 ? R.wood[3] : R.wood[2];
       }
+      case Mat.Rail: {
+        const [i, j] = [Math.floor(u), Math.floor(v)];
+        const [fu, fv] = [u - i, v - j];
+        const on = (a: number, b: number) => tileMat(i + a, j + b) === Mat.Rail;
+        const [e, west, s, n] = [on(1, 0), on(-1, 0), on(0, 1), on(0, -1)];
+        // How far a pixel is across the track and along it. A bend turns around the corner between its two arms.
+        const tracks: [number, number][] = [];
+        if (e !== west && s !== n) {
+          const [du, dv] = [fu - (e ? 1 : 0), fv - (s ? 1 : 0)];
+          tracks.push([Math.hypot(du, dv), Math.atan2(Math.abs(dv), Math.abs(du)) * 0.64]);
+        } else {
+          if (e || west || !(s || n)) tracks.push([fv, fu]);
+          if (s || n) tracks.push([fu, fv]);
+        }
+        if (tracks.some(([a]) => Math.abs(a - 0.3) < 0.045 || Math.abs(a - 0.7) < 0.045)) return R.stone[4];
+        if (tracks.some(([a]) => Math.abs(a - 0.24) < 0.03 || Math.abs(a - 0.64) < 0.03)) return R.bark[0];
+        if (tracks.some(([a, b]) => a > 0.13 && a < 0.87 && (b * 4) % 1 < 0.42)) return (fu + fv) % 0.5 < 0.25 ? R.wood[1] : R.wood[0];
+        const grit = hash(x >> 1, y, 171);
+        return grit > 0.82 ? R.stone[3] : grit < 0.2 ? R.earth[1] : R.earth[2];
+      }
+      case Mat.Lane: {
+        const [i, j] = [Math.floor(u), Math.floor(v)];
+        const [fu, fv] = [u - i, v - j];
+        // Ropes on short posts wherever the lane ends.
+        const open = (a: number, b: number) => isWay(tileMat(i + a, j + b));
+        const rim = Math.min(open(-1, 0) ? 1 : fu, open(1, 0) ? 1 : 1 - fu, open(0, -1) ? 1 : fv, open(0, 1) ? 1 : 1 - fv);
+        if (rim < 0.13) return (Math.floor((fu + fv) * 8) & 3) === 0 ? R.wood[0] : R.lacquer[2];
+        if (rim < 0.2) return R.earth[1];
+        // Prints of hooves in soft ground.
+        const [p, q] = [Math.floor(u * 3), Math.floor(v * 3)];
+        if (hash(p, q, 172) > 0.55 && Math.hypot(u * 3 - p - 0.5, v * 3 - q - 0.5) < 0.24) return R.earth[1];
+        return R.earth[fbm(u * 0.9, v * 0.9, 173, 2) + th * 0.1 > 0.5 ? 3 : 2];
+      }
+      case Mat.Grand: {
+        const [i, j] = [Math.floor(u), Math.floor(v)];
+        const [fu, fv] = [u - i, v - j];
+        const open = (a: number, b: number) => isWay(tileMat(i + a, j + b));
+        const rim = Math.min(open(-1, 0) ? 1 : fu, open(1, 0) ? 1 : 1 - fu, open(0, -1) ? 1 : fv, open(0, 1) ? 1 : 1 - fv);
+        // A pale curb with a gutter, then wide slabs that are laid like bricks.
+        if (rim < 0.12) return R.stone[4];
+        if (rim < 0.18) return R.stone[1];
+        const row = Math.floor(v * 2);
+        const along = u + (row & 1) * 0.5;
+        const [a, b] = [along - Math.floor(along), v * 2 - row];
+        if (a < 0.05 || b < 0.09) return R.stone[2];
+        return hash(Math.floor(along), row, 174) > 0.7 ? R.plaster[2] : (x + y * 3) % 11 === 0 ? R.stone[4] : R.plaster[1];
+      }
       case Mat.Path: {
         const t = fbm(u * 0.8, v * 0.8, 55, 2);
         return [R.earth[3], R.sand[1], R.sand[1], R.sand[2]][quant((t - 0.22) * 6.4 + th * 0.3, 4)];

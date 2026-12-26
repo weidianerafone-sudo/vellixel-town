@@ -888,3 +888,315 @@
     right: 72px;
   }
 }
+
+.farms { background: #fbf0d8; }
+
+/* The town hall and what lies behind its doors. */
+.rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 4px;
+}
+
+.rooms button {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 60px;
+  padding: 6px 10px;
+  background: rgb(84 91 126 / 0.28);
+  text-align: left;
+}
+
+.rooms svg {
+  flex: none;
+}
+
+.rooms span,
+.switch span,
+.goods li > span:first-child,
+.portal span {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rooms b,
+.switch b,
+.goods b,
+.portal b,
+.parts b,
+.meter b {
+  font-weight: 400;
+}
+
+.rooms small,
+.switch small,
+.goods small {
+  color: var(--soft);
+  font-size: inherit;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.switch button,
+.goods button,
+.quests li > button,
+.woes button {
+  background: var(--hover);
+}
+
+.woes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 4px;
+}
+
+.quests li[data-locked] {
+  opacity: 0.75;
+}
+
+.goods.goods {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  list-style: none;
+}
+
+.goods li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 52px;
+  padding: 4px 4px 4px 12px;
+  background: rgb(84 91 126 / 0.28);
+}
+
+.goods li > .locked {
+  margin: 0;
+  padding-right: 8px;
+}
+
+.goods .ware {
+  grid-template-columns: 1fr auto;
+}
+
+.goods li > span:nth-child(2):not(.locked) {
+  white-space: nowrap;
+}
+
+.steps2 {
+  display: flex;
+  gap: 2px;
+  grid-column: 1 / -1;
+}
+
+.steps2 button {
+  flex: 1;
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+.meter > span:first-child {
+  color: var(--soft);
+}
+
+.portal.portal.portal {
+  flex: none;
+  justify-content: flex-start;
+  gap: 14px;
+  min-height: 64px;
+  background: linear-gradient(90deg, #472a74, #2f5198);
+  text-align: left;
+}
+
+.portal.portal.portal:hover {
+  background: linear-gradient(90deg, #5a3592, #3a63b8);
+}
+
+.tax {
+  display: grid;
+  grid-template-columns: 132px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.tax output {
+  text-align: right;
+}
+
+/* Lines over the months: one colour, because each stands alone. */
+.plots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px 20px;
+}
+
+.plot {
+  position: relative;
+  margin: 0;
+  min-width: 0;
+}
+
+.plot figcaption {
+  display: flex;
+  justify-content: space-between;
+  height: 26px;
+}
+
+.plot figcaption span {
+  color: var(--soft);
+}
+
+.plot figcaption b {
+  font-weight: 400;
+}
+
+.plot svg {
+  display: block;
+  width: calc(100% - 56px);
+  height: 72px;
+  margin-left: 56px;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.axis {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 50px;
+  height: 74px;
+  color: var(--soft);
+  text-align: right;
+}
+
+.plot path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.plot .grid { stroke: #373b60; stroke-width: 1; }
+.plot .zero { stroke: #7b86a2; stroke-width: 1; }
+.plot .cross { stroke: #aab5be; stroke-width: 1; }
+.plot .curve { stroke: #3987e5; stroke-width: 2; stroke-linejoin: round; }
+.plot .wash { fill: rgb(57 135 229 / 0.12); }
+
+.dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -6px;
+  border: 2px solid #1e1b30;
+  background: #3987e5;
+  pointer-events: none;
+}
+
+.commoners { background: #d9667f; }
+.merchants { background: #c98500; }
+.nobles { background: #3987e5; }
+.empty { background: #545b7e; }
+
+.parts {
+  display: grid;
+  gap: 8px;
+}
+
+.parts h3 {
+  color: var(--soft);
+}
+
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+}
+
+.stack i {
+  min-width: 2px;
+}
+
+.parts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  list-style: none;
+}
+
+.parts li b {
+  margin-left: 6px;
+}
+
+.sheet {
+  flex: none;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.sheet table {
+  white-space: nowrap;
+}
+
+/* The map of the region. */
+.region {
+  position: relative;
+  flex: none;
+}
+
+.region svg {
+  display: block;
+  width: 100%;
+}
+
+.region button {
+  position: absolute;
+  align-items: flex-end;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+.region button span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px 4px;
+  background: rgb(30 27 48 / 0.85);
+}
+
+.region button i {
+  width: 8px;
+  height: 8px;
+  background: #ffe193;
+}
+
+.land {
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .tax {
+    grid-template-columns: 92px 1fr 40px;
+  }
+}
+
+.rest.rest {
+  width: auto;
+  padding: 0 14px;
+  color: var(--soft);
+}

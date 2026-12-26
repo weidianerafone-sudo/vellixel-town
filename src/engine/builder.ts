@@ -1,6 +1,7 @@
 import { isPlant, itemOf } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
-import { cityItem, PLOT, SERVICES, Zone, ZONE_NAME, zoneOf } from "../city/rules";
+import { cityItem, PLOT, SERVICES, Zone, ZONE_NAME, zoneOf, type Land } from "../city/rules";
+import { isMana, MANA_LINK } from "../city/realm";
 import { costOf, type Deal, type Offer, type Spot, type Town } from "../city/town";
 import { tr } from "../i18n";
 import { useIsland, type IslandState } from "../state/store";
@@ -61,7 +62,7 @@ export class Builder implements Hand {
   private drags(s: IslandState): Drag | null {
     if (s.erasing) return "rect";
     if (!s.item || this.key(s)) return null;
-    return cityItem(s.item)?.tab === "Roads" ? "line" : "rect";
+    return cityItem(s.item)?.tab === "Roads" || s.item === "ground.rail" || s.item === "ground.lane" ? "line" : "rect";
   }
 
   private tile(p: Point): [number, number] {
@@ -148,7 +149,7 @@ export class Builder implements Hand {
     let spots: Spot[] = [];
     const picked = s.selected ? world.objects.find((o) => o.id === s.selected!.id) : undefined;
     const range = (k: SpriteKey, o: Omit<Placed, "id">) => {
-      const r = SERVICES[k]?.range;
+      const r = SERVICES[k]?.range || (isMana(k) ? MANA_LINK : 0);
       if (!r) return null;
       const tiles = tilesUnder(world, o);
       const n = world.size;
@@ -158,7 +159,7 @@ export class Builder implements Hand {
     if (at && key && !s.erasing) {
       const spot = this.spot(key, at);
       const o = town.offerThing(spot);
-      const poor = o.ok && o.cost > town.city.money;
+      const poor = o.ok && !town.affords(o.cost);
       stage.redden([]);
       stage.preview({ spot, ok: o.ok && !poor });
       stage.outline(tilesUnder(world, spot), o.ok && !poor);
@@ -170,7 +171,7 @@ export class Builder implements Hand {
       stage.redden(plan && s.erasing ? plan.objects.map((o) => o.id) : []);
       if (plan) {
         const { offer, tiles } = plan;
-        const poor = offer.ok && offer.cost > 0 && offer.cost > town.city.money;
+        const poor = offer.ok && offer.cost > 0 && !town.affords(offer.cost);
         stage.outline(tiles, offer.ok && !poor && !s.erasing);
         const zone = s.erasing ? null : zoneOf(s.item);
         if (zone && offer.ok) spots = town.sketch(zone, tiles);
@@ -276,7 +277,7 @@ export class Builder implements Hand {
   }
 
   /** Says what happens to a zone now: people build there by themselves, or what they wait for. */
-  private tellZone(zone: 1 | 2 | 3, tiles: number[]): void {
+  private tellZone(zone: Land, tiles: number[]): void {
     const { town } = this;
     // The guide has its own words for this.
     if (town.city.guide >= 0) return;

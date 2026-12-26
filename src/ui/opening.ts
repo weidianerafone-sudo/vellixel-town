@@ -1,16 +1,16 @@
 /** The picture behind the first screen: a sunrise over the bay while the town and its castle go up. Drawn by hand into a small buffer, pixel by pixel. */
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-const dither = (x: number, y: number) => BAYER[(y & 3) * 4 + (x & 3)];
+export const dither = (x: number, y: number) => BAYER[(y & 3) * 4 + (x & 3)];
 
-type Rgb = readonly [number, number, number];
-const rgb = (hex: string): Rgb => [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+export type Rgb = readonly [number, number, number];
+export const rgb = (hex: string): Rgb => [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
 const ramp = (list: string) => list.split(" ").map(rgb);
-const word = ([r, g, b]: Rgb) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+export const word = ([r, g, b]: Rgb) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [Math.round(a[0] + (b[0] - a[0]) * k), Math.round(a[1] + (b[1] - a[1]) * k), Math.round(a[2] + (b[2] - a[2]) * k)];
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
-const ease = (v: number) => v * v * (3 - 2 * v);
-const chance = (n: number) => {
+export const clamp = (v: number) => Math.max(0, Math.min(1, v));
+export const ease = (v: number) => v * v * (3 - 2 * v);
+export const chance = (n: number) => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
   return v - Math.floor(v);
 };
@@ -28,6 +28,9 @@ const PETAL = ["fcb0ac", "fbd3cc", "ee8a96"].map((c) => word(rgb(c)));
 const LIT = word(rgb("ffe193"));
 
 export class Opening {
+  /** Four tones of the clouds and their edge. */
+  protected puffs: readonly number[] = GOLD;
+  protected rim = GOLD_EDGE;
   readonly cells: Uint32Array<ArrayBuffer>;
   private houses: { x: number; w: number; h: number; at: number; low: number }[] = [];
 
@@ -40,11 +43,11 @@ export class Opening {
     }
   }
 
-  private dot(x: number, y: number, c: number): void {
+  protected dot(x: number, y: number, c: number): void {
     if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.cells[y * this.w + x] = c;
   }
 
-  private box(x: number, y: number, w: number, h: number, c: number): void {
+  protected box(x: number, y: number, w: number, h: number, c: number): void {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.dot(x + i, y + j, c);
   }
 
@@ -305,7 +308,7 @@ export class Opening {
           for (let i = 0; i < Math.min(w, length); i++) {
             const x = side ? w - 1 - i : i;
             const rim = length - i;
-            cells[y * w + x] = rim < 2 || v > band / 2 - 1.2 ? GOLD_EDGE : GOLD[Math.max(0, Math.min(3, Math.floor(2.4 - (v / band) * 3 + dither(x, y) - 0.5)))];
+            cells[y * w + x] = rim < 2 || v > band / 2 - 1.2 ? this.rim : this.puffs[Math.max(0, Math.min(3, Math.floor(2.4 - (v / band) * 3 + dither(x, y) - 0.5)))];
           }
         }
       }

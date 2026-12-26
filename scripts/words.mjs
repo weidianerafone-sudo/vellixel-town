@@ -3,12 +3,16 @@ import { readdirSync, readFileSync } from "node:fs";
 const src = (p) => new URL(`../src/${p}`, import.meta.url);
 const { ID } = await import(src("i18n.id.ts").href);
 const { ITEMS, CATEGORIES } = await import(src("art/catalog.ts").href);
-const { CITY_ITEMS, CITY_TABS, RANKS, TIERS, ZONE_NAME, NEED_NAME } = await import(src("city/rules.ts").href);
+const { CITY_ITEMS, CITY_TABS, RANKS, tiersOf, ZONE_NAME, NEED_NAME, DECREES, LOANS, CLASSES } = await import(src("city/rules.ts").href);
+const { COUNTRIES, WAYS, EXPORTS, WARES, KIN, REP_NAME } = await import(src("city/realm.ts").href);
+const { DISASTERS } = await import(src("city/affairs.ts").href);
+const { PHRASE } = await import(src("city/town.ts").href);
 const { SPRITES } = await import(src("art/registry.ts").href);
-const words = new Set([...CATEGORIES, ...CITY_TABS, ...ZONE_NAME.slice(1), ...Object.values(NEED_NAME), ...RANKS.map((r) => r.name)]);
+const words = new Set([...CATEGORIES, ...CITY_TABS, ...ZONE_NAME.slice(1), ...Object.values(NEED_NAME), ...RANKS.map((r) => r.name), ...CLASSES, ...REP_NAME, ...Object.values(PHRASE)]);
+for (const x of [...DECREES, ...LOANS, ...COUNTRIES, ...Object.values(WAYS), ...EXPORTS, ...WARES, ...Object.values(KIN), ...DISASTERS]) words.add(x.name), x.about && words.add(x.about);
 for (const i of ITEMS) words.add(i.label);
 for (const i of CITY_ITEMS) words.add(i.label), i.about && words.add(i.about);
-for (const t of Object.values(TIERS).flat()) words.add(t.name);
+for (const t of [...Object.values(tiersOf("home")), ...Object.values(tiersOf("moon"))].flat()) words.add(t.name);
 for (const [k, s] of Object.entries(SPRITES)) if (!/^(fx|ground)\.|bare/.test(k)) words.add(s.label);
 const walk = (d) => readdirSync(src(d), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(`${d}${f.name}/`) : /\.tsx?$/.test(f.name) && f.name !== "i18n.id.ts" ? [`${d}${f.name}`] : []));
 const S = String.raw`"((?:[^"\\]|\\.)*)"`;
@@ -29,15 +33,15 @@ for (const f of walk("./")) {
       else if (text[i] === "," && !deep) break;
     }
   }
-  if (/town\.ts|guide\.ts|builder\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|error: |what: |"water", |"faith", |"fire", |"fun", |need: |\\? |: )${S}`, "g"))) if (/^[A-Z].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
+  if (/town\.ts|affairs\.ts|region\.ts|mayor\.ts|guide\.ts|builder\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|\\b(?:say|answer)\\(|close\\(t, e, |error: |what: |"water", |"faith", |"fire", |"fun", |need: |\\? |: )${S}`, "g"))) if (/^[A-Z{].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
   if (/LoadingScreen/.test(f)) for (const m of text.matchAll(new RegExp(`^  ${S},$`, "gm"))) add(m[1]);
   if (/ui\//.test(f)) {
-    for (const m of text.matchAll(new RegExp(`(?:label=|label=\\{city \\? |text: |hold: |title: |\\["[a-z]+", |\\[null, |, )${S}`, "g"))) if (/^[A-Z][a-z]/.test(m[1])) add(m[1]);
+    for (const m of text.matchAll(new RegExp(`(?:label=| name=|label=\\{city \\? |text: |hold: |title: |\\["[a-z]+", |\\[null, |, )${S}`, "g"))) if (/^[A-Z][a-z]/.test(m[1])) add(m[1]);
     for (const m of text.matchAll(/\["([A-Z][^\]]*)\]/g)) for (const q of `"${m[1]}`.matchAll(new RegExp(S, "g"))) if (/[a-z]/.test(q[1])) add(q[1]);
   }
 }
-for (const w of ["Dawn", "Noon", "Dusk", "Night", "Auto", "Clear", "Rain", "Snow", "Windy", "Spring", "Summer", "Autumn", "Winter", "Music", "Wind, sea and birds", "Building sounds", "high", "some", "none", "too many"]) words.add(w);
-for (const w of ["Jersey 10", "Bahasa Indonesia", "English", "Escape", "Enter", ""]) words.delete(w);
+for (const w of ["On the way to {place}", "Dawn", "Noon", "Dusk", "Night", "Auto", "Clear", "Rain", "Snow", "Windy", "Spring", "Summer", "Autumn", "Winter", "Music", "Wind, sea and birds", "Building sounds", "high", "some", "none", "too many"]) words.add(w);
+for (const w of ["Jersey 10", "Bahasa Indonesia", "English", "Opens at ", "Escape", "Enter", ""]) words.delete(w);
 const missing = [...words].filter((w) => !(w in ID));
 const spare = Object.keys(ID).filter((w) => !words.has(w));
 const holes = [...words].filter((w) => ID[w] && [...w.matchAll(/\{\w+\}/g)].map(String).sort().join() !== [...ID[w].matchAll(/\{\w+\}/g)].map(String).sort().join());

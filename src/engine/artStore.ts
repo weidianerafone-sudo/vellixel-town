@@ -2,7 +2,7 @@ import type { Texture } from "pixi.js";
 import { PixelCanvas, type Sprite } from "../art/canvas";
 import { R, slotLight } from "../art/palette";
 import { getSprite, type SpriteKey } from "../art/registry";
-import { AtlasBuilder } from "./atlas";
+import { AtlasBuilder, PAGE } from "./atlas";
 import type { Rect } from "./depth";
 import { union } from "./dirty";
 
@@ -58,14 +58,21 @@ function reachOf(s: Sprite): Rect {
   return { x: x0 - ox, y: y0 - oy, w: x1 - x0, h: y1 - y0 };
 }
 
-/** Textures for sprites. The first load shares one page; anything needed later gets a small page of its own. */
+/** Textures for sprites. The first load shares a few pages; anything needed later gets a small page of its own. */
 export class ArtStore {
   private known = new Map<string, Art>();
   private pages: Texture[] = [];
 
   load(list: ArtId[]): void {
-    const atlas = new AtlasBuilder();
-    const finish: ((slice: ReturnType<AtlasBuilder["build"]>["slice"]) => void)[] = [];
+    let atlas = new AtlasBuilder();
+    let finish: ((slice: ReturnType<AtlasBuilder["build"]>["slice"]) => void)[] = [];
+    const close = () => {
+      if (!finish.length) return;
+      const { texture, slice } = atlas.build();
+      this.pages.push(texture);
+      for (const f of finish) f(slice);
+      [atlas, finish] = [new AtlasBuilder(), []];
+    };
     for (const id of list) {
       if (this.known.has(name(id))) continue;
       const sprite = getSprite(id.key, id.variant, id.facing);
@@ -80,11 +87,9 @@ export class ArtStore {
         art.shadow = shadow && slice(shadow);
         art.glows = glows.map(slice);
       });
+      if (atlas.area > PAGE) close();
     }
-    if (!finish.length) return;
-    const { texture, slice } = atlas.build();
-    this.pages.push(texture);
-    for (const f of finish) f(slice);
+    close();
   }
 
   /** Pictures that are not in the registry, on a page of their own. */
@@ -94,6 +99,14 @@ export class ArtStore {
     const { texture, slice } = atlas.build();
     this.pages.push(texture);
     return frames.map(slice);
+  }
+
+  /** Gives the memory of `extra` pictures back. */
+  drop(list: Texture[]): void {
+    const { source } = list[0];
+    this.pages = this.pages.filter((t) => t.source !== source);
+    for (const t of list) t.destroy(false);
+    source.destroy();
   }
 
   get(id: ArtId): Art {

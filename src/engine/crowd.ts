@@ -1,4 +1,5 @@
 import type { SpriteKey } from "../art/registry";
+import { KINS, type Kin } from "../city/realm";
 import type { Town } from "../city/town";
 import { LEVEL_H } from "../art/iso";
 
@@ -6,16 +7,25 @@ import { LEVEL_H } from "../art/iso";
 const KINDS: [key: SpriteKey, variants: number, pace: number][] = [
   ["people.farmer", 2, 12], ["people.lady", 3, 10], ["people.peddler", 2, 12], ["people.child", 2, 18], ["people.samurai", 3, 13], ["people.lady", 3, 11], ["people.farmer", 2, 13], ["people.monk", 2, 10],
 ];
+/** Whoever carries or pulls something, on roads only. */
+const GOODS: [key: SpriteKey, variants: number, pace: number][] = [["people.carter", 6, 9], ["people.packhorse", 6, 11], ["people.carter", 6, 10], ["people.packhorse", 6, 12]];
+const PEOPLE: Record<Kin, [key: SpriteKey, variants: number, pace: number]> = { elf: ["people.elf", 6, 13], dwarf: ["people.dwarf", 3, 9], mage: ["people.mage", 3, 10], beast: ["people.beast", 3, 14] };
+/** Everybody who may turn up, so that their pictures are ready. */
+export const FACES: [key: SpriteKey, variants: number][] = [...KINDS, ...GOODS.slice(0, 2)].map(([k, v]) => [k, v]);
 const TILE = 18;
 /** Tiles beside the middle of the road, so those who meet pass each other. */
 const LANE = 0.2;
 export const MOST = 150;
+
+/** On foot, in a caravan, on rails, or something that came out of a rift. */
+type Gait = "walk" | "caravan" | "tram" | "haunt";
 
 export interface Passer {
   key: SpriteKey;
   variant: number;
   pace: number;
   path: number[];
+  gait: Gait;
   /** Strolls between the houses, off the roads too. */
   yard: boolean;
   /** Step of the path, and how far along it is. */
@@ -25,17 +35,26 @@ export interface Passer {
   facing: number;
 }
 
-/** Residents who walk between homes, work and shops. They are only a picture of the town: the rules never look at them. */
+const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+
+/** Residents who walk between homes, work and shops, and what rolls among them. They are only a picture of the town: the rules never look at them. */
 export class Crowd {
   readonly all: Passer[] = [];
+  private since = 0;
 
   /** Walks everybody. Returns false for somebody whose road is gone. */
   step(dt: number, town: Town, hour: number, near: (k: number) => boolean): void {
     const awake = hour > 6 && hour < 20 ? 1 : 0.5;
     const want = town.pop >= 1 ? Math.min(MOST, Math.ceil((7 + town.pop * 0.22) * awake)) : 0;
-    if (this.all.length < want && Math.random() < 0.3) {
+    const walkers = this.all.reduce((c, p) => c + (p.gait === "walk" ? 1 : 0), 0);
+    if (walkers < want && Math.random() < 0.3) {
       const p = this.fresh(town, true, near);
       if (p) this.all.push(p);
+    }
+    this.since += dt;
+    if (this.since > 0.7) {
+      this.since = 0;
+      this.special(town, near);
     }
     for (let q = this.all.length - 1; q >= 0; q--) {
       const p = this.all[q];
@@ -44,51 +63,133 @@ export class Crowd {
       if (p.t < 1) continue;
       p.t = 0;
       p.i++;
-      const ok = (k: number) => (p.yard ? town.canWalk(k) : town.isRoadAt(k));
+      const ok = (k: number) => (p.yard ? town.canWalk(k) : town.isWayAt(k));
       if (p.i < p.path.length - 1 && ok(p.path[p.i + 1]) && ok(p.path[p.i])) {
         this.face(p, town.world.size);
         continue;
       }
+      if (p.gait !== "walk") {
+        const back = p.i >= p.path.length - 1 && this.goesOn(p, town);
+        if (back) {
+          Object.assign(p, { path: [...p.path].reverse(), i: 0 });
+          this.face(p, town.world.size);
+        } else this.all.splice(q, 1);
+        continue;
+      }
       // Whoever is still in view walks on from where they stand and does not vanish.
       const here = p.path[Math.min(p.i, p.path.length - 1)];
-      const on = town.canWalk(here) && near(here) && (p.yard || Math.random() < 0.5) ? town.stroll(here) : null;
+      const goods = GOODS.some(([k]) => k === p.key) || p.key === "people.palanquin";
+      const on = !goods && town.canWalk(here) && near(here) && (p.yard || Math.random() < 0.5) ? town.stroll(here) : null;
       if (on) {
         Object.assign(p, { path: on, i: 0, yard: true });
         this.face(p, town.world.size);
         continue;
       }
-      const next = this.all.length > want ? null : this.fresh(town, false, near);
+      const next = walkers > want ? null : this.fresh(town, false, near);
       if (next) Object.assign(p, next);
       else this.all.splice(q, 1);
     }
   }
 
+  private goesOn(p: Passer, town: Town): boolean {
+    if (p.gait === "caravan") return town.caravans.length > 0;
+    return p.gait === "tram" ? town.rails.some((r) => r.includes(p.path[0])) : town.hasEvent(p.key === "fx.imp" ? "rift" : "leak");
+  }
+
+  /** Trams, caravans and unwelcome guests come by numbers of their own. */
+  private special(town: Town, near: (k: number) => boolean): void {
+    const count = (g: Gait) => this.all.reduce((c, p) => c + (p.gait === g ? 1 : 0), 0);
+    const cars = town.rails.slice(0, 5).reduce((c, r) => c + Math.min(2, Math.ceil(r.length / 24)), 0);
+    if (count("tram") < cars) {
+      const path = any(town.rails);
+      const p = this.born("tram", ["people.tram", 3, 17], Math.random() < 0.5 ? path : [...path].reverse(), town);
+      p.i = Math.floor(Math.random() * Math.max(1, path.length - 2));
+      this.face(p, town.world.size);
+      this.all.push(p);
+    }
+    if (town.caravans.length && count("caravan") < Math.min(12, town.caravans.length * 3)) {
+      const path = any(town.caravans);
+      const back = Math.random() < 0.5 ? path : [...path].reverse();
+      const beast = town.city.place === "moon" || Math.random() < 0.3;
+      // A leader and two horses behind.
+      for (let q = 0; q < 3 && back.length > 5; q++) {
+        const p = this.born("caravan", q || !beast ? ["people.packhorse", 6, 11] : ["people.dwarf", 3, 11], back, town);
+        [p.i, p.pace] = [2 - q, 11];
+        this.face(p, town.world.size);
+        this.all.push(p);
+      }
+    }
+    const rift = town.city.events.find((e) => (e.kind === "rift" || e.kind === "leak") && !e.handled && e.at !== undefined);
+    if (rift && count("haunt") < 7 && near(rift.at!)) {
+      const path = this.prowl(town, rift.at!);
+      if (path) this.all.push({ ...this.born("haunt", rift.kind === "rift" ? ["fx.imp", 3, 12] : ["animal.wisp", 2, 9], path, town), yard: true });
+    }
+  }
+
+  /** A wandering way around a tile. */
+  private prowl(town: Town, at: number): number[] | null {
+    const n = town.world.size;
+    let here = at + Math.floor(Math.random() * 9 - 4) + n * Math.floor(Math.random() * 9 - 4);
+    if (!town.canWalk(here)) return null;
+    const path = [here];
+    let way = any([1, -1, n, -n]);
+    for (let q = 0; q < 14; q++) {
+      if (Math.random() < 0.4) way = any([1, -1, n, -n]);
+      const k = here + way;
+      if (!town.canWalk(k) || town.world.level[k] !== town.world.level[here] || k === path[path.length - 2]) {
+        way = any([1, -1, n, -n]);
+        continue;
+      }
+      path.push((here = k));
+    }
+    return path.length > 3 ? path : null;
+  }
+
   /** Most of them walk where somebody looks. */
   private fresh(town: Town, anywhere: boolean, near: (k: number) => boolean): Passer | null {
     const { trips } = town;
-    let yard = !trips.length || Math.random() < 0.45;
-    if (yard) {
+    if (!trips.length || Math.random() < 0.45) {
       let from = -1;
       for (let q = 0; q < 6 && (from < 0 || !near(from)); q++) from = town.yardOf();
       const path = from < 0 ? null : town.stroll(from);
-      if (path) return this.born(path, true, anywhere, town);
-      yard = false;
+      if (path) return this.start({ ...this.born("walk", this.who(town), path, town), yard: true }, anywhere, town);
     }
-    let path = trips[Math.floor(Math.random() * trips.length)];
-    for (let q = 0; q < 5 && path && !near(path[path.length >> 1]); q++) path = trips[Math.floor(Math.random() * trips.length)];
+    let path = any(trips);
+    for (let q = 0; q < 5 && path && !near(path[path.length >> 1]); q++) path = any(trips);
     if (!path || path.length < 3 || path.some((k) => !town.isRoadAt(k))) return null;
-    return this.born(Math.random() < 0.5 ? [...path].reverse() : path, yard, anywhere, town);
+    const dice = Math.random();
+    const who: [SpriteKey, number, number] = dice < 0.14 && town.staff.work > 6 ? any(GOODS) : dice > 0.93 && town.open("building.kago") ? ["people.palanquin", 2, 15] : this.who(town);
+    return this.start(this.born("walk", who, Math.random() < 0.5 ? [...path].reverse() : path, town), anywhere, town);
   }
 
-  private born(path: number[], yard: boolean, anywhere: boolean, town: Town): Passer {
-    const [key, variants, pace] = KINDS[Math.floor(Math.random() * KINDS.length)];
-    const p: Passer = { key, variant: Math.floor(Math.random() * variants), pace: pace * (0.9 + Math.random() * 0.25), path, yard, i: anywhere ? Math.floor(Math.random() * (path.length - 1)) : 0, t: 0, run: 0, facing: 0 };
+  /** One of the townsfolk, from this world or the other. */
+  private who(town: Town): [SpriteKey, number, number] {
+    if (town.city.place === "moon" && Math.random() < 0.75) return PEOPLE[any(KINS)];
+    let dice = Math.random();
+    for (const q of KINS) if ((dice -= town.kinShare(q)) < 0) return PEOPLE[q];
+    return any(KINDS);
+  }
+
+  private born(gait: Gait, [key, variants, pace]: [SpriteKey, number, number], path: number[], town: Town): Passer {
+    const p: Passer = { key, gait, variant: Math.floor(Math.random() * variants), pace: pace * (0.9 + Math.random() * 0.25), path, yard: false, i: 0, t: 0, run: 0, facing: 0 };
+    this.face(p, town.world.size);
+    return p;
+  }
+
+  private start(p: Passer, anywhere: boolean, town: Town): Passer {
+    if (anywhere) p.i = Math.floor(Math.random() * (p.path.length - 1));
     this.face(p, town.world.size);
     return p;
   }
 
   private face(p: Passer, n: number): void {
     const d = p.path[p.i + 1] - p.path[p.i];
+    if (p.gait === "tram") {
+      // The car lies along its rails, with the ox in front.
+      p.facing = Math.abs(d) === 1 ? 0 : 1;
+      p.variant = (p.variant % 3) + (d < 0 ? 3 : 0);
+      return;
+    }
     // Down-right and up-right are to the right on screen.
     p.facing = d === 1 || d === -n ? 1 : 0;
   }
@@ -100,7 +201,8 @@ export class Crowd {
     const [ax, ay, bx, by] = [a % n, Math.floor(a / n), b % n, Math.floor(b / n)];
     const { level } = town.world;
     const lift = (level[a] + (level[b] - level[a]) * p.t) * LEVEL_H;
-    return [ax + (bx - ax) * p.t + 0.5 - (by - ay) * LANE, ay + (by - ay) * p.t + 0.5 + (bx - ax) * LANE, Math.round(lift)];
+    const lane = p.gait === "tram" ? 0 : LANE;
+    return [ax + (bx - ax) * p.t + 0.5 - (by - ay) * lane, ay + (by - ay) * p.t + 0.5 + (bx - ax) * lane, Math.round(lift)];
   }
 
   clear(): void {

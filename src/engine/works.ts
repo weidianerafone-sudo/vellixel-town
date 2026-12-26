@@ -10,6 +10,8 @@ const [RAISE, RAISE_TILE] = [1.5, 0.07];
 const DROP = 0.24;
 const FALL = 0.42;
 const PUFF = 0.55;
+/** Pictures of building sites that are kept. There are hundreds of designs, and each picture is large. */
+const KEEP = 18;
 
 /** What the engine lends out about something it draws. */
 export interface Built {
@@ -67,8 +69,15 @@ export class Works {
     if (!s) {
       const [w, d] = footprintOf(o.key, o.facing);
       s = this.art.extra(Array.from({ length: STAGES }, (_, i) => siteOf(art.sprite, w, d, i)));
-      this.sites.set(name, s);
-    }
+      for (const [old, frames] of this.sites) {
+        if (this.sites.size < KEEP) break;
+        if ([...this.jobs.values()].some((j) => j.stages === frames) || this.falling.some((q) => q.stages === frames)) continue;
+        this.sites.delete(old);
+        this.art.drop(frames);
+      }
+    } else this.sites.delete(name);
+    // The last one used stands at the end.
+    this.sites.set(name, s);
     return s;
   }
 

@@ -1,12 +1,15 @@
 import { ITEMS, itemOf, type Item } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
 import { Mat } from "../world/types";
+import type { Land as Place } from "./realm";
 
 /** All numbers of the town in one place. `npm run sim` plays them for years; change them there first. */
 
-export enum Zone { None, Home, Shop, Work }
-export const ZONES = [Zone.Home, Zone.Shop, Zone.Work] as const;
-export const ZONE_NAME = ["", "Homes", "Shops", "Workshops"] as const;
+export enum Zone { None, Home, Shop, Work, Farm }
+export type Land = Zone.Home | Zone.Shop | Zone.Work | Zone.Farm;
+export type Level = 1 | 2 | 3 | 4;
+export const ZONES: Land[] = [Zone.Home, Zone.Shop, Zone.Work, Zone.Farm];
+export const ZONE_NAME = ["", "Homes", "Shops", "Workshops", "Farms"] as const;
 
 export const DAYS = 30;
 /** Seconds that one day takes at normal speed. */
@@ -20,44 +23,73 @@ export const FIRST_MONTH = 2;
 export const ROAD_REACH = 3;
 
 export interface Tier {
+  /** Kinds of building at this level. The first is the smallest. Each comes in many designs. */
   keys: SpriteKey[];
   name: string;
   /** Residents, or people at work. */
   cap: number;
+  /** The same for a kind that differs. */
+  caps?: Partial<Record<SpriteKey, number>>;
   /** Tax for each person in a month, at a tax of 10%. */
   tax: number;
   rank: number;
 }
 
-export const TIERS: Record<1 | 2 | 3, [Tier, Tier, Tier]> = {
+export const TIERS: Record<Land, Tier[]> = {
   [Zone.Home]: [
-    { keys: ["building.hut"], name: "Hut", cap: 5, tax: 0.55, rank: 0 },
-    { keys: ["building.cottage"], name: "House", cap: 20, tax: 0.7, rank: 1 },
-    { keys: ["building.townhouse"], name: "Townhouse", cap: 44, tax: 0.85, rank: 2 },
+    { keys: ["building.hut", "building.rowhouse"], name: "Hut", cap: 5, caps: { "building.rowhouse": 8 }, tax: 0.55, rank: 0 },
+    { keys: ["building.house", "building.cottage"], name: "House", cap: 20, caps: { "building.house": 15 }, tax: 0.7, rank: 1 },
+    { keys: ["building.townhouse", "building.villa"], name: "Townhouse", cap: 44, caps: { "building.villa": 54 }, tax: 0.85, rank: 2 },
+    { keys: ["building.compound"], name: "Town block", cap: 96, tax: 0.95, rank: 4 },
   ],
   [Zone.Shop]: [
     { keys: ["building.market"], name: "Market stall", cap: 3, tax: 0.9, rank: 0 },
     { keys: ["building.ramen"], name: "Ramen shop", cap: 8, tax: 1.05, rank: 1 },
     { keys: ["building.teahouse"], name: "Teahouse", cap: 22, tax: 1.25, rank: 2 },
+    { keys: ["building.store"], name: "Grand store", cap: 46, tax: 1.4, rank: 4 },
   ],
   [Zone.Work]: [
     { keys: ["decor.rack"], name: "Cloth drying yard", cap: 4, tax: 0.7, rank: 0 },
     { keys: ["building.workshop"], name: "Craft workshop", cap: 14, tax: 0.85, rank: 1 },
     { keys: ["building.storehouse"], name: "Storehouse", cap: 26, tax: 1, rank: 2 },
+    { keys: ["building.mill"], name: "Great workshop", cap: 54, tax: 1.15, rank: 4 },
+  ],
+  [Zone.Farm]: [
+    { keys: ["building.plot"], name: "Vegetable field", cap: 4, tax: 0.5, rank: 0 },
+    { keys: ["building.farm"], name: "Farm", cap: 9, tax: 0.6, rank: 1 },
+    { keys: ["building.estate"], name: "Farm estate", cap: 15, tax: 0.75, rank: 2 },
   ],
 };
 
-export type Need = "water" | "fire" | "faith" | "fun";
-export const NEEDS: Need[] = ["water", "fire", "faith", "fun"];
-export const NEED_NAME: Record<Need, string> = { water: "Water", fire: "Fire watch", faith: "Shrine or temple", fun: "Entertainment" };
+/** The same steps in the moonlit world, with houses of its own. */
+const abroad = (z: Land, names: string[], keys: SpriteKey[]): Tier[] => TIERS[z].map((t, i) => ({ ...t, keys: [keys[i]], name: names[i], caps: undefined }));
+const MOON_TIERS: Record<Land, Tier[]> = {
+  [Zone.Home]: abroad(Zone.Home, ["Mushroom hut", "Elf treehouse", "Rune hall", "Crystal spire"], ["building.shroom", "building.treehouse", "building.runehall", "building.spire"]),
+  [Zone.Shop]: abroad(Zone.Shop, ["Charm stall", "Potion shop", "Dragon inn", "Moon bazaar"], ["building.charmstall", "building.potions", "building.dragoninn", "building.bazaar"]),
+  [Zone.Work]: abroad(Zone.Work, ["Crystal dig", "Rune workshop", "Dwarf forge", "Golem works"], ["building.dig", "building.runeshop", "building.forge", "building.golemworks"]),
+  [Zone.Farm]: abroad(Zone.Farm, ["Glow garden", "Moonberry farm", "Moonberry estate"], ["building.glowbed", "building.moonfarm", "building.moonestate"]),
+};
+export const tiersOf = (place: Place) => (place === "moon" ? MOON_TIERS : TIERS);
+
+/** Rank of a home by its size: each asks for more than the one before. */
+export const CLASSES = ["Commoners", "Merchants", "Nobles"] as const;
+export const classOf = (tier: Level) => (tier <= 1 ? 0 : tier <= 3 ? 1 : 2);
+
+export const capOfKey = (t: Tier, key: SpriteKey) => t.caps?.[key] ?? t.cap;
+
+export type Need = "water" | "fire" | "faith" | "fun" | "clean" | "health" | "learn" | "safety";
+export const NEEDS: Need[] = ["water", "fire", "faith", "fun", "clean", "health", "learn", "safety"];
+export const NEED_NAME: Record<Need, string> = { water: "Water", fire: "Fire watch", faith: "Shrine or temple", fun: "Entertainment", clean: "Cleanliness", health: "Doctor", learn: "School", safety: "Night watch" };
 
 export interface Service {
-  need: Need | "rice" | "castle";
+  need: Need | "ride" | "post" | "ward" | "rice" | "castle" | "food" | "trade" | "pride" | "power" | "gate" | "mana" | "folk" | "guild";
   /** Tiles from its middle. */
   range: number;
   price: number;
   upkeep: number;
   rank: number;
+  /** Part of the trips from homes in reach that leave the roads, in percent. */
+  share?: number;
 }
 
 export const SERVICES: Partial<Record<SpriteKey, Service>> = {
@@ -72,7 +104,100 @@ export const SERVICES: Partial<Record<SpriteKey, Service>> = {
   "building.hotspring": { need: "fun", range: 18, price: 2200, upkeep: 80, rank: 2 },
   "building.granary": { need: "rice", range: 0, price: 400, upkeep: 13, rank: 1 },
   "building.castle": { need: "castle", range: 0, price: 20000, upkeep: 416, rank: 3 },
+  "building.wasteyard": { need: "clean", range: 16, price: 260, upkeep: 14, rank: 1 },
+  "building.bathhouse": { need: "clean", range: 22, price: 1600, upkeep: 52, rank: 2 },
+  "building.watchhouse": { need: "safety", range: 13, price: 240, upkeep: 14, rank: 1 },
+  "building.magistrate": { need: "safety", range: 30, price: 7500, upkeep: 180, rank: 4 },
+  "building.clinic": { need: "health", range: 15, price: 650, upkeep: 28, rank: 2 },
+  "building.hospital": { need: "health", range: 30, price: 6500, upkeep: 170, rank: 4 },
+  "building.school": { need: "learn", range: 15, price: 800, upkeep: 32, rank: 2 },
+  "building.academy": { need: "learn", range: 30, price: 7000, upkeep: 175, rank: 4 },
+  "building.firetower": { need: "fire", range: 24, price: 1500, upkeep: 52, rank: 3 },
+  "building.park": { need: "fun", range: 15, price: 1500, upkeep: 40, rank: 2 },
+  "building.sumo": { need: "fun", range: 22, price: 3500, upkeep: 100, rank: 3 },
+  "building.theatre": { need: "fun", range: 28, price: 6000, upkeep: 160, rank: 3 },
+  "building.fishery": { need: "food", range: 0, price: 380, upkeep: 14, rank: 1 },
+  "building.relay": { need: "trade", range: 0, price: 1500, upkeep: 30, rank: 2 },
+  "building.harbor": { need: "trade", range: 0, price: 5500, upkeep: 90, rank: 3 },
+  "building.observatory": { need: "pride", range: 0, price: 16000, upkeep: 150, rank: 4 },
+  "building.goldhall": { need: "pride", range: 0, price: 40000, upkeep: 260, rank: 5 },
+  // Traffic.
+  "building.cornerpost": { need: "post", range: 8, price: 150, upkeep: 8, rank: 1 },
+  "building.mound": { need: "post", range: 4, price: 350, upkeep: 4, rank: 1 },
+  "building.tollgate": { need: "trade", range: 0, price: 900, upkeep: 18, rank: 2 },
+  "building.kago": { need: "ride", range: 10, price: 300, upkeep: 20, rank: 2, share: 25 },
+  "building.landing": { need: "ride", range: 14, price: 900, upkeep: 36, rank: 2, share: 40 },
+  "building.station": { need: "ride", range: 18, price: 3500, upkeep: 90, rank: 4, share: 60 },
+  "building.warpstone": { need: "ride", range: 18, price: 9000, upkeep: 60, rank: 5, share: 75 },
+  // Power.
+  "building.windmill": { need: "power", range: 0, price: 700, upkeep: 16, rank: 1 },
+  "building.kiln": { need: "power", range: 0, price: 1100, upkeep: 34, rank: 2 },
+  // The gate and what comes through it.
+  "building.moongate": { need: "gate", range: 0, price: 6000, upkeep: 90, rank: 3 },
+  "building.caravanserai": { need: "gate", range: 0, price: 1200, upkeep: 36, rank: 3 },
+  "building.moonmarket": { need: "fun", range: 20, price: 4500, upkeep: 110, rank: 4 },
+  "building.dragonpad": { need: "gate", range: 0, price: 9000, upkeep: 130, rank: 5 },
+  "building.manaworks": { need: "mana", range: 0, price: 7500, upkeep: 110, rank: 4 },
+  "decor.conduit": { need: "mana", range: 0, price: 60, upkeep: 1, rank: 3 },
+  "building.tavern": { need: "folk", range: 0, price: 900, upkeep: 30, rank: 3 },
+  "building.grove": { need: "folk", range: 0, price: 1200, upkeep: 24, rank: 3 },
+  "building.lodge": { need: "folk", range: 0, price: 1000, upkeep: 28, rank: 3 },
+  "building.magetower": { need: "folk", range: 0, price: 2600, upkeep: 60, rank: 3 },
+  "building.guild": { need: "guild", range: 0, price: 2800, upkeep: 80, rank: 3 },
+  "building.pylon": { need: "ward", range: 18, price: 3500, upkeep: 30, rank: 4 },
 };
+
+/** What trade brings in a month: a share for each worker of a kind, up to a limit, for each building. */
+export const TRADE: Partial<Record<SpriteKey, { of: "shop" | "work"; each: number; most: number }>> = {
+  "building.relay": { of: "shop", each: 0.4, most: 160 },
+  "building.harbor": { of: "work", each: 0.5, most: 480 },
+};
+/** Visitors who come to see a landmark spend this much for each resident in a month. */
+export const VISITS: Partial<Record<SpriteKey, number>> = { "building.observatory": 0.05, "building.goldhall": 0.11, "decor.buddha": 0.03 };
+/** Meals in a month from each farm worker, and from each hut of fishers. */
+export const FARM_FOOD = 12;
+export const FISH_FOOD = 70;
+
+export interface Loan {
+  name: string;
+  sum: number;
+  /** Paid back in this many months. */
+  months: number;
+  pay: number;
+  rank: number;
+}
+export const LOANS: Loan[] = [
+  { name: "Rice merchant", sum: 1500, months: 18, pay: 95, rank: 0 },
+  { name: "Money changer", sum: 5000, months: 30, pay: 200, rank: 1 },
+  { name: "Temple fund", sum: 12000, months: 40, pay: 360, rank: 2 },
+  { name: "Merchant house", sum: 30000, months: 48, pay: 760, rank: 3 },
+];
+
+/** Rules that the town may give itself. Each costs something every month, for each resident. */
+export interface Decree {
+  id: "drill" | "market" | "green" | "store" | "curfew" | "guild" | "books" | "sweep" | "brace";
+  name: string;
+  about: string;
+  each: number;
+  rank: number;
+}
+export const DECREES: Decree[] = [
+  { id: "green", name: "Green streets", about: "Happiness +3 in every home", each: 0.05, rank: 1 },
+  { id: "drill", name: "Fire drills", about: "Fires go out by themselves and never spread", each: 0.04, rank: 1 },
+  { id: "store", name: "Rice reserve", about: "Bad harvests take only half as much", each: 0.03, rank: 1 },
+  { id: "market", name: "Night market", about: "Shops earn 15% more, but thieves come more often", each: 0.05, rank: 2 },
+  { id: "curfew", name: "Curfew", about: "No thieves, but happiness -2", each: 0, rank: 2 },
+  { id: "sweep", name: "Street sweepers", about: "Half as much dirt from workshops", each: 0.04, rank: 2 },
+  { id: "guild", name: "Craft guilds", about: "Workshops earn 15% more", each: 0.05, rank: 3 },
+  { id: "books", name: "Free lessons", about: "Happiness +4 near schools", each: 0.05, rank: 3 },
+  { id: "brace", name: "Moonsteel braces", about: "Houses stand firm in earthquakes. Uses 6 moonsteel a month", each: 0.02, rank: 4 },
+];
+/** Rules that may be in force at once, by rank. */
+export const DECREE_SLOTS = [0, 1, 2, 3, 3, 4, 5, 6];
+
+/** Dirt that a workshop spreads, by its level, and how far. */
+export const DIRT = [0, 0, 3, 5, 8];
+export const DIRT_RANGE = 5;
 
 export interface Rank {
   name: string;
@@ -88,9 +213,10 @@ export const RANKS: Rank[] = [
   { name: "Village", pop: 80, happy: 45, gift: 600, office: 15 },
   { name: "Post town", pop: 300, happy: 52, gift: 1500, office: 90 },
   { name: "Merchant town", pop: 700, happy: 56, gift: 3500, office: 330 },
-  { name: "Castle town", pop: 1200, happy: 60, gift: 10000, office: 650 },
-  { name: "Provincial capital", pop: 3500, happy: 61, gift: 20000, office: 1500 },
-  { name: "Great capital", pop: 6000, happy: 62, gift: 50000, office: 3200 },
+  { name: "Castle town", pop: 1200, happy: 60, gift: 6000, office: 700 },
+  { name: "Provincial capital", pop: 3500, happy: 61, gift: 9000, office: 1700 },
+  { name: "Great capital", pop: 6000, happy: 62, gift: 15000, office: 3600 },
+  { name: "Capital of the east", pop: 10000, happy: 64, gift: 25000, office: 6400 },
 ];
 
 export const START_MONEY = 3000;
@@ -100,12 +226,18 @@ export const TAX = { start: 10, most: 25 };
 export const ROAD: Partial<Record<Mat, { cap: number; price: number; upkeep: number }>> = {
   [Mat.Path]: { cap: 90, price: 6, upkeep: 0.06 },
   [Mat.Flag]: { cap: 340, price: 24, upkeep: 0.2 },
-  [Mat.Board]: { cap: 220, price: 40, upkeep: 0.4 },
+  [Mat.Board]: { cap: 420, price: 40, upkeep: 0.4 },
+  [Mat.Grand]: { cap: 950, price: 70, upkeep: 0.7 },
   [Mat.Gravel]: { cap: 90, price: 6, upkeep: 0.06 },
 };
+/** Ground that only trams or caravans use. */
+export const TRACK: Partial<Record<Mat, { price: number }>> = { [Mat.Rail]: { price: 36 }, [Mat.Lane]: { price: 14 } };
+/** What a crossing passes on of its road, on its own and with somebody to direct it. */
+export const CROSSING = { bare: 0.8, post: 1.5 };
+export const TOLL = { each: 0.14, most: 260 };
 export const ZONE_PRICE = 3;
 /** Tiles that one click paints: room for the first building and for a better one later. */
-export const PLOT: Record<1 | 2 | 3, [number, number]> = { [Zone.Home]: [4, 4], [Zone.Shop]: [3, 3], [Zone.Work]: [3, 3] };
+export const PLOT: Record<Land, [number, number]> = { [Zone.Home]: [4, 4], [Zone.Shop]: [3, 3], [Zone.Work]: [3, 3], [Zone.Farm]: [4, 4] };
 
 export const RICE = {
   /** Meals for a month from one paddy tile. */
@@ -122,8 +254,8 @@ export const WORKERS = 0.5;
 export const SHOP_SHARE = 0.2;
 export const WORK_SHARE = 0.31;
 
-export type CityTab = "Roads" | "Zones" | "Services" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
-export const CITY_TABS: CityTab[] = ["Roads", "Zones", "Services", "Fields", "Nature", "Decor", "Lights", "Animals"];
+export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
+export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Trade", "Magic", "Fields", "Nature", "Decor", "Lights", "Animals"];
 
 export interface CityItem {
   id: string;
@@ -138,13 +270,18 @@ export interface CityItem {
 }
 
 const ground = (id: string, tab: CityTab, price: number, rank: number, label?: string, about?: string): CityItem => ({ id, label: label ?? itemOf(id)!.label, tab, price, rank, each: true, about });
-const SERVICE_ORDER: SpriteKey[] = ["decor.well", "building.watermill", "decor.hokora", "building.shrine", "building.temple", "building.pagoda", "building.bell", "building.gazebo", "building.hotspring", "building.granary", "building.castle"];
+const SERVICE_ORDER: SpriteKey[] = ["decor.well", "building.watermill", "decor.hokora", "building.shrine", "building.temple", "building.pagoda", "building.bell", "building.firetower", "building.wasteyard", "building.bathhouse", "building.watchhouse", "building.magistrate", "building.clinic", "building.hospital", "building.school", "building.academy"];
+const LEISURE: SpriteKey[] = ["building.gazebo", "building.hotspring", "building.park", "building.sumo", "building.theatre", "building.observatory", "building.goldhall"];
+const TRADES: SpriteKey[] = ["building.granary", "building.fishery", "building.relay", "building.harbor", "building.windmill", "building.kiln", "building.castle"];
+const TRAFFIC: SpriteKey[] = ["building.cornerpost", "building.mound", "building.tollgate", "building.kago", "building.landing", "building.station", "building.warpstone"];
+const MAGIC: SpriteKey[] = ["building.moongate", "building.caravanserai", "building.moonmarket", "building.tavern", "building.grove", "building.lodge", "building.magetower", "building.guild", "decor.conduit", "building.manaworks", "building.pylon", "building.dragonpad"];
 
 /** Things that only make a place nicer: price for each, and the rank that opens it. */
 const priceOf = (i: Item & { id: SpriteKey }): [number, number] => {
   const [w, d] = defOf(i.id).size;
   if (i.category === "Nature") return i.id.startsWith("tree.") ? [20, 0] : [8 * w * d, 0];
   if (i.category === "Animals") return [40, 1];
+  if (i.id === "light.mana") return [90, 3];
   if (i.category === "Lights") return [45 * w * d, i.id === "light.street" || i.id === "light.string" ? 2 : 0];
   if (i.id === "decor.buddha") return [6000, 4];
   if (i.id === "building.seatorii") return [4500, 3];
@@ -155,7 +292,7 @@ const priceOf = (i: Item & { id: SpriteKey }): [number, number] => {
 };
 
 const extras: CityItem[] = ITEMS.flatMap((i) => {
-  if ("ground" in i || SERVICES[i.id] || i.category === "Houses" || i.category === "People" || i.id === "decor.rack") return [];
+  if ("ground" in i || SERVICES[i.id] || i.category === "Houses" || i.category === "Magic" || i.category === "People" || i.id === "decor.rack") return [];
   const tab: CityTab = i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
   const [price, rank] = priceOf(i as Item & { id: SpriteKey });
   return [{ id: i.id, label: i.label, tab, price, rank }];
@@ -164,16 +301,32 @@ const extras: CityItem[] = ITEMS.flatMap((i) => {
 const ABOUT: Partial<Record<SpriteKey, string>> = {
   "decor.well": "Water nearby", "building.watermill": "Water far around, beside water", "decor.hokora": "A place to pray", "building.shrine": "Prayer for a district", "building.temple": "Prayer for a large district",
   "building.pagoda": "Prayer for a whole town", "building.bell": "Puts fires out", "building.gazebo": "Rest and fun", "building.hotspring": "Fun for a district", "building.granary": "Keeps rice for bad years", "building.castle": "Makes a castle town",
+  "building.firetower": "Sees fires from far away", "building.wasteyard": "Carts the dirt away", "building.bathhouse": "Keeps a district clean", "building.watchhouse": "Keeps thieves away", "building.magistrate": "Law for a whole district",
+  "building.clinic": "Heals the sick nearby", "building.hospital": "Heals a whole district", "building.school": "Children learn to read", "building.academy": "Learning for a whole district",
+  "building.park": "Pond, bridge and trees", "building.sumo": "Wrestlers draw a crowd", "building.theatre": "Plays for a whole town", "building.observatory": "Visitors come to see the stars", "building.goldhall": "Visitors come from everywhere",
+  "building.fishery": "Fish for 70 people, beside water", "building.relay": "Travellers bring money to shops", "building.harbor": "Ships sell what workshops make, beside water",
+  "building.windmill": "30 power without smoke", "building.kiln": "90 power, but it smokes",
+  "building.cornerpost": "Crossings nearby pass twice as many", "building.mound": "A roundabout with its ring of road", "building.tollgate": "Earns from everyone on the road beside it",
+  "building.kago": "A quarter of the trips nearby leave the road", "building.landing": "Boats take 40% of the trips, beside water", "building.station": "Takes 60% of the trips. Join two with rails", "building.warpstone": "Takes 75% of the trips. Needs mana",
+  "building.moongate": "Opens the way to the moonlit world", "building.caravanserai": "One more kind of goods through the gate", "building.moonmarket": "Folk of both worlds trade and have fun",
+  "building.dragonpad": "Dragon couriers: two more goods, and wild dragons stay away", "building.manaworks": "160 mana and 260 power from crystals", "decor.conduit": "Carries mana 7 tiles further",
+  "building.tavern": "45 dwarfs settle here", "building.grove": "40 elves settle here", "building.lodge": "45 beastfolk settle here", "building.magetower": "24 mages settle here", "building.guild": "Adventurers fight what comes out of rifts",
+  "building.pylon": "A dome against monsters and dragons. Needs mana",
 };
 
 export const CITY_ITEMS: CityItem[] = [
   ground("ground.path", "Roads", ROAD[Mat.Path]!.price, 0, undefined, "Carries few people"),
   ground("ground.flag", "Roads", ROAD[Mat.Flag]!.price, 1, "Stone road", "Carries many people"),
+  ground("ground.grand", "Roads", ROAD[Mat.Grand]!.price, 3, "Highway", "Carries crowds"),
+  ground("ground.board", "Roads", ROAD[Mat.Board]!.price, 2, "Raised road", "Runs above crossings, also over water"),
+  ground("ground.rail", "Traffic", TRACK[Mat.Rail]!.price, 4, "Tram rails", "Joins tram stations"),
+  ground("ground.lane", "Traffic", TRACK[Mat.Lane]!.price, 3, "Caravan lane", "Keeps caravans off the roads"),
   { id: "zone.home", label: "Homes", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "People live here" },
   { id: "zone.shop", label: "Shops", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Trade and food" },
   { id: "zone.work", label: "Workshops", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Work for many" },
+  { id: "zone.farm", label: "Farms", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Food and some work" },
   { id: "zone.none", label: "Clear zone", tab: "Zones", price: 0, rank: 0, each: true, about: "Empty tiles only" },
-  ...SERVICE_ORDER.map((id): CityItem => ({ id, label: defOf(id).label, tab: "Services", price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id] })),
+  ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Trade", TRADES], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id] }))),
   ground("ground.paddy", "Fields", RICE.price, 0, undefined, "Feeds 5 people a tile"),
   ground("ground.flatten", "Fields", 10, 0, undefined, "Same height as the start"),
   ground("ground.raise", "Fields", 14, 1),
@@ -186,11 +339,13 @@ export const CITY_ITEMS: CityItem[] = [
 
 const byId = new Map(CITY_ITEMS.map((i) => [i.id, i]));
 export const cityItem = (id: string | null) => (id ? byId.get(id) : undefined);
-export const zoneOf = (id: string | null): Zone | null => ({ "zone.home": Zone.Home, "zone.shop": Zone.Shop, "zone.work": Zone.Work, "zone.none": Zone.None })[id ?? ""] ?? null;
+export const zoneOf = (id: string | null): Zone | null => ({ "zone.home": Zone.Home, "zone.shop": Zone.Shop, "zone.work": Zone.Work, "zone.farm": Zone.Farm, "zone.none": Zone.None })[id ?? ""] ?? null;
 
 /** How much nicer a thing makes the homes around it. */
 export function charm(key: SpriteKey): number {
   if (key.startsWith("tree.")) return 0.5;
+  if (key === "nature.ash") return -1;
+  if (key === "building.park") return 8;
   if (key.startsWith("nature.")) return 0.35;
   if (key.startsWith("animal.")) return 0.8;
   const i = byId.get(key);

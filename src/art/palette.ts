@@ -23,8 +23,18 @@ const HEX = {
   crop: ["#447040", "#6b8c3c", "#c4c058"],
 } as const;
 
-export type RampName = keyof typeof HEX;
-const RAMPS = Object.keys(HEX) as RampName[];
+type SlotRamp = keyof typeof HEX;
+const RAMPS = Object.keys(HEX) as SlotRamp[];
+
+/** Colours of the moonlit world. Nothing is painted in them: there, the ramps above turn into these. */
+const MOON = {
+  moon: ["#1f1f4a", "#2b3a6e", "#33607f", "#4a9296", "#7ec7a0", "#cdeeb0"],
+  violet: ["#241a45", "#472a74", "#7444a6", "#b06fd4", "#e0a6ec"],
+  sea: ["#171c4f", "#222f74", "#2f5198", "#4283ba", "#6cbbd0", "#bdf0e0"],
+  dust: ["#5a4a78", "#83709f", "#a893be", "#cbb9d8", "#ebdff0"],
+} as const;
+const ALL = { ...HEX, ...MOON };
+export type RampName = keyof typeof ALL;
 
 const parse = (h: string): Rgb => [
   parseInt(h.slice(1, 3), 16),
@@ -33,8 +43,8 @@ const parse = (h: string): Rgb => [
 ];
 
 /** Slot index of each ramp step. Slot 0 is empty. */
-export const R = {} as Record<RampName, number[]>;
-const slotRamp: { ramp: RampName; step: number }[] = [];
+export const R = {} as Record<SlotRamp, number[]>;
+const slotRamp: { ramp: SlotRamp; step: number }[] = [];
 let next = 1;
 for (const name of RAMPS) {
   R[name] = HEX[name].map((_, step) => {
@@ -65,10 +75,13 @@ export const MARK = [next++, next++, next++, next++] as const;
 const MARK_REF: Ref[] = [["sakura", 3], ["lamp", 1], ["tile", 1], ["water", 5]];
 export const SLOT_COUNT = next;
 
-export const PALETTE: Rgb[] = [...new Set(RAMPS.flatMap((r) => [...HEX[r]]))].map(parse);
+export const PALETTE: Rgb[] = [...new Set(Object.values(ALL).flatMap((r) => [...r]))].map(parse);
 
 type Ref = [RampName, number];
-const SEASON_RAMPS: Record<Season, Partial<Record<RampName, Ref[]>>> = {
+const same = (ramp: RampName): Ref[] => ALL[ramp].map((_, i): Ref => [ramp, i]);
+/** The moonlit world has no seasons, only this look. */
+const SEASON_RAMPS: Record<Season | "moon", Partial<Record<RampName, Ref[]>>> = {
+  moon: { grass: same("moon"), foliage: same("violet"), maple: same("violet"), water: same("sea"), sand: same("dust"), crop: [["moon", 2], ["violet", 3], ["moon", 5]] },
   spring: {},
   summer: {
     sakura: [["foliage", 0], ["foliage", 1], ["foliage", 2], ["foliage", 3], ["foliage", 4], ["grass", 5]],
@@ -108,7 +121,7 @@ const SHADE: Partial<Record<RampName, number[]>> = {
 export interface LookState {
   /** 0 to 24. */
   hour: number;
-  season: Season;
+  season: Season | "moon";
   /** Water animation clock in steps. */
   tick: number;
   snow: boolean;
@@ -119,6 +132,9 @@ export interface LookState {
 const FOAM_COLOUR: Ref = ["plaster", 3];
 const step = (r: Ref, shaded: boolean): Ref =>
   shaded ? [r[0], (SHADE[r[0]] ?? [])[r[1]] ?? Math.max(0, r[1] - 1)] : r;
+
+/** Water and shores have a colour of their own in the moonlit world. */
+const abroad = (r: Ref, look: LookState): Ref => (look.season === "moon" ? (SEASON_RAMPS.moon[r[0]]?.[r[1]] ?? r) : r);
 
 function resolve(slot: number, look: LookState, shaded: boolean, glowing: boolean): Ref {
   const base = slotRamp[slot];
@@ -138,17 +154,17 @@ function resolve(slot: number, look: LookState, shaded: boolean, glowing: boolea
     const band = Math.floor((slot - GLINT0) / GLINT_PHASES);
     const age = (look.tick + slot - GLINT0) % GLINT_PHASES;
     const lift = age === 1 ? 2 : age === 0 || age === 2 ? 1 : 0;
-    return step(["water", Math.min(5, band + lift)], shaded);
+    return abroad(step(["water", Math.min(5, band + lift)], shaded), look);
   }
   if (slot >= FOAM0 && slot < SLOT_COUNT) {
     const v = slot - FOAM0;
     const on = ((v & 63) >> (look.tick % FOAM_FRAMES)) & 1;
-    return step(on ? FOAM_COLOUR : v >= 64 ? ["sand", 1] : ["water", 4], shaded);
+    return abroad(step(on ? FOAM_COLOUR : v >= 64 ? ["sand", 1] : ["water", 4], shaded), look);
   }
   return ["water", 0];
 }
 
-const colour = ([ramp, i]: Ref): Rgb => parse(HEX[ramp][i]);
+const colour = ([ramp, i]: Ref): Rgb => parse(ALL[ramp][i]);
 
 /** Light at one moment: multiply per channel, then add. `dark` is 1 in deep night. */
 interface Grade {
@@ -195,9 +211,15 @@ const KIN: Partial<Record<RampName, RampName[]>> = {
   sakura: ["sakura"],
   maple: ["grass", "foliage"],
   crop: ["grass", "foliage"],
+  moon: ["moon"],
+  violet: ["violet"],
+  sea: ["sea"],
+  dust: ["dust"],
 };
-const kinColours = (ramp: RampName) => new Set((KIN[ramp] ?? [ramp]).flatMap((r) => [...HEX[r]]).map((h) => parse(h).join()));
-/** For each ramp, which palette colours are kin: 1 kin, 2 to be shunned, 0 the rest. */
+/** Colours that only their own ramp may use, so the first world looks as it always did. */
+const FOREIGN = new Set(Object.values(MOON).flatMap((r) => [...r]).map((h) => parse(h).join()));
+const kinColours = (ramp: RampName) => new Set((KIN[ramp] ?? [ramp]).flatMap((r): string[] => [...ALL[r]]).map((h) => parse(h).join()));
+/** For each ramp, which palette colours are kin: 1 kin, 2 to be shunned, 3 never, 0 the rest. */
 const kinOf = new Map<RampName, number[]>();
 function kinFlags(ramp: RampName): number[] {
   let f = kinOf.get(ramp);
@@ -206,7 +228,7 @@ function kinFlags(ramp: RampName): number[] {
     // Pale things would blush at dusk, and turn sea green at night.
     const pale = ramp === "plaster" || ramp === "stone" || ramp === "sand";
     const shun = new Set([...HEX.sakura, ...(pale ? HEX.water : [])].map((h) => parse(h).join()));
-    f = PALETTE.map((p) => (kin.has(p.join()) ? 1 : shun.has(p.join()) ? 2 : 0));
+    f = PALETTE.map((p) => (kin.has(p.join()) ? 1 : FOREIGN.has(p.join()) ? 3 : shun.has(p.join()) ? 2 : 0));
     kinOf.set(ramp, f);
   }
   return f;
@@ -232,7 +254,7 @@ function mapToPalette(c: Rgb, ramp: RampName, g: Grade): Pair {
   if (hit) return hit;
   const t: Rgb = [c[0] * g.mul[0] + g.add[0], c[1] * g.mul[1] + g.add[1], c[2] * g.mul[2] + g.add[2]];
   const flags = kinFlags(ramp);
-  const weight = (i: number) => (flags[i] === 1 ? 0.3 + 0.3 * g.dark : flags[i] === 2 ? 6 : 1);
+  const weight = (i: number) => (flags[i] === 1 ? 0.3 + 0.3 * g.dark : flags[i] === 2 ? 6 : flags[i] === 3 ? Infinity : 1);
   let at = 0;
   let bestCost = Infinity;
   PALETTE.forEach((p, i) => {

@@ -16,6 +16,8 @@ export interface Snapshot {
   objects: number[];
   /** The town, when there is one. */
   city?: CityData;
+  /** Other towns of the same player, each a snapshot written as text. */
+  others?: Record<string, string>;
 }
 
 export function pack(world: World): Snapshot {
@@ -28,7 +30,7 @@ export function pack(world: World): Snapshot {
   const keys = [...new Set(world.objects.map((o) => o.key))];
   const index = new Map(keys.map((k, i) => [k, i]));
   const objects = world.objects.flatMap((o) => [index.get(o.key)!, o.variant, o.facing, Math.round(o.x * 100), Math.round(o.y * 100), o.mine ? 1 : 0]);
-  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.city ? { city: packCity(world, world.city) } : {}) };
+  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.city ? { city: packCity(world, world.city) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
 }
 
 const whole = (v: unknown, below: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < below;
@@ -64,5 +66,7 @@ export function unpack(data: unknown): World {
     if (!whole(variant, 64) || !whole(facing, 2) || !whole(x, size * 100) || !whole(y, size * 100)) throw damaged;
     list.push({ id: list.length, key, variant: variant % def.variants, facing: facing % def.facings, x: x / 100, y: y / 100, ...(mine ? { mine: true } : {}) });
   }
-  return { size, mat, level, taken: claimed(size, list), objects: list, ...(s.city ? { city: unpackCity(s.city, size, places) } : {}) };
+  const others: Record<string, string> = {};
+  for (const [id, text] of Object.entries(s.others ?? {})) if (typeof text === "string") others[id] = text;
+  return { size, mat, level, taken: claimed(size, list), objects: list, ...(s.city ? { city: unpackCity(s.city, size, places) } : {}), ...(Object.keys(others).length ? { others } : {}) };
 }

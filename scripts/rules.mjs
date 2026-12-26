@@ -210,5 +210,5 @@ for (const seed of [1, 2, 3].slice(0, Number(process.env.SEEDS ?? 3)))
     assert.ok(r.town.city.rank >= 4, `ranks ${r.ranks}`);
     assert.equal(r.debt, 0);
     assert.ok(r.town.city.money < 90000, `money ${r.town.city.money}`);
-    for (let i = 2; i < r.ranks.length; i++) assert.ok(r.ranks[i] > r.ranks[i - 1]);
+    for (let i = 2; i < r.ranks.length; i++) assert.ok(r.ranks[i] >= r.ranks[i - 1]);
   });

@@ -7,6 +7,7 @@ const H = 96;
 const GROUND: Record<Mat, number> = {
   [Mat.Water]: R.water[1], [Mat.Fresh]: R.water[3], [Mat.Sand]: R.sand[4], [Mat.Grass]: R.grass[3], [Mat.Paddy]: R.water[4], [Mat.Path]: R.sand[2],
   [Mat.Flag]: R.stone[3], [Mat.Gravel]: R.plaster[2], [Mat.Step]: R.stone[3], [Mat.Board]: R.wood[2], [Mat.Moss]: R.foliage[3],
+  [Mat.Rail]: R.earth[1], [Mat.Lane]: R.earth[3], [Mat.Grand]: R.stone[4],
 };
 
 const dot = (key: string) =>
@@ -29,7 +30,7 @@ export function minimap(world: World): string {
     const slot = dot(o.key);
     if (slot) slots[Math.floor(((o.x + o.y) / (2 * n)) * H) * W + Math.floor(((o.x - o.y) / n + 1) * (W / 2))] = slot;
   }
-  const lut = buildLut({ hour: 12, season: "spring", tick: 0, snow: false, gloom: 0 });
+  const lut = buildLut({ hour: 12, season: world.city?.place === "moon" ? "moon" : "spring", tick: 0, snow: false, gloom: 0 });
   const img = new ImageData(W, H);
   slots.forEach((slot, p) => slot && img.data.set([lut[slot * 4], lut[slot * 4 + 1], lut[slot * 4 + 2], 255], p * 4));
   const c = document.createElement("canvas");

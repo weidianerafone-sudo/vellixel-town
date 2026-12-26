@@ -1,6 +1,7 @@
 import { fbm, hash } from "../art/noise";
 import { footprintOf, type SpriteKey } from "../art/registry";
 import { claimed } from "./edit";
+import { removeSpecks, smooth, soften } from "./terraces";
 import { Mat, type Placed, type World } from "./types";
 
 /** Highest terrace the generator builds. Players may go higher. */
@@ -135,30 +136,7 @@ export function makeIsland(size = SIZE): World {
   };
   each(large ? shapeLarge : shape);
 
-  // Drop specks: any connected patch smaller than a dozen tiles joins what surrounds it.
-  const removeSpecks = (a: Uint8Array, min: number) => {
-    const seen = new Uint8Array(n);
-    for (let s = 0; s < n; s++) {
-      if (seen[s]) continue;
-      const patch = [s];
-      seen[s] = 1;
-      let edge = a[s];
-      for (let q = 0; q < patch.length; q++) {
-        const k = patch[q];
-        const i = k % size;
-        for (const m of [i > 0 ? k - 1 : -1, i < size - 1 ? k + 1 : -1, k - size, k + size]) {
-          if (m < 0 || m >= n) continue;
-          if (a[m] !== a[s]) edge = a[m];
-          else if (!seen[m]) {
-            seen[m] = 1;
-            patch.push(m);
-          }
-        }
-      }
-      if (patch.length < min) for (const k of patch) a[k] = edge;
-    }
-  };
-  removeSpecks(mat, 14);
+  removeSpecks(mat, size, 14);
 
   const near = (k: number, r: number, test: (m: number) => boolean) => {
     const i = k % size;
@@ -176,16 +154,7 @@ export function makeIsland(size = SIZE): World {
     if (mat[k] !== Mat.Grass || near(k, 2, (m) => mat[m] !== Mat.Grass)) fixed[k] = 1;
     else level[k] = Math.max(0, Math.min(MAX_LEVEL, Math.floor(height[k])));
   });
-  // A majority filter gives terraces long, deliberate edges.
-  for (let pass = 0; pass < 4; pass++) {
-    const src = level.slice();
-    each((k, _x, _y, i, j) => {
-      if (fixed[k] || i < 2 || j < 2 || i > size - 3 || j > size - 3) return;
-      const votes = new Uint8Array(MAX_LEVEL + 1);
-      for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) votes[src[id(i + a, j + b)]]++;
-      level[k] = votes.indexOf(Math.max(...votes));
-    });
-  }
+  smooth(level, fixed, size, MAX_LEVEL);
 
   // Flat ground for the places people built on.
   each((k, x, y) => {
@@ -269,19 +238,8 @@ export function makeIsland(size = SIZE): World {
     });
   }
 
-  // Neighbouring terraces differ by one step, so every cliff is a single readable band.
-  for (let pass = 0; pass < 10; pass++)
-    each((k, _x, _y, i, j) => {
-      if (fixed[k] || i < 1 || j < 1 || i > size - 2 || j > size - 2) return;
-      let lo = 0;
-      let hi = MAX_LEVEL;
-      for (const m of [k - 1, k + 1, k - size, k + size]) {
-        lo = Math.max(lo, level[m] - 1);
-        hi = Math.min(hi, level[m] + 1);
-      }
-      level[k] = lo > hi ? lo : Math.max(lo, Math.min(hi, level[k]));
-    });
-  removeSpecks(level, 16);
+  soften(level, fixed, size, MAX_LEVEL);
+  removeSpecks(level, size, 16);
 
   const objects = plant(size, mat, level, taken).map((o) => ({ ...o, x: o.x + sx, y: o.y + sy }));
   return { size, mat, level, taken: claimed(size, objects), objects };

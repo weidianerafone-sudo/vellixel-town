@@ -4,15 +4,19 @@ import type { Season } from "../art/palette";
 import type { SpriteKey } from "../art/registry";
 import type { Advice, Budget, Checkup } from "../city/town";
 import type { EventKind, Report } from "../city/state";
+import type { Trade } from "../city/mana";
+import type { Gate, Good, Land, Ware, Way } from "../city/realm";
+import type { Stop } from "../city/region";
+import type { Decree, Need, Zone } from "../city/rules";
 import type { Snapshot } from "../world/save";
 import type { World } from "../world/types";
 
 export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
-export type Layer = "water" | "fire" | "faith" | "fun" | "happy" | "traffic";
+export type Layer = Need | "happy" | "traffic" | "ride" | "dirt" | "mana" | "ward";
 
 /** What the interface shows of the town. A new object each time something changed. */
 export interface TownView {
@@ -26,7 +30,7 @@ export interface TownView {
   fed: number;
   crowded: number;
   rice: number;
-  demand: [none: number, home: number, shop: number, work: number];
+  demand: [none: number, home: number, shop: number, work: number, farm: number];
   rank: number;
   next: { name: string; pop: number; happy: number; castle: boolean } | null;
   day: number;
@@ -43,6 +47,32 @@ export interface TownView {
   /** Months until another festival may be held. */
   feastIn: number;
   disasters: boolean;
+  /** On homes, shops and workshops. */
+  taxes: [number, number, number];
+  loans: { id: number; left: number; rest: number }[];
+  decrees: Decree["id"][];
+  decreeSlots: number;
+  sandbox: boolean;
+  place: Land;
+  /** Here and in the other towns together. */
+  everyone: number;
+  /** Commoners, merchants and nobles. */
+  classes: [number, number, number];
+  jobs: { shop: number; work: number; farm: number };
+  staff: { shop: number; work: number; farm: number };
+  /** Meals in a month. */
+  harvest: number;
+  /** Trips that leave the roads. */
+  riders: number;
+  mana: [asked: number, there: number];
+  power: [asked: number, there: number];
+  trade: Trade;
+  gate: Gate;
+  /** Adventurers, against what they need to be. */
+  guard: [have: number, need: number];
+  region: Stop[];
+  /** The gate has been built, or this is the world behind it. */
+  magic: boolean;
 }
 
 /** What the interface asks of the engine. */
@@ -51,7 +81,17 @@ export type Command =
   | { do: "zoom"; by: 1 | -1 }
   | { do: "clear"; what: "mine" | "all" }
   | { do: "open"; island: Snapshot | null; mode?: Mode; then?: (error?: string) => void }
-  | { do: "tax"; to: number }
+  | { do: "tax"; to: number; zone?: Zone }
+  | { do: "borrow" | "repay"; id: number }
+  | { do: "decree"; id: Decree["id"] }
+  | { do: "unleash"; what: EventKind }
+  | { do: "sandbox"; on: boolean }
+  | { do: "name"; id: number; name: string }
+  | { do: "keep" | "redesign"; id: number }
+  | { do: "export"; good: Good }
+  | { do: "order"; ware: Ware; step: number }
+  | { do: "link"; to: Land; way: Way }
+  | { do: "travel"; to: Land }
   | { do: "feast" | "help" | "skip" }
   | { do: "claim"; id: string }
   | { do: "guide" }
@@ -64,7 +104,10 @@ export type Command =
 export interface LotView {
   key: SpriteKey;
   check: Checkup | null;
-  service: { shut: boolean } | null;
+  /** `mana` is missing for what needs none. */
+  service: { shut: boolean; mana?: boolean } | null;
+  /** Name that the player gave it. */
+  given?: string;
 }
 
 export interface IslandState {
@@ -75,6 +118,8 @@ export interface IslandState {
   curtain: boolean;
   /** Another island is on its way. */
   opening: boolean;
+  /** Where the player is travelling to, for the screen on the way. */
+  voyage: Land | null;
   error: string | null;
   renderer: string;
 
@@ -153,6 +198,7 @@ export const useIsland = create<IslandState>((set) => ({
   drawn: 0,
   curtain: true,
   opening: false,
+  voyage: null,
   error: null,
   renderer: "",
   hour: 12.5,

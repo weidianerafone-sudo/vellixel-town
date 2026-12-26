@@ -16,15 +16,21 @@ export enum Mat {
   Step,
   Board,
   Moss,
+  /** Rails for ox trams, and later for trams that run on mana. */
+  Rail,
+  /** Soft ground between ropes, where caravans keep out of the way. */
+  Lane,
+  /** Wide highway of cut slabs. */
+  Grand,
 }
-export const MAT_COUNT = 11;
+export const MAT_COUNT = 14;
 
 export const isWet = (m: number) => m === Mat.Water || m === Mat.Fresh;
 export const isTurf = (m: number) => m !== Mat.Water && m !== Mat.Fresh && m !== Mat.Sand;
 /** Surfaces to walk on. They turn into steps where they meet a terrace. */
-export const isWay = (m: number) => m === Mat.Path || m === Mat.Flag || m === Mat.Gravel || m === Mat.Board;
+export const isWay = (m: number) => m === Mat.Path || m === Mat.Flag || m === Mat.Gravel || m === Mat.Board || m === Mat.Rail || m === Mat.Lane || m === Mat.Grand;
 /** Materials whose edges follow the tile grid instead of bending. */
-export const ON_GRID = Uint8Array.from({ length: MAT_COUNT }, (_, m) => +[Mat.Paddy, Mat.Flag, Mat.Gravel, Mat.Step, Mat.Board].includes(m));
+export const ON_GRID = Uint8Array.from({ length: MAT_COUNT }, (_, m) => +[Mat.Paddy, Mat.Flag, Mat.Gravel, Mat.Step, Mat.Board, Mat.Rail, Mat.Lane, Mat.Grand].includes(m));
 
 export interface Placed {
   /** Never reused within a world. */
@@ -48,6 +54,8 @@ export interface World {
   objects: Placed[];
   /** The town on it. Without one, the island is for building freely. */
   city?: City;
+  /** The other towns of the player, packed, by the country they stand in. */
+  others?: Record<string, string>;
 }
 
 export const MAX_LEVEL = 6;

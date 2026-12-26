@@ -108,8 +108,8 @@ export class Pen {
   gable(x0: number, x1: number, y0: number, y1: number, z: number, rise: number, kind: RoofKind): void {
     const mid = (y0 + y1) / 2;
     const half = (y1 - y0) / 2;
-    const top = (_x: number, y: number) => z + rise * (1 - Math.abs(y + 0.5 - mid) / half) ** (kind === "tile" ? 1.15 : 0.95);
-    const thick = kind === "thatch" ? 5 : 3;
+    const top = (_x: number, y: number) => z + rise * (1 - Math.abs(y + 0.5 - mid) / half) ** (TILED.has(kind) ? 1.15 : 0.95);
+    const thick = STRAWED.has(kind) ? 5 : 3;
     this.field(x0, x1, y0, y1, top, thick, (x, y, down) => {
       const near = y >= mid;
       const rim = x === x1 - 1 || y === y1 - 1;
@@ -120,12 +120,60 @@ export class Pen {
     for (let i = 0; i < 3; i++) this.cast(x0, y0 + half * i * 0.33, z - 3, x1, y1 - half * i * 0.33, z + (rise * (i + 1)) / 3);
   }
 
+  /** Roof with one ridge along y, so that its gable looks over the front. */
+  gableY(x0: number, x1: number, y0: number, y1: number, z: number, rise: number, kind: RoofKind): void {
+    const mid = (x0 + x1) / 2;
+    const half = (x1 - x0) / 2;
+    const top = (x: number) => z + rise * (1 - Math.abs(x + 0.5 - mid) / half) ** (TILED.has(kind) ? 1.15 : 0.95);
+    const thick = STRAWED.has(kind) ? 5 : 3;
+    this.field(x0, x1, y0, y1, top, thick, (x, y, down) => {
+      const near = x >= mid;
+      const rim = y === y1 - 1 || x === x1 - 1;
+      if (Math.abs(x + 0.5 - mid) < 1.6) return down ? roofDark(kind) : pick(ROOF[kind], 4);
+      if (down && rim) return down === thick - 1 ? R.bark[0] : pick(ROOF[kind], near ? 1 : 0);
+      return roofPaint(kind, y, Math.abs(x - mid) * 1.3, near === this.mirror ? 1 : 0, x1 - x < 2);
+    });
+    for (let i = 0; i < 3; i++) this.cast(x0 + half * i * 0.33, y0, z - 3, x1 - half * i * 0.33, y1, z + (rise * (i + 1)) / 3);
+  }
+
+  /** Roof that slopes to all sides from a ridge along the longer way. */
+  hipped(x0: number, x1: number, y0: number, y1: number, z: number, rise: number, kind: RoofKind, cut = 1, flare = 2): void {
+    const [cx, cy, rx, ry] = [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2];
+    const least = Math.min(rx, ry);
+    const thick = STRAWED.has(kind) ? 5 : 3;
+    const run = (x: number, y: number) => [rx - Math.abs(x + 0.5 - cx), ry - Math.abs(y + 0.5 - cy)];
+    this.field(x0, x1, y0, y1, (x, y) => {
+      const [a, b] = run(x, y);
+      return z + rise * Math.min(cut, Math.min(a, b) / least) ** 1.2 + flare * ((1 - a / rx) * (1 - b / ry)) ** 5;
+    }, thick, (x, y, down) => {
+      const [a, b] = run(x, y);
+      const m = Math.min(a, b);
+      if (down && m < 1.5) return down === thick - 1 ? R.bark[0] : roofDark(kind);
+      if (cut === 1 && m > least - 1.6) return pick(ROOF[kind], 4);
+      if (Math.abs(a - b) < 1.2) return pick(ROOF[kind], 3);
+      const onY = b < a;
+      const lit = (onY ? y > cy : x > cx) ? onY !== this.mirror : false;
+      return roofPaint(kind, onY ? x : y, m * -1.3 + 200, lit ? 1 : 0, m < 2);
+    });
+    for (let i = 0; i < 3; i++) {
+      const k = least * i * 0.3;
+      this.cast(x0 + k, y0 + k, z - 2, x1 - k, y1 - k, z + rise * Math.min(cut, 0.25 + i * 0.35));
+    }
+  }
+
+  /** Wall that fills the triangle under a gable that looks over the front, at `y`. */
+  gableFront(y: number, x0: number, x1: number, base: number, z: number, rise: number, roof: [number, number], paint: (x: number, z: number) => number): void {
+    const mid = (roof[0] + roof[1]) / 2;
+    const half = (roof[1] - roof[0]) / 2;
+    this.iso.planeY(y, x0, x1, Math.round(base), Math.round(z + rise), (x, q) => (q < z + rise * (1 - Math.abs(x + 0.5 - mid) / half) - 1 ? paint(x, q) : 0));
+  }
+
   /** Wall that fills the triangle under a gable at `x`. */
   gableWall(x: number, y0: number, y1: number, base: number, z: number, rise: number, roof: [number, number], ramp: Ramp, s: number): void {
     const mid = (roof[0] + roof[1]) / 2;
     const half = (roof[1] - roof[0]) / 2;
     const side = this.mirror ? s : s - 1;
-    this.iso.planeX(x, y0, y1, base, z + rise, (y, q) => (q < z + rise * (1 - Math.abs(y + 0.5 - mid) / half) - 1 ? pick(ramp, side) : 0));
+    this.iso.planeX(x, y0, y1, Math.round(base), Math.round(z + rise), (y, q) => (q < z + rise * (1 - Math.abs(y + 0.5 - mid) / half) - 1 ? pick(ramp, side) : 0));
   }
 
   /** Roof that slopes to all four sides, with raised corners. `flat` keeps an open square of that half-size on top. */
@@ -159,33 +207,46 @@ export class Pen {
   }
 }
 
-export type RoofKind = "tile" | "thatch" | "bark" | "board";
+export type RoofKind = "tile" | "thatch" | "bark" | "board" | "ink" | "slate" | "clay" | "copper" | "red" | "straw" | "moss" | "grey";
+/** Roofs of fired tiles, which differ only in colour. */
+const TILED = new Set<RoofKind>(["tile", "ink", "slate", "clay", "copper", "red"]);
+const STRAWED = new Set<RoofKind>(["thatch", "straw", "moss"]);
+export const isThatch = (k: RoofKind) => STRAWED.has(k);
 const ROOF: Record<RoofKind, Ramp> = {
   tile: R.tile,
   thatch: [R.wood[0], R.bark[2], R.bark[3], R.wood[2], R.sand[1], R.sand[2]],
   bark: [R.bark[0], R.bark[1], R.bark[2], R.bark[3], R.wood[2]],
   board: [R.bark[1], R.wood[0], R.wood[1], R.wood[2], R.wood[3]],
+  ink: [R.bark[0], R.tile[0], R.tile[1], R.tile[2], R.tile[3]],
+  slate: [R.stone[0], R.stone[1], R.stone[2], R.stone[3], R.stone[4]],
+  clay: [R.earth[0], R.earth[1], R.earth[2], R.earth[3], R.wood[3]],
+  copper: [R.water[0], R.water[1], R.water[2], R.water[3], R.water[4]],
+  red: [R.lacquer[0], R.lacquer[1], R.earth[2], R.lacquer[2], R.lacquer[3]],
+  straw: [R.bark[3], R.wood[1], R.wood[2], R.sand[1], R.sand[2], R.sand[3]],
+  moss: [R.bark[1], R.bark[2], R.foliage[2], R.bark[3], R.foliage[3], R.sand[1]],
+  grey: [R.stone[0], R.stone[0], R.stone[1], R.stone[2], R.stone[3]],
 };
-const roofDark = (k: RoofKind) => ROOF[k][k === "thatch" ? 1 : 0];
+const roofDark = (k: RoofKind) => ROOF[k][STRAWED.has(k) ? 1 : 0];
 
 function roofPaint(kind: RoofKind, along: number, run: number, lit: number, edge: boolean): number {
   const ramp = ROOF[kind];
   if (edge) return pick(ramp, 3 + lit);
-  if (kind === "tile") {
+  if (TILED.has(kind)) {
     const lap = Math.floor(run) % 6;
     const roll = ((along % 5) + 5) % 5;
     if (!roll) return ramp[lap < 1 ? 0 : 1];
     return lap < 1 ? ramp[1] : roll === 1 && lap < 4 ? ramp[2 + lit] : roll === 4 ? ramp[lit] : ramp[1 + lit];
   }
-  if (kind === "board") {
+  if (kind === "board" || kind === "grey") {
     const row = Math.floor(run / 5);
     return Math.floor(run) % 5 === 0 ? ramp[0] : pick(ramp, 1 + lit + (hash((along + row * 3) >> 2, row, 71) > 0.6 ? 1 : 0));
   }
-  const course = kind === "thatch" ? 8 : 4;
+  const straw = STRAWED.has(kind);
+  const course = straw ? 8 : 4;
   const ragged = run + hash(along >> 1, 7, 9) * 3;
   if (ragged % course < 1.2) return ramp[lit];
   const strand = hash(along >> 1, Math.floor(ragged / course), 12);
-  return pick(ramp, 1 + lit + (kind === "thatch" ? 1 : 0) + (strand > 0.78 ? 1 : strand < 0.2 ? -1 : 0));
+  return pick(ramp, 1 + lit + (straw ? 1 : 0) + (strand > 0.78 ? 1 : strand < 0.2 ? -1 : 0));
 }
 
 export interface PieceOptions {
@@ -208,6 +269,36 @@ export interface PieceOptions {
 }
 
 const K = [SHADOW_DIR[0] * 0.75, SHADOW_DIR[1] * 0.75];
+
+/** The shadow of some solids. Each one is only looked at where its shadow can fall. */
+function castShadow(solids: Solid[], w: number, h: number, ox: number, oy: number, flip: number, ax: number, ay: number) {
+  const best = new Float32Array(w * h);
+  const sides = [ax, ay];
+  for (const s of solids) {
+    // The ray towards the sun is a straight line, so each solid blocks one span of heights.
+    const [x0, x1, y0, y1] = [0, 1].flatMap((i) => {
+      const [p, q] = [sides[i] * s[2], sides[i] * s[5]];
+      return [s[i] - Math.max(p, q), s[i + 3] - Math.min(p, q)];
+    });
+    const across = flip > 0 ? [x0 - y1, x1 - y0] : [y0 - x1, y1 - x0];
+    const [left, right] = [Math.max(0, Math.floor(across[0]) + ox), Math.min(w - 1, Math.ceil(across[1]) + ox)];
+    const [top, low] = [Math.max(0, Math.floor((x0 + y0) / 2) + oy), Math.min(h - 1, Math.ceil((x1 + y1) / 2) + oy)];
+    for (let py = top; py <= low; py++)
+      for (let px = left; px <= right; px++) {
+        const [sx, sy] = [px - ox, py - oy];
+        const x = sy + (flip * sx) / 2;
+        const y = sy - (flip * sx) / 2;
+        const [a, b, c, d] = [(s[0] - x) / ax, (s[3] - x) / ax, (s[1] - y) / ay, (s[4] - y) / ay];
+        const span = Math.min(s[5], Math.max(a, b), Math.max(c, d)) - Math.max(s[2], Math.min(a, b), Math.min(c, d));
+        const at = py * w + px;
+        if (span > best[at]) best[at] = span;
+      }
+  }
+  return bakeShadow(w, h, ox, oy, (x, y) => {
+    const v = best[(y + oy) * w + x + ox];
+    return v > 1.4 ? 3 : v > 0.2 ? 0 : -3;
+  });
+}
 
 /** Runs a drawing into frames, and works out its shadow and lamp halos. */
 export function piece(o: PieceOptions): Sprite {
@@ -233,23 +324,7 @@ export function piece(o: PieceOptions): Sprite {
   const [ax, ay] = [-(K[1] + (flip * K[0]) / 2), -(K[1] - (flip * K[0]) / 2)];
   const shadow = o.flat
     ? undefined
-    : bakeShadow(left + right + reach, down + (single ? UNIT / 2 : 0) + Math.ceil(o.height * 0.17) + 12, left, single ? UNIT / 2 + 10 : 8, (sx, sy) => {
-        // The ray towards the sun is a straight line, so each solid blocks one span of heights.
-        const x = sy + (flip * sx) / 2;
-        const y = sy - (flip * sx) / 2;
-        let best = 0;
-        for (const s of solids) {
-          let lo = s[2];
-          let hi = s[5];
-          for (const [p, k, a, b] of [[x, ax, s[0], s[3]], [y, ay, s[1], s[4]]] as const) {
-            const [t0, t1] = [(a - p) / k, (b - p) / k];
-            lo = Math.max(lo, Math.min(t0, t1));
-            hi = Math.min(hi, Math.max(t0, t1));
-          }
-          best = Math.max(best, hi - lo);
-        }
-        return best > 1.4 ? 3 : best > 0.2 ? 0 : -3;
-      });
+    : castShadow(solids, left + right + reach, down + (single ? UNIT / 2 : 0) + Math.ceil(o.height * 0.17) + 12, left, single ? UNIT / 2 + 10 : 8, flip, ax, ay);
   const glows: Glow[] = (o.lamps ?? []).map(([x, y, z, r]) => {
     const [gx, gy] = at(x, y, z);
     return { x: gx, y: gy, r };

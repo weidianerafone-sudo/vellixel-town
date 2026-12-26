@@ -99,7 +99,8 @@ const facts = (island: Snapshot) => {
   const { city } = island;
   // Homes are the lots of the first kind, with their residents in the fourth place.
   const pop = city ? city.lots.reduce((n, v, i, l) => n + (i % 9 === 3 && l[i - 2] === 1 ? v : 0), 0) : 0;
-  return { at: Date.now(), objects: island.objects.length / 6, map: minimap(unpack(island)), ...(city ? { town: { rank: city.rank, pop: Math.round(pop), day: city.day } } : {}) };
+  const elsewhere = city?.sisters?.reduce((n, s) => n + s.pop, 0) ?? 0;
+  return { at: Date.now(), objects: island.objects.length / 6, map: minimap(unpack(island)), ...(city ? { town: { rank: city.rank, pop: Math.round(pop + elsewhere), day: city.day } } : {}) };
 };
 
 /** Writes the island on screen, and with it the save that is open. Both go in one transaction, so they always agree. */

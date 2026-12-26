@@ -4,7 +4,7 @@ import type { EventKind } from "../../city/state";
 import { cityItem } from "../../city/rules";
 import { tr } from "../../i18n";
 import { useIsland, type TownView } from "../../state/store";
-import Icon from "../Icon";
+import Icon, { type IconName } from "../Icon";
 import { showTab, useTab } from "./BuildMenu";
 import Fox from "./Fox";
 import Pointer from "./Pointer";
@@ -27,9 +27,20 @@ const TEXT: Partial<Record<EventKind, [text: string, act: string]>> = {
   typhoon: ["Storm damage: {n} buildings work at half strength.", "Repair all"],
   harvest: ["Poor harvest: the fields give a third for {d} more days.", "Buy rice"],
   festival: ["Festival: {d} more days of joy.", ""],
+  quake: ["Earthquake damage: {n} buildings work at half strength.", "Repair all"],
+  flood: ["Flood damage: {n} buildings work at half strength.", "Repair all"],
+  meteor: ["A star fell on the town and damaged {n} buildings.", "Repair all"],
+  sick: ["Many people are ill for {d} more days.", "Call doctors"],
+  visitor: ["A hollow ship floats over the town.", ""],
+  rift: ["A rift is open and monsters come out.", "Pay mages"],
+  storm: ["Mana storm: mills and the gate stand still for {d} days.", ""],
+  dragon: ["A wild dragon circles over the great houses.", "Give it gold"],
+  leak: ["Mana leaks, and things float in the air.", "Seal it"],
 };
+const MENDED: EventKind[] = ["typhoon", "quake", "flood", "meteor"];
+const SIGN: Partial<Record<EventKind, IconName>> = { fire: "fire", festival: "note", typhoon: "storm", quake: "storm", flood: "storm", storm: "storm", meteor: "storm", rift: "gate", leak: "gate", dragon: "fire" };
 
-const showMe = (item?: string, open?: "money") => {
+const showMe = (item?: string, open?: "money" | "gate") => {
   const { set } = useIsland.getState();
   if (item) {
     showTab(item);
@@ -82,7 +93,7 @@ function Guide({ step: n }: { step: number }) {
 /** The guide for new players, then the one thing that the town needs most, and whatever is happening. */
 export default function Advice({ town }: { town: TownView }) {
   const { set, send } = useIsland.getState();
-  const help = (item?: string, open?: "money", at?: number) => {
+  const help = (item?: string, open?: "money" | "gate", at?: number) => {
     if (item) {
       showTab(item);
       set({ panel: "inventory", item, erasing: false, selected: null });
@@ -90,9 +101,12 @@ export default function Advice({ town }: { town: TownView }) {
     // The menu has to be there first: the view keeps clear of it.
     if (at !== undefined) requestAnimationFrame(() => send({ do: "look", at }));
   };
+  const [all, setAll] = useState(false);
   const guided = town.guide >= 0 && town.guide < GUIDE.length;
   const { advice } = town;
   const ready = town.quests.filter((q) => q.have >= q.need).length;
+  // The newest first, and only two of them, so that a bad day does not hide the town.
+  const events = town.events.filter((e) => TEXT[e.kind] && !(MENDED.includes(e.kind) && !e.lots) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
   return (
     <div className={t.news} data-news="">
       {!guided && (
@@ -107,17 +121,18 @@ export default function Advice({ town }: { town: TownView }) {
           )}
         </div>
       )}
-      {town.events.filter((e) => TEXT[e.kind] && !(e.kind === "typhoon" && !e.lots) && !(e.kind === "harvest" && e.handled)).map((e) => {
+      {(all ? events : events.slice(0, 2)).map((e) => {
         const [text, act] = TEXT[e.kind]!;
         return (
-          <div key={e.kind} className={`${t.line} ${e.kind === "festival" ? "" : t.alarm}`} role="status">
-            <Icon name={e.kind === "fire" ? "fire" : e.kind === "festival" ? "note" : "sun"} size={16} />
+          <div key={e.kind} className={`${t.line} ${e.kind === "festival" || e.kind === "visitor" ? "" : t.alarm}`} role="status">
+            <Icon name={SIGN[e.kind] ?? "sun"} size={16} />
             <span>{tr(text, { n: e.lots, d: e.days })}</span>
-            {act && !e.handled && <button type="button" className={t.go} disabled={town.money < e.price} onClick={() => send({ do: "fix", what: e.kind })}>{tr(act)} ({tr("{n} mon", { n: e.price })})</button>}
+            {act && !e.handled && <button type="button" className={t.go} disabled={!town.sandbox && town.money < e.price} onClick={() => send({ do: "fix", what: e.kind })}>{tr(act)}{!town.sandbox && ` (${tr("{n} mon", { n: e.price })})`}</button>}
             {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
           </div>
         );
       })}
+      {events.length > 2 && <button type="button" className={`${t.line} ${t.rest}`} aria-expanded={all} onClick={() => setAll(!all)}>{all ? tr("Show less") : tr("{n} more", { n: events.length - 2 })}</button>}
       {guided && <Guide step={town.guide} />}
     </div>
   );

@@ -24,13 +24,20 @@ interface Entry {
   frame: Rectangle;
 }
 
+const PAD = 1;
+/** A page with more than this could grow taller than the 4096 texels that every phone can hold. */
+export const PAGE = 2048 * 2400;
+
 /** Packs sprite data into one texture on shelves, tallest first. */
 export class AtlasBuilder {
   private entries: Entry[] = [];
+  /** Texels taken so far. */
+  area = 0;
 
   private add(w: number, h: number, write: Entry["write"]): Rectangle {
     const frame = new Rectangle(0, 0, w, h);
     this.entries.push({ w, h, write, frame });
+    this.area += (w + PAD) * (h + PAD);
     return frame;
   }
 
@@ -57,11 +64,11 @@ export class AtlasBuilder {
   }
 
   build(): { texture: Texture; slice: (r: Rectangle) => Texture } {
-    const pad = 1;
-    const area = this.entries.reduce((sum, e) => sum + (e.w + pad) * (e.h + pad), 0);
+    const pad = PAD;
+    const { area } = this;
     const widest = this.entries.reduce((m, e) => Math.max(m, e.w), 0) + pad * 2;
     // Late additions are single sprites, so their page stays small.
-    const W = [128, 256, 512].find((s) => s >= widest && s * s > area * 1.3) ?? 1024;
+    const W = [128, 256, 512, 1024].find((s) => s >= widest && s * s > area * 1.3) ?? 2048;
     let x = pad;
     let y = pad;
     let shelf = 0;

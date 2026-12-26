@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { countryOf } from "../city/realm";
 import { tr, useLang } from "../i18n";
 import { useIsland } from "../state/store";
 import css from "./loading.module.css";
 import { Opening } from "./opening";
+import { Voyage } from "./voyage";
 
 const TIPS = [
   "Paint a zone beside a road. People build the houses themselves.",
@@ -15,6 +17,14 @@ const TIPS = [
   "Bell towers keep a small fire from becoming a large one.",
   "The maps panel shows which homes a service does not reach.",
   "Missions bring gifts from the lord.",
+  "Three taxes: homes, shops, and workshops with farms.",
+  "Merchants and nobles want schools, doctors and clean streets.",
+  "A corner post makes a crossing pass twice as many people.",
+  "Palanquins, boats and trams take trips off crowded roads.",
+  "A merchant town can build a gate to the moonlit world.",
+  "Trees around the moon gate keep it calm.",
+  "Domes of barrier pylons keep dragons and falling stars out.",
+  "Every way between two towns adds to their trade.",
 ];
 /** How much of the way each step of the start is worth. */
 const STEPS = [0.08, 0.3, 0.45, 0.65, 0.85];
@@ -46,6 +56,9 @@ export default function LoadingScreen() {
 function Screen({ first }: { first: RefObject<boolean> }) {
   useLang((s) => s.lang);
   const ready = useIsland((s) => s.ready && !s.opening);
+  const voyage = useIsland((s) => s.voyage);
+  const doing = voyage ? "On the way to {place}" : "Drawing the island";
+  const place = voyage ? countryOf(voyage).name : "";
   const [phase, setPhase] = useState<"wait" | "open">("wait");
   const [tip, setTip] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -53,10 +66,13 @@ function Screen({ first }: { first: RefObject<boolean> }) {
   const hurry = useRef(false);
 
   useEffect(() => {
-    const { set } = useIsland.getState();
+    const { set, voyage } = useIsland.getState();
+    // Only the gate has a scene of its own. Other towns are reached by road or ship.
+    const portal = voyage !== null && (voyage === "moon" || useIsland.getState().town?.place === "moon");
+    const Scene = portal ? Voyage : Opening;
     if (new URLSearchParams(location.search).has("shot")) return set({ curtain: false });
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const fill = FILL[!first.current ? 2 : beenHere() ? 1 : 0];
+    const fill = portal ? 2.4 : FILL[!first.current ? 2 : beenHere() ? 1 : 0];
     first.current = false;
     setTip(Math.floor(Math.random() * TIPS.length));
     const el = canvas.current!;
@@ -65,7 +81,7 @@ function Screen({ first }: { first: RefObject<boolean> }) {
     let image: ImageData;
     const fit = () => {
       const cell = Math.max(2, Math.round(Math.min(innerWidth, innerHeight * 1.1) / 170));
-      scene = new Opening(Math.ceil(innerWidth / cell), Math.ceil(innerHeight / cell));
+      scene = new Scene(Math.ceil(innerWidth / cell), Math.ceil(innerHeight / cell));
       image = new ImageData(new Uint8ClampedArray(scene.cells.buffer), scene.w, scene.h);
       el.width = scene.w;
       el.height = scene.h;
@@ -112,6 +128,7 @@ function Screen({ first }: { first: RefObject<boolean> }) {
     frame = requestAnimationFrame(step);
     return () => {
       cancelAnimationFrame(frame);
+      set({ voyage: null });
       removeEventListener("resize", fit);
     };
   }, []);
@@ -135,8 +152,8 @@ function Screen({ first }: { first: RefObject<boolean> }) {
       <p className={css.title} aria-hidden="true"><span>Vellixel</span> <span>Town</span></p>
       <div className={css.foot}>
         <p className={css.tip} key={tip}>{tr(TIPS[tip])}</p>
-        <div ref={bar} className={css.bar} role="progressbar" aria-label={tr("Drawing the island")} aria-valuemin={0} aria-valuemax={100}><i /><b /></div>
-        <p role="status" className={css.text}>{tr(ready ? "The gates open" : "Drawing the island")}</p>
+        <div ref={bar} className={css.bar} role="progressbar" aria-label={tr(doing, { place })} aria-valuemin={0} aria-valuemax={100}><i /><b /></div>
+        <p role="status" className={css.text}>{ready ? tr("The gates open") : tr(doing, { place })}</p>
       </div>
     </div>
   );

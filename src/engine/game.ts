@@ -4,7 +4,9 @@ import { LEVEL_H } from "../art/iso";
 import { fbm } from "../art/noise";
 import { buildLut, FIRE, lampsOn, LUT_H, LUT_W, R, type LookState } from "../art/palette";
 import { defOf, type SpriteKey } from "../art/registry";
-import { TIERS } from "../city/rules";
+import { Zone } from "../city/rules";
+import type { Land } from "../city/realm";
+import { heartOf, travel } from "../city/region";
 import { GUIDE } from "../city/guide";
 import { foundTown } from "../city/start";
 import { Town, type Spot } from "../city/town";
@@ -26,13 +28,14 @@ import { DepthOrder, touches, type Rect } from "./depth";
 import type { DepthOverlay } from "./depthOverlay";
 import { dirtyRects, subtract } from "./dirty";
 import { Builder } from "./builder";
-import { Crowd, type Passer } from "./crowd";
+import { Crowd, FACES, type Passer } from "./crowd";
 import { Editor, type Hand, type Stage } from "./editor";
 import { CLOUD_H, CLOUD_W, FinalPass } from "./finalPass";
 import { GroundMarks } from "./groundMarks";
 import { Mayor } from "./mayor";
 import { Notes } from "./notes";
 import { Sky } from "./sky";
+import { light, Spectacle } from "./spectacle";
 import { isAway, Walkers, type Walker } from "./walkers";
 import { windAt, windFrame } from "./wind";
 import { Works } from "./works";
@@ -93,8 +96,6 @@ interface Chunk {
 /** Trees that lose their leaves. */
 const BARE: SpriteKey[] = ["tree.sakura", "tree.maple", "tree.ginkgo"];
 
-/** Where a new town begins. */
-const townFocus = (world: World): [number, number] => [121 + shiftOf(world.size)[0], 140 + shiftOf(world.size)[1]];
 /** How fast people walk at each speed of the calendar. They go about their business while the days stand still. */
 const STRIDE = [1, 1, 1.35, 1.8];
 /** Seconds in which one season turns into the next. */
@@ -107,7 +108,7 @@ const MAX_LOW = 5e6;
 const ROUGH = 16;
 const ROUGH_SLOT: Partial<Record<Mat, number>> = {
   [Mat.Water]: R.water[1], [Mat.Fresh]: R.water[2], [Mat.Sand]: R.sand[3], [Mat.Path]: R.sand[1], [Mat.Flag]: R.stone[3],
-  [Mat.Gravel]: R.plaster[2], [Mat.Board]: R.wood[2], [Mat.Paddy]: R.water[3],
+  [Mat.Gravel]: R.plaster[2], [Mat.Board]: R.wood[2], [Mat.Paddy]: R.water[3], [Mat.Rail]: R.earth[2], [Mat.Lane]: R.earth[3], [Mat.Grand]: R.stone[4],
 };
 
 interface Petal {
@@ -216,6 +217,9 @@ export class Game implements Stage {
   private mapped = false;
   private ground = new GroundMarks();
   private crowd = new Crowd();
+  private spectacle = new Spectacle(this.art, this.objects, this.shadows, (x, y) => this.works.cloud(x, y, 1e6));
+  /** What a mana leak keeps in the air. */
+  private floats = new Set<number>();
   private passers = new Map<Passer, { node: PixiSprite; shadow: PixiSprite; z: number }>();
   private fires = new Map<number, { node: PixiSprite; glow: PixiSprite }>();
   /** Goes up with every change, also those that the town makes itself. */
@@ -286,7 +290,7 @@ export class Game implements Stage {
     this.show(world);
     this.resize();
     this.cam.glide(0);
-    const [fx, fy] = world.city && !new URLSearchParams(location.search).has("at") ? townFocus(world) : this.spotOf(world);
+    const [fx, fy] = world.city && !new URLSearchParams(location.search).has("at") ? heartOf(world) : this.spotOf(world);
     const focus = toScreen(fx, fy, this.terrain);
     this.cam.x = focus.x;
     this.cam.y = focus.y - 3 * LEVEL_H;
@@ -411,6 +415,7 @@ export class Game implements Stage {
     this.mayor?.destroy();
     this.mayor = null;
     this.crowd.clear();
+    this.floats.clear();
     for (const p of this.passers.keys()) this.dropPasser(p);
     for (const id of this.fires.keys()) this.dropFire(id);
     this.version++;
@@ -426,9 +431,10 @@ export class Game implements Stage {
       this.mayor = mayor;
       const builder = new Builder(this, town, () => mayor.touch());
       this.editor = builder;
-      this.art.load([0, 1].flatMap((facing) => (["people.farmer", "people.lady", "people.peddler", "people.child", "people.samurai", "people.monk"] as const).flatMap((key) => [0, 1, 2].map((variant): ArtId => ({ key, variant: variant % defOf(key).variants, facing })))));
+      this.art.load([0, 1].flatMap((facing) => FACES.flatMap(([key, count]) => Array.from({ length: count }, (_, variant): ArtId => ({ key, variant: variant % defOf(key).variants, facing })))));
       set({ town: mayor.view(), speed: 1 });
     } else this.editor = new Editor(this);
+    this.spectacle.open(this.mayor?.town ?? null);
     this.editor.reset();
   }
 
@@ -671,7 +677,7 @@ export class Game implements Stage {
     const a = this.actors.get(id);
     const lot = this.mayor?.town.city.lots.get(id);
     if (!a || !lot || this.mayor!.town.city.lots.size > 40 || !this.inView(a)) return;
-    this.notes.add(tr(TIERS[lot.zone][lot.tier - 1].name), "good", a.x, a.y - a.lift - a.worn.sprite.frames[0].oy + 8);
+    this.notes.add(tr(this.mayor!.town.tiers[lot.zone][lot.tier - 1].name), "good", a.x, a.y - a.lift - a.worn.sprite.frames[0].oy + 8);
   }
 
   /** A sum of money over a tile. */
@@ -789,6 +795,29 @@ export class Game implements Stage {
     this.walk(s.still ? 0 : dt * STRIDE[s.speed], town, s);
     this.teach(town, s);
     this.burn(town);
+    const calm = s.still || map || this.each > 1;
+    this.spectacle.update(s.still ? 0 : dt, this.time, town, this.terrain, this.cam, (id) => this.actors.get(id), calm);
+    this.hover(town, s.still);
+  }
+
+  /** Lifts whatever is light around a mana leak, and puts it down again afterwards. */
+  private hover(town: Town, still: boolean): void {
+    const leak = town.city.events.find((e) => e.kind === "leak" && !e.handled);
+    if (!leak && !this.floats.size) return;
+    if (!leak || still) {
+      for (const id of this.floats) if (this.actors.has(id)) this.dress(this.actors.get(id)!);
+      return this.floats.clear();
+    }
+    const n = this.world.size;
+    const [x, y] = [leak.at! % n, Math.floor(leak.at! / n)];
+    if (this.frame % 60 === 0) {
+      for (const o of this.world.objects) if (Math.hypot(o.x - x, o.y - y) < 8 && light(o)) this.floats.add(o.id);
+    }
+    for (const id of this.floats) {
+      const a = this.actors.get(id);
+      if (!a) this.floats.delete(id);
+      else if (!a.away) a.node.y = a.y - a.worn.sprite.frames[0].oy - a.lift - 7 - Math.round(Math.sin(this.time * 1.7 + id) * 3.4);
+    }
   }
 
   private walk(dt: number, town: Town, s: IslandState): void {
@@ -841,7 +870,7 @@ export class Game implements Stage {
     for (let i = 0; i < 6 && lots.length; i++) {
       const [l] = lots.splice(Math.floor(Math.random() * lots.length), 1);
       const a = this.actors.get(l.id)!;
-      const sum = Math.round(l.pop * TIERS[l.zone][l.tier - 1].tax * (town.city.tax / 10));
+      const sum = Math.round(l.pop * town.tiers[l.zone][l.tier - 1].tax * ((l.zone === Zone.Home ? town.city.tax : l.zone === Zone.Shop ? town.city.shopTax : town.city.workTax) / 10));
       if (sum > 0) this.notes.add(`+${number(sum)}`, "gain", a.x, a.y - a.lift - 10);
     }
   }
@@ -894,7 +923,8 @@ export class Game implements Stage {
 
   /** Looks at the place where every town begins. */
   private goHome(): void {
-    const p = toScreen(...townFocus(this.world), this.terrain);
+    this.glide = null;
+    const p = toScreen(...heartOf(this.world), this.terrain);
     this.cam.x = p.x;
     this.cam.y = p.y - LEVEL_H;
   }
@@ -1188,8 +1218,10 @@ export class Game implements Stage {
   private look(s: IslandState, dt: number): void {
     // One step every 180 ms drives foam, ripples and glints.
     const tick = Math.floor(this.time / 0.18);
-    const { gloom, white } = this.sky;
-    const want: LookState = { hour: Math.round(s.hour * 4) / 4, season: s.season, tick, snow: white, gloom: Math.round(gloom * 8) / 8 };
+    const { gloom } = this.sky;
+    // Snow lies all winter long in the Snow Country, also under a clear sky.
+    const white = this.sky.white || (this.world.city?.place === "snow" && s.season === "winter");
+    const want: LookState = { hour: Math.round(s.hour * 4) / 4, season: this.world.city?.place === "moon" ? "moon" : s.season, tick, snow: white, gloom: Math.round(gloom * 8) / 8 };
     const { to } = this;
     if (!to || to.hour !== want.hour || to.season !== want.season || to.snow !== want.snow || to.gloom !== want.gloom) {
       // Light and season melt into the next instead of jumping there.
@@ -1246,6 +1278,11 @@ export class Game implements Stage {
         // The work holds the page, so the picture that covers it is drawn first.
         useIsland.getState().set({ curtain: true, opening: true, drawn: 1 });
         setTimeout(() => !this.dead && this.open(c), 120);
+        return;
+      case "travel":
+        if (!this.mayor) return;
+        useIsland.getState().set({ curtain: true, opening: true, drawn: 1, voyage: c.to });
+        setTimeout(() => !this.dead && this.depart(c.to), 260);
     }
   }
 
@@ -1276,6 +1313,25 @@ export class Game implements Stage {
         set({ opening: false });
         c.then?.();
       });
+  }
+
+  /** Leaves this town for another one of the player. */
+  private depart(to: Land): void {
+    const { set, say } = useIsland.getState();
+    const { town } = this.mayor!;
+    try {
+      const world = travel(town, to, Math.floor(Math.random() * 0xffffffff));
+      this.show(world);
+      set({ zoom: firstZoom(), panel: null, layer: null });
+      this.goHome();
+      const s = useIsland.getState();
+      s.set({ revision: s.revision + 1 });
+    } catch (e) {
+      console.warn(e);
+      say(tr("The other town could not be opened."));
+      set({ curtain: false, voyage: null });
+    }
+    set({ opening: false });
   }
 
   private photo(): void {
@@ -1362,7 +1418,8 @@ export class Game implements Stage {
     // Counted in pixels of the low picture, which never reaches past the world.
     const ix = Math.max(0, Math.floor(left / each));
     const iy = Math.max(0, Math.floor(top / each));
-    this.root.position.set(-ix, -iy);
+    const [sx, sy] = s.still ? [0, 0] : this.spectacle.shake();
+    this.root.position.set(sx - ix, sy - iy);
     this.root.scale.set(1 / each);
     for (const a of this.list) {
       const e = a.worn.extent;
@@ -1492,6 +1549,7 @@ export class Game implements Stage {
     this.controls?.destroy();
     this.editor?.destroy();
     this.mayor?.destroy();
+    this.spectacle.clear();
     this.pool.destroy();
     this.notes?.destroy();
     this.overlay?.destroy();

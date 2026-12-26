@@ -3,7 +3,10 @@ import { isPlant, itemOf } from "../art/catalog";
 import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edit, type TileChange } from "../world/edit";
 import { shiftOf } from "../world/generate";
 import { isWet, Mat, type Placed, type World } from "../world/types";
-import { charm, cityItem, DAYS, FIRST_MONTH, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, TIERS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, zoneOf, type Need } from "./rules";
+import { capOfKey, charm, cityItem, CROSSING, DAYS, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
+import { daily, fixPriceOf, monthly, settleEvent, unleash } from "./affairs";
+import { KINS, ORE, WAYS } from "./realm";
+import { flowOf, tradeOf, type Flow } from "./mana";
 import { GUIDE, QUESTS, type Quest } from "./guide";
 import type { Books, City, EventKind, Happening, Lot } from "./state";
 
@@ -28,7 +31,7 @@ export type Spot = Pick<Placed, "key" | "variant" | "facing" | "x" | "y">;
 export interface Advice extends Line {
   /** Card in the building menu that helps. */
   item?: string;
-  open?: "money";
+  open?: "money" | "gate";
   at?: number;
 }
 
@@ -47,6 +50,8 @@ export interface Deal {
   zonePrice: number;
   /** Buildings that come back with `add` or leave with `remove`. */
   lots: Lot[];
+  /** Moonsteel that it takes. */
+  ore?: number;
 }
 
 /** What the player gets for finishing the guide. */
@@ -56,7 +61,7 @@ export const noDeal = (): Deal => ({ tiles: [], tilePrice: [], add: [], addPrice
 export const flip = (d: Deal): Deal => ({
   tiles: d.tiles.map(([k, a, b, c, e]) => [k, c, e, a, b]), tilePrice: d.tilePrice.map((p) => -p),
   add: d.remove, addPrice: -d.removePrice, remove: d.add, removePrice: -d.addPrice,
-  zones: d.zones.map(([k, a, b]) => [k, b, a]), zonePrice: -d.zonePrice, lots: d.lots,
+  zones: d.zones.map(([k, a, b]) => [k, b, a]), zonePrice: -d.zonePrice, lots: d.lots, ore: -(d.ore ?? 0),
 });
 /** The four ways, each a quarter turn from the last. */
 const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
@@ -67,11 +72,20 @@ const nothing = (d: Deal) => !d.tiles.length && !d.add.length && !d.remove.lengt
 export type Offer = { ok: true; deal: Deal; cost: number } | { ok: false; why: string };
 
 const isRoad = (m: number) => ROAD[m as Mat] !== undefined;
+/** Rails and caravan lanes: nobody lives beside them, but they are ways too. */
+const isTrack = (m: number) => TRACK[m as Mat] !== undefined;
+export type Reach = Need | "ride" | "post" | "ward";
+const REACHES: Reach[] = [...NEEDS, "ride", "post", "ward"];
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+const WAYS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+
+const BESIDE_WATER: SpriteKey[] = ["building.watermill", "building.harbor", "building.fishery", "building.landing"];
+const LATER_NEEDS: Need[] = ["clean", "health", "learn", "safety"];
 
 /** The first thing to build for each need. */
-const HELPS: Record<string, string> = { water: "decor.well", "a place to pray": "decor.hokora", "a fire watch": "building.bell", entertainment: "building.gazebo" };
+const HELPS: Record<string, string> = { water: "decor.well", "a place to pray": "decor.hokora", "a fire watch": "building.bell", entertainment: "building.gazebo", cleanliness: "building.wasteyard", "a doctor": "building.clinic", "a school": "building.school", "a night watch": "building.watchhouse", "turning power": "building.windmill" };
+/** How the needs are called inside a sentence. */
+export const PHRASE: Record<Need, string> = { water: "water", fire: "a fire watch", faith: "a place to pray", fun: "entertainment", clean: "cleanliness", health: "a doctor", learn: "a school", safety: "a night watch" };
 
 /** What a home or shop has and what it misses, for its card. */
 export interface Checkup {
@@ -81,6 +95,9 @@ export interface Checkup {
   has: { need: string; ok: boolean }[];
   /** Why it does not grow. Null when it is at its best or about to grow. */
   waits: Line | null;
+  /** Levels that this kind of building has. */
+  levels: number;
+  given?: string;
 }
 
 export interface Budget extends Books {
@@ -97,12 +114,24 @@ export class Town {
   readonly city: City;
   news: News[] = [];
   /** Wish for more of each zone, -1 to 1. */
-  demand: [none: number, home: number, shop: number, work: number] = [0, 0, 0, 0];
+  demand: [none: number, home: number, shop: number, work: number, farm: number] = [0, 0, 0, 0, 0];
   /** 0 to 100, over all residents. */
   happy = 50;
   pop = 0;
   /** Jobs that exist, by zone. */
-  jobs = { shop: 0, work: 0 };
+  jobs = { shop: 0, work: 0, farm: 0 };
+  /** People at work, by zone. */
+  staff = { shop: 0, work: 0, farm: 0 };
+  /** Residents by class: commoners, merchants, nobles. */
+  classes: [number, number, number] = [0, 0, 0];
+  /** Meals that a month brings. */
+  harvest = 0;
+  /** Trips that leave the roads for palanquins, boats, trams and warp stones. */
+  riders = 0;
+  /** Mana and turning power: what there is and what is asked for. */
+  flow: Flow = { groups: [], live: new Set(), mana: [0, 0], power: [0, 0], linked: new Set() };
+  /** Stone road and highway of the town, in tiles. */
+  paved = 0;
   employed = 1;
   /** Share of the rice that the town needs and gets. */
   fed = 1;
@@ -112,19 +141,29 @@ export class Town {
   load: Float32Array;
   /** Ways that people take, as road tiles. */
   trips: number[][] = [];
+  /** Ways of the caravans to and from the gate, and of the trams along their rails. */
+  caravans: number[][] = [];
+  rails: number[][] = [];
   /** Goes up when the zones change. */
   zoneRevision = 0;
 
-  private n: number;
+  readonly n: number;
   /** Id + 1 of whatever stands on a tile, plants aside. */
-  private full: Int32Array;
-  private objects = new Map<number, Placed>();
+  full: Int32Array;
+  objects = new Map<number, Placed>();
   /** Nearest road tile within reach, or -1. */
   private door: Int32Array;
   private doorFar: Uint8Array;
-  private cover: Record<Need, Uint8Array>;
-  private charm: Float32Array;
-  private wood: Uint8Array;
+  cover: Record<Reach, Uint8Array>;
+  /** Dirt from workshops and kilns. */
+  dirt: Float32Array;
+  private roadCap: Float32Array;
+  /** How many of each kind are open. */
+  private opened = new Map<SpriteKey, number>();
+  private tolls: number[] = [];
+  private laned = false;
+  readonly charm: Float32Array;
+  wood: Uint8Array;
   private ids: number;
   private roads = 0;
   private roadUpkeep = 0;
@@ -134,13 +173,13 @@ export class Town {
   /** What the player has seen or done since the island was opened. Only the guide asks. */
   readonly seen = { moved: false, fast: false, paused: false, tax: false };
   private granaries = 0;
-  private stale = true;
+  stale = true;
   private surveys = 0;
   private staleTrips = true;
   private readonly employedOf = new Map<number, number>();
   private readonly crowdOf = new Map<number, number>();
 
-  constructor(readonly world: World, private commit: (e: Edit) => void = (e) => applyEdit(world, e), private newId?: () => number) {
+  constructor(readonly world: World, readonly commit: (e: Edit) => void = (e) => applyEdit(world, e), private newId?: () => number) {
     if (!world.city) throw new Error("No town here");
     this.city = world.city;
     this.n = world.size;
@@ -151,14 +190,38 @@ export class Town {
     this.load = new Float32Array(n2);
     this.charm = new Float32Array(n2);
     this.wood = new Uint8Array(n2);
-    this.cover = Object.fromEntries(NEEDS.map((q) => [q, new Uint8Array(n2)])) as Record<Need, Uint8Array>;
+    this.dirt = new Float32Array(n2);
+    this.roadCap = new Float32Array(n2);
+    this.cover = Object.fromEntries(REACHES.map((q) => [q, new Uint8Array(n2)])) as Record<Reach, Uint8Array>;
     this.ids = nextId(world);
     this.survey();
     this.travel();
     this.census(0);
   }
 
-  private id(): number {
+  /** Levels of each zone in this country. */
+  get tiers(): Record<Land, Tier[]> {
+    return tiersOf(this.city.place);
+  }
+  /** Everybody, here and in the other towns. */
+  get everyone(): number {
+    return this.pop + this.city.sisters.reduce((s, q) => s + q.pop, 0);
+  }
+  /** A thing for this rank may be built. */
+  allows(rank: number): boolean {
+    return this.city.sandbox || rank <= this.city.rank;
+  }
+  /** Open buildings of a kind. */
+  open(key: SpriteKey): number {
+    this.fresh();
+    return this.opened.get(key) ?? 0;
+  }
+  /** Whether one of a kind has the mana that it needs. */
+  live(key: SpriteKey): boolean {
+    this.fresh();
+    return this.world.objects.some((o) => o.key === key && this.flow.live.has(o.id));
+  }
+  id(): number {
     return this.newId?.() ?? this.ids++;
   }
 
@@ -175,7 +238,7 @@ export class Town {
     return 1 + Math.floor((this.month + FIRST_MONTH) / 12);
   }
 
-  private random(): number {
+  random(): number {
     const c = this.city;
     c.seed = (c.seed + 0x6d2b79f5) >>> 0;
     let t = c.seed;
@@ -191,7 +254,7 @@ export class Town {
     return this.objects.get(id);
   }
 
-  private tileOf(o: Placed): number {
+  tileOf(o: Placed): number {
     const [w, d] = footprintOf(o.key, o.facing);
     const large = w > 1 || d > 1;
     return Math.floor(large ? o.y - d / 2 : o.y) * this.n + Math.floor(large ? o.x - w / 2 : o.x);
@@ -202,7 +265,7 @@ export class Town {
     return o && this.tileOf(o);
   }
 
-  private fresh(): void {
+  fresh(): void {
     if (this.stale) this.survey();
   }
 
@@ -216,7 +279,13 @@ export class Town {
     this.charm.fill(0);
     this.wood.fill(0);
     this.objects.clear();
-    for (const q of NEEDS) this.cover[q].fill(0);
+    for (const q of REACHES) this.cover[q].fill(0);
+    this.dirt.fill(0);
+    this.opened.clear();
+    const stations: number[] = [];
+    const tollgates: Placed[] = [];
+    const mana: Placed[] = [];
+    let gate: Placed | null = null;
     this.granaries = 0;
     for (const o of world.objects) {
       this.objects.set(o.id, o);
@@ -226,16 +295,35 @@ export class Town {
       if (o.key.startsWith("tree.")) this.wood[at]++;
       if (!isPlant(o.key)) for (const k of tilesUnder(world, o)) this.full[k] = o.id + 1;
       const s = SERVICES[o.key];
-      if (!s || city.closed.has(o.id)) continue;
-      if (s.need === "rice") this.granaries++;
-      else if (s.need !== "castle") this.spread(this.cover[s.need], at, s.range);
+      const lot = city.lots.get(o.id);
+      if (lot?.zone === Zone.Work) this.soil(at, DIRT[lot.tier]);
+      if (!s && o.key !== "light.mana") continue;
+      if (city.closed.has(o.id)) continue;
+      this.opened.set(o.key, (this.opened.get(o.key) ?? 0) + 1);
+      if (o.key === "light.mana" || s!.need === "mana" || s!.need === "gate" || s!.need === "ward" || o.key === "building.magetower" || o.key === "building.warpstone") mana.push(o);
+      if (o.key === "building.kiln") this.soil(at, 7);
+      if (!s) continue;
+      if (o.key === "building.moongate") gate = o;
+      if (o.key === "building.station") stations.push(o.id);
+      else if (o.key === "building.tollgate") tollgates.push(o);
+      else if (s.need === "rice") this.granaries++;
+      else if (s.need === "ride" && o.key !== "building.warpstone") this.serve("ride", at, s.range, s.share!);
+      else if (s.need !== "ward" && s.need in this.cover) this.spread(this.cover[s.need as Reach], at, s.range);
     }
+    this.flow = flowOf(this, mana);
+    for (const o of mana) {
+      if (!this.flow.live.has(o.id)) continue;
+      const s = SERVICES[o.key];
+      if (s?.need === "ward") this.spread(this.cover.ward, this.tileOf(o), s.range);
+      if (o.key === "building.warpstone") this.serve("ride", this.tileOf(o), s!.range, s!.share!);
+    }
+    this.track(stations);
     for (const id of city.lots.keys()) if (!this.objects.has(id)) city.lots.delete(id);
     for (const id of city.closed) if (!this.objects.has(id)) city.closed.delete(id);
 
     this.door.fill(-1);
     this.doorFar.fill(255);
-    this.roads = this.roadUpkeep = this.paddies = 0;
+    this.roads = this.roadUpkeep = this.paddies = this.paved = 0;
     for (let k = 0; k < world.mat.length; k++) {
       const m = world.mat[k];
       if (m === Mat.Paddy) this.paddies++;
@@ -244,7 +332,14 @@ export class Town {
       this.roads++;
       const [i, j] = [k % n, Math.floor(k / n)];
       // The old paths over the hills are not the town's to keep.
-      if (this.inTown(k)) this.roadUpkeep += road.upkeep;
+      if (this.inTown(k)) {
+        this.roadUpkeep += road.upkeep;
+        if (m === Mat.Flag || m === Mat.Grand) this.paved++;
+      }
+      // Where roads meet, people wait for each other, unless somebody waves them through.
+      const arms = m === Mat.Board ? 0 : WAYS4.reduce((c, [a, b]) => c + (isRoad(world.mat[k + a + b * n]) ? 1 : 0), 0);
+      const inner = arms === 4 && isRoad(world.mat[k + 1 + n]) && isRoad(world.mat[k - 1 - n]) && isRoad(world.mat[k + 1 - n]) && isRoad(world.mat[k - 1 + n]);
+      this.roadCap[k] = road.cap * (arms > 2 && !inner ? (this.cover.post[k] ? CROSSING.post : CROSSING.bare) : 1);
       for (let b = -ROAD_REACH; b <= ROAD_REACH; b++)
         for (let a = -ROAD_REACH; a <= ROAD_REACH; a++) {
           const [x, y] = [i + a, j + b];
@@ -257,6 +352,62 @@ export class Town {
           }
         }
     }
+    this.tolls = tollgates.map((o) => this.doorOf(o));
+    this.gateDoor = gate ? this.doorOf(gate) : -1;
+    this.laned = false;
+    if (gate) {
+      let lane = 0;
+      this.within(this.tileOf(gate), 9, (k) => (lane += world.mat[k] === Mat.Lane ? 1 : 0));
+      this.laned = lane >= 12;
+    }
+  }
+  /** Road at the gate, or -1. */
+  private gateDoor = -1;
+
+  /** Workshops spread dirt, most of it close by. */
+  private soil(at: number, much: number): void {
+    if (much) this.within(at, DIRT_RANGE, (k) => (this.dirt[k] += much * (1 - Math.hypot((k % this.n) - (at % this.n), Math.floor(k / this.n) - Math.floor(at / this.n)) / (DIRT_RANGE + 1))));
+  }
+
+  private serve(what: Reach, at: number, range: number, share: number): void {
+    const map = this.cover[what];
+    this.within(at, range, (k) => (map[k] = Math.max(map[k], share)));
+  }
+
+  /** Stations help once rails join them to another one. */
+  private track(stations: number[]): void {
+    this.rails = [];
+    if (stations.length < 2) return;
+    const { n } = this;
+    const { mat } = this.world;
+    const starts = stations.map((id) => {
+      const o = this.objects.get(id)!;
+      for (const k of tilesUnder(this.world, o)) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (mat[k + a + b * n] === Mat.Rail) return k + a + b * n;
+      return -1;
+    });
+    const joined = new Set<number>();
+    starts.forEach((from, i) => {
+      if (from < 0) return;
+      const back = new Map([[from, -1]]);
+      const queue = [from];
+      for (let q = 0; q < queue.length; q++)
+        for (const [a, b] of WAYS4) {
+          const k = queue[q] + a + b * n;
+          if (mat[k] === Mat.Rail && !back.has(k)) {
+            back.set(k, queue[q]);
+            queue.push(k);
+          }
+        }
+      starts.forEach((to, j) => {
+        if (j <= i || to < 0 || !back.has(to)) return;
+        joined.add(i).add(j);
+        const path: number[] = [];
+        for (let k = to; k >= 0; k = back.get(k)!) path.push(k);
+        this.rails.push(path);
+      });
+    });
+    const { range, share } = SERVICES["building.station"]!;
+    for (const i of joined) this.serve("ride", this.tileOf(this.objects.get(stations[i])!), range, share!);
   }
 
   /** A road counts as the town's when a zone or a building is close to it. */
@@ -282,9 +433,9 @@ export class Town {
       }
   }
 
-  covers(need: Need, k: number): boolean {
+  covers(need: Reach, k: number): boolean {
     this.fresh();
-    return this.cover[need][k] === 1;
+    return this.cover[need][k] > 0;
   }
 
   hasRoad(k: number): boolean {
@@ -300,7 +451,7 @@ export class Town {
   /** Roads and open ground, where nothing stands and nothing grows on a field. */
   canWalk(k: number): boolean {
     const m = this.world.mat[k];
-    return isRoad(m) || (!this.full[k] && !this.wood[k] && !isWet(m) && m !== Mat.Paddy);
+    return isRoad(m) || isTrack(m) || (!this.full[k] && !this.wood[k] && !isWet(m) && m !== Mat.Paddy);
   }
 
   /** An open tile at the foot of some building of the town, on a side that can be seen. Or -1. */
@@ -343,16 +494,21 @@ export class Town {
     return false;
   }
 
+  /** Roads, rails and lanes. */
+  isWayAt(k: number): boolean {
+    return isRoad(this.world.mat[k]) || isTrack(this.world.mat[k]);
+  }
+
   isRoadAt(k: number): boolean {
     return isRoad(this.world.mat[k]);
   }
 
   /** 1 is as much as the road can take. */
   roadUse(k: number): number {
-    return this.load[k] / (ROAD[this.world.mat[k] as Mat]?.cap ?? 1);
+    return this.load[k] / (this.roadCap[k] || 1);
   }
 
-  private nearby(map: Float32Array | Uint8Array, at: number, range: number): number {
+  nearby(map: Float32Array | Uint8Array, at: number, range: number): number {
     const { n } = this;
     const [i, j] = [at % n, Math.floor(at / n)];
     let sum = 0;
@@ -378,13 +534,25 @@ export class Town {
   /** Pays for a deal and carries it out. */
   buy(d: Deal): string | null {
     const cost = costOf(d);
-    if (cost > 0 && cost > this.city.money) return this.city.money < 0 ? "The town is in debt. Fix the budget first." : "Not enough money";
+    const free = this.city.sandbox;
+    if (!free && (d.ore ?? 0) > this.city.gate.stock.ore) return "Needs moonsteel from the gate";
+    if (!free && cost > 0 && cost > this.city.money) return this.city.money < 0 ? "The town is in debt. Fix the budget first." : "Not enough money";
     // The buildings as they are now, so that undo brings the same people back.
     d.lots = d.remove.flatMap((o) => this.city.lots.get(o.id) ?? []);
-    this.city.money -= cost;
+    this.pay(cost, d.ore);
     this.change(d);
     this.census(0);
     return null;
+  }
+
+  /** Money goes out, or comes in when it is less than nothing. In a sandbox it stays as it is. */
+  pay(sum: number, ore = 0): void {
+    if (this.city.sandbox) return;
+    this.city.money -= sum;
+    this.city.gate.stock.ore = Math.max(0, this.city.gate.stock.ore - ore);
+  }
+  affords(sum: number): boolean {
+    return this.city.sandbox || sum <= this.city.money;
   }
 
   /** The part of a deal that can still happen. Whatever has grown since is left alone. */
@@ -423,7 +591,7 @@ export class Town {
     if (nothing(back)) return null;
     // Lots that stand now on what goes away again belong to the opposite deal.
     const lots = back.remove.flatMap((o) => this.city.lots.get(o.id) ?? []);
-    this.city.money -= costOf(back);
+    this.pay(costOf(back), back.ore);
     this.change(back);
     this.census(0);
     const size = (q: Deal) => q.tiles.length + q.add.filter((o) => !isPlant(o.key)).length + q.remove.length + q.zones.length;
@@ -472,8 +640,10 @@ export class Town {
     const free = tiles.filter((k) => !this.full[k]);
     if (!free.length) return { ok: false, why: "Something is already here" };
     const tool = item.ground;
-    const road = "mat" in tool && isRoad(tool.mat);
-    const dry = road ? free.filter((k) => !isWet(world.mat[k])) : free;
+    const road = "mat" in tool && (isRoad(tool.mat) || isTrack(tool.mat));
+    const raised = road && tool.mat === Mat.Board;
+    const dry = road && !raised ? free.filter((k) => !isWet(world.mat[k])) : free;
+    if ("mat" in tool && !road && tool.mat !== Mat.Paddy && dry.every((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs dry land" };
     if ("mat" in tool && tool.mat === Mat.Paddy && dry.every((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs dry land" };
     const parts: [Edit, number][] = [];
     const usable = "mat" in tool && !road ? dry.filter((k) => !isWet(world.mat[k])) : dry;
@@ -511,10 +681,10 @@ export class Town {
   }
 
   /** The first buildings that would stand on tiles of a zone, for the picture that a drag shows. */
-  sketch(zone: 1 | 2 | 3, tiles: number[]): Spot[] {
+  sketch(zone: Land, tiles: number[]): Spot[] {
     this.fresh();
     const { n, world, city } = this;
-    const [key] = TIERS[zone][0].keys;
+    const [key] = this.tiers[zone][0].keys;
     const left = new Set(tiles.filter((k) => !this.full[k] && !isRoad(world.mat[k]) && !isWet(world.mat[k]) && world.mat[k] !== Mat.Paddy && this.door[k] >= 0));
     const out: Spot[] = [];
     const rows = [...left].sort((a, b) => this.doorFar[a] - this.doorFar[b] || a - b);
@@ -530,7 +700,7 @@ export class Town {
         break;
       }
     }
-    return city.money < 0 ? [] : out;
+    return city.money < 0 && !city.sandbox ? [] : out;
   }
 
   /** The nearest road runs along x and not along y. */
@@ -544,19 +714,40 @@ export class Town {
     this.fresh();
     const card = cityItem(spot.key);
     if (!card) return { ok: false, why: "Not here" };
-    if (card.rank > this.city.rank) return { ok: false, why: "Still locked" };
+    if (!this.allows(card.rank)) return { ok: false, why: "Still locked" };
     const verdict = canPlace(this.world, spot);
     if (!verdict.ok) return verdict;
     const under = tilesUnder(this.world, spot as Placed);
     if (under.some((k) => isRoad(this.world.mat[k])) && !["decor.lantern", "building.torii", "building.smalltorii", "light.string"].includes(spot.key)) return { ok: false, why: "The road has to stay free" };
-    if (spot.key === "building.watermill" && !this.wetNear(under)) return { ok: false, why: "Needs to stand beside water" };
+    if (BESIDE_WATER.includes(spot.key) && !this.wetNear(under)) return { ok: false, why: "Needs to stand beside water" };
     if (spot.key === "building.castle" && this.count("building.castle")) return { ok: false, why: "The town has its castle" };
+    if (spot.key === "building.moongate" && this.count("building.moongate")) return { ok: false, why: "One gate is enough" };
+    if (spot.key === "building.tollgate" && !under.some((k) => this.door[k] >= 0 && this.doorFar[k] <= 2)) return { ok: false, why: "Needs to stand right beside a road" };
     const d = noDeal();
     d.add = [{ ...spot, id: -1 }];
     d.addPrice = card.price;
+    d.ore = ORE[spot.key] ?? 0;
     d.remove = verdict.clears;
     d.zones = under.filter((k) => this.city.zones[k] && !isPlant(spot.key)).map((k) => [k, this.city.zones[k], 0]);
-    return { ok: true, deal: d, cost: card.price };
+    if (spot.key === "building.mound") this.ring(d, under);
+    return { ok: true, deal: d, cost: costOf(d) };
+  }
+
+  /** A roundabout lays its own ring of stone road, wherever the ground allows it. */
+  private ring(d: Deal, under: number[]): void {
+    const { n, world, city } = this;
+    const [a, b] = [under[0], under[under.length - 1]];
+    const tiles: number[] = [];
+    for (let y = Math.floor(a / n) - 1; y <= Math.floor(b / n) + 1; y++)
+      for (let x = (a % n) - 1; x <= (b % n) + 1; x++) {
+        const k = y * n + x;
+        if (!under.includes(k) && !this.full[k] && !isWet(world.mat[k]) && world.level[k] === world.level[a]) tiles.push(k);
+      }
+    const e = shapeGround(world, { op: "paint", mat: Mat.Flag }, tiles.filter((k) => ![Mat.Flag, Mat.Grand, Mat.Board].includes(world.mat[k])), 0);
+    d.tiles = e.tiles;
+    d.tilePrice = e.tiles.map(() => ROAD[Mat.Flag]!.price);
+    d.remove = [...d.remove, ...e.remove.filter((o) => !d.remove.includes(o))];
+    d.zones = [...d.zones, ...e.tiles.filter((t) => city.zones[t[0]] && !under.includes(t[0])).map((t): [number, number, number] => [t[0], city.zones[t[0]], 0])];
   }
 
   /** Gives the new thing its number. Call it just before `buy`. */
@@ -574,14 +765,15 @@ export class Town {
     this.fresh();
     const { world, city } = this;
     const d = noDeal();
-    d.remove = [...objects];
+    // A rift does not go away by itself, and its tiles are nobody's.
+    d.remove = objects.filter((o) => o.key !== "decor.rift");
     const zones = new Set<number>();
     for (const o of objects) if (city.lots.has(o.id)) for (const k of tilesUnder(world, o)) if (city.zones[k]) zones.add(k);
     const bare = tiles.filter((k) => !this.full[k]);
-    const e = shapeGround(world, { op: "paint", mat: Mat.Grass }, bare.filter((k) => isRoad(world.mat[k]) || world.mat[k] === Mat.Paddy || world.mat[k] === Mat.Moss || world.mat[k] === Mat.Step), 0);
+    const e = shapeGround(world, { op: "paint", mat: Mat.Grass }, bare.filter((k) => isRoad(world.mat[k]) || isTrack(world.mat[k]) || world.mat[k] === Mat.Paddy || world.mat[k] === Mat.Moss || world.mat[k] === Mat.Step), 0);
     d.tiles = e.tiles;
     // Bridges give the water back.
-    d.tiles = d.tiles.map(([k, m, l, to, l1]) => [k, m, l, m === Mat.Board ? (l ? Mat.Fresh : Mat.Water) : to, l1]);
+    d.tiles = d.tiles.map(([k, m, l, to, l1]) => [k, m, l, m === Mat.Board && WAYS4.some(([a, b]) => isWet(world.mat[k + a + b * this.n])) ? (l ? Mat.Fresh : Mat.Water) : to, l1]);
     d.tilePrice = d.tiles.map(() => 0);
     for (const k of bare) if (city.zones[k]) zones.add(k);
     d.zones = [...zones].map((k) => [k, city.zones[k], 0]);
@@ -593,9 +785,92 @@ export class Town {
     return this.world.objects.reduce((c, o) => c + (o.key === key ? 1 : 0), 0);
   }
 
-  setTax(v: number): void {
-    this.city.tax = clamp(Math.round(v), 0, TAX.most);
+  /** Sets the tax of one zone, or of all. */
+  setTax(v: number, zone?: Zone): void {
+    const { city } = this;
+    const to = clamp(Math.round(v), 0, TAX.most);
+    if (!zone || zone === Zone.Home) city.tax = to;
+    if (!zone || zone === Zone.Shop) city.shopTax = to;
+    if (!zone || zone === Zone.Work) city.workTax = to;
   }
+
+  borrow(id: number): string | null {
+    const { city } = this;
+    const loan = LOANS[id];
+    if (!loan || city.loans.some((l) => l.id === id)) return "This loan is running already";
+    if (!this.allows(loan.rank)) return "Still locked";
+    city.loans.push({ id, left: loan.months });
+    this.pay(-loan.sum);
+    this.news.push({ kind: "info", text: "Borrowed {n} mon. {pay} mon go back every month.", with: { n: loan.sum, pay: loan.pay } });
+    return null;
+  }
+
+  /** What is left of a loan without the interest that was still to come. */
+  loanRest(id: number): number {
+    const l = this.city.loans.find((q) => q.id === id);
+    const loan = LOANS[id];
+    return l ? Math.round((loan.sum * l.left) / loan.months / 10) * 10 : 0;
+  }
+
+  repay(id: number): string | null {
+    const { city } = this;
+    const rest = this.loanRest(id);
+    if (!rest) return null;
+    if (!this.affords(rest)) return "Not enough money";
+    this.pay(rest);
+    city.loans = city.loans.filter((l) => l.id !== id);
+    return null;
+  }
+
+  get decreeSlots(): number {
+    return this.city.sandbox ? DECREES.length : DECREE_SLOTS[this.city.rank];
+  }
+
+  decree(id: Decree["id"]): string | null {
+    const { decrees } = this.city;
+    const d = DECREES.find((q) => q.id === id);
+    if (!d || decrees.delete(id)) return null;
+    if (!this.allows(d.rank)) return "Still locked";
+    if (decrees.size >= this.decreeSlots) return "Another rule has to go first";
+    decrees.add(id);
+    return null;
+  }
+  rules(id: Decree["id"]): boolean {
+    return this.city.decrees.has(id);
+  }
+
+  nameBuilding(id: number, name: string): void {
+    const text = name.trim().slice(0, 24);
+    if (text) this.city.names.set(id, text);
+    else this.city.names.delete(id);
+  }
+
+  /** The player wants a building to stay as it is, or lets it grow again. */
+  protect(id: number): void {
+    const l = this.city.lots.get(id);
+    if (l) l.keep = !l.keep;
+  }
+
+  /** Another design of the same building, with the same people in it. */
+  redesign(id: number): void {
+    this.fresh();
+    const { city } = this;
+    const o = this.objects.get(id);
+    const lot = city.lots.get(id);
+    if (!o || defOf(o.key).variants < 2) return;
+    const now: Placed = { ...o, id: this.id(), variant: (o.variant + 1) % defOf(o.key).variants };
+    const [name, shut] = [city.names.get(id), city.closed.has(id)];
+    city.lots.delete(id);
+    this.commit({ tiles: [], add: [now], remove: [o] });
+    if (lot) city.lots.set(now.id, { ...lot, id: now.id, keep: true });
+    if (name) city.names.set(now.id, name);
+    if (shut) city.closed.add(now.id);
+    for (const e of city.events) e.lots = e.lots.map((q) => (q === id ? now.id : q));
+    this.stale = true;
+    this.changed = now.id;
+  }
+  /** Building that took the place of the one that was picked. */
+  changed = -1;
 
   /** Shuts a service, or opens it again. A shut one costs a quarter and helps nobody. */
   toggle(id: number): void {
@@ -612,13 +887,13 @@ export class Town {
   holdFeast(): string | null {
     const { city } = this;
     if (this.month - city.feast < 12) return "One festival a year is enough";
-    if (city.money < this.feastPrice) return "Not enough money";
-    city.money -= this.feastPrice;
+    if (!this.affords(this.feastPrice)) return "Not enough money";
+    this.pay(this.feastPrice);
     this.feast(75);
     return null;
   }
 
-  private feast(days: number): void {
+  feast(days: number): void {
     const { city } = this;
     city.feast = this.month;
     city.events.push({ kind: "festival", until: city.day + days, lots: [] });
@@ -637,40 +912,28 @@ export class Town {
 
   /** What it costs to deal with something that is happening. */
   fixPrice(e: Happening): number {
-    const lots = e.lots.filter((id) => this.city.lots.has(id));
-    if (e.kind === "fire") return 40 * Math.max(1, lots.length) * (1 + this.city.rank);
-    if (e.kind === "typhoon") return 30 * lots.length * (1 + this.city.rank * 0.5);
-    if (e.kind === "harvest") return Math.round((80 + this.pop * 1.1) / 10) * 10;
-    return 0;
+    return fixPriceOf(this, e);
   }
 
   fix(kind: EventKind): string | null {
-    const { city } = this;
-    const e = city.events.find((q) => q.kind === kind && !q.handled);
+    const e = this.city.events.find((q) => q.kind === kind && !q.handled);
     if (!e) return "It is over already";
     const price = this.fixPrice(e);
-    if (price > city.money) return "Not enough money";
-    city.money -= price;
+    if (!this.affords(price)) return "Not enough money";
+    this.pay(price);
     e.handled = true;
-    if (kind === "fire") {
-      for (const id of e.lots) this.calmFire(id);
-      this.news.push({ kind: "good", text: "The fire is out." });
-      e.until = city.day;
-    } else if (kind === "typhoon") {
-      for (const id of e.lots) {
-        const l = city.lots.get(id);
-        if (l) l.hurt = 0;
-      }
-      this.news.push({ kind: "good", text: "The storm damage is repaired." });
-      e.until = city.day;
-    } else if (kind === "harvest") {
-      city.rice += this.pop * 3;
-      this.news.push({ kind: "good", text: "Rice has arrived from other towns." });
-    }
+    settleEvent(this, e);
     return null;
   }
 
-  private calmFire(id: number): void {
+  /** The player calls something down on the town. */
+  unleash(kind: EventKind): string | null {
+    this.fresh();
+    if (this.city.events.some((e) => e.kind === kind)) return "This is happening already";
+    return unleash(this, kind);
+  }
+
+  calmFire(id: number): void {
     const l = this.city.lots.get(id);
     if (l) l.burn = 0;
   }
@@ -682,10 +945,14 @@ export class Town {
     const { city } = this;
     city.day++;
     this.fresh();
+    // Mana follows the crystals and the mages, not only what stands on the island.
+    if (city.day % 5 === 0 && this.flow.linked.size) this.stale = true;
+    this.fresh();
     if (city.day % 10 === 0 || (this.staleTrips && city.day % 3 === 0)) this.travel();
     this.census(1);
     this.burn();
     if (city.day % 2 === 0) this.grow();
+    daily(this);
     city.events = city.events.filter((e) => {
       if (e.until > city.day) return true;
       if (e.kind === "harvest") this.news.push({ kind: "good", text: "The fields give a full harvest again." });
@@ -724,7 +991,7 @@ export class Town {
     const trips: number[][] = [];
     const seen = new Int32Array(n * n).fill(-1);
     const from = new Int32Array(n * n);
-    let [workers, placed] = [0, 0];
+    let [workers, placed, riders] = [0, 0, 0];
     const turn = homes.length ? city.day % homes.length : 0;
     const ways: { lot: number; path: number[]; people: number }[] = [];
     homes.forEach((_, h) => {
@@ -736,7 +1003,10 @@ export class Town {
       const queue = [door];
       seen[door] = h;
       from[door] = -1;
-      const go = (k: number, people: number) => {
+      const ride = this.cover.ride[door] / 100;
+      const go = (k: number, all: number) => {
+        riders += all * ride;
+        const people = all * (1 - ride);
         const path: number[] = [];
         for (let q = k; q >= 0; q = from[q]) path.push(q);
         path.reverse();
@@ -761,7 +1031,7 @@ export class Town {
           }
         }
         if (carried) go(k, carried);
-        for (const [dx, dy] of WAYS) {
+        for (const [dx, dy] of WAYS4) {
           const m = k + dx + dy * n;
           if (seen[m] === h || !isRoad(mat[m]) || Math.abs(level[m] - level[k]) > 1) continue;
           seen[m] = h;
@@ -772,6 +1042,8 @@ export class Town {
       placed += seek - left;
       this.employedOf.set(home.id, seek ? 1 - left / seek : 1);
     });
+    this.riders = riders;
+    this.caravans = this.haul(at, next);
     for (let k = 0; k < next.length; k++) this.load[k] = next[k];
     // Crowding as each home meets it on its way.
     let [all, stuck] = [0, 0];
@@ -793,23 +1065,64 @@ export class Town {
     this.trips = trips.length > 160 ? trips.filter((_, i) => i % Math.ceil(trips.length / 160) === 0) : trips;
   }
 
-  private doorOf(o: Placed): number {
+  /** Caravans go from the gate to the nearest shops and workshops. They fill the roads, unless a lane of their own leads there. */
+  private haul(at: Map<number, Lot[]>, load: Float32Array): number[][] {
+    const { n, world, gateDoor } = this;
+    if (gateDoor < 0) return [];
+    const carts = (tradeOf(this).units * (this.laned ? 0.1 : 0.4)) / 4;
+    const back = new Map<number, number>();
+    const out: number[][] = [];
+    // A step on the road counts as three on the lane.
+    const waves: [k: number, from: number][][] = [[[gateDoor, -1]]];
+    for (let q = 0; q < waves.length && out.length < 4; q++)
+      for (const [k, from] of waves[q] ?? []) {
+        if (back.has(k) || out.length > 3) continue;
+        back.set(k, from);
+        if (at.has(k) && q > 8) {
+          const path: number[] = [];
+          for (let m = k; m >= 0; m = back.get(m)!) path.push(m);
+          for (const m of path) if (isRoad(world.mat[m])) load[m] += carts;
+          out.push(path);
+        }
+        for (const [dx, dy] of WAYS4) {
+          const m = k + dx + dy * n;
+          const lane = world.mat[m] === Mat.Lane;
+          if (back.has(m) || (!lane && !isRoad(world.mat[m])) || Math.abs(world.level[m] - world.level[k]) > 1) continue;
+          (waves[q + (lane ? 1 : 3)] ??= []).push([m, k]);
+        }
+      }
+    return out;
+  }
+  /** Caravans have a lane of their own at the gate. */
+  get lane(): boolean {
+    return this.laned;
+  }
+
+  doorOf(o: Placed): number {
     let best = -1;
     let far = 255;
     for (const k of tilesUnder(this.world, o)) if (this.doorFar[k] < far) [best, far] = [this.door[k], this.doorFar[k]];
     return best;
   }
 
-  private capOf(l: Lot): number {
-    return TIERS[l.zone][l.tier - 1].cap * (l.hurt ? 0.5 : 1);
+  capOf(l: Lot): number {
+    const o = this.objects.get(l.id);
+    const tier = this.tiers[l.zone][l.tier - 1];
+    return (o ? capOfKey(tier, o.key) : tier.cap) * (l.hurt ? 0.5 : 1);
   }
 
-  private hasEvent(kind: EventKind): boolean {
+  hasEvent(kind: EventKind): boolean {
     return this.city.events.some((e) => e.kind === kind);
   }
 
+  /** Part of the residents that came through the gate, of one people. */
+  kinShare(q: (typeof KINS)[number]): number {
+    if (!this.opened.get("building.moongate")) return 0;
+    return this.pop > 1 ? Math.min(1, this.city.gate.kin[q] / this.pop) : 0;
+  }
+
   /** How happy the people of a home are, 0 to 100. */
-  private mood(l: Lot, at: number): number {
+  mood(l: Lot, at: number): number {
     const { city, cover } = this;
     const water = cover.water[at];
     const [fire, faith, fun] = [cover.fire[at], cover.faith[at], cover.fun[at]];
@@ -821,6 +1134,14 @@ export class Town {
     // People in better homes expect more.
     h += faith ? 9 : l.tier > 1 ? -6 : 0;
     h += fun ? 10 : l.tier > 2 ? -8 : 0;
+    // Doctors, schools, watchmen and clean streets are welcome everywhere. Merchants miss them, nobles take them for granted.
+    for (const q of LATER_NEEDS) h += cover[q][at] ? 2 : l.tier > 3 ? -5 : l.tier > 2 ? -2 : 0;
+    h -= Math.min(8, this.dirt[at] * (cover.clean[at] ? 0.15 : 1) * (this.rules("sweep") ? 0.5 : 1) * (1 - Math.min(0.6, this.kinShare("elf") * 3)));
+    if (this.rules("green")) h += 3;
+    if (this.rules("books") && cover.learn[at]) h += 4;
+    if (this.rules("curfew")) h -= 2;
+    if (l.tier > 2 && city.gate.stock.spice > 0) h += 4;
+    if (this.hasEvent("sick") && !cover.health[at]) h -= 14;
     h += work * 18 - 10;
     h += Math.min(10, this.nearby(this.charm, at, 4) * 0.8);
     const over = city.tax - TAX.start;
@@ -837,8 +1158,9 @@ export class Town {
   private census(days: number): void {
     this.fresh();
     const { city } = this;
-    let [pop, homes, mood, shop, work] = [0, 0, 0, 0, 0];
-    const paddies = this.paddies * RICE.yield * (this.hasEvent("harvest") ? 0.35 : 1);
+    let [pop, homes, mood, shop, work, farm] = [0, 0, 0, 0, 0, 0];
+    const staff = { shop: 0, work: 0, farm: 0 };
+    const classes: [number, number, number] = [0, 0, 0];
     for (const l of city.lots.values()) {
       const cap = this.capOf(l);
       const o = this.objects.get(l.id)!;
@@ -861,9 +1183,11 @@ export class Town {
         pop += l.pop;
         homes += cap;
         mood += l.happy * l.pop;
+        classes[l.tier === 1 ? 0 : l.tier < 4 ? 1 : 2] += l.pop;
       } else {
-        if (l.zone === Zone.Shop) shop += cap;
-        else work += cap;
+        if (l.zone === Zone.Shop) [shop, staff.shop] = [shop + cap, staff.shop + l.pop];
+        else if (l.zone === Zone.Work) [work, staff.work] = [work + cap, staff.work + l.pop];
+        else [farm, staff.farm] = [farm + cap, staff.farm + l.pop];
         const goal = l.pop / Math.max(1, cap);
         l.happy = clamp(l.happy + clamp(goal * 100 - l.happy, -2, 2) * (days ? 1 : 0), 0, 100);
         if (days) l.empty = l.pop < 0.5 && this.pop > 5 ? l.empty + 1 : 0;
@@ -871,7 +1195,12 @@ export class Town {
     }
     this.pop = pop;
     this.happy = pop ? mood / pop : 50;
-    this.jobs = { shop, work };
+    this.jobs = { shop, work, farm };
+    this.staff = staff;
+    this.classes = classes;
+    const poor = this.hasEvent("harvest") ? (this.rules("store") ? 0.68 : 0.35) : 1;
+    const paddies = (this.paddies * RICE.yield + staff.farm * FARM_FOOD * (1 + this.kinShare("beast") * 1.5)) * poor * (city.place === "valley" ? 1.33 : 1) + this.open("building.fishery") * FISH_FOOD * (city.place === "bay" ? 1.5 : 1);
+    this.harvest = paddies;
     // Rice: what the fields give goes to the people first, and the rest into the store.
     const eat = pop || 1;
     if (days) {
@@ -882,13 +1211,16 @@ export class Town {
     const workers = pop * WORKERS;
     const room = homes - pop;
     const full = clamp(1 - (room - 6) / (homes * 0.2 + 10), -1, 1);
-    const call = (shop + work + 10 - workers) / (8 + workers * 0.1);
+    const tax = (v: number) => clamp((v - TAX.start) / 12, -0.4, 1.4) * 0.6;
+    const call = (shop + work + farm + 10 - workers) / (8 + workers * 0.1);
     const liked = clamp((this.happy - 32) / 14, -1, 1);
     this.demand = [
       0,
       clamp(Math.min(call, full, liked, this.fed < 0.8 ? 0.1 : 1), -1, 1),
-      clamp((pop * SHOP_SHARE + 2.5 - shop) / (3 + pop * 0.03), -1, 1),
-      clamp((pop * WORK_SHARE + 3 - work) / (4 + pop * 0.035), -1, 1),
+      clamp((pop * SHOP_SHARE + 2.5 - shop) / (3 + pop * 0.03) - tax(city.shopTax), -1, 1),
+      clamp((pop * WORK_SHARE + 3 - work - farm * 0.5) / (4 + pop * 0.035) - tax(city.workTax), -1, 1),
+      // Farms are wanted while food is short and there are hands to work them.
+      pop < 12 ? 0 : clamp(Math.min((pop * 1.2 - paddies) / (8 + pop * 0.1), (workers - (shop + work + farm) * 0.8) / (4 + workers * 0.1) + 0.4) - tax(city.workTax), -1, 1),
     ];
   }
 
@@ -907,7 +1239,7 @@ export class Town {
         if (city.zones[k] !== zone || world.level[k] !== level || isRoad(world.mat[k]) || isWet(world.mat[k]) || world.mat[k] === Mat.Paddy) return null;
         if (this.full[k]) {
           const l = city.lots.get(this.full[k] - 1);
-          if (!l || !self || l.burn || (l !== self && l.tier > self.tier)) return null;
+          if (!l || !self || l.burn || (l !== self && (l.tier > self.tier || l.keep))) return null;
           gives.add(l);
         }
         tiles.push(k);
@@ -934,9 +1266,7 @@ export class Town {
     const remove: Placed[] = [];
     const fresh: Lot[] = [];
     const taken = new Set<number>();
-    const put = (zone: 1 | 2 | 3, tier: 1 | 2 | 3, x: number, y: number, facing: number, tiles: number[], gives: Lot[], pop: number, happy: number) => {
-      const { keys } = TIERS[zone][tier - 1];
-      const key = keys[Math.floor(this.random() * keys.length)];
+    const put = (key: SpriteKey, zone: Land, tier: Level, x: number, y: number, facing: number, tiles: number[], gives: Lot[], pop: number, happy: number) => {
       const [w, d] = footprintOf(key, facing);
       const spot = { key, variant: Math.floor(this.random() * defOf(key).variants), facing, x: x + w, y: y + d };
       const out = gives.map((l) => this.objects.get(l.id)!);
@@ -955,20 +1285,21 @@ export class Town {
     };
 
     // New buildings on empty ground.
-    for (const zone of [Zone.Home, Zone.Shop, Zone.Work] as const) {
+    for (const zone of ZONES) {
       const wish = this.demand[zone];
       if (wish <= 0.02) continue;
       let tries = wish * (0.2 + Math.sqrt(this.pop) / 60);
       tries = Math.floor(tries) + (this.random() < tries % 1 ? 1 : 0);
       if (this.eager.delete(zone)) tries = Math.max(1, tries);
       const open = tries > 0 ? this.openTiles(zone) : [];
-      const [tier] = TIERS[zone];
+      const [tier] = this.tiers[zone];
       for (; tries > 0 && open.length; tries--) {
+        const key = tier.keys[Math.floor(this.random() * tier.keys.length)];
         let best: { score: number; x: number; y: number; facing: number; tiles: number[] } | null = null;
         for (let q = 0; q < 30; q++) {
           const k = open[Math.floor(this.random() * open.length)];
           const facing = this.random() < 0.5 ? 1 : 0;
-          const [w, d] = footprintOf(tier.keys[0], facing);
+          const [w, d] = footprintOf(key, facing);
           const [x, y] = [k % n, Math.floor(k / n)];
           const spot = this.fits(zone, x, y, w, d, null);
           if (!spot || spot.tiles.some((t) => taken.has(t))) continue;
@@ -978,7 +1309,7 @@ export class Town {
           for (let j = 0; j < d; j++) for (const i of [-1, w]) score += this.edge(zone, (y + j) * n + x + i) ? 0.7 : 0;
           if (!best || score > best.score) best = { score, x, y, facing: w === d ? this.faceOf(x, y, w, d) : facing, tiles: spot.tiles };
         }
-        if (best) put(zone, 1, best.x, best.y, best.facing, best.tiles, [], zone === Zone.Home ? 1 : 0, 50);
+        if (best) put(key, zone, 1, best.x, best.y, best.facing, best.tiles, [], zone === Zone.Home ? 1 : 0, 50);
       }
     }
 
@@ -987,28 +1318,32 @@ export class Town {
     const looks = Math.ceil(lots.length * 0.03);
     for (let q = 0; q < looks; q++) {
       const l = lots[Math.floor(this.random() * lots.length)];
-      if (!city.lots.has(l.id) || l.tier > 2 || this.waits(l)) continue;
+      if (!city.lots.has(l.id) || l.keep || l.tier >= this.tiers[l.zone].length || this.waits(l)) continue;
       const o = this.objects.get(l.id)!;
-      const tier = (l.tier + 1) as 2 | 3;
-      const next = TIERS[l.zone][tier - 1];
+      const tier = (l.tier + 1) as Level;
+      const next = this.tiers[l.zone][tier - 1];
       const own = tilesUnder(world, o);
       const [ox, oy] = [own[0] % n, Math.floor(own[0] / n)];
       const [ow, od] = footprintOf(o.key, o.facing);
-      let best: { score: number; x: number; y: number; facing: number; tiles: number[]; gives: Lot[] } | null = null;
-      for (const facing of [0, 1]) {
-        const [w, d] = footprintOf(next.keys[0], facing);
+      let best: { key: SpriteKey; score: number; x: number; y: number; facing: number; tiles: number[]; gives: Lot[] } | null = null;
+      // Any of its kinds will do, but the dice favour one.
+      const first = Math.floor(this.random() * next.keys.length);
+      for (const [f, key] of next.keys.flatMap((_, i) => [0, 1].map((f): [number, SpriteKey] => [f, next.keys[(first + i) % next.keys.length]]))) {
+        if (best && best.key !== key) break;
+        const facing = f;
+        const [w, d] = footprintOf(key, facing);
         for (let y = oy - d + 1; y < oy + od; y++)
           for (let x = ox - w + 1; x < ox + ow; x++) {
             const spot = this.fits(l.zone, x, y, w, d, l);
             if (!spot || !spot.gives.includes(l) || spot.tiles.some((t) => taken.has(t))) continue;
-            if (spot.gives.reduce((s, g) => s + TIERS[g.zone][g.tier - 1].cap, 0) > next.cap * 1.3) continue;
+            if (spot.gives.reduce((s, g) => s + this.capOf(g), 0) > capOfKey(next, key) * 1.3) continue;
             const kept = own.filter((k) => spot.tiles.includes(k)).length;
             const waste = spot.gives.reduce((s, g) => s + tilesUnder(world, this.objects.get(g.id)!).filter((k) => !spot.tiles.includes(k)).length, 0);
             const score = kept * 0.5 - waste - (w !== d && facing !== this.faceOf(x, y, w, d) ? 0.5 : 0);
-            if (!best || score > best.score) best = { score, x, y, facing: w === d ? this.faceOf(x, y, w, d) : facing, tiles: spot.tiles, gives: spot.gives };
+            if (!best || score > best.score) best = { key, score, x, y, facing: w === d ? this.faceOf(x, y, w, d) : facing, tiles: spot.tiles, gives: spot.gives };
           }
       }
-      if (best) put(l.zone, tier, best.x, best.y, best.facing, best.tiles, best.gives, l.zone === Zone.Home ? Math.min(next.cap, best.gives.reduce((s, g) => s + g.pop, 0)) : 0, l.happy);
+      if (best) put(best.key, l.zone, tier, best.x, best.y, best.facing, best.tiles, best.gives, l.zone === Zone.Home ? Math.min(capOfKey(next, best.key), best.gives.reduce((s, g) => s + g.pop, 0)) : 0, l.happy);
     }
 
     // Houses that nobody wants fall down after a while.
@@ -1027,41 +1362,76 @@ export class Town {
     return this.full[k] > 0 || this.city.zones[k] !== zone;
   }
 
-  private open: { at: number; tiles: number[][] } = { at: -1, tiles: [] };
+  private lands: { at: number; tiles: number[][] } = { at: -1, tiles: [] };
   /** Whether another small building finds a place in a zone. */
-  private hasRoom(zone: Zone.Home | Zone.Shop | Zone.Work): boolean {
+  private hasRoom(zone: Land): boolean {
     const { n } = this;
-    return this.openTiles(zone).some((k) => [0, 1].some((f) => this.fits(zone, k % n, Math.floor(k / n), ...footprintOf(TIERS[zone][0].keys[0], f), null)));
+    return this.openTiles(zone).some((k) => [0, 1].some((f) => this.fits(zone, k % n, Math.floor(k / n), ...footprintOf(this.tiers[zone][0].keys[0], f), null)));
   }
 
   /** Free tiles of a zone near a road, until something changes. */
   private openTiles(zone: Zone): number[] {
-    if (this.open.at !== this.surveys) {
-      const tiles: number[][] = [[], [], [], []];
+    if (this.lands.at !== this.surveys) {
+      const tiles: number[][] = [[], [], [], [], []];
       this.city.zones.forEach((z, k) => z && !this.full[k] && this.door[k] >= 0 && tiles[z].push(k));
-      this.open = { at: this.surveys, tiles };
+      this.lands = { at: this.surveys, tiles };
     }
-    return this.open.tiles[zone];
+    return this.lands.tiles[zone];
+  }
+
+  /** What a building of a zone needs around it before it leaves a level. */
+  asks(zone: Zone, tier: number): Need[] {
+    const list: Need[] = ["water"];
+    if (zone === Zone.Farm) return list;
+    if (zone === Zone.Home) list.push("faith");
+    if (tier > 1) list.push("fire");
+    if (tier > 1 && zone !== Zone.Work) list.push("fun");
+    if (tier > 2) list.push("safety", "clean");
+    if (tier > 2 && zone === Zone.Home) list.push("health", "learn");
+    return list;
+  }
+
+  /** Part of the turning power that is asked for and there, 0 to 1. */
+  get drive(): number {
+    const [asked, there] = this.flow.power;
+    return asked ? Math.min(1, there / asked) : there ? 1 : 0;
+  }
+
+  /** The worst that is wrong with a building, for the sign over its roof. */
+  trouble(l: Lot): Need | "road" | "work" | "rice" | null {
+    const o = this.objects.get(l.id);
+    if (!o) return null;
+    if (this.doorOf(o) < 0) return "road";
+    const at = this.tileOf(o);
+    if (l.zone === Zone.Home) {
+      if (l.happy > 48) return null;
+      if (!this.cover.water[at]) return "water";
+      if (this.fed < 0.8) return "rice";
+      if ((this.employedOf.get(l.id) ?? 1) < 0.5) return "work";
+      if (this.hasEvent("sick") && !this.cover.health[at]) return "health";
+      return this.asks(l.zone, Math.max(1, l.tier - 1)).find((q) => !this.cover[q][at]) ?? null;
+    }
+    return l.age > 60 && l.pop < 0.5 ? "work" : null;
   }
 
   /** Why a building does not get better yet. */
   waits(l: Lot): Line | null {
-    if (l.tier === 3) return null;
+    if (l.keep) return { text: "You asked for it to stay like this" };
+    if (l.tier >= this.tiers[l.zone].length) return null;
     const { city, cover } = this;
-    const next = TIERS[l.zone][l.tier];
+    const next = this.tiers[l.zone][l.tier];
     const at = this.tileOf(this.objects.get(l.id)!);
-    const misses = (need: Need, name: string): Line | null => (cover[need][at] ? null : { text: "Needs {what}", with: { what: name } });
-    if (next.rank > city.rank) return { text: "Grows when this is a {rank}", with: { rank: RANKS[next.rank].name } };
+    if (!this.allows(next.rank)) return { text: "Grows when this is a {rank}", with: { rank: RANKS[next.rank].name } };
     if (l.burn || l.hurt) return { text: "Has to be repaired first" };
-    const services = misses("water", "water") ?? (l.zone === Zone.Home ? misses("faith", "a place to pray") : null) ?? (l.tier === 2 ? (misses("fire", "a fire watch") ?? (l.zone === Zone.Work ? null : misses("fun", "entertainment"))) : null);
-    if (services) return services;
+    for (const need of this.asks(l.zone, l.tier)) if (!cover[need][at]) return { text: "Needs {what}", with: { what: PHRASE[need] } };
+    if (l.tier === 3 && l.zone !== Zone.Home && this.drive < 1) return { text: "Needs {what}", with: { what: "turning power" } };
     if (l.zone === Zone.Home) {
-      const least = l.tier === 1 ? 54 : 64;
+      const least = [54, 64, 68][l.tier - 1];
       if (l.happy < least) return { text: "Needs happiness of {n}", with: { n: least } };
-      if (l.pop < TIERS[1][l.tier - 1].cap * 0.7) return { text: "Waits until it is lived in" };
+      if (l.pop < this.capOf(l) * 0.7) return { text: "Waits until it is lived in" };
       if (this.demand[Zone.Home] < 0.05) return { text: "Waits until more people want to come" };
     } else {
-      if (l.pop < TIERS[l.zone][l.tier - 1].cap * 0.65) return { text: "Needs more workers" };
+      if (l.pop < this.capOf(l) * 0.65) return { text: "Needs more workers" };
       if (this.demand[l.zone] < 0.05) return { text: "Waits until there is more demand" };
     }
     return l.age < 60 ? { text: "Too new to grow yet" } : null;
@@ -1075,10 +1445,15 @@ export class Town {
     const at = this.tileOf(o);
     const has: Checkup["has"] = [{ need: "Road", ok: this.doorOf(o) >= 0 }, { need: "Water", ok: !!this.cover.water[at] }];
     if (lot.zone === Zone.Home) has.push({ need: "Rice", ok: this.fed >= 1 }, { need: "Work", ok: (this.employedOf.get(id) ?? 1) > 0.8 }, { need: "Shrine or temple", ok: !!this.cover.faith[at] });
-    has.push({ need: "Fire watch", ok: !!this.cover.fire[at] });
-    if (lot.zone !== Zone.Work) has.push({ need: "Entertainment", ok: !!this.cover.fun[at] });
-    if (lot.zone === Zone.Home) has.push({ need: "Calm roads", ok: (this.crowdOf.get(id) ?? 0) < 0.1 });
-    return { lot, cap: this.capOf(lot), name: TIERS[lot.zone][lot.tier - 1].name, has, waits: this.waits(lot) };
+    for (const q of NEEDS) {
+      if (q === "water" || q === "faith" || lot.zone === Zone.Farm || (lot.zone === Zone.Work && (q === "fun" || q === "health" || q === "learn")) || (lot.zone === Zone.Shop && (q === "health" || q === "learn"))) continue;
+      // Small houses are not asked about what only the great ones want.
+      if (LATER_NEEDS.includes(q) && lot.tier < 3 && !this.cover[q][at]) continue;
+      has.push({ need: NEED_NAME[q], ok: !!this.cover[q][at] });
+    }
+    if (lot.zone === Zone.Home) has.push({ need: "Calm roads", ok: (this.crowdOf.get(id) ?? 0) < 0.1 }, { need: "Clean air", ok: this.dirt[at] * (this.cover.clean[at] ? 0.15 : 1) < 3 });
+    if (lot.tier > 2 && (lot.zone === Zone.Work || lot.zone === Zone.Shop)) has.push({ need: "Turning power", ok: this.drive >= 1 });
+    return { lot, cap: this.capOf(lot), name: this.tiers[lot.zone][lot.tier - 1].name, has, waits: this.waits(lot), levels: this.tiers[lot.zone].length, given: this.city.names.get(id) };
   }
 
   // Trouble
@@ -1092,20 +1467,17 @@ export class Town {
       l.burn++;
       const o = this.objects.get(l.id)!;
       const at = this.tileOf(o);
-      if (this.cover.fire[at] && l.burn > 4) {
+      if ((this.cover.fire[at] || (this.rules("drill") && l.burn > 7)) && l.burn > 4) {
         l.burn = 0;
         this.news.push({ kind: "good", text: "The fire watch has put the fire out.", at });
-      } else if (l.burn === 9 && this.random() < 0.6) {
+      } else if (l.burn === 9 && !this.rules("drill") && this.random() < 0.6) {
         const next = [...city.lots.values()].find((q) => !q.burn && Math.abs(this.objects.get(q.id)!.x - o.x) < 5 && Math.abs(this.objects.get(q.id)!.y - o.y) < 5 && !this.cover.fire[this.tileOf(this.objects.get(q.id)!)]);
         if (next && fire.lots.length < 4) {
           next.burn = 1;
           fire.lots.push(next.id);
         }
       } else if (l.burn > 14) {
-        city.lots.delete(l.id);
-        this.commit({ tiles: [], add: [], remove: [o] });
-        this.stale = true;
-        this.fresh();
+        this.ruin(o);
         this.news.push({ kind: "bad", text: "A building has burnt down. A bell tower nearby would have saved it.", at });
       }
     }
@@ -1113,35 +1485,15 @@ export class Town {
     else fire.until = city.day + 5;
   }
 
-  /** At most one thing goes wrong at a time, and seldom. */
-  private chance(): void {
-    const { city } = this;
-    const m = this.monthOfYear;
-    if (m === 7 && this.happy >= 60 && this.month - city.feast >= 10 && this.pop > 60) this.feast(45);
-    if (!city.disasters || this.month < city.calm || city.events.some((e) => e.kind !== "festival")) return;
-    const lots = [...city.lots.values()];
-    if (lots.length < 12) return;
-    const roll = this.random();
-    const spot = (l: Lot) => this.tileOf(this.objects.get(l.id)!);
-    if ((m === 7 || m === 8) && roll < 0.1) {
-      const weak = lots.filter((l) => this.nearby(this.wood, spot(l), 4) < 2);
-      const hit: Lot[] = [];
-      for (let i = 0; i < Math.min(12, Math.ceil(lots.length * 0.06)) && weak.length; i++) hit.push(...weak.splice(Math.floor(this.random() * weak.length), 1));
-      for (const l of hit) l.hurt = 100;
-      city.events.push({ kind: "typhoon", until: city.day + (hit.length ? 100 : 6), lots: hit.map((l) => l.id), handled: !hit.length });
-      this.news.push(hit.length ? { kind: "bad", text: "A typhoon has damaged {n} buildings. Trees nearby shelter them.", with: { n: hit.length }, at: spot(hit[0]) } : { kind: "info", text: "A typhoon passed. The trees sheltered every building." });
-    } else if (m === 9 && roll < 0.14 && this.paddies) {
-      city.events.push({ kind: "harvest", until: city.day + 150, lots: [] });
-      this.news.push({ kind: "bad", text: "The harvest is poor. Granaries help until the spring." });
-    } else if (roll > 1 - Math.min(0.05, 0.012 + lots.length * 0.0002)) {
-      const open = lots.filter((l) => !this.cover.fire[spot(l)]);
-      const from = open.length && this.random() < 0.8 ? open : lots;
-      const l = from[Math.floor(this.random() * from.length)];
-      l.burn = 1;
-      city.events.push({ kind: "fire", until: city.day + 5, lots: [l.id] });
-      this.news.push({ kind: "bad", text: "Fire! A building is burning.", at: spot(l) });
-    } else return;
-    city.calm = this.month + 7;
+  /** A building is gone, and leaves ashes on some of its tiles. */
+  ruin(o: Placed): void {
+    const under = tilesUnder(this.world, o);
+    this.city.lots.delete(o.id);
+    this.city.closed.delete(o.id);
+    const ash = under.filter((_, i) => i % 2 === 0).slice(0, 6).map((k, i): Placed => ({ id: this.id(), key: "nature.ash", variant: i % 4, facing: 0, x: (k % this.n) + 0.5, y: Math.floor(k / this.n) + 0.5 }));
+    this.commit({ tiles: [], add: ash, remove: [o] });
+    this.stale = true;
+    this.fresh();
   }
 
   // Money
@@ -1149,21 +1501,41 @@ export class Town {
   budget(): Budget {
     this.fresh();
     const { city } = this;
-    const rate = city.tax / TAX.start;
-    const b: Books = { homes: 0, shops: 0, works: 0, services: 0, roads: this.roadUpkeep, fields: this.paddies * RICE.upkeep, office: RANKS[city.rank].office };
+    const b: Books = { homes: 0, shops: 0, works: 0, farms: 0, trade: 0, gate: 0, region: 0, services: 0, roads: this.roadUpkeep, fields: this.paddies * RICE.upkeep, office: RANKS[city.rank].office * (city.place === "home" ? 1 : 0.35 * Math.min(1, this.pop / 900)), loans: 0, decrees: 0 };
+    const [home, shop, work] = [city.tax, city.shopTax, city.workTax].map((v) => v / TAX.start);
+    const lift = 1 + 0.2 * this.drive;
+    const market = (this.hasEvent("festival") ? 1.4 : 1) * (this.rules("market") ? 1.15 : 1);
+    const craft = (this.rules("guild") ? 1.15 : 1) * (1 + Math.min(0.5, this.kinShare("dwarf") * 2));
     for (const l of city.lots.values()) {
-      const t = l.pop * TIERS[l.zone][l.tier - 1].tax * rate;
-      if (l.zone === Zone.Home) b.homes += t;
-      else if (l.zone === Zone.Shop) b.shops += t * (this.hasEvent("festival") ? 1.4 : 1);
-      else b.works += t;
+      const t = l.pop * this.tiers[l.zone][l.tier - 1].tax;
+      if (l.zone === Zone.Home) b.homes += t * home;
+      else if (l.zone === Zone.Shop) b.shops += t * shop * market * (l.tier > 2 ? lift : 1);
+      else if (l.zone === Zone.Farm) b.farms += t * work;
+      else b.works += t * work * craft * (l.tier > 2 ? lift : 1);
     }
     for (const o of this.world.objects) {
       const s = SERVICES[o.key];
       // What stood on the island before the town needs no money.
-      if (s && o.mine) b.services += s.upkeep * (city.closed.has(o.id) ? 0.25 : 1);
+      if (!s || !o.mine) continue;
+      const shut = city.closed.has(o.id);
+      b.services += s.upkeep * (shut ? 0.25 : 1);
+      if (shut) continue;
+      const trade = TRADE[o.key];
+      if (trade) b.trade += Math.min(trade.most, trade.each * (trade.of === "shop" ? this.staff.shop : this.staff.work)) * (o.key === "building.harbor" && city.place === "bay" ? 1.5 : 1);
+      b.trade += (VISITS[o.key] ?? 0) * this.pop * (city.place === "snow" ? 2 : 1);
+      if (o.key === "building.moonmarket") b.trade += Math.min(400, KINS.reduce((c, q) => c + city.gate.kin[q], 0) * 1.6 + this.staff.shop * 0.2);
     }
-    const income = b.homes + b.shops + b.works;
-    const costs = b.services + b.roads + b.fields + b.office;
+    for (const k of this.tolls) if (k >= 0) b.trade += Math.min(TOLL.most, this.load[k] * TOLL.each);
+    b.gate = tradeOf(this).net;
+    for (const q of city.sisters) {
+      // Every way starts at the home island, so two towns abroad only trade through it.
+      const links = q.id === "home" ? city.links[city.place] : city.place === "home" ? city.links[q.id] : undefined;
+      b.region += q.net * 0.8 + (links ?? []).reduce((c, w) => c + WAYS[w].share, 0) * Math.min(this.pop, q.pop);
+    }
+    for (const l of city.loans) b.loans += LOANS[l.id].pay;
+    for (const d of DECREES) if (city.decrees.has(d.id)) b.decrees += d.each * this.pop;
+    const income = b.homes + b.shops + b.works + b.farms + b.trade + Math.max(0, b.gate) + Math.max(0, b.region);
+    const costs = b.services + b.roads + b.fields + b.office + b.loans + b.decrees + Math.max(0, -b.gate) + Math.max(0, -b.region);
     return { ...b, income, costs, net: income - costs };
   }
 
@@ -1171,26 +1543,31 @@ export class Town {
     const { city } = this;
     const { income: _i, costs: _c, net, ...books } = this.budget();
     const was = city.money;
-    city.money += net;
-    city.reports.push({ ...books, month: this.month - 1, money: city.money, pop: this.pop });
-    if (city.reports.length > 24) city.reports.shift();
+    this.pay(-net);
+    city.reports.push({ ...books, month: this.month - 1, money: city.money, pop: this.everyone, happy: this.happy });
+    if (city.reports.length > 240) city.reports.shift();
+    for (const l of city.loans) l.left--;
+    if (city.loans.some((l) => l.left <= 0)) {
+      city.loans = city.loans.filter((l) => l.left > 0);
+      this.news.push({ kind: "good", text: "A loan is paid back." });
+    }
     if (city.money < 0 && was >= 0) this.news.push({ kind: "bad", text: "The town is in debt. Open the money book to fix it." });
-    this.chance();
+    monthly(this);
   }
 
   /** What is missing for the next rank. */
   nextRank(): { name: string; pop: number; happy: number; castle: boolean } | null {
     const r = RANKS[this.city.rank + 1];
-    return r ? { name: r.name, pop: r.pop, happy: r.happy, castle: this.city.rank === 3 } : null;
+    return r ? { name: r.name, pop: r.pop, happy: r.happy, castle: this.city.rank === 3 && !this.city.won } : null;
   }
 
   private rise(): void {
     const { city } = this;
     const next = this.nextRank();
-    if (!next || this.pop < next.pop || this.happy < next.happy || (next.castle && !this.count("building.castle"))) return;
+    if (!next || this.everyone < next.pop || this.happy < next.happy || (next.castle && !this.count("building.castle"))) return;
     city.rank++;
     const { gift, name } = RANKS[city.rank];
-    city.money += gift;
+    this.pay(-gift);
     if (city.rank === 4) city.won = true;
     this.news.push({ kind: "good", rank: city.rank, text: "This is now a {rank}! A gift of {n} mon and new buildings.", with: { rank: name, n: gift } });
   }
@@ -1212,7 +1589,7 @@ export class Town {
     if (!homes.length && !this.hasRoom(Zone.Home)) return { text: "Paint a home zone beside a road.", item: "zone.home" };
     const dry = lacks("water");
     if (most(dry, 0.25)) return { text: "Homes have no water. Build a well near them.", item: "decor.well", at: spot(dry[0]) };
-    if (this.fed < 1 || (this.paddies * RICE.yield < this.pop && city.rice < this.pop)) return { text: "Rice is running short. Lay out {n} more paddies.", with: { n: Math.max(4, Math.ceil((this.pop * 1.1 - this.paddies * RICE.yield) / RICE.yield)) }, item: "ground.paddy" };
+    if (this.fed < 1 || (this.harvest < this.pop && city.rice < this.pop)) return { text: "Rice is running short. Lay out {n} more paddies.", with: { n: Math.max(4, Math.ceil((this.pop * 1.1 - this.harvest) / RICE.yield)) }, item: "ground.paddy" };
     if (b.net < 0 && city.money < -b.net * 12) return { text: "The town spends more than it earns. Look at the money book.", open: "money" };
     if (this.employed < 0.85) {
       const zone = demand[Zone.Work] >= demand[Zone.Shop] ? Zone.Work : Zone.Shop;
@@ -1229,6 +1606,8 @@ export class Town {
       const fun = lacks("fun", 2);
       if (fun.length > homes.length * 0.3) return { text: "People want some fun. Build a garden pavilion.", item: "building.gazebo", at: spot(fun[0]) };
     }
+    const more = this.realmAdvice();
+    if (more) return more;
     // What keeps the most buildings from getting better.
     const held = new Map<string, number[]>();
     for (const l of lots) {
@@ -1236,7 +1615,9 @@ export class Town {
       if (typeof what === "string") held.set(what, [...(held.get(what) ?? []), spot(l)]);
     }
     const [worst] = [...held].sort((p, q) => q[1].length - p[1].length);
-    if (worst && worst[1].length > Math.max(3, lots.length * 0.08)) {
+    // Room to grow and better houses take turns.
+    const crowdedOut = demand[Zone.Home] > 0.3 && !this.hasRoom(Zone.Home) && this.month % 2 === 1;
+    if (!crowdedOut && worst && worst[1].length > Math.max(3, Math.min(14, lots.length * 0.08))) {
       const [what, spots] = worst;
       return { text: "{n} buildings could grow, but need {what}.", with: { n: spots.length, what }, item: HELPS[what], at: spots[0] };
     }
@@ -1244,12 +1625,30 @@ export class Town {
     if (city.tax > 13 && this.happy < 60) return { text: "The tax is high. A lower one makes people happier.", open: "money" };
     const next = this.nextRank();
     if (next) {
-      const land = ([[Zone.Home, "zone.home"], [Zone.Shop, "zone.shop"], [Zone.Work, "zone.work"]] as const).filter(([z]) => demand[z] >= 0.05 && !this.hasRoom(z)).sort((p, q) => demand[q[0]] - demand[p[0]])[0];
-      if (this.pop < next.pop) return { item: land?.[1], text: "Grow to {n} residents to become a {rank}.", with: { n: next.pop, rank: next.name } };
+      const land = ([[Zone.Home, "zone.home"], [Zone.Shop, "zone.shop"], [Zone.Work, "zone.work"], [Zone.Farm, "zone.farm"]] as const).filter(([z]) => demand[z] >= 0.05 && !this.hasRoom(z)).sort((p, q) => demand[q[0]] - demand[p[0]])[0];
+      if (this.everyone < next.pop) return { item: land?.[1], text: "Grow to {n} residents to become a {rank}.", with: { n: next.pop, rank: next.name } };
       if (this.happy < next.happy) return { text: "Raise happiness to {n} to become a {rank}.", with: { n: next.happy, rank: next.name } };
       if (next.castle) return { text: "The town is ready for its castle. It costs {n} mon.", with: { n: SERVICES["building.castle"]!.price }, item: "building.castle" };
     }
     return { text: "The town is doing well. Make it beautiful, or hold a festival.", open: "money" };
+  }
+
+  /** The gate, mana and guards, once the town is large enough for them. */
+  private realmAdvice(): Advice | null {
+    const { city } = this;
+    const at = (key: SpriteKey) => {
+      const o = this.world.objects.find((q) => q.key === key);
+      return o && this.tileOf(o);
+    };
+    if (city.rank >= 3 && !this.count("building.moongate") && city.money > SERVICES["building.moongate"]!.price * 1.2) return { text: "Something glows in the hills. Build a moon gate to another world.", item: "building.moongate" };
+    if (!this.open("building.moongate")) return null;
+    const [asked, there] = this.flow.mana;
+    if (asked > there && there > 0) return { text: "The mana lines are overloaded. Build another mana works, or shut something.", item: "building.manaworks", at: at("building.manaworks") };
+    if (this.open("building.manaworks") && city.gate.stock.crystal < 8) return { text: "The mana works runs out of crystals. Order some at the gate.", open: "gate" };
+    // It takes turns with other advice, for a town can live with an unsteady gate.
+    if (city.gate.calm < 35 && this.month % 3 === 0) return { text: "The gate is unsteady. Keep workshops away from it, or plant trees around it.", at: at("building.moongate"), open: "gate" };
+    if (city.rank >= 4 && !this.open("building.guild") && city.disasters) return { text: "Rifts may open soon. An adventurers' guild fights what comes out.", item: "building.guild" };
+    return null;
   }
 
   // Guide for a new player
@@ -1262,7 +1661,7 @@ export class Town {
     if (city.guide === at) return;
     if (city.guide >= GUIDE.length) {
       city.guide = -1;
-      city.money += GUIDE_GIFT;
+      this.pay(-GUIDE_GIFT);
       this.news.push({ kind: "good", text: "Well done! Here are {n} mon to go on with. Missions bring more.", with: { n: GUIDE_GIFT } });
     } else this.news.push({ kind: "step", text: "" });
   }
@@ -1283,6 +1682,7 @@ export class Town {
     };
     this.fresh();
     let best: { score: number; tiles: number[] } | null = null;
+    // The guide only runs on the home island.
     const [sx, sy] = shiftOf(n);
     const [cx, cy] = [122 + sx, 135 + sy];
     // A zone may lie along a road in either direction.
@@ -1331,7 +1731,7 @@ export class Town {
     const q = this.quests().find((x) => x.id === id);
     if (!q || q.have < q.need) return "This mission is not finished yet";
     this.city.quests.add(id);
-    this.city.money += q.gift;
+    this.pay(-q.gift);
     this.news.push({ kind: "good", text: "Mission done! {n} mon from the lord.", with: { n: q.gift } });
     return null;
   }
