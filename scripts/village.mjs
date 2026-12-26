@@ -41,7 +41,7 @@ for (const [i, card] of paths.entries()) {
 }
 let placed = 0;
 let k = 0;
-for (const t of ["Houses", "Shrines", "Lights", "Garden"]) {
+for (const t of ["Homes", "Leisure", "Shrines", "Lights", "Garden"]) {
   for (const card of (await cards(t)).slice(0, 12)) {
     await pick(t, card);
     for (let tries = 0; tries < 3; tries++, k++) {

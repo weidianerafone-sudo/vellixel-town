@@ -1,4 +1,4 @@
-import { ITEMS, itemOf, type Item } from "../art/catalog";
+import { isHouse, ITEMS, itemOf, type Item } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
 import { Mat } from "../world/types";
 import type { Land as Place } from "./realm";
@@ -308,7 +308,7 @@ const priceOf = (i: Item & { id: SpriteKey }): [number, number] => {
 export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "building.storystone", "building.elfharp", "building.runeanvil", "building.heroes", "building.manaprism", "building.worldbell"];
 
 const extras: CityItem[] = ITEMS.flatMap((i) => {
-  if ("ground" in i || SERVICES[i.id] || i.category === "Houses" || i.category === "People" || i.id === "decor.rack" || i.id === "decor.rift" || PRIZES.includes(i.id)) return [];
+  if ("ground" in i || SERVICES[i.id] || isHouse(i.category) || i.category === "People" || i.category === "Vehicles" || i.id.startsWith("ages.") || i.id === "decor.rack" || i.id === "decor.rift" || PRIZES.includes(i.id)) return [];
   const tab: CityTab = i.realm === "Magic" && i.id !== "animal.wyvern" && i.id !== "animal.wisp" ? "Magic decor" : i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
   const [price, rank] = priceOf(i as Item & { id: SpriteKey });
   return [{ id: i.id, label: i.label, tab, price, rank }];

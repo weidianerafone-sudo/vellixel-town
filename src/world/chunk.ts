@@ -412,7 +412,7 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
         const along = u * 2 + (row & 1) * 0.5;
         if (v * 4 - row < 0.16 || along - Math.floor(along) < 0.08) return R.sand[1];
         const c = hash(Math.floor(along), row, 184);
-        return c > 0.75 ? R.earth[4] : c > 0.4 ? R.sand[2] : R.sand[3];
+        return c > 0.75 ? R.earth[3] : c > 0.4 ? R.sand[2] : R.sand[3];
       }
       case Mat.Path: {
         const t = fbm(u * 0.8, v * 0.8, 55, 2);

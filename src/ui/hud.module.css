@@ -229,6 +229,13 @@
   flex: none;
 }
 
+/* With room to spare, no kind of thing hides behind the edge. */
+@media (min-width: 900px) and (min-height: 700px) {
+  .tabs {
+    flex-wrap: wrap;
+  }
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));

@@ -47,8 +47,23 @@ export enum Mat {
   Glide,
   /** Small bricks for whoever walks. */
   Paver,
+  // More paths and land for free islands.
+  Ice,
+  Ember,
+  Shell,
+  Rainbow,
+  Gear,
+  Lava,
+  Frost,
+  Coral,
+  CloudSea,
+  Leaves,
+  Dry,
+  Snow,
+  /** Rolled clay with white lines, for games. */
+  Court,
 }
-export const MAT_COUNT = 31;
+export const MAT_COUNT = 44;
 
 /** What a road looks like in each age after Edo. */
 export const REPAVED: Partial<Record<Mat, [Mat, Mat, Mat, Mat]>> = {
@@ -61,7 +76,7 @@ export const seenAs = (m: Mat, age: number | undefined): Mat => (age ? (REPAVED[
 export const isWet = (m: number) => m === Mat.Water || m === Mat.Fresh;
 export const isTurf = (m: number) => m !== Mat.Water && m !== Mat.Fresh && m !== Mat.Sand;
 /** Surfaces to walk on. They turn into steps where they meet a terrace. */
-export const isWay = (m: number) => m === Mat.Path || m === Mat.Flag || m === Mat.Gravel || m === Mat.Board || m === Mat.Rail || m === Mat.Lane || m === Mat.Grand || (m >= Mat.Crystal && m <= Mat.Mana && m !== Mat.Glowstep) || m >= Mat.Setts;
+export const isWay = (m: number) => m === Mat.Path || m === Mat.Flag || m === Mat.Gravel || m === Mat.Board || m === Mat.Rail || m === Mat.Lane || m === Mat.Grand || (m >= Mat.Crystal && m <= Mat.Mana && m !== Mat.Glowstep) || (m >= Mat.Setts && m <= Mat.Gear);
 /** Materials whose edges follow the tile grid instead of bending. */
 export const ON_GRID = Uint8Array.from({ length: MAT_COUNT }, (_, m) => +(m >= Mat.Crystal || [Mat.Paddy, Mat.Flag, Mat.Gravel, Mat.Step, Mat.Board, Mat.Rail, Mat.Lane, Mat.Grand].includes(m)));
 

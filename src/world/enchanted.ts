@@ -1,5 +1,5 @@
 import { fbm, hash, vnoise } from "../art/noise";
-import { MARK, R } from "../art/palette";
+import { FIRE, MARK, R } from "../art/palette";
 import { Mat } from "./types";
 
 const [ROSE, GOLD, , MANA] = MARK;
@@ -101,6 +101,90 @@ export function enchanted(m: Mat, u: number, v: number, x: number, y: number, th
       const t = fbm(u * 1.4, v * 1.4, 203, 3) + th * 0.08;
       const g = hash(x, y, 204);
       return t > 0.6 ? (g > 0.7 ? WHITE : MANA) : t > 0.52 ? R.water[4] : t > 0.38 ? R.foliage[2] : R.foliage[1];
+    }
+    case Mat.Ice: {
+      if (rim() < 0.1) return WHITE;
+      const [joint, id, du, dv] = stones(u * 1.1, v * 1.1, 207);
+      if (joint < 0.045) return WHITE;
+      // Light slides over it in long bands.
+      const band = (u * 2 - v * 2 + id * 3) % 3;
+      return band > 0 && band < 0.35 ? WHITE : du * dv > 0.02 ? R.water[5] : id > 0.5 ? R.water[4] : R.water[3];
+    }
+    case Mat.Ember: {
+      const [joint, id, du, dv] = stones(u * 2.2, v * 2.2, 210);
+      if (joint < 0.07) return FIRE[2];
+      if (joint < 0.14) return FIRE[1];
+      return du + dv < -0.28 ? R.bark[3] : id > 0.6 ? R.tile[1] : R.bark[1];
+    }
+    case Mat.Shell: {
+      // Rows of fans, pale on sand.
+      const row = Math.floor(v * 3);
+      const a = u * 3 + (row & 1) * 0.5;
+      const [p, q] = [a - Math.floor(a) - 0.5, v * 3 - row];
+      const d = Math.hypot(p, q);
+      if (d > 0.56) return R.sand[1];
+      if (d > 0.46) return WHITE;
+      return Math.abs((Math.atan2(p, q + 0.05) * 3.2) % 1) < 0.24 ? R.lacquer[3] : hash(Math.floor(a), row, 213) > 0.6 ? R.sand[4] : WHITE;
+    }
+    case Mat.Rainbow: {
+      // It bends where the path does: the stripes run along the way it goes on.
+      const [e, w, s, n] = [same(1, 0), same(-1, 0), same(0, 1), same(0, -1)];
+      const across = e !== w && s !== n ? Math.hypot(fu - (e ? 1 : 0), fv - (s ? 1 : 0)) : (s || n) && !(e && w) ? fu : fv;
+      const k = Math.floor(Math.min(0.999, across) * 7);
+      return [ROSE, FIRE[1], GOLD, R.foliage[4], MANA, R.water[2], R.tile[4]][k];
+    }
+    case Mat.Gear: {
+      if (fu < 0.05 || fv < 0.05) return R.bark[0];
+      const [du, dv] = [fu - 0.5, fv - 0.5];
+      const r = Math.hypot(du, dv);
+      const tooth = Math.cos(Math.atan2(dv, du) * 8 + (i + j) * Math.PI) > 0 ? 0.42 : 0.34;
+      if (r < 0.08) return R.bark[0];
+      if (r < 0.15) return GOLD;
+      if (r < tooth) return r > tooth - 0.06 ? R.lamp[2] : r < 0.22 ? R.wood[1] : (i + j) % 2 ? R.lamp[0] : R.wood[3];
+      return hash(x >> 1, y, 214) > 0.9 ? R.bark[2] : R.bark[1];
+    }
+    case Mat.Lava: {
+      const t = fbm(u * 0.7 + vnoise(u, v, 215), v * 0.7, 216, 3) + th * 0.05;
+      if (rim() < 0.12 * (0.6 + vnoise(u * 5, v * 5, 217))) return R.bark[1];
+      return t > 0.58 ? R.bark[1] : t > 0.54 ? R.lacquer[1] : t > 0.45 ? R.lacquer[2] : t > 0.34 ? FIRE[0] : t > 0.27 ? FIRE[1] : FIRE[2];
+    }
+    case Mat.Frost: {
+      const g = hash(x, y, 218);
+      const t = fbm(u * 0.6, v * 0.6, 219, 3) + th * 0.12;
+      return g > 0.988 ? MANA : t > 0.6 ? R.water[5] : t > 0.54 ? R.water[4] : t > 0.36 ? WHITE : R.plaster[2];
+    }
+    case Mat.Coral: {
+      const [joint, id, du, dv] = stones(u * 1.8, v * 1.8, 220);
+      const r = Math.hypot(du, dv);
+      if (id > 0.62 && r < 0.2 && joint > 0.1) return r < 0.08 ? WHITE : [ROSE, R.lacquer[3], GOLD][Math.floor(id * 40) % 3];
+      const t = fbm(u * 0.7, v * 0.7, 223, 3) + th * 0.12;
+      return t > 0.56 ? R.sand[4] : t > 0.42 ? R.sand[3] : R.sand[2];
+    }
+    case Mat.CloudSea: {
+      const t = fbm(u * 0.55, v * 0.75, 224, 4) + th * 0.05;
+      return t > 0.62 ? R.water[4] : t > 0.55 ? R.water[5] : t > 0.46 ? R.plaster[2] : WHITE;
+    }
+    case Mat.Leaves: {
+      const [p, q] = [Math.floor(u * 4), Math.floor(v * 4)];
+      const c = hash(p, q, 225);
+      const d = Math.abs(u * 4 - p - 0.5) + Math.abs(v * 4 - q - 0.5);
+      if (d < 0.5 && c > 0.3) return [R.lacquer[2], R.lamp[0], R.wood[3], R.lacquer[3], R.lamp[1]][Math.floor(c * 50) % 5];
+      return R.earth[fbm(u * 0.6, v * 0.6, 234, 2) + th * 0.1 > 0.5 ? 2 : 1];
+    }
+    case Mat.Dry: {
+      const [joint, id] = stones(u * 1.5, v * 1.5, 226);
+      return joint < 0.06 ? R.earth[1] : joint < 0.12 ? R.earth[2] : hash(x >> 1, y, 229) > 0.93 ? R.earth[2] : id > 0.5 ? R.sand[2] : R.sand[1];
+    }
+    case Mat.Snow: {
+      const t = fbm(u * 0.45, v * 0.45, 230, 3) + th * 0.12;
+      const [p, q] = [Math.floor(u * 4), Math.floor(v * 4)];
+      // A few prints of small feet.
+      if (hash(p, q, 231) > 0.93 && Math.hypot(u * 4 - p - 0.5, v * 4 - q - 0.5) < 0.2) return R.stone[4];
+      return t > 0.6 ? R.plaster[1] : t > 0.52 ? R.plaster[2] : WHITE;
+    }
+    case Mat.Court: {
+      if (rim() < 0.09) return WHITE;
+      return hash(x >> 1, y, 232) > 0.92 ? R.earth[2] : fbm(u * 0.4, v * 0.4, 233, 2) + th * 0.1 > 0.55 ? R.sand[1] : R.earth[3];
     }
     default: {
       // Pool of mana inside a kerb of pale stones.

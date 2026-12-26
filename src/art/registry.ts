@@ -1,7 +1,9 @@
 import type { Sprite } from "./canvas";
 import * as a from "./sprites/animals";
 import * as e from "./sprites/ages";
+import * as kd from "./sprites/kingdoms";
 import * as mk from "./sprites/marks";
+import * as pl from "./sprites/plenty";
 import * as now from "./sprites/now";
 import * as b from "./sprites/buildings";
 import { bush, cedar } from "./sprites/cedar";
@@ -80,6 +82,28 @@ const aged = Object.fromEntries(
   ),
 ) as Record<AgeKey, SpriteDef>;
 
+/** What the four corners of the magic world call their buildings: ice, embers, sea and sky. */
+const REALM_NAMES: Record<Aged, [string, string, string, string]> = {
+  hut: ["Snow dome", "Ember hut", "Shell hut", "Cloud hut"], rowhouse: ["Icicle row", "Cinder row", "Coral row", "Cloud row"], house: ["Ice house", "Lava house", "Coral house", "Cloud villa"], cottage: ["Frost lodge", "Obsidian lodge", "Pearl lodge", "Sunbeam lodge"],
+  townhouse: ["Glacier manor", "Volcano manor", "Reef manor", "Golden manor"], villa: ["Frost castle", "Fire castle", "Mermaid castle", "Angel castle"], compound: ["Ice palace", "Magma palace", "Sea palace", "Sky palace"],
+  market: ["Shaved ice stand", "Ember grill", "Pearl stand", "Star stand"], ramen: ["Snowball shop", "Fire pepper kitchen", "Seaweed kitchen", "Cloud candy shop"], teahouse: ["Aurora café", "Lava lounge", "Bubble bar", "Breeze café"], store: ["Frost bazaar", "Dragon bazaar", "Tide bazaar", "Heaven bazaar"],
+  rack: ["Ice cutter", "Coal digger", "Net mender", "Feather press"], workshop: ["Snowflake workshop", "Ember smithy", "Shell carver", "Harp maker"], storehouse: ["Frost store", "Obsidian foundry", "Pearl works", "Rainbow dye works"], mill: ["Aurora works", "Magma works", "Tide works", "Lightning works"],
+  plot: ["Frost flower bed", "Fire pepper bed", "Kelp bed", "Cloud cotton bed"], farm: ["Ice crystal farm", "Fire pepper farm", "Kelp farm", "Cloud cotton farm"], estate: ["Winter estate", "Ember estate", "Reef estate", "Sky estate"],
+  school: ["School of frost", "School of flame", "School of tides", "School of wings"], academy: ["Frost academy", "Flame academy", "Tide academy", "Star academy"], clinic: ["Snow healer", "Phoenix healer", "Pearl healer", "Angel healer"], hospital: ["Frost infirmary", "Phoenix infirmary", "Mermaid infirmary", "Heaven infirmary"],
+  watchhouse: ["Frost watch", "Flame watch", "Tide watch", "Sky watch"], magistrate: ["Court of ice", "Court of fire", "Court of the sea", "Court of heaven"], firetower: ["Meltwater tower", "Rain caller", "Fountain tower", "Rain cloud tower"], bell: ["Ice bell", "Fire bell", "Sunken bell", "Heaven bell"],
+  bathhouse: ["Steam ice bath", "Lava bath", "Mermaid lagoon", "Cloud bath"], theatre: ["Aurora stage", "Fire dance hall", "Whale song hall", "Harp hall"], station: ["Frost balloon port", "Ember balloon port", "Tide balloon port", "Sky balloon port"], windmill: ["Snow wind wheel", "Heat wheel", "Current wheel", "Cloud wheel"],
+};
+const kingdoms = Object.fromEntries(
+  ([1, 2, 3, 4] as const).flatMap((k) =>
+    (Object.keys(AGED) as Aged[]).map((base) => {
+      const [role, tier, [w, d]] = AGED[base];
+      const size: [number, number] = [w, d];
+      const make: Make = role === "civic" ? (v, m) => kd.court(k, base as e.Civic, size, v, m) : role === "farm" ? (v, m) => kd.orchard(k, tier, size, v, m) : (v, m) => kd.manor(k, role, tier, size, v, m);
+      return [`kingdom.${k}.${base}`, def(REALM_NAMES[base][k - 1], role === "civic" ? 2 : role === "farm" ? 4 : 6, 2, size, make)];
+    }),
+  ),
+) as Record<`kingdom.${kd.Realm}.${Aged}`, SpriteDef>;
+
 const LAMPS = ["Gas lamp", "Neon street light", "Banner street light", "Light needle"] as const;
 const RIDES = ["Carriage", "Old-time car", "Car", "Hover car"] as const;
 const RAILS = ["Steam tram", "Electric tram", "City tram", "Maglev tram"] as const;
@@ -93,6 +117,61 @@ const street = Object.fromEntries(AGES.flatMap((a) => [
 export const SPRITES = {
   ...aged,
   ...street,
+  ...kingdoms,
+  "decor.vending": turns("Vending machine", 3, pl.vending),
+  "decor.phonebox": turns("Phone box", 2, pl.phonebox),
+  "decor.fountain": def("Fountain", 2, 2, [2, 2], pl.fountain),
+  "decor.playground": def("Playground", 2, 2, [3, 2], pl.playground),
+  "decor.flowerbed": def("Flower bed", 3, 2, [2, 1], pl.flowerbed),
+  "decor.topiary": turns("Clipped hedge", 3, pl.topiary),
+  "light.signal": turns("Traffic light", 1, pl.signal),
+  "light.neon": turns("Neon sign", 3, pl.neon),
+  "animal.boar": turns("Boar", 2, pl.boar),
+  "animal.bear": turns("Bear", 2, pl.bear),
+  "animal.squirrel": turns("Squirrel", 2, pl.squirrel),
+  "animal.frog": turns("Frog", 2, pl.frog),
+  "animal.crow": turns("Crow", 2, pl.crow),
+  "animal.skywhale": turns("Sky whale", 2, pl.skywhale),
+  "animal.seahorse": turns("Floating seahorse", 2, pl.seahorse),
+  "animal.salamander": turns("Fire salamander", 2, pl.salamander),
+  "animal.snowbear": turns("Star bear", 2, pl.snowbear),
+  "animal.cloudsheep": turns("Cloud sheep", 2, pl.cloudsheep),
+  "people.frostling": turns("Frostling", 3, pl.frostling),
+  "people.emberkin": turns("Emberkin", 3, pl.emberkin),
+  "people.mermaid": turns("Mermaid", 3, pl.mermaid),
+  "people.angel": turns("Angel", 3, pl.angel),
+  "people.starkeeper": turns("Star keeper", 3, pl.starkeeper),
+  "people.moonrabbit": turns("Moon rabbit", 3, pl.moonrabbit),
+  "people.cloudsailor": turns("Cloud sailor", 3, pl.cloudsailor),
+  "people.puppet": turns("Clockwork puppet", 3, pl.puppet),
+  "people.craft10": turns("Ice sled", 4, pl.craft(1, 0)),
+  "people.craft11": turns("Snow ship", 4, pl.craft(1, 1)),
+  "people.craft12": turns("Frost balloon", 4, pl.craft(1, 2)),
+  "people.craft20": turns("Lava coach", 4, pl.craft(2, 0)),
+  "people.craft21": turns("Ember ship", 4, pl.craft(2, 1)),
+  "people.craft22": turns("Fire balloon", 4, pl.craft(2, 2)),
+  "people.craft30": turns("Shell coach", 4, pl.craft(3, 0)),
+  "people.craft31": turns("Tide gondola", 4, pl.craft(3, 1)),
+  "people.craft32": turns("Bubble balloon", 4, pl.craft(3, 2)),
+  "people.craft40": turns("Cloud coach", 4, pl.craft(4, 0)),
+  "people.craft41": turns("Sky ship", 4, pl.craft(4, 1)),
+  "people.craft42": turns("Star balloon", 4, pl.craft(4, 2)),
+  "people.snailcoach": turns("Snail coach", 3, pl.snailcoach),
+  "people.pumpkincoach": turns("Pumpkin coach", 2, pl.pumpkincoach),
+  "people.manatram": turns("Mana tram", 3, pl.manatram),
+  "light.beacon1": turns("Ice beacon", 2, pl.beacon(1)),
+  "light.beacon2": turns("Ember bowl", 2, pl.beacon(2)),
+  "light.beacon3": turns("Pearl lamp", 2, pl.beacon(3)),
+  "light.beacon4": turns("Star on a cloud", 2, pl.beacon(4)),
+  "light.moonball": turns("Small moon", 2, pl.moonball),
+  "light.rainbow": def("Rainbow", 2, 2, [3, 1], pl.rainbow),
+  "decor.garden1": def("Ice garden", 2, 2, [2, 2], pl.plot(1)),
+  "decor.garden2": def("Lava pond", 2, 2, [2, 2], pl.plot(2)),
+  "decor.garden3": def("Coral garden", 2, 2, [2, 2], pl.plot(3)),
+  "decor.garden4": def("Cloud garden", 2, 2, [2, 2], pl.plot(4)),
+  "decor.snowglobe": turns("Snow globe", 2, pl.snowglobe),
+  "decor.telescope": turns("Star telescope", 2, pl.telescope),
+  "building.sunaltar": def("Altar of the sun", 2, 2, [3, 3], pl.sunaltar),
   "building.expo": def("Exhibition palace", 2, 2, [5, 4], mk.expo),
   "building.radiotower": def("Radio tower", 2, 2, [4, 4], mk.radiotower),
   "building.wheel": def("Ferris wheel", 2, 2, [5, 3], mk.wheel),

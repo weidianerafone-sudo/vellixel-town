@@ -516,7 +516,7 @@ test("both halves of the inventory are equally large, and every design can be dr
 test("ground of the magic world is saved, and old numbers keep their meaning", () => {
   const world = makeIsland();
   const n = world.size;
-  for (let m = 0; m < 26; m++) (world.mat[n * 50 + m] = m), (world.level[n * 50 + m] = m % 5);
+  for (let m = 0; m < 44; m++) (world.mat[n * 50 + m] = m), (world.level[n * 50 + m] = m % 5);
   const back = unpack(JSON.parse(JSON.stringify(pack(world))));
   assert.deepEqual(back.mat, world.mat);
   assert.deepEqual(back.level, world.level);

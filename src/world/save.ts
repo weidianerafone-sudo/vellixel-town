@@ -37,10 +37,10 @@ export function pack(world: World): Snapshot {
 
 const whole = (v: unknown, below: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < below;
 
-/** The first 16 materials keep the numbers they always had. Later ones follow in a second set. */
+/** The first 16 materials keep the numbers they always had. Later ones follow in sets of their own. */
 const FIRST = 16 * (MAX_LEVEL + 1);
-const packTile = (mat: number, level: number) => (mat < 16 ? mat : FIRST + mat - 16) + 16 * level;
-const matOf = (v: number) => (v % 16) + (v < FIRST ? 0 : 16);
+const packTile = (mat: number, level: number) => FIRST * (mat >> 4) + (mat % 16) + 16 * level;
+const matOf = (v: number) => (v % 16) + 16 * Math.floor(v / FIRST);
 
 /** Reads a snapshot from a file or from storage. Throws a readable message when it is not a sound island. */
 export function unpack(data: unknown): World {
@@ -55,7 +55,7 @@ export function unpack(data: unknown): World {
   let k = 0;
   for (let i = 0; i < ground.length; i += 2) {
     const [v, run] = [ground[i], ground[i + 1]];
-    if (!whole(v, FIRST * 2) || matOf(v) >= MAT_COUNT || !whole(run, size * size + 1) || k + run > mat.length) throw damaged;
+    if (!whole(v, FIRST * Math.ceil(MAT_COUNT / 16)) || matOf(v) >= MAT_COUNT || !whole(run, size * size + 1) || k + run > mat.length) throw damaged;
     mat.fill(matOf(v), k, k + run);
     level.fill((v % FIRST) >> 4, k, k + run);
     k += run;

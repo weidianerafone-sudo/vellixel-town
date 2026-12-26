@@ -140,7 +140,7 @@ await layout("island menu");
 await page.screenshot({ path: `shots/ui-${name}-menu.png` });
 await press("Go to the shrine");
 await press("Inventory");
-for (const tab of ["Paths", "Terrain", "Nature", "Houses", "Shrines", "Decor", "Garden", "Lights", "People", "Animals"]) {
+for (const tab of ["Paths", "Terrain", "Nature", "Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Shrines", "Decor", "Garden", "Lights", "People", "Vehicles", "Animals"]) {
   await page.getByRole("tab", { name: tab }).click();
   const from = Date.now();
   const full = await page

@@ -41,15 +41,17 @@ check("and nothing of the town in the menus", (await state("town")) === null && 
 // The inventory has a Japanese half and a magic one with equally many things. The gate is among the wonders.
 await press(page.locator('nav [data-opens="inventory"]'));
 const halves = await page.locator("[data-realm] small").allTextContents();
-check("both halves hold equally many things", halves.length === 2 && halves[0] === halves[1], halves);
+check("both halves hold equally many things", halves.length === 2 && halves[0] === halves[1] && +halves[0] >= 300, halves);
 await shot("japanese");
-await press(page.locator('[data-realm="Magic"]'));
-for (const tab of await page.getByRole("tab").all()) {
-  await press(tab);
-  const full = await page.waitForFunction(() => { const all = [...document.querySelectorAll("#cards canvas")]; return all.length > 7 && all.every((c) => c.width > 3); }, null, { timeout: 8000 }).then(() => true, () => false);
-  const name = await tab.textContent();
-  check(`magic ${name}: every card has a picture`, full, await page.locator("#cards button").count());
-  await shot(`magic-${name}`);
+for (const realm of ["Japanese", "Magic"]) {
+  await press(page.locator(`[data-realm="${realm}"]`));
+  for (const tab of await page.getByRole("tab").all()) {
+    await press(tab);
+    const full = await page.waitForFunction(() => { const all = [...document.querySelectorAll("#cards canvas")]; return all.length > 7 && all.every((c) => c.width > 3); }, null, { timeout: 8000 }).then(() => true, () => false);
+    const name = await tab.textContent();
+    check(`${realm} ${name}: every card has a picture`, full, await page.locator("#cards button").count());
+    await shot(`${realm}-${name}`);
+  }
 }
 await press(page.getByRole("tab", { name: "Keajaiban" }));
 const card = page.locator("#cards button").first();
