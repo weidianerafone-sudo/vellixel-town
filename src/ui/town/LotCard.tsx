@@ -60,7 +60,7 @@ export default function LotCard() {
           {service?.mana !== undefined && ` ${tr(service.mana ? "It gets the mana it needs." : "It has no mana. Join it to a gate or mana works with conduits.")}`}
         </p>
       )}
-      {ORE[key] && <p className={css.aside}>{tr("Took {n} moonsteel", { n: ORE[key]! })}</p>}
+      {ORE[key] && <p className={css.aside}>{tr("Took {n} magic steel", { n: ORE[key]! })}</p>}
       <div className={css.actions}>
         {key === "building.moongate" && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "gate", selected: null })}><Icon name="gate" size={16} /> {tr("Enter the gate")}</button>}
         {service && <button type="button" onClick={() => send({ do: "shut", id: selected.id })}>{service.shut ? tr("Open again") : tr("Shut")}</button>}

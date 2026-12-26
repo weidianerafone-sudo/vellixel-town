@@ -2,13 +2,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 const src = (p) => new URL(`../src/${p}`, import.meta.url);
 const { ID } = await import(src("i18n.id.ts").href);
-const { ITEMS, CATEGORIES } = await import(src("art/catalog.ts").href);
+const { ITEMS, CATEGORIES, REALMS, nameOf } = await import(src("art/catalog.ts").href);
 const { CITY_ITEMS, CITY_TABS, RANKS, tiersOf, ZONE_NAME, NEED_NAME, DECREES, LOANS, CLASSES } = await import(src("city/rules.ts").href);
 const { COUNTRIES, WAYS, EXPORTS, WARES, KIN, REP_NAME } = await import(src("city/realm.ts").href);
 const { DISASTERS } = await import(src("city/affairs.ts").href);
 const { PHRASE } = await import(src("city/town.ts").href);
 const { SPRITES } = await import(src("art/registry.ts").href);
-const words = new Set([...CATEGORIES, ...CITY_TABS, ...ZONE_NAME.slice(1), ...Object.values(NEED_NAME), ...RANKS.map((r) => r.name), ...CLASSES, ...REP_NAME, ...Object.values(PHRASE)]);
+const words = new Set([...REALMS, ...REALMS.flatMap((r) => CATEGORIES.map((c) => nameOf(c, r))), ...CITY_TABS, ...ZONE_NAME.slice(1), ...Object.values(NEED_NAME), ...RANKS.map((r) => r.name), ...CLASSES, ...REP_NAME, ...Object.values(PHRASE)]);
 for (const x of [...DECREES, ...LOANS, ...COUNTRIES, ...Object.values(WAYS), ...EXPORTS, ...WARES, ...Object.values(KIN), ...DISASTERS]) words.add(x.name), x.about && words.add(x.about);
 for (const i of ITEMS) words.add(i.label);
 for (const i of CITY_ITEMS) words.add(i.label), i.about && words.add(i.about);

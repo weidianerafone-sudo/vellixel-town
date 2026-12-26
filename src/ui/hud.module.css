@@ -198,6 +198,25 @@
   margin-top: 12px;
 }
 
+.realms {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.hud .realms button[data-realm] {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.realms small {
+  font-size: inherit;
+  opacity: 0.7;
+}
+
 .tabs {
   flex: 1;
   min-width: 0;

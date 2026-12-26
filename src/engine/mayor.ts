@@ -10,7 +10,7 @@ import { tr } from "../i18n";
 import { useIsland, type Command, type LotView, type TownView, type Weather } from "../state/store";
 
 const SEASON: Season[] = ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"];
-/** Winter lasts for eight months in the Snow Country, and never comes to the moonlit world. */
+/** Winter lasts for eight months in the Snow Country, and never comes to the magic world. */
 const seasonOf = (place: Land, month: number): Season => (place === "moon" ? "spring" : place === "snow" ? (month < 5 || month > 8 ? "winter" : month < 6 ? "spring" : month < 8 ? "summer" : "autumn") : SEASON[month]);
 
 /** Reasons that name a rank carry it in their text. */

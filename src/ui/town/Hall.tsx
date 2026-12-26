@@ -14,7 +14,7 @@ export default function Hall({ town }: { town: TownView }) {
     ["money", "coin", "Money book", tr("{n} mon a month", { n: town.budget.net })],
     ["stats", "stats", "Statistics", tr("{n} residents", { n: town.pop })],
     ["rules", "scroll", "Town rules", tr("{n} of {m} in force", { n: town.decrees.length, m: town.decreeSlots })],
-    ["gate", "gate", "Moon gate", town.magic ? tr("Trade: {n} mon a month", { n: town.trade.net }) : tr("Not built yet")],
+    ["gate", "gate", "Magic gate", town.magic ? tr("Trade: {n} mon a month", { n: town.trade.net }) : tr("Not built yet")],
     ["region", "map", "Region", tr("{n} towns, here: {place}", { n: cities, place: countryOf(town.place).name })],
     ["trouble", "storm", "Disasters and sandbox", tr(town.sandbox ? "Sandbox is on" : town.disasters ? "Disasters can happen" : "No disasters")],
     ["quests", "yes", "Missions", tr("{n} done", { n: town.questsDone })],

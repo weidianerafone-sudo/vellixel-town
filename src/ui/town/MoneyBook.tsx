@@ -9,7 +9,7 @@ import t from "./town.module.css";
 
 const IN: [keyof Books, string][] = [["homes", "Tax on homes"], ["shops", "Tax on shops"], ["works", "Tax on workshops"], ["farms", "Tax on farms"], ["trade", "Harbours, tolls and visitors"]];
 /** These can be a gain or a loss. */
-const BOTH: [keyof Books, string][] = [["gate", "Moon gate"], ["region", "Other towns"]];
+const BOTH: [keyof Books, string][] = [["gate", "Magic gate"], ["region", "Other towns"]];
 const OUT: [keyof Books, string][] = [["services", "Services"], ["roads", "Roads"], ["fields", "Fields"], ["office", "Town office"], ["loans", "Loans"], ["decrees", "Town rules"]];
 const ALWAYS: (keyof Books)[] = ["homes", "shops", "works", "services", "roads", "office"];
 

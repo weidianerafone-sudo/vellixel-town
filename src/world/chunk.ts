@@ -5,6 +5,7 @@ import { foam, FOAM_FRAMES, glint, GLINT_PHASES, R } from "../art/palette";
 import { findCovers } from "./covers";
 import { distance } from "./distance";
 import { levelUnder, toScreen } from "./place";
+import { enchanted } from "./enchanted";
 import { isTurf, isWay, isWet, ON_GRID, Mat, MAT_COUNT, MAX_LEVEL, type World } from "./types";
 
 /** A chunk covers 512x512 px, the same area as a 32x32-tile diamond. */
@@ -394,6 +395,10 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
         const d = toLand[k] + (fbm(u * 0.6, v * 0.6, 87, 2) - 0.5) * 16 + th * 4;
         return R.water[d < 6 ? 4 : d < 20 ? 3 : 2];
       }
+    }
+    if (mat[k] >= Mat.Crystal) {
+      const [i, j] = [Math.floor(u), Math.floor(v)];
+      return enchanted(mat[k], u, v, x, y, th, (a, b) => tileMat(i + a, j + b) === mat[k], () => turf(u, v, th));
     }
     const d = toLand[k];
     const drift = (fbm(u * 0.3 + v * 0.1, v * 0.3 - u * 0.1, 81, 3) - 0.5) * 46;

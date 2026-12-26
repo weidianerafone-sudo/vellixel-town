@@ -7,7 +7,7 @@ const STARS = tones("fff3c4 cdeeb0 e0a6ec fbd3cc");
 const [RED, DARK, CAP, GLOW] = tones("cf4035 95243b 33305a ffe193");
 const [BODY, WING, BELLY] = tones("2f5a78 4a9296 a8e6c4");
 
-/** The way through the moon gate: rings of light, stars that rush past, a row of red gates, and a dragon that comes along. */
+/** The way through the magic gate: rings of light, stars that rush past, a row of red gates, and a dragon that comes along. */
 export class Voyage extends Opening {
   protected override puffs = tones("7444a6 9a62c8 c79ae6 f0dcfa");
   protected override rim = word(rgb("472a74"));

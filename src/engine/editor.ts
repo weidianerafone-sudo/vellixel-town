@@ -38,8 +38,9 @@ export interface Hand extends Tool {
 }
 
 const HISTORY = 200;
+const GATE: SpriteKey = "building.moongate";
 const none = (): Edit => ({ tiles: [], add: [], remove: [] });
-const isPaved = (m: number) => isWay(m) || m === Mat.Step || m === Mat.Moss || m === Mat.Paddy;
+const isPaved = (m: number) => isWay(m) || m === Mat.Step || m === Mat.Moss || m === Mat.Paddy || m >= Mat.Crystal;
 
 export class Editor implements Hand {
   private past: Edit[] = [];
@@ -241,10 +242,11 @@ export class Editor implements Hand {
     if (this.key(s)) this.place(p);
     else if (s.panel === "inventory" && !s.item) {
       const o = this.stage.objectAt(p);
-      if (o) s.set({ selected: { id: o.id, label: defOf(o.key).label } });
+      if (o) s.set({ selected: { id: o.id, label: defOf(o.key).label, gate: o.key === GATE } });
       // The first click on open ground lets go of what is picked, the next puts the inventory away.
       else s.set(s.selected ? { selected: null } : { panel: null });
-    } else if (s.panel && !s.item) s.set({ panel: null });
+    } else if (!s.item && !s.erasing && this.stage.objectAt(p)?.key === GATE) s.set({ panel: "gate" });
+    else if (s.panel && !s.item) s.set({ panel: null });
     this.at = touch ? null : p;
     this.refresh();
   }
@@ -269,6 +271,7 @@ export class Editor implements Hand {
       return;
     }
     this.do({ tiles: [], add: [{ ...spot, id: this.ids++ }], remove: verdict.clears });
+    if (key === GATE) s.say(tr("The gate is open. Put the tool away and click it to step through."));
     if (isPlant(key)) this.variant = Math.floor(Math.random() * defOf(key).variants);
   }
 
@@ -283,7 +286,7 @@ export class Editor implements Hand {
     }
     const made = { ...to, id: this.ids++ };
     this.do({ tiles: [], add: [made], remove: [o, ...verdict.clears] });
-    s.set({ selected: { id: made.id, label: defOf(o.key).label } });
+    s.set({ selected: { id: made.id, label: defOf(o.key).label, gate: o.key === GATE } });
   }
 
   turn(): void {

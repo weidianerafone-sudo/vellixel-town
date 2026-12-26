@@ -61,13 +61,13 @@ export const TIERS: Record<Land, Tier[]> = {
   ],
 };
 
-/** The same steps in the moonlit world, with houses of its own. */
+/** The same steps in the magic world, with houses of its own. */
 const abroad = (z: Land, names: string[], keys: SpriteKey[]): Tier[] => TIERS[z].map((t, i) => ({ ...t, keys: [keys[i]], name: names[i], caps: undefined }));
 const MOON_TIERS: Record<Land, Tier[]> = {
   [Zone.Home]: abroad(Zone.Home, ["Mushroom hut", "Elf treehouse", "Rune hall", "Crystal spire"], ["building.shroom", "building.treehouse", "building.runehall", "building.spire"]),
-  [Zone.Shop]: abroad(Zone.Shop, ["Charm stall", "Potion shop", "Dragon inn", "Moon bazaar"], ["building.charmstall", "building.potions", "building.dragoninn", "building.bazaar"]),
+  [Zone.Shop]: abroad(Zone.Shop, ["Charm stall", "Potion shop", "Dragon inn", "Magic bazaar"], ["building.charmstall", "building.potions", "building.dragoninn", "building.bazaar"]),
   [Zone.Work]: abroad(Zone.Work, ["Crystal dig", "Rune workshop", "Dwarf forge", "Golem works"], ["building.dig", "building.runeshop", "building.forge", "building.golemworks"]),
-  [Zone.Farm]: abroad(Zone.Farm, ["Glow garden", "Moonberry farm", "Moonberry estate"], ["building.glowbed", "building.moonfarm", "building.moonestate"]),
+  [Zone.Farm]: abroad(Zone.Farm, ["Glow garden", "Mistberry farm", "Mistberry estate"], ["building.glowbed", "building.moonfarm", "building.moonestate"]),
 };
 export const tiersOf = (place: Place) => (place === "moon" ? MOON_TIERS : TIERS);
 
@@ -190,7 +190,7 @@ export const DECREES: Decree[] = [
   { id: "sweep", name: "Street sweepers", about: "Half as much dirt from workshops", each: 0.04, rank: 2 },
   { id: "guild", name: "Craft guilds", about: "Workshops earn 15% more", each: 0.05, rank: 3 },
   { id: "books", name: "Free lessons", about: "Happiness +4 near schools", each: 0.05, rank: 3 },
-  { id: "brace", name: "Moonsteel braces", about: "Houses stand firm in earthquakes. Uses 6 moonsteel a month", each: 0.02, rank: 4 },
+  { id: "brace", name: "Magic steel braces", about: "Houses stand firm in earthquakes. Uses 6 magic steel a month", each: 0.02, rank: 4 },
 ];
 /** Rules that may be in force at once, by rank. */
 export const DECREE_SLOTS = [0, 1, 2, 3, 3, 4, 5, 6];
@@ -254,8 +254,8 @@ export const WORKERS = 0.5;
 export const SHOP_SHARE = 0.2;
 export const WORK_SHARE = 0.31;
 
-export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
-export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Trade", "Magic", "Fields", "Nature", "Decor", "Lights", "Animals"];
+export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
+export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Trade", "Magic", "Magic decor", "Fields", "Nature", "Decor", "Lights", "Animals"];
 
 export interface CityItem {
   id: string;
@@ -279,6 +279,7 @@ const MAGIC: SpriteKey[] = ["building.moongate", "building.caravanserai", "build
 /** Things that only make a place nicer: price for each, and the rank that opens it. */
 const priceOf = (i: Item & { id: SpriteKey }): [number, number] => {
   const [w, d] = defOf(i.id).size;
+  if (i.realm === "Magic" && i.category !== "Animals") return [(i.id.startsWith("building.") ? 120 : i.category === "Nature" ? 14 : i.category === "Lights" ? 60 : 45) * w * d, 3];
   if (i.category === "Nature") return i.id.startsWith("tree.") ? [20, 0] : [8 * w * d, 0];
   if (i.category === "Animals") return [40, 1];
   if (i.id === "light.mana") return [90, 3];
@@ -292,8 +293,8 @@ const priceOf = (i: Item & { id: SpriteKey }): [number, number] => {
 };
 
 const extras: CityItem[] = ITEMS.flatMap((i) => {
-  if ("ground" in i || SERVICES[i.id] || i.category === "Houses" || i.category === "Magic" || i.category === "People" || i.id === "decor.rack") return [];
-  const tab: CityTab = i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
+  if ("ground" in i || SERVICES[i.id] || i.category === "Houses" || i.category === "People" || i.id === "decor.rack" || i.id === "decor.rift") return [];
+  const tab: CityTab = i.realm === "Magic" && i.id !== "animal.wyvern" && i.id !== "animal.wisp" ? "Magic decor" : i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
   const [price, rank] = priceOf(i as Item & { id: SpriteKey });
   return [{ id: i.id, label: i.label, tab, price, rank }];
 });
@@ -308,7 +309,7 @@ const ABOUT: Partial<Record<SpriteKey, string>> = {
   "building.windmill": "30 power without smoke", "building.kiln": "90 power, but it smokes",
   "building.cornerpost": "Crossings nearby pass twice as many", "building.mound": "A roundabout with its ring of road", "building.tollgate": "Earns from everyone on the road beside it",
   "building.kago": "A quarter of the trips nearby leave the road", "building.landing": "Boats take 40% of the trips, beside water", "building.station": "Takes 60% of the trips. Join two with rails", "building.warpstone": "Takes 75% of the trips. Needs mana",
-  "building.moongate": "Opens the way to the moonlit world", "building.caravanserai": "One more kind of goods through the gate", "building.moonmarket": "Folk of both worlds trade and have fun",
+  "building.moongate": "Opens the way to the magic world", "building.caravanserai": "One more kind of goods through the gate", "building.moonmarket": "Folk of both worlds trade and have fun",
   "building.dragonpad": "Dragon couriers: two more goods, and wild dragons stay away", "building.manaworks": "160 mana and 260 power from crystals", "decor.conduit": "Carries mana 7 tiles further",
   "building.tavern": "45 dwarfs settle here", "building.grove": "40 elves settle here", "building.lodge": "45 beastfolk settle here", "building.magetower": "24 mages settle here", "building.guild": "Adventurers fight what comes out of rifts",
   "building.pylon": "A dome against monsters and dragons. Needs mana",
@@ -349,5 +350,5 @@ export function charm(key: SpriteKey): number {
   if (key.startsWith("nature.")) return 0.35;
   if (key.startsWith("animal.")) return 0.8;
   const i = byId.get(key);
-  return i && (i.tab === "Decor" || i.tab === "Lights") ? Math.min(12, 1 + i.price / 80) : 0;
+  return i && (i.tab === "Decor" || i.tab === "Magic decor" || i.tab === "Lights") ? Math.min(12, 1 + i.price / 80) : 0;
 }

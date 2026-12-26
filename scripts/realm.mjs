@@ -1,4 +1,4 @@
-// The town hall and what lies behind it, by hand: loans, rules, statistics, the sandbox, disasters, the moon gate and other towns.
+// The town hall and what lies behind it, by hand: loans, rules, statistics, the sandbox, disasters, the magic gate and other towns.
 // node scripts/realm.mjs laptop|phone|small|side [folder for pictures]   (BASE=url)
 import { mkdirSync } from "node:fs";
 import { launch, open, opened, problems, spot, SIZES } from "./_lib.mjs";
@@ -111,7 +111,7 @@ await shot("way");
 await page.waitForFunction(() => window.vellixel.state.getState().town?.place === "moon", null, { timeout: 30000 });
 await opened(page);
 await page.waitForTimeout(1500);
-check("the player stands in the moonlit world", (await view("town.place")) === "moon" && (await view("voyage")) === null);
+check("the player stands in the magic world", (await view("town.place")) === "moon" && (await view("voyage")) === null);
 check("the gate there is in view", await page.evaluate(() => {
   const { game } = window.vellixel;
   const o = game.world.objects.find((q) => q.key === "building.moongate");

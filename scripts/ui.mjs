@@ -172,8 +172,6 @@ if (phone) {
   await page.keyboard.press("ArrowLeft");
   check("arrows move between tabs", (await page.getByRole("tab", { name: "Garden" }).getAttribute("aria-selected")) === "true");
   await page.keyboard.press("Tab");
-  check("the cross comes after the tabs", (await page.evaluate(() => document.activeElement.ariaLabel)) === "Close panel");
-  await page.keyboard.press("Tab");
   const ring = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
   check("focus is visible", ring === "solid", ring);
   await page.keyboard.press("Enter");

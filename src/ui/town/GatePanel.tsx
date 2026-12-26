@@ -17,7 +17,24 @@ function Meter({ name, value, most, word }: { name: string; value: number; most:
   );
 }
 
-/** Trade with the moonlit world, the folk who came through, and the way in. */
+/** The gate on an island for building freely: it only leads across, and costs nothing. */
+export function FreeGate() {
+  const abroad = useIsland((s) => s.realm === "moon");
+  const { send } = useIsland.getState();
+  return (
+    <section className={`${css.panel} ${css.menu}`} aria-label={tr("Magic gate")}>
+      <PanelHead title={tr("Magic gate")} />
+      <p>{tr(abroad ? "Your own island waits on the other side, just as you left it." : "Behind the gate lies an island of elves, dwarfs and mages. You build there as freely as here.")}</p>
+      <button type="button" className={`${css.main} ${t.portal}`} data-travel={abroad ? "home" : "moon"} onClick={() => send({ do: "travel", to: abroad ? "home" : "moon" })}>
+        <Icon name="gate" />
+        <span><b>{tr(abroad ? "Teleport back home" : "Teleport to the magic world")}</b></span>
+      </button>
+      <p className={css.aside}>{tr("Both islands are kept together in one save.")}</p>
+    </section>
+  );
+}
+
+/** Trade with the magic world, the folk who came through, and the way in. */
 export default function GatePanel({ town }: { town: TownView }) {
   const { send, set } = useIsland.getState();
   const { gate, trade } = town;
@@ -29,20 +46,20 @@ export default function GatePanel({ town }: { town: TownView }) {
   };
   if (!town.magic)
     return (
-      <section className={`${css.panel} ${css.menu}`} aria-label={tr("Moon gate")}>
-        <PanelHead title={tr("Moon gate")} />
-        <p>{tr("Old stories tell of a gate to a moonlit world, where elves, dwarfs and mages live and dragons fly.")}</p>
+      <section className={`${css.panel} ${css.menu}`} aria-label={tr("Magic gate")}>
+        <PanelHead title={tr("Magic gate")} />
+        <p>{tr("Old stories tell of a gate to a magic world, where elves, dwarfs and mages live and dragons fly.")}</p>
         <p className={css.aside}>{town.rank >= 3 || town.sandbox ? tr("Your masons know now how to build it.") : tr("Your masons learn how to build it once this is a {rank}.", { rank: RANKS[3].name })}</p>
         <button type="button" className={css.main} onClick={() => build("building.moongate")}>{tr("Show me")}</button>
       </section>
     );
   const used = trade.out.filter((o) => o.on).length;
   return (
-    <section className={`${css.panel} ${css.menu}`} aria-label={tr("Moon gate")}>
-      <PanelHead title={tr("Moon gate")} />
+    <section className={`${css.panel} ${css.menu}`} aria-label={tr("Magic gate")}>
+      <PanelHead title={tr("Magic gate")} />
       <button type="button" className={`${css.main} ${t.portal}`} data-travel={to.id} onClick={() => send({ do: "travel", to: to.id })}>
         <Icon name="gate" />
-        <span><b>{tr(abroad ? "Teleport back home" : to.town ? "Teleport to your moonlit town" : "Teleport and found a town there")}</b>{!abroad && !to.town && <small>{tr("{n} mon", { n: 5000 })}</small>}</span>
+        <span><b>{tr(abroad ? "Teleport back home" : to.town ? "Teleport to your magic town" : "Teleport and found a town there")}</b>{!abroad && !to.town && <small>{tr("{n} mon", { n: 5000 })}</small>}</span>
       </button>
       {to.why && <p className={css.problem}>{tr(to.why)}</p>}
       <Meter name="Your name over there" value={gate.rep} most={1000} word={tr(repName(gate.rep))} />

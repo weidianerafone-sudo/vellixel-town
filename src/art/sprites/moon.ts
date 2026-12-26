@@ -6,20 +6,20 @@ import { masonry, noren } from "./buildings";
 import { flame } from "./decor";
 import { barrel, chimney, CLOTHS, draw, eave, fence, lamp, logs, pot, roof, shrub, smoke, step, storey, yard, type Ramp, type WallKind } from "./homes";
 
-/** Houses and wonders of the moonlit world: mushrooms, trees to live in, halls of stone and towers of crystal. */
+/** Houses and wonders of the magic world: mushrooms, trees to live in, halls of stone and towers of crystal. */
 
 /** Colours that shine by themselves at any hour. */
 export const MANA = MARK[3];
-const ROSE = MARK[0];
-const GOLD = MARK[1];
-type Gem = readonly [dark: number, low: number, mid: number, high: number, tip: number];
-const GEMS: Gem[] = [
+export const ROSE = MARK[0];
+export const GOLD = MARK[1];
+export type Gem = readonly [dark: number, low: number, mid: number, high: number, tip: number];
+export const GEMS: Gem[] = [
   [R.water[0], R.water[2], R.water[4], MANA, R.plaster[3]],
   [R.lacquer[0], R.lacquer[1], ROSE, ROSE, R.plaster[3]],
   [R.wood[0], R.wood[2], R.lamp[1], GOLD, R.plaster[3]],
   [R.tile[0], R.tile[1], R.tile[3], R.tile[4], R.plaster[3]],
 ];
-const CAPS: Ramp[] = [R.lacquer, R.water, [R.stone[0], R.lacquer[0], R.stone[1], R.stone[2], R.stone[3]], R.foliage, [R.wood[0], R.wood[1], R.lamp[0], R.lamp[1], R.lamp[2]], R.tile, R.earth];
+export const CAPS: Ramp[] = [R.lacquer, R.water, [R.stone[0], R.lacquer[0], R.stone[1], R.stone[2], R.stone[3]], R.foliage, [R.wood[0], R.wood[1], R.lamp[0], R.lamp[1], R.lamp[2]], R.tile, R.earth];
 
 /** Crystal with flat sides and a slanted tip. */
 export const crystal = (p: Pen, x: number, y: number, z: number, h: number, r: number, gem: Gem) =>
@@ -30,7 +30,7 @@ export const crystal = (p: Pen, x: number, y: number, z: number, h: number, r: n
   });
 
 /** Round cap of a mushroom. */
-const cap = (p: Pen, x: number, y: number, z: number, r: number, h: number, ramp: Ramp, seed: number, dots = R.plaster[3]) => {
+export const cap = (p: Pen, x: number, y: number, z: number, r: number, h: number, ramp: Ramp, seed: number, dots = R.plaster[3]) => {
   p.turn(x, y, z - 2, z, () => r * 0.82, R.plaster, 1);
   p.turn(x, y, z, z + h, (t) => r * Math.sqrt(Math.max(0.02, 1 - t ** 2.2)), ramp, 2.6, (t, f) => {
     if (t < 0.06) return ramp[1];
@@ -39,10 +39,10 @@ const cap = (p: Pen, x: number, y: number, z: number, r: number, h: number, ramp
     return near && t < 0.84 && hash(u, w, seed) > 0.45 ? dots : 0;
   });
 };
-const stalk = (p: Pen, x: number, y: number, z: number, h: number, r: number) => p.turn(x, y, z, z + h, (t) => r * (1.1 - t * 0.22), R.plaster, 2.7);
+export const stalk = (p: Pen, x: number, y: number, z: number, h: number, r: number) => p.turn(x, y, z, z + h, (t) => r * (1.1 - t * 0.22), R.plaster, 2.7);
 
 /** Round door and windows on the front of a stalk or trunk. */
-const door = (p: Pen, x: number, y: number, z: number, h: number, w: number) => {
+export const door = (p: Pen, x: number, y: number, z: number, h: number, w: number) => {
   const mid = w / 2;
   p.iso.planeY(y, Math.round(x - mid), Math.round(x + mid), z, z + h, (u, q) => {
     const [a, b] = [u + 0.5 - x, q - z - h + mid];
@@ -51,19 +51,19 @@ const door = (p: Pen, x: number, y: number, z: number, h: number, w: number) => 
     return rim ? R.bark[1] : Math.abs(a - mid * 0.4) < 0.7 && Math.abs(q - z - h * 0.42) < 0.8 ? GOLD : (u + 40) % 3 === 0 ? R.wood[0] : R.wood[1];
   });
 };
-const pane = (p: Pen, x: number, y: number, z: number, r: number) =>
+export const pane = (p: Pen, x: number, y: number, z: number, r: number) =>
   p.iso.planeY(y, Math.floor(x - r), Math.ceil(x + r), Math.floor(z - r), Math.ceil(z + r), (u, q) => {
     const d = Math.hypot(u + 0.5 - x, q + 0.5 - z);
     return d > r ? 0 : d > r - 1.2 ? R.bark[1] : Math.abs(u + 0.5 - x) < 0.7 ? R.wood[1] : PAPER_LIT[2];
   });
 /** Signs that glow in a band of a wall. */
-const runes = (z0: number, seed: number, ink = MANA) => (f: Face, a: number, z: number) => {
+export const runes = (z0: number, seed: number, ink = MANA) => (f: Face, a: number, z: number) => {
   if (f === "top" || z < z0 || z > z0 + 4) return 0;
   const [q, u] = [Math.floor(a / 5), ((a % 5) + 5) % 5];
   return u < 3 && hash(q * 7 + u, z - z0, seed) > 0.52 ? ink : 0;
 };
-const moss = (p: Pen, w: number, d: number) => yard(p, w, d, 1);
-const glowcaps = (p: Pen, spots: [number, number][], seed: number) => spots.forEach(([x, y], i) => {
+export const moss = (p: Pen, w: number, d: number) => yard(p, w, d, 1);
+export const glowcaps = (p: Pen, spots: [number, number][], seed: number) => spots.forEach(([x, y], i) => {
   const h = 4 + Math.floor(hash(i, seed, 3) * 4);
   p.turn(x, y, 0, h, () => 0.9, R.plaster, 2.4);
   p.turn(x, y, h, h + 3, (t) => 2.8 * Math.sqrt(1 - t * t * 0.9), i % 2 ? [R.water[2], MANA, MANA] : [R.lacquer[1], ROSE, ROSE], 1.4);
@@ -100,11 +100,11 @@ export const shroom = (v: number, mirror: boolean): Sprite =>
     }
   });
 
-const leafRamp = (v: number): Ramp => [R.foliage, R.maple, R.grass, [R.water[0], R.water[1], R.water[2], R.water[3], R.water[4]], R.sakura][v % 5];
+export const leafRamp = (v: number): Ramp => [R.foliage, R.maple, R.grass, [R.water[0], R.water[1], R.water[2], R.water[3], R.water[4]], R.sakura][v % 5];
 /** Trunk that is wide enough to live in. */
-const trunk = (p: Pen, x: number, y: number, z0: number, z1: number, r: number) =>
+export const trunk = (p: Pen, x: number, y: number, z0: number, z1: number, r: number) =>
   p.turn(x, y, z0, z1, (t) => r * (1 + (1 - t) ** 5 * 0.7), R.bark, 2.3, (t, f) => (hash(Math.round(f * 6), Math.round(t * 5), 5) > 0.74 ? R.bark[1] : 0));
-const crown = (p: Pen, x: number, y: number, z: number, r: number, ramp: Ramp, seed: number) => {
+export const crown = (p: Pen, x: number, y: number, z: number, r: number, ramp: Ramp, seed: number) => {
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + seed;
     shrub(p, x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * (0.5 + hash(i, seed, 2) * 0.14), ramp, z + Math.round(hash(i, seed, 4) * r * 0.4));
@@ -204,11 +204,11 @@ export const spire = (v: number, mirror: boolean): Sprite =>
   });
 
 /** Lantern on a post. */
-const lantern = (p: Pen, x: number, y: number, z: number, red = false) => {
+export const lantern = (p: Pen, x: number, y: number, z: number, red = false) => {
   p.post(x, y - 1, 0, z + 9, R.bark, 2);
   lamp(p, x, y + 1, z, red);
 };
-const flask = (p: Pen, x: number, y: number, z: number, n: number) => {
+export const flask = (p: Pen, x: number, y: number, z: number, n: number) => {
   const c = [MANA, ROSE, GOLD, R.foliage[4]][n % 4];
   p.turn(x, y, z, z + 5, (t) => (t < 0.6 ? 2 : 0.8), [R.water[1], c, c], 1.5);
 };
@@ -378,7 +378,7 @@ export const glowbed = (v: number, mirror: boolean): Sprite =>
     if (v % 2) fence(p, "bamboo", "x", 46, 2, 46);
   });
 
-/** Farm of the moonlit world. */
+/** Farm of the magic world. */
 export const moonfarm = (v: number, mirror: boolean): Sprite =>
   draw("building.moonfarm", [4, 4], 66, mirror, [[16, 34, 12, 24], [44, 40, 8, 30]], (p) => {
     moss(p, 64, 64);

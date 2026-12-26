@@ -68,7 +68,7 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
     const hit = some(t, lots.filter((l) => l.tier > 1), Math.ceil(lots.length * (firm ? 0.02 : 0.09)));
     for (const l of hit) l.hurt = 80;
     begin(t, "quake", hit.length ? 80 : 6, hit, { handled: !hit.length });
-    t.news.push(!hit.length ? { kind: "info", text: "The ground shook, but every house still stands." } : firm ? { kind: "info", text: "An earthquake! The moonsteel braces held almost everywhere." } : { kind: "bad", text: "An earthquake has damaged {n} buildings.", with: { n: hit.length }, at: hit[0] && placeOf(t, hit[0]) });
+    t.news.push(!hit.length ? { kind: "info", text: "The ground shook, but every house still stands." } : firm ? { kind: "info", text: "An earthquake! The magic steel braces held almost everywhere." } : { kind: "bad", text: "An earthquake has damaged {n} buildings.", with: { n: hit.length }, at: hit[0] && placeOf(t, hit[0]) });
     return null;
   },
   flood(t, lots) {
@@ -114,7 +114,7 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
     // The star itself is worth something.
     t.city.gate.stock.ore = Math.min(STOCK, t.city.gate.stock.ore + 12);
     begin(t, "meteor", near.length ? 60 : 6, near, { at, handled: !near.length });
-    t.news.push({ kind: "bad", text: "A falling star hit the town. It left 12 moonsteel behind.", at });
+    t.news.push({ kind: "bad", text: "A falling star hit the town. It left 12 magic steel behind.", at });
     return null;
   },
   visitor(t, lots) {
@@ -339,7 +339,7 @@ export function monthly(t: Town): void {
   if (trade.open) {
     const before = Math.floor(gate.rep / 50);
     gate.rep = Math.min(MOST_REP, gate.rep + 1 + trade.earns / 90);
-    if (Math.floor(gate.rep / 50) > before) t.news.push({ kind: "info", text: "Your name grows in the moonlit world. Goods sell for more." });
+    if (Math.floor(gate.rep / 50) > before) t.news.push({ kind: "info", text: "Your name grows in the magic world. Goods sell for more." });
     for (const { id } of WARES) gate.stock[id] = clamp(gate.stock[id] + ORDERS[gate.orders[id]] * (t.hasEvent("storm") ? 0.3 : 1), 0, STOCK);
     // Dirt near the gate shakes it; trees and calm mend it.
     const at = t.world.objects.find((o) => o.key === "building.moongate");

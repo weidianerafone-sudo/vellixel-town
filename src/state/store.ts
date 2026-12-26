@@ -152,7 +152,7 @@ export interface IslandState {
   erasing: boolean;
   brush: number;
   /** Object picked on the island, with what the hint bar says about it. */
-  selected: { id: number; label: string } | null;
+  selected: { id: number; label: string; gate?: boolean } | null;
   /** Why the last action did nothing, or what it did. */
   notice: { text: string; at: number } | null;
   canUndo: boolean;
@@ -165,6 +165,8 @@ export interface IslandState {
   cue: { kind: "place" | "erase" | "ground" | "good" | "bad"; at: number } | null;
 
   mode: Mode;
+  /** The country on screen, also without a town. */
+  realm: Land;
   /** Asks what to play. Shown when no island is kept yet. */
   welcome: boolean;
   town: TownView | null;
@@ -231,6 +233,7 @@ export const useIsland = create<IslandState>((set) => ({
   chart: null,
   frames: null,
   mode: "free",
+  realm: "home",
   welcome: false,
   town: null,
   speed: 1,

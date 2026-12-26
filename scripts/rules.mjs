@@ -257,7 +257,7 @@ test("in the sandbox everything is open and free, and afterwards it is not", () 
   assert.ok(!town.offerThing(thing("building.hospital", 130, 120)).ok);
 });
 
-/** A town with a moon gate, made in the sandbox. */
+/** A town with a magic gate, made in the sandbox. */
 const gated = () => {
   const town = begin();
   settle(town);
@@ -275,7 +275,7 @@ const gated = () => {
   return town;
 };
 
-test("the moon gate trades, brings folk, and mana works give power", () => {
+test("the magic gate trades, brings folk, and mana works give power", () => {
   const town = gated();
   live(town, 1);
   assert.ok(town.flow.mana[1] > 0);
@@ -337,3 +337,31 @@ for (const seed of [1, 2, 3].slice(0, Number(process.env.SEEDS ?? 3)))
     assert.ok(r.town.city.money < 90000, `money ${r.town.city.money}`);
     for (let i = 2; i < r.ranks.length; i++) assert.ok(r.ranks[i] >= r.ranks[i - 1]);
   });
+
+test("both halves of the inventory are equally large, and every design can be drawn", async () => {
+  const { shelf, CATEGORIES } = await import(src("art/catalog"));
+  const { defOf } = await import(src("art/registry"));
+  for (const c of CATEGORIES) {
+    assert.equal(shelf("Magic", c).length, shelf("Japanese", c).length, c);
+    for (const i of shelf("Magic", c)) {
+      if ("ground" in i) continue;
+      const def = defOf(i.id);
+      for (let variant = 0; variant < Math.min(def.variants, 7); variant++)
+        for (let facing = 0; facing < def.facings; facing++) {
+          const s = def.make({ variant, facing });
+          for (const f of s.frames) assert.ok(f.px.filter(Boolean).length > 15, `${i.id} ${variant}`);
+          // Nothing may be cut off at the top of its picture.
+          assert.ok(s.frames.every((f) => f.px.subarray(0, f.w).every((q) => !q)), `${i.id} ${variant} touches the top`);
+        }
+    }
+  }
+});
+
+test("ground of the magic world is saved, and old numbers keep their meaning", () => {
+  const world = makeIsland();
+  const n = world.size;
+  for (let m = 0; m < 26; m++) (world.mat[n * 50 + m] = m), (world.level[n * 50 + m] = m % 5);
+  const back = unpack(JSON.parse(JSON.stringify(pack(world))));
+  assert.deepEqual(back.mat, world.mat);
+  assert.deepEqual(back.level, world.level);
+});

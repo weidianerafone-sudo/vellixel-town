@@ -14,6 +14,8 @@ export interface Snapshot {
   keys: string[];
   /** Six numbers for each object: key, variant, facing, x, y, 1 when the player placed it. */
   objects: number[];
+  /** A free island behind the magic gate. */
+  place?: "moon";
   /** The town, when there is one. */
   city?: CityData;
   /** Other towns of the same player, each a snapshot written as text. */
@@ -23,17 +25,22 @@ export interface Snapshot {
 export function pack(world: World): Snapshot {
   const ground: number[] = [];
   for (let k = 0; k < world.mat.length; k++) {
-    const v = world.mat[k] + 16 * world.level[k];
+    const v = packTile(world.mat[k], world.level[k]);
     if (ground.length && ground[ground.length - 2] === v) ground[ground.length - 1]++;
     else ground.push(v, 1);
   }
   const keys = [...new Set(world.objects.map((o) => o.key))];
   const index = new Map(keys.map((k, i) => [k, i]));
   const objects = world.objects.flatMap((o) => [index.get(o.key)!, o.variant, o.facing, Math.round(o.x * 100), Math.round(o.y * 100), o.mine ? 1 : 0]);
-  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.city ? { city: packCity(world, world.city) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
+  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.place ? { place: world.place } : {}), ...(world.city ? { city: packCity(world, world.city) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
 }
 
 const whole = (v: unknown, below: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < below;
+
+/** The first 16 materials keep the numbers they always had. Later ones follow in a second set. */
+const FIRST = 16 * (MAX_LEVEL + 1);
+const packTile = (mat: number, level: number) => (mat < 16 ? mat : FIRST + mat - 16) + 16 * level;
+const matOf = (v: number) => (v % 16) + (v < FIRST ? 0 : 16);
 
 /** Reads a snapshot from a file or from storage. Throws a readable message when it is not a sound island. */
 export function unpack(data: unknown): World {
@@ -48,9 +55,9 @@ export function unpack(data: unknown): World {
   let k = 0;
   for (let i = 0; i < ground.length; i += 2) {
     const [v, run] = [ground[i], ground[i + 1]];
-    if (!whole(v, 16 * (MAX_LEVEL + 1)) || v % 16 >= MAT_COUNT || !whole(run, size * size + 1) || k + run > mat.length) throw damaged;
-    mat.fill(v % 16, k, k + run);
-    level.fill(v >> 4, k, k + run);
+    if (!whole(v, FIRST * 2) || matOf(v) >= MAT_COUNT || !whole(run, size * size + 1) || k + run > mat.length) throw damaged;
+    mat.fill(matOf(v), k, k + run);
+    level.fill((v % FIRST) >> 4, k, k + run);
     k += run;
   }
   if (k !== mat.length) throw damaged;
@@ -68,5 +75,5 @@ export function unpack(data: unknown): World {
   }
   const others: Record<string, string> = {};
   for (const [id, text] of Object.entries(s.others ?? {})) if (typeof text === "string") others[id] = text;
-  return { size, mat, level, taken: claimed(size, list), objects: list, ...(s.city ? { city: unpackCity(s.city, size, places) } : {}), ...(Object.keys(others).length ? { others } : {}) };
+  return { size, mat, level, taken: claimed(size, list), objects: list, ...(s.place === "moon" && !s.city ? { place: s.place } : {}), ...(s.city ? { city: unpackCity(s.city, size, places) } : {}), ...(Object.keys(others).length ? { others } : {}) };
 }

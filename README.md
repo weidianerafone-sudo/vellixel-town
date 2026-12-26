@@ -33,9 +33,9 @@ Semuanya ada di **Balai kota**, tombol bergambar kastel.
 - **Bencana dan sandbox**: tiga belas kejadian bisa dipanggil sendiri. Sandbox membuka semuanya dan gratis.
 - **Wilayah**: lima negeri dengan satu kas. Kota yang ditinggalkan berhenti sejenak dan mengirim pendapatannya. Jalur laut, jalan gunung, dan rel menambah perdagangan.
 
-### Gerbang bulan
+### Gerbang sihir
 
-Mulai peringkat Kota dagang, gerbang bulan bisa dibangun. Dari sana pemain mengirim barang, memesan kristal mana, baja bulan, dan rempah, lalu masuk ke Dunia Bulan dan mendirikan kota di sana. Elf, dwarf, penyihir, dan manusia hewan bisa menetap di rumah mereka sendiri. Saluran mana membawa tenaga ke pilar pelindung, batu teleportasi, dan menara penyihir. Kalau kelebihan beban, mana bocor. Retakan, badai mana, dan naga liar dilawan oleh serikat petualang, kubah pilar, dan landasan naga.
+Mulai peringkat Kota dagang, gerbang sihir bisa dibangun. Dari sana pemain mengirim barang, memesan kristal mana, baja sihir, dan rempah, lalu masuk ke Dunia Sihir dan mendirikan kota di sana. Elf, dwarf, penyihir, dan manusia hewan bisa menetap di rumah mereka sendiri. Saluran mana membawa tenaga ke pilar pelindung, batu teleportasi, dan menara penyihir. Kalau kelebihan beban, mana bocor. Retakan, badai mana, dan naga liar dilawan oleh serikat petualang, kubah pilar, dan landasan naga.
 
 Tombol: `B` bangun, `E` penghapus, `Ctrl+Z` urungkan, `Ctrl+Y` ulangi, spasi jeda, `1` `2` `3` untuk kecepatan 1x, 2x, 4x, `Esc` tutup. Di HP: satu jari menggeser, dua jari untuk zoom.
 
@@ -58,7 +58,8 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `npm run words` | Mencari teks yang belum punya bahasa Indonesia |
 | `node scripts/play.mjs laptop` | Main setahun di browser sungguhan. Ganti `laptop` dengan `phone` untuk HP |
 | `node scripts/guide.mjs` | Pemain baru mengikuti seluruh panduan di empat ukuran layar |
-| `node scripts/realm.mjs laptop` | Balai kota, pinjaman, sandbox, bencana, gerbang bulan, teleport, wilayah, dan kartu bangunan. Juga `phone`, `small`, `side` |
+| `node scripts/realm.mjs laptop` | Balai kota, pinjaman, sandbox, bencana, gerbang sihir, teleport, wilayah, dan kartu bangunan. Juga `phone`, `small`, `side` |
+| `node scripts/portal.mjs laptop` | Inventaris Jepang dan Sihir (gambar tiap kartu, jumlah sama), portal di Membangun bebas, jalan pulang, dan simpanan. Juga `phone` |
 | `node scripts/zones.mjs laptop` | Zona, tombol jeda dan kecepatan, bangunan yang naik bertahap, peta kecil. Juga `phone` |
 | `node scripts/settings.mjs laptop` | Semua pilihan di menu Pengaturan bekerja dan diingat. Juga `phone`, `small` dan `side` |
 | `node scripts/loading.mjs` | Layar pembuka |

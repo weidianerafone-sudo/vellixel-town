@@ -22,8 +22,8 @@ const TIPS = [
   "Merchants and nobles want schools, doctors and clean streets.",
   "A corner post makes a crossing pass twice as many people.",
   "Palanquins, boats and trams take trips off crowded roads.",
-  "A merchant town can build a gate to the moonlit world.",
-  "Trees around the moon gate keep it calm.",
+  "A merchant town can build a gate to the magic world.",
+  "Trees around the magic gate keep it calm.",
   "Domes of barrier pylons keep dragons and falling stars out.",
   "Every way between two towns adds to their trade.",
 ];
@@ -70,7 +70,7 @@ function Screen({ first }: { first: RefObject<boolean> }) {
   useEffect(() => {
     const { set, voyage } = useIsland.getState();
     // Only the gate has a scene of its own. Other towns are reached by road or ship.
-    const portal = voyage !== null && (voyage === "moon" || useIsland.getState().town?.place === "moon");
+    const portal = voyage !== null && (voyage === "moon" || useIsland.getState().realm === "moon");
     const Scene = portal ? Voyage : Opening;
     if (new URLSearchParams(location.search).has("shot")) return set({ curtain: false });
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;

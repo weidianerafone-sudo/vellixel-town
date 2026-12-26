@@ -6,7 +6,7 @@ import { buildLut, FIRE, lampsOn, LUT_H, LUT_W, R, type LookState } from "../art
 import { defOf, type SpriteKey } from "../art/registry";
 import { Zone } from "../city/rules";
 import type { Land } from "../city/realm";
-import { heartOf, travel } from "../city/region";
+import { crossFree, heartOf, travel } from "../city/region";
 import { GUIDE } from "../city/guide";
 import { foundTown } from "../city/start";
 import { Town, type Spot } from "../city/town";
@@ -19,7 +19,7 @@ import { shiftOf } from "../world/generate";
 import { applyEdit, tilesUnder, type Edit } from "../world/edit";
 import { pickTile, standing, toScreen, toTile, type Standing } from "../world/place";
 import { pack, unpack, type Snapshot } from "../world/save";
-import { Mat, type Placed, type World } from "../world/types";
+import { Mat, placeOf, type Placed, type World } from "../world/types";
 import { ArtStore, type Art, type ArtId } from "./artStore";
 import { AtlasBuilder, dataTexture } from "./atlas";
 import { Camera, type Point } from "./camera";
@@ -110,6 +110,8 @@ const ROUGH = 16;
 const ROUGH_SLOT: Partial<Record<Mat, number>> = {
   [Mat.Water]: R.water[1], [Mat.Fresh]: R.water[2], [Mat.Sand]: R.sand[3], [Mat.Path]: R.sand[1], [Mat.Flag]: R.stone[3],
   [Mat.Gravel]: R.plaster[2], [Mat.Board]: R.wood[2], [Mat.Paddy]: R.water[3], [Mat.Rail]: R.earth[2], [Mat.Lane]: R.earth[3], [Mat.Grand]: R.stone[4],
+  [Mat.Crystal]: R.water[4], [Mat.Rune]: R.stone[3], [Mat.Star]: R.tile[1], [Mat.Cloud]: R.plaster[3], [Mat.Scale]: R.lacquer[1], [Mat.Root]: R.bark[2], [Mat.Mana]: R.tile[4],
+  [Mat.Dust]: R.plaster[2], [Mat.Violet]: R.sakura[1], [Mat.Lume]: R.water[4], [Mat.Pool]: R.water[5],
 };
 
 interface Petal {
@@ -293,7 +295,7 @@ export class Game implements Stage {
     this.show(world);
     this.resize();
     this.cam.glide(0);
-    const [fx, fy] = world.city && !new URLSearchParams(location.search).has("at") ? heartOf(world) : this.spotOf(world);
+    const [fx, fy] = (world.city || world.place) && !new URLSearchParams(location.search).has("at") ? heartOf(world) : this.spotOf(world);
     const focus = toScreen(fx, fy, this.terrain);
     this.cam.x = focus.x;
     this.cam.y = focus.y - 3 * LEVEL_H;
@@ -428,7 +430,7 @@ export class Game implements Stage {
     this.red = [];
     this.ground.reach(null);
     const { set } = useIsland.getState();
-    set({ mode: world.city ? "city" : "free" });
+    set({ mode: world.city ? "city" : "free", realm: placeOf(world), ...(world.city ? {} : { town: null, layer: null, quote: null, promoted: null }) });
     if (world.city) {
       const town = new Town(world, (e) => this.commit(e));
       const mayor = new Mayor(town, (k) => this.goTo(k), () => this.payday(town));
@@ -783,7 +785,11 @@ export class Game implements Stage {
   /** The town: its calendar, zones on the ground, people on the roads and flames. */
   private live(dt: number, s: IslandState): void {
     const { mayor } = this;
-    if (!mayor) return;
+    if (!mayor) {
+      // Zones of the town before must not stay on the ground.
+      this.ground.update(this.world, null, this.version, false, null, this.terrain);
+      return;
+    }
     const { town } = mayor;
     const before = this.version;
     this.hasHand = false;
@@ -1231,7 +1237,7 @@ export class Game implements Stage {
     const { gloom } = this.sky;
     // Snow lies all winter long in the Snow Country, also under a clear sky.
     const white = this.sky.white || (this.world.city?.place === "snow" && s.season === "winter");
-    const want: LookState = { hour: Math.round(s.hour * 4) / 4, season: this.world.city?.place === "moon" ? "moon" : s.season, tick, snow: white, gloom: Math.round(gloom * 8) / 8 };
+    const want: LookState = { hour: Math.round(s.hour * 4) / 4, season: placeOf(this.world) === "moon" ? "moon" : s.season, tick, snow: white, gloom: Math.round(gloom * 8) / 8 };
     const { to } = this;
     if (!to || to.hour !== want.hour || to.season !== want.season || to.snow !== want.snow || to.gloom !== want.gloom) {
       // Light and season melt into the next instead of jumping there.
@@ -1279,7 +1285,7 @@ export class Game implements Stage {
         this.glide = { x: c.x, y: c.y };
         return;
       case "shrine": {
-        const o = this.world.objects.find((q) => q.key === "building.shrine");
+        const o = this.world.objects.find((q) => q.key === (this.world.place ? "building.moongate" : "building.shrine"));
         const p = toScreen(...((o ? [o.x - 2, o.y - 1.5] : this.spotOf(this.world)) as [number, number]), this.terrain);
         this.glide = { x: p.x, y: p.y - 3 * LEVEL_H };
         return;
@@ -1290,7 +1296,7 @@ export class Game implements Stage {
         setTimeout(() => !this.dead && this.open(c), 120);
         return;
       case "travel":
-        if (!this.mayor) return;
+        if (!this.mayor && !this.world.objects.some((o) => o.key === "building.moongate")) return;
         useIsland.getState().set({ curtain: true, opening: true, drawn: 1, voyage: c.to });
         setTimeout(() => !this.dead && this.depart(c.to), 260);
     }
@@ -1302,7 +1308,7 @@ export class Game implements Stage {
       try {
         const world = unpack(c.island);
         this.show(world);
-        if (world.city) this.goHome();
+        if (world.city || world.place) this.goHome();
         set({ opening: false });
         c.then?.();
       } catch (e) {
@@ -1328,9 +1334,8 @@ export class Game implements Stage {
   /** Leaves this town for another one of the player. */
   private depart(to: Land): void {
     const { set, say } = useIsland.getState();
-    const { town } = this.mayor!;
     try {
-      const world = travel(town, to, Math.floor(Math.random() * 0xffffffff));
+      const world = this.mayor ? travel(this.mayor.town, to, Math.floor(Math.random() * 0xffffffff)) : crossFree(this.world);
       this.show(world);
       set({ zoom: firstZoom(), panel: null, layer: null });
       this.goHome();

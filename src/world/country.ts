@@ -179,7 +179,7 @@ export function makeCountry(place: Abroad): World {
       else if (h(7) < (fbm(i * 0.11, j * 0.11, 441) > 0.6 ? 0.12 : 0.004)) add("nature.flowers", v % 3, x, y);
       else if (h(8) < 0.006) add("nature.rock", v % 4, x, y);
     }
-  // Groves of crystal shine in the hills of the moonlit world.
+  // Groves of crystal shine in the hills of the magic world.
   if (place === "moon")
     for (const [cx, cy] of [[74, 84], [128, 62], [70, 120], [118, 134], [146, 82], [96, 64]])
       for (let q = 0; q < 9; q++) {

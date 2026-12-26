@@ -41,11 +41,11 @@ export default function Trouble({ town }: { town: TownView }) {
       </div>
       <h3 className={css.aside}>{tr("Test how strong your town is")}</h3>
       {tiles(false)}
-      <h3 className={css.aside}>{tr("From the moonlit world")}</h3>
+      <h3 className={css.aside}>{tr("From the magic world")}</h3>
       {tiles(true)}
       {town.magic
         ? <p className={css.aside}>{tr("Adventurers {n}, needed against a rift: {m}. Domes of barrier pylons keep monsters, dragons and falling stars out.", { n: Math.floor(town.guard[0]), m: town.guard[1] })}</p>
-        : <p className={css.aside}>{tr("Most of these need a moon gate.")}</p>}
+        : <p className={css.aside}>{tr("Most of these need a magic gate.")}</p>}
     </section>
   );
 }

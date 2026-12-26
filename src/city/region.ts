@@ -3,7 +3,7 @@ import { HEART, makeCountry, type Abroad } from "../world/country";
 import { claimed, nextId, tilesUnder } from "../world/edit";
 import { shiftOf } from "../world/generate";
 import { pack, unpack } from "../world/save";
-import type { Placed, World } from "../world/types";
+import { placeOf, type Placed, type World } from "../world/types";
 import { countryOf, WAYS, type Land as Place, type Way } from "./realm";
 import { RANKS, tiersOf, Zone } from "./rules";
 import { newCity, type City } from "./state";
@@ -13,7 +13,7 @@ import { Town } from "./town";
 
 /** Where the eye goes first in a town. */
 export const heartOf = (world: World): [number, number] => {
-  if (world.city && world.city.place !== "home") return HEART;
+  if (placeOf(world) !== "home") return HEART;
   const [sx, sy] = shiftOf(world.size);
   return [121 + sx, 140 + sy];
 };
@@ -68,8 +68,8 @@ export function barred(t: Town, to: Place): string | null {
   if (to === "moon" && gateBarred(t)) return gateBarred(t);
   return t.affords(c.price) ? null : "Not enough money";
 }
-/** The moonlit world is only reached through an open gate. */
-const gateBarred = (t: Town) => (t.city.place === "moon" || t.open("building.moongate") ? null : t.city.place === "home" ? "Build a moon gate first" : "Go home first");
+/** The magic world is only reached through an open gate. */
+const gateBarred = (t: Town) => (t.city.place === "moon" || t.open("building.moongate") ? null : t.city.place === "home" ? "Build a magic gate first" : "Go home first");
 
 /** What a town earns by itself in a month, for as long as nobody looks after it. */
 export function ownNet(t: Town): number {
@@ -99,6 +99,35 @@ export function travel(t: Town, to: Place, seed: number): World {
   there.guide = -1;
   // Time went on here while nobody was looking: what was happening is long over.
   if (known) there.events = there.events.filter((e) => e.kind === "rift");
+  next.others = others;
+  return next;
+}
+
+/** Folk who live around the gate of a free island, with the tile they stand on. */
+const FOLK: [key: SpriteKey, variant: number, x: number, y: number][] = [
+  ["people.elf", 0, 95, 101], ["people.elf", 3, 101, 103], ["people.dwarf", 0, 105, 101], ["people.mage", 1, 98, 101], ["people.beast", 0, 108, 102], ["people.beast", 2, 94, 100], ["animal.wisp", 0, 102, 97], ["animal.wisp", 1, 91, 103],
+];
+
+/** Steps through the gate of a free island: to the magic world, or back. Both islands stay as they were left. Throws when the other one cannot be read. */
+export function crossFree(world: World): World {
+  const here = placeOf(world);
+  const to = here === "moon" ? "home" : "moon";
+  const others = { ...world.others };
+  let next: World;
+  if (others[to]) next = unpack(JSON.parse(others[to]));
+  else if (to === "home") throw new Error("There is no island behind this gate.");
+  else {
+    // The same hamlet that a town starts with, but without its rules.
+    next = makeCountry("moon");
+    settleCountry(next, "moon", 1);
+    delete next.city;
+    next.place = "moon";
+    let id = nextId(next);
+    for (const [key, variant, x, y] of FOLK) next.objects.push({ id: id++, key, variant, facing: 0, x: x + 0.5, y: y + 0.5 });
+    next.taken = claimed(next.size, next.objects);
+  }
+  others[here] = JSON.stringify(pack({ ...world, others: undefined }));
+  delete others[to];
   next.others = others;
   return next;
 }

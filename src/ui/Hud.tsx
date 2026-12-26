@@ -19,7 +19,7 @@ import BuildMenu, { Price } from "./town/BuildMenu";
 import MiniMap from "./MiniMap";
 import Layers from "./town/Layers";
 import LotCard from "./town/LotCard";
-import GatePanel from "./town/GatePanel";
+import GatePanel, { FreeGate } from "./town/GatePanel";
 import Hall from "./town/Hall";
 import MoneyBook from "./town/MoneyBook";
 import Promotion from "./town/Promotion";
@@ -98,7 +98,7 @@ function Hint({ askClear }: { askClear: () => void }) {
   else if (item && "ground" in item) bar = <><span>{tr("Drag to use {name}", { name: item.label })}</span><Brush />{end(tr("Put it back"), () => set({ item: null }))}</>;
   else if (item) bar = <><span>{tr("Click to place {name}", { name: item.label })}</span>{turn}{end(tr("Put it back"), () => set({ item: null }))}</>;
   else if (selected)
-    bar = <><span>{tr("{name}: drag to move", { name: selected.label })}</span>{turn}<button type="button" onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>{end(tr("Let go"), () => set({ selected: null }))}</>;
+    bar = <><span>{tr("{name}: drag to move", { name: selected.label })}</span>{selected.gate && <button type="button" className={css.main} onClick={() => set({ panel: "gate", selected: null })}><Icon name="gate" size={16} /> {tr("Enter the gate")}</button>}{turn}<button type="button" onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>{end(tr("Let go"), () => set({ selected: null }))}</>;
   else if (panel === "inventory") bar = <span>{tr("Drag a card onto the island, or click something there to move it")}</span>;
   return (
     <>
@@ -143,6 +143,7 @@ export default function Hud() {
         {city && panel === "rules" && <Rules town={city} />}
         {city && panel === "trouble" && <Trouble town={city} />}
         {city && panel === "gate" && <GatePanel town={city} />}
+        {!city && panel === "gate" && <FreeGate />}
         {city && panel === "region" && <Region town={city} />}
         {city && panel === "quests" && <Quests town={city} />}
         {city && selected && !panel && <LotCard />}

@@ -4,14 +4,14 @@ import { R } from "../palette";
 
 type Make = (variant: number, mirror: boolean) => Sprite;
 
-const EYES: Inks = { e: R.bark[0], n: R.bark[0], w: R.plaster[3], m: R.bark[1] };
+export const EYES: Inks = { e: R.bark[0], n: R.bark[0], w: R.plaster[3], m: R.bark[1] };
 /** Lays a drawing so that its last row stands on the ground. */
-const stand = (part: Rows, x: number, up = 0) => lay([part, x, 48 - part.length - up]);
+export const stand = (part: Rows, x: number, up = 0) => lay([part, x, 48 - part.length - up]);
 /** Body with a set of legs under it. */
-const legged = (body: Rows, legs: Rows, x: number, dip = 0) => lay([legs, x, 48 - legs.length], [body, x, 48 - legs.length - body.length + dip]);
+export const legged = (body: Rows, legs: Rows, x: number, dip = 0) => lay([legs, x, 48 - legs.length], [body, x, 48 - legs.length - body.length + dip]);
 
 /** Four-legged walk: legs apart, legs together, seen from the side. */
-const gait = (body: Rows[], legs: string[], x: number) => {
+export const gait = (body: Rows[], legs: string[], x: number) => {
   const l = legs.map(rows);
   return {
     idle: body.map((b) => legged(b, l[0], x)),
@@ -115,7 +115,7 @@ const DOG_LEGS = [
 export const shiba: Make = (v, mirror) =>
   figure("animal.shiba", { ...gait([dogBody(["bb", "bwb", "bb."]), dogBody([".bb", ".bwb", "bb."])], DOG_LEGS, 17), inks: { ...EYES, b: [[R.sand, 1], [R.tile, 1], [R.plaster, 2]][v] as [number[], number], w: R.plaster[3] } }, mirror, { fps: 4 });
 
-const foxBody = (up: number) => rows(`
+export const foxBody = (up: number) => rows(`
   .d..d..............
   .bbbbb.............
   bbebbbb........${up ? "bb.." : "...."}
@@ -125,7 +125,7 @@ const foxBody = (up: number) => rows(`
   ....wbbbbbbbbbb${up ? ".w" : "www"}
   ....wwwwbbbb.......
 `);
-const FOX_LEGS = [
+export const FOX_LEGS = [
   `
   ....bb..bb.....
   ....dd..dd.....

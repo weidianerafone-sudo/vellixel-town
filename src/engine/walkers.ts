@@ -7,6 +7,10 @@ const PACE: Partial<Record<SpriteKey, number>> = {
   "people.samurai": 11, "people.guard": 9, "people.rider": 20, "people.lady": 8, "people.maiden": 9, "people.monk": 8, "people.ninja": 24, "people.sumo": 7,
   "people.farmer": 10, "people.peddler": 11, "people.child": 18, "animal.shiba": 17, "animal.cat": 13, "animal.deer": 12, "animal.fox": 16, "animal.tanuki": 10,
   "animal.macaque": 12, "animal.horse": 16, "animal.rabbit": 20, "animal.crane": 7, "animal.chicken": 11, "animal.turtle": 3, "animal.duck": 7, "animal.koi": 9,
+  "people.elf": 11, "people.dwarf": 8, "people.mage": 9, "people.beast": 13, "animal.wisp": 7,
+  "people.witch": 18, "people.runeknight": 9, "people.fairy": 14, "people.golem": 5, "people.goblin": 13, "people.alchemist": 9, "people.druid": 8, "people.bard": 11, "people.nightlord": 9,
+  "people.fairyqueen": 8, "people.centaur": 19, "people.ghost": 6, "animal.unicorn": 17, "animal.griffin": 12, "animal.phoenix": 16, "animal.slime": 6, "animal.jackalope": 20, "animal.wingcat": 14,
+  "animal.spiritdeer": 12, "animal.ninetails": 15, "animal.captoad": 6, "animal.manafish": 9,
 };
 /** Length of one tile on screen. */
 const TILE = 18;

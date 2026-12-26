@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { CATEGORIES, ITEMS, itemOf, type Category, type Item } from "../art/catalog";
+import { CATEGORIES, itemOf, nameOf, REALMS, shelf, type Category, type Item, type Realm } from "../art/catalog";
 import { tr } from "../i18n";
 import { useIsland } from "../state/store";
 import css from "./hud.module.css";
@@ -89,9 +89,20 @@ function Card({ item }: { item: Item }) {
 }
 
 let lastTab: Category = "Paths";
+/** The half that was open last. Until the player picks one, it is that of the world on screen. */
+let lastRealm: Realm | null = null;
+let lastLand = "";
 
 export default function Inventory() {
   const [tab, setTab] = useState<Category>(lastTab);
+  const land = useIsland((s) => s.realm);
+  if (land !== lastLand) [lastLand, lastRealm] = [land, null];
+  const [, redraw] = useState(0);
+  const realm: Realm = lastRealm ?? (land === "moon" ? "Magic" : "Japanese");
+  const pick = (r: Realm) => {
+    lastRealm = r;
+    redraw((n) => n + 1);
+  };
   const carried = useIsland((s) => (s.carrying ? s.item : null));
   const tabs = useRef<HTMLDivElement>(null);
   const open = (c: Category) => {
@@ -108,18 +119,26 @@ export default function Inventory() {
   };
   return (
     <section className={`${css.panel} ${css.wide}`} aria-label={tr("Inventory")}>
+      <div className={css.realms} role="group" aria-label={tr("Style of the things")}>
+        {REALMS.map((r) => (
+          <button key={r} type="button" data-realm={r} aria-pressed={r === realm} onClick={() => pick(r)}>
+            {tr(r)}
+            <small>{CATEGORIES.reduce((n, c) => n + shelf(r, c).length, 0)}</small>
+          </button>
+        ))}
+        <ClosePanel />
+      </div>
       <div className={css.shelf}>
       <div ref={tabs} className={css.tabs} role="tablist" aria-label={tr("Kinds of things")} onKeyDown={arrow}>
         {CATEGORIES.map((c) => (
           <button key={c} type="button" role="tab" id={`tab-${c}`} aria-selected={c === tab} aria-controls="cards" tabIndex={c === tab ? 0 : -1} onClick={() => open(c)}>
-            {tr(c)}
+            {tr(nameOf(c, realm))}
           </button>
         ))}
       </div>
-        <ClosePanel />
       </div>
-      <Scroller key={tab} className={css.cards} id="cards" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {ITEMS.filter((i) => i.category === tab).map((i) => (
+      <Scroller key={`${realm}-${tab}`} className={css.cards} id="cards" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {shelf(realm, tab).map((i) => (
           <Card key={i.id} item={i} />
         ))}
       </Scroller>

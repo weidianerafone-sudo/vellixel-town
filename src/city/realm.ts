@@ -1,7 +1,7 @@
 import type { SpriteKey } from "../art/registry";
 import type { Town } from "./town";
 
-/** Everything about the gate to the moonlit world: trade, mana, the folk who come through, and what follows them. */
+/** Everything about the gate to the magic world: trade, mana, the folk who come through, and what follows them. */
 
 /** Kinds of country a town can stand in. */
 export type Land = "home" | "bay" | "snow" | "valley" | "moon";
@@ -23,7 +23,7 @@ export const COUNTRIES: Country[] = [
   { id: "bay", name: "Pearl Bay", about: "Islets full of fish. Harbours earn half as much again", price: 6000, rank: 2, ways: ["sea"] },
   { id: "valley", name: "Rice Valley", about: "Wide plains. Fields give a third more", price: 9000, rank: 3, ways: ["road", "rail", "sea"] },
   { id: "snow", name: "Snow Country", about: "High terraces and hot springs. Visitors spend twice as much", price: 14000, rank: 4, ways: ["road", "rail"] },
-  { id: "moon", name: "Moonlit World", about: "Beyond the gate: elves, dwarfs, crystals and dragons", price: 5000, rank: 3, ways: ["gate"] },
+  { id: "moon", name: "Magic World", about: "Beyond the gate: elves, dwarfs, crystals and dragons", price: 5000, rank: 3, ways: ["gate"] },
 ];
 export const countryOf = (id: Land) => COUNTRIES.find((c) => c.id === id)!;
 
@@ -32,7 +32,7 @@ export const WAYS: Record<Way, { name: string; price: number; share: number; ran
   sea: { name: "Sea route", price: 3000, share: 0.1, rank: 2 },
   road: { name: "Mountain road", price: 4000, share: 0.1, rank: 2 },
   rail: { name: "Tram line", price: 12000, share: 0.18, rank: 4 },
-  gate: { name: "Moon gate", price: 0, share: 0.15, rank: 3 },
+  gate: { name: "Magic gate", price: 0, share: 0.15, rank: 3 },
 };
 
 /** A town of the player that is not on screen. */
@@ -70,7 +70,7 @@ export const MOST_REP = 1000;
 export type Ware = "crystal" | "ore" | "spice";
 export const WARES: { id: Ware; name: string; about: string; price: number }[] = [
   { id: "crystal", name: "Mana crystals", about: "Fuel for the mana works", price: 7 },
-  { id: "ore", name: "Moonsteel", about: "For pylons, towers and quake-proof houses", price: 13 },
+  { id: "ore", name: "Magic steel", about: "For pylons, towers and quake-proof houses", price: 13 },
   { id: "spice", name: "Spices and potions", about: "Makes noble homes happier", price: 9 },
 ];
 /** Units ordered in a month at each step. */
@@ -101,7 +101,7 @@ export const FUEL = 8;
 /** Turning power, for the large workshops and stores. */
 export const POWER_GIVE: Partial<Record<SpriteKey, number>> = { "building.watermill": 40, "building.kiln": 90, "building.windmill": 30, "building.manaworks": 260 };
 
-/** Moonsteel that a building takes. */
+/** Magic steel that a building takes. */
 export const ORE: Partial<Record<SpriteKey, number>> = { "building.pylon": 15, "building.guild": 10, "building.dragonpad": 30, "building.magetower": 10, "building.warpstone": 20 };
 
 export interface Gate {

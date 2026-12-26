@@ -50,7 +50,7 @@ export interface Deal {
   zonePrice: number;
   /** Buildings that come back with `add` or leave with `remove`. */
   lots: Lot[];
-  /** Moonsteel that it takes. */
+  /** Magic steel that it takes. */
   ore?: number;
 }
 
@@ -535,7 +535,7 @@ export class Town {
   buy(d: Deal): string | null {
     const cost = costOf(d);
     const free = this.city.sandbox;
-    if (!free && (d.ore ?? 0) > this.city.gate.stock.ore) return "Needs moonsteel from the gate";
+    if (!free && (d.ore ?? 0) > this.city.gate.stock.ore) return "Needs magic steel from the gate";
     if (!free && cost > 0 && cost > this.city.money) return this.city.money < 0 ? "The town is in debt. Fix the budget first." : "Not enough money";
     // The buildings as they are now, so that undo brings the same people back.
     d.lots = d.remove.flatMap((o) => this.city.lots.get(o.id) ?? []);
@@ -1647,7 +1647,7 @@ export class Town {
       const o = this.world.objects.find((q) => q.key === key);
       return o && this.tileOf(o);
     };
-    if (city.rank >= 3 && !this.count("building.moongate") && city.money > SERVICES["building.moongate"]!.price * 1.2) return { text: "Something glows in the hills. Build a moon gate to another world.", item: "building.moongate" };
+    if (city.rank >= 3 && !this.count("building.moongate") && city.money > SERVICES["building.moongate"]!.price * 1.2) return { text: "Something glows in the hills. Build a magic gate to another world.", item: "building.moongate" };
     if (!this.open("building.moongate")) return null;
     const [asked, there] = this.flow.mana;
     if (asked > there && there > 0) return { text: "The mana lines are overloaded. Build another mana works, or shut something.", item: "building.manaworks", at: at("building.manaworks") };

@@ -26,7 +26,7 @@ const HEX = {
 type SlotRamp = keyof typeof HEX;
 const RAMPS = Object.keys(HEX) as SlotRamp[];
 
-/** Colours of the moonlit world. Nothing is painted in them: there, the ramps above turn into these. */
+/** Colours of the magic world. Nothing is painted in them: there, the ramps above turn into these. */
 const MOON = {
   moon: ["#1f1f4a", "#2b3a6e", "#33607f", "#4a9296", "#7ec7a0", "#cdeeb0"],
   violet: ["#241a45", "#472a74", "#7444a6", "#b06fd4", "#e0a6ec"],
@@ -79,7 +79,7 @@ export const PALETTE: Rgb[] = [...new Set(Object.values(ALL).flatMap((r) => [...
 
 type Ref = [RampName, number];
 const same = (ramp: RampName): Ref[] => ALL[ramp].map((_, i): Ref => [ramp, i]);
-/** The moonlit world has no seasons, only this look. */
+/** The magic world has no seasons, only this look. */
 const SEASON_RAMPS: Record<Season | "moon", Partial<Record<RampName, Ref[]>>> = {
   moon: { grass: same("moon"), foliage: same("violet"), maple: same("violet"), water: same("sea"), sand: same("dust"), crop: [["moon", 2], ["violet", 3], ["moon", 5]] },
   spring: {},
@@ -133,7 +133,7 @@ const FOAM_COLOUR: Ref = ["plaster", 3];
 const step = (r: Ref, shaded: boolean): Ref =>
   shaded ? [r[0], (SHADE[r[0]] ?? [])[r[1]] ?? Math.max(0, r[1] - 1)] : r;
 
-/** Water and shores have a colour of their own in the moonlit world. */
+/** Water and shores have a colour of their own in the magic world. */
 const abroad = (r: Ref, look: LookState): Ref => (look.season === "moon" ? (SEASON_RAMPS.moon[r[0]]?.[r[1]] ?? r) : r);
 
 function resolve(slot: number, look: LookState, shaded: boolean, glowing: boolean): Ref {

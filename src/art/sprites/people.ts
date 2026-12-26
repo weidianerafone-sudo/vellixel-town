@@ -185,7 +185,7 @@ export const samurai: Make = (v, mirror) =>
   }), mirror);
 
 /** Helmet with a gold crest and neck guard. */
-const KABUTO = rows(`
+export const KABUTO = rows(`
   g.....g....
   gg...gg....
   .gg.gghhh..
@@ -196,7 +196,7 @@ const KABUTO = rows(`
   ........rhh
   ........hh.
 `);
-const ARMOUR = rows(`
+export const ARMOUR = rows(`
   .kkkkwskkkk.
   kkkkkkkkkkkk
   KKKkkkkkkKKK
@@ -206,7 +206,7 @@ const ARMOUR = rows(`
   .ssooooooKss
   ..kkkkkkkk..
 `);
-const SPEAR = rows(`
+export const SPEAR = rows(`
   .v.
   vvv
   vvv
@@ -392,7 +392,7 @@ export const carpenter: Make = (v, mirror) => {
 };
 
 /** Two baskets on a carrying pole. */
-const POLE = rows(`
+export const POLE = rows(`
   ...bbbbbbbbbbbbbbbbbbbbbb...
   ..bd....................db..
   ...d....................d...
@@ -582,7 +582,7 @@ export const rickshaw: Make = (v, mirror) => {
   });
 };
 
-const slide = (sheet: Rows, d: number): Rows => sheet.map((l) => (d < 0 ? l.slice(-d) + ".".repeat(-d) : ".".repeat(d) + l.slice(0, l.length - d)));
+export const slide = (sheet: Rows, d: number): Rows => sheet.map((l) => (d < 0 ? l.slice(-d) + ".".repeat(-d) : ".".repeat(d) + l.slice(0, l.length - d)));
 
 /** Litter that two men carry on a pole. */
 export const palanquin: Make = (v, mirror) => {
@@ -651,9 +651,9 @@ export const carter: Make = (v, mirror) => {
   }, mirror);
 };
 
-// Folk of the moonlit world
+// Folk of the magic world
 
-const EARS = rows(`
+export const EARS = rows(`
   .....hhhh..
   ...ghhhhhh.
   ..hhhhhhhhh
@@ -680,7 +680,7 @@ const BOW = rows(`
 export const elf: Make = (v, mirror) =>
   figure("people.elf", person({ legs: v % 2 ? GOWN : HAKAMA, hair: [EARS, 0, 0], back: v % 2 ? undefined : [BOW, 8, -8], inks: { ...cloth([R.foliage, R.water, R.plaster][v % 3], 2), ...trousers(R.sand, 2), o: R.lamp[1], h: [[R.lamp, 1], [R.plaster, 2], [R.water, 4]][v % 3] as never } }), mirror);
 
-const BEARD = rows(`
+export const BEARD = rows(`
   ..hhhhhh..
   .hhhhhhhh.
   hhhhhhhhhh
@@ -697,7 +697,7 @@ const HELM = rows(`
   .mmmmmmmm.
   mgmmmmmmgm
 `);
-const HAMMER = rows(`
+export const HAMMER = rows(`
   mmmm
   mmmm
   mmmm
@@ -718,7 +718,7 @@ export const dwarf: Make = (v, mirror) => {
   return figure("people.dwarf", { ...man, idle: man.idle.map(short), walk: man.walk!.map(short) }, mirror);
 };
 
-const HAT = rows(`
+export const HAT = rows(`
   .........hh..
   ........hhh..
   ......hhhh...
@@ -728,7 +728,7 @@ const HAT = rows(`
   hhhhhhhhhhhhh
   ...x....xxx..
 `);
-const WAND = rows(`
+export const WAND = rows(`
   .z.
   zzz
   .z.
@@ -749,7 +749,7 @@ const WAND = rows(`
 export const mage: Make = (v, mirror) =>
   figure("people.mage", person({ legs: GOWN, hair: [HAT, -1, -1], front: [WAND, -3, -8], inks: { ...cloth([R.tile, R.lacquer, R.water][v % 3], 1), o: R.lamp[1], h: [[R.tile, 1], [R.lacquer, 1], [R.water, 1]][v % 3] as never, x: [R.plaster, 2], z: MARK[3] } }), mirror);
 
-const FOXEARS = rows(`
+export const FOXEARS = rows(`
   .hh....hh.
   .hhh..hhh.
   .hhhhhhhh.

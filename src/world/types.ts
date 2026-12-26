@@ -22,15 +22,31 @@ export enum Mat {
   Lane,
   /** Wide highway of cut slabs. */
   Grand,
+  // What follows belongs to the magic world, and only a free island can have it.
+  Crystal,
+  Rune,
+  /** The night sky under your feet. */
+  Star,
+  /** Mushrooms to step on, set in turf. */
+  Glowstep,
+  Cloud,
+  Scale,
+  Root,
+  /** Tiles with a line of mana that joins up with its neighbours. */
+  Mana,
+  Dust,
+  Violet,
+  Lume,
+  Pool,
 }
-export const MAT_COUNT = 14;
+export const MAT_COUNT = 26;
 
 export const isWet = (m: number) => m === Mat.Water || m === Mat.Fresh;
 export const isTurf = (m: number) => m !== Mat.Water && m !== Mat.Fresh && m !== Mat.Sand;
 /** Surfaces to walk on. They turn into steps where they meet a terrace. */
-export const isWay = (m: number) => m === Mat.Path || m === Mat.Flag || m === Mat.Gravel || m === Mat.Board || m === Mat.Rail || m === Mat.Lane || m === Mat.Grand;
+export const isWay = (m: number) => m === Mat.Path || m === Mat.Flag || m === Mat.Gravel || m === Mat.Board || m === Mat.Rail || m === Mat.Lane || m === Mat.Grand || (m >= Mat.Crystal && m <= Mat.Mana && m !== Mat.Glowstep);
 /** Materials whose edges follow the tile grid instead of bending. */
-export const ON_GRID = Uint8Array.from({ length: MAT_COUNT }, (_, m) => +[Mat.Paddy, Mat.Flag, Mat.Gravel, Mat.Step, Mat.Board, Mat.Rail, Mat.Lane, Mat.Grand].includes(m));
+export const ON_GRID = Uint8Array.from({ length: MAT_COUNT }, (_, m) => +(m >= Mat.Crystal || [Mat.Paddy, Mat.Flag, Mat.Gravel, Mat.Step, Mat.Board, Mat.Rail, Mat.Lane, Mat.Grand].includes(m)));
 
 export interface Placed {
   /** Never reused within a world. */
@@ -54,8 +70,13 @@ export interface World {
   objects: Placed[];
   /** The town on it. Without one, the island is for building freely. */
   city?: City;
+  /** Set on the free island behind the magic gate. A town knows its own country. */
+  place?: "moon";
   /** The other towns of the player, packed, by the country they stand in. */
   others?: Record<string, string>;
 }
+
+/** The country that an island lies in. */
+export const placeOf = (w: Pick<World, "city" | "place">) => w.city?.place ?? w.place ?? "home";
 
 export const MAX_LEVEL = 6;
