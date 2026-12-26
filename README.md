@@ -20,7 +20,22 @@ Kota baru dibuka oleh Kon, rubah yang memandu delapan langkah pertama. Panah men
 2. Pajak masuk setiap bulan. Pakai uangnya untuk air, jaga api, kuil, hiburan, sawah, dan hiasan.
 3. Baris di bawah bar atas selalu menyebut kebutuhan terbesar kota.
 4. Naik peringkat: Dusun, Desa, Kota pos, Kota dagang, Kota kastel, Ibu kota provinsi, Ibu kota besar.
-5. Dua puluh misi memberi hadiah uang.
+5. Puluhan misi memberi hadiah uang.
+
+### Kota yang lebih dalam
+
+Semuanya ada di **Balai kota**, tombol bergambar kastel.
+
+- **Tiga kelas warga**: rakyat biasa, saudagar, bangsawan. Rumah naik sampai empat tingkat, dan kelas atas meminta tabib, sekolah, jaga malam, dan jalan bersih.
+- **Lalu lintas**: jalan tanah, jalan batu, jalan raya, jalan layang, bundaran, pos persimpangan, gerbang tol, tandu, perahu, dan trem sapi di atas rel.
+- **Utilitas**: air, tenaga kincir, mana, sampah, dan kotoran bengkel.
+- **Uang**: tiga pajak, pinjaman, dan aturan kota.
+- **Bencana dan sandbox**: tiga belas kejadian bisa dipanggil sendiri. Sandbox membuka semuanya dan gratis.
+- **Wilayah**: lima negeri dengan satu kas. Kota yang ditinggalkan berhenti sejenak dan mengirim pendapatannya. Jalur laut, jalan gunung, dan rel menambah perdagangan.
+
+### Gerbang bulan
+
+Mulai peringkat Kota dagang, gerbang bulan bisa dibangun. Dari sana pemain mengirim barang, memesan kristal mana, baja bulan, dan rempah, lalu masuk ke Dunia Bulan dan mendirikan kota di sana. Elf, dwarf, penyihir, dan manusia hewan bisa menetap di rumah mereka sendiri. Saluran mana membawa tenaga ke pilar pelindung, batu teleportasi, dan menara penyihir. Kalau kelebihan beban, mana bocor. Retakan, badai mana, dan naga liar dilawan oleh serikat petualang, kubah pilar, dan landasan naga.
 
 Tombol: `B` bangun, `E` penghapus, `Ctrl+Z` urungkan, `Ctrl+Y` ulangi, spasi jeda, `1` `2` `3` untuk kecepatan 1x, 2x, 4x, `Esc` tutup. Di HP: satu jari menggeser, dua jari untuk zoom.
 
@@ -43,6 +58,7 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `npm run words` | Mencari teks yang belum punya bahasa Indonesia |
 | `node scripts/play.mjs laptop` | Main setahun di browser sungguhan. Ganti `laptop` dengan `phone` untuk HP |
 | `node scripts/guide.mjs` | Pemain baru mengikuti seluruh panduan di empat ukuran layar |
+| `node scripts/realm.mjs laptop` | Balai kota, pinjaman, sandbox, bencana, gerbang bulan, teleport, wilayah, dan kartu bangunan. Juga `phone`, `small`, `side` |
 | `node scripts/zones.mjs laptop` | Zona, tombol jeda dan kecepatan, bangunan yang naik bertahap, peta kecil. Juga `phone` |
 | `node scripts/loading.mjs` | Layar pembuka |
 | `node scripts/more.mjs free` | Mode bebas, simpanan lama, bahasa Inggris. `look-phone`, `look-small`, `look-side`, `look-laptop` memeriksa semua panel |
