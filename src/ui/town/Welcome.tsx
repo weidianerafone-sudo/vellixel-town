@@ -4,6 +4,7 @@ import { openFile, openSave, startOver, useSaves } from "../../state/saves";
 import { useIsland } from "../../state/store";
 import css from "../hud.module.css";
 import Icon from "../Icon";
+import { InstallButton } from "../Install";
 import t from "./town.module.css";
 
 /** The first question: a town with money and rules, or free building. */
@@ -40,6 +41,7 @@ export default function Welcome({ close }: { close?: () => void }) {
           <button key={s.id} type="button" disabled={busy} onClick={() => void begin(() => openSave(s))}>{tr("Open {name}", { name: s.name })}</button>
         ))}
         <button type="button" disabled={busy} onClick={() => file.current!.click()}>{tr("Open a file")}</button>
+        {!close && <InstallButton />}
         {close && <button type="button" onClick={() => ref.current!.close()}>{tr("Cancel")}</button>}
         {problem && <p role="alert" className={css.problem}>{problem}</p>}
         <div className={css.choices} role="group" aria-label="Bahasa / Language">

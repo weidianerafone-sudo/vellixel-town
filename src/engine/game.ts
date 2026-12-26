@@ -7,7 +7,8 @@ import { defOf, type SpriteKey } from "../art/registry";
 import { foundTown } from "../city/start";
 import { Town } from "../city/town";
 import { tr } from "../i18n";
-import { useIsland, type Command, type IslandState } from "../state/store";
+import { readPrefs, writePrefs } from "../state/prefs";
+import { firstZoom, useIsland, type Command, type IslandState } from "../state/store";
 import { CHUNK, worldSize } from "../world/chunk";
 import { applyEdit, tilesUnder, type Edit } from "../world/edit";
 import { pickTile, standing, toScreen, toTile, type Standing } from "../world/place";
@@ -75,8 +76,8 @@ const BARE: SpriteKey[] = ["tree.sakura", "tree.maple", "tree.ginkgo"];
 /** Where a new town begins. */
 const TOWN_FOCUS: [number, number] = [121, 140];
 
-/** Baked chunks kept outside the view. Each holds about 2 MB. */
-const SPARE_CHUNKS = 16;
+/** The low picture gets no larger than this, or phones run out of breath. */
+const MAX_LOW = 5e6;
 
 /** World pixels for each pixel of the rough map that shows until a chunk is baked. */
 const ROUGH = 16;
@@ -187,6 +188,8 @@ export class Game implements Stage {
   private time = 0;
   private frame = 0;
   private drawnAt = 0;
+  /** World pixels for each pixel of the low picture. More than 1 when the view is very wide. */
+  private each = 1;
   private lastLook = "";
   private dead = false;
   private started = false;
@@ -203,7 +206,8 @@ export class Game implements Stage {
     // The island grows in a worker while the graphics start.
     const making = this.worldFrom(saved);
     await this.app.init({
-      preference: preference ?? "webgpu",
+      // Runs everywhere, and is what the tests look at. A browser without it gets WebGPU.
+      preference: preference ?? "webgl",
       antialias: false,
       roundPixels: true,
       resolution: 1,
@@ -228,8 +232,8 @@ export class Game implements Stage {
     this.cam = new Camera(canvas);
     this.build();
     this.show(world);
-    this.cam.glide(0);
     this.resize();
+    this.cam.glide(0);
     const [fx, fy] = world.city && !new URLSearchParams(location.search).has("at") ? TOWN_FOCUS : useIsland.getState().focus;
     const focus = toScreen(fx, fy, this.terrain);
     this.cam.x = focus.x;
@@ -247,11 +251,22 @@ export class Game implements Stage {
     this.watchGraphics();
   }
 
-  /** The system can take the graphics away, for example when its memory is full. */
+  /** The system can take the graphics away: when its memory is full, or while the game waits in the background of a phone. */
   private watchGraphics(): void {
     const lost = () => {
       if (this.dead) return;
       this.app.ticker.stop();
+      // The page then starts again by itself, once the island is written down. When that does not help, the player decides.
+      const { at } = readPrefs("lost");
+      if (typeof at !== "number" || Date.now() - at > 60000) {
+        writePrefs("lost", { at: Date.now() });
+        if (typeof readPrefs("lost").at === "number") {
+          window.dispatchEvent(new Event("pagehide"));
+          const again = () => document.visibilityState === "visible" && setTimeout(() => location.reload(), 500);
+          document.addEventListener("visibilitychange", again);
+          return void again();
+        }
+      }
       this.app.canvas.style.visibility = "hidden";
       useIsland.getState().set({ error: "The graphics stopped, often because memory ran out. Your island is still kept. Reload the page to go on." });
     };
@@ -305,6 +320,7 @@ export class Game implements Stage {
     this.world = world;
     this.terrain = worldSize(world.size);
     useIsland.getState().set({ ready: false, pack: () => pack(this.world) });
+    this.cam.frame(this.landOf(world));
     this.pool.use(world);
     this.walkers.use(world);
     this.winter = useIsland.getState().season === "winter";
@@ -342,6 +358,24 @@ export class Game implements Stage {
       set({ town: mayor.view(), speed: 1 });
     } else this.editor = new Editor(this);
     this.editor.reset();
+  }
+
+  /** Box around all land, in world pixels. */
+  private landOf(world: World): { x0: number; y0: number; x1: number; y1: number } {
+    const n = world.size;
+    const r = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    world.mat.forEach((m, k) => {
+      if (m === Mat.Water) return;
+      const p = toScreen(k % n, Math.floor(k / n), this.terrain);
+      const y = p.y - world.level[k] * LEVEL_H;
+      r.x0 = Math.min(r.x0, p.x - 16);
+      r.x1 = Math.max(r.x1, p.x + 16);
+      // Trees and roofs rise above the ground.
+      r.y0 = Math.min(r.y0, y - 40);
+      r.y1 = Math.max(r.y1, p.y + 16);
+    });
+    if (r.x0 > r.x1) return { x0: 0, y0: 0, x1: this.terrain.w, y1: this.terrain.h };
+    return r;
   }
 
   private goTo(k: number): void {
@@ -719,7 +753,7 @@ export class Game implements Stage {
     this.bakeMs += b.ms;
     this.bakes++;
     if (b.chunk && !this.chunks.has(b.chunk)) {
-      const texture = this.spare.pop() ?? dataTexture(new Uint8Array(CHUNK * CHUNK * 4), CHUNK, CHUNK);
+      const texture = this.spare.pop() ?? dataTexture(new Uint8Array(CHUNK * CHUNK * 2), CHUNK, CHUNK, false, "rg8unorm");
       const ground = new PixiSprite(texture);
       ground.position.set(b.x, b.y);
       this.grounds.addChild(ground);
@@ -744,8 +778,12 @@ export class Game implements Stage {
     if (x0 >= x1 || y0 >= y1) return;
     const px = c.texture.source.resource as Uint8Array;
     for (let y = y0; y < y1; y++) {
-      const from = ((y - b.y) * b.w + x0 - b.x) * 4;
-      px.set(b.data.subarray(from, from + (x1 - x0) * 4), ((y - c.y) * CHUNK + x0 - c.x) * 4);
+      let from = ((y - b.y) * b.w + x0 - b.x) * 4;
+      let to = ((y - c.y) * CHUNK + x0 - c.x) * 2;
+      for (let x = x0; x < x1; x++, from += 4, to += 2) {
+        px[to] = b.data[from];
+        px[to + 1] = b.data[from + 1];
+      }
     }
     c.texture.source.update();
 
@@ -806,7 +844,7 @@ export class Game implements Stage {
     this.pool.forget(key);
   }
 
-  /** Shows baked chunks in view and asks for missing ones, nearest first, then a ring around the view. */
+  /** Shows baked chunks in view and asks for missing ones: nearest first, then a ring around the view, then all others. */
   private streamChunks(): void {
     const { left, top, w, h, scale } = this.cam;
     const cols = Math.ceil(this.terrain.w / CHUNK);
@@ -814,8 +852,8 @@ export class Game implements Stage {
     const wanted: { cx: number; cy: number; d: number }[] = [];
     let missing = 0;
     let inView = 0;
-    const hidden: { key: string; d: number }[] = [];
-    // Far out there are thousands of tufts, so they take turns.
+    const { ready } = useIsland.getState();
+    // Far out there are thousands of tufts, so they take turns, and then they are too small to see.
     const turns = scale < 1 ? 6 : scale < 2 ? 3 : 1;
     for (let cy = 0; cy < rows; cy++)
       for (let cx = 0; cx < cols; cx++) {
@@ -826,18 +864,16 @@ export class Game implements Stage {
         const chunk = this.chunks.get(chunkKey(cx, cy));
         // Bake a ring just past the view, so a normal pan never meets a gap.
         const soon = x < left + w + CHUNK / 2 && x + CHUNK * 1.5 > left && y < top + h + CHUNK / 2 && y + CHUNK * 1.5 > top;
-        if (soon) wanted.push({ cx, cy, d: seen ? d : d + 1e5 });
+        if (soon || ready) wanted.push({ cx, cy, d: seen ? d : soon ? d + 1e5 : d + 2e5 });
         if (seen) inView++;
         if (!chunk) {
           if (seen) missing++;
           continue;
         }
-        chunk.ground.visible = chunk.grass.visible = seen;
+        chunk.ground.visible = seen;
+        chunk.grass.visible = seen && this.each === 1;
         for (const k of chunk.covers) k.node.visible = seen;
-        if (!seen) {
-          hidden.push({ key: chunkKey(cx, cy), d });
-          continue;
-        }
+        if (!chunk.grass.visible) continue;
         for (let i = this.frame % turns; i < chunk.tufts.length; i += turns) {
           const g = chunk.tufts[i];
           if (g.x < left - 10 || g.x > left + w + 10 || g.y < top - 10 || g.y > top + h + 10) continue;
@@ -845,10 +881,6 @@ export class Game implements Stage {
         }
       }
     this.pool.request(wanted.sort((a, b) => a.d - b.d));
-    if (hidden.length > SPARE_CHUNKS) {
-      hidden.sort((a, b) => b.d - a.d);
-      for (const { key } of hidden.slice(0, hidden.length - SPARE_CHUNKS)) this.dropChunk(key);
-    }
     this.rough!.visible = missing > 0;
     const s = useIsland.getState();
     if (!missing && !s.ready) {
@@ -880,8 +912,11 @@ export class Game implements Stage {
   /** The low picture has room for the widest view of a glide, so it changes size once and not every frame. */
   private resizeLow(): void {
     const { width, height } = this.app.renderer;
-    this.drawnAt = this.cam.widest;
-    this.low.resize(Math.ceil(width / this.drawnAt) + 2, Math.ceil(height / this.drawnAt) + 2);
+    const scale = (this.drawnAt = this.cam.widest);
+    const [w, h] = [Math.min(width / scale, this.terrain.w), Math.min(height / scale, this.terrain.h)];
+    this.each = Math.max(1, Math.ceil(0.5 / scale - 0.05));
+    while ((w * h) / this.each ** 2 > MAX_LOW) this.each++;
+    this.low.resize(Math.ceil(w / this.each) + 2, Math.ceil(h / this.each) + 2);
     this.pass.setWorld(this.low);
   }
 
@@ -937,8 +972,7 @@ export class Game implements Stage {
             }
             this.show(w);
             if (c.mode === "city") {
-              // Far enough away to see where roads and zones can go.
-              useIsland.getState().set({ zoom: 2 });
+              useIsland.getState().set({ zoom: firstZoom() });
               this.goHome();
             }
             c.then?.();
@@ -1005,11 +1039,13 @@ export class Game implements Stage {
 
   private draw(): void {
     const { left, top, w, h, scale } = this.cam;
-    const { time, sky } = this;
+    const { time, sky, each } = this;
     const s = useIsland.getState();
-    const ix = Math.floor(left);
-    const iy = Math.floor(top);
+    // Counted in pixels of the low picture, which never reaches past the world.
+    const ix = Math.max(0, Math.floor(left / each));
+    const iy = Math.max(0, Math.floor(top / each));
     this.root.position.set(-ix, -iy);
+    this.root.scale.set(1 / each);
     for (const a of this.list) {
       const e = a.worn.extent;
       const [x, y] = [a.x + e.x, a.y + e.y - a.stand.lift];
@@ -1018,7 +1054,8 @@ export class Game implements Stage {
       if (a.shadow) a.shadow.visible = seen;
       for (const g of a.glows) g.visible = seen;
       const { frames, sprite } = a.worn;
-      if (!seen || frames.length < 2) continue;
+      // Seen from far away, the wind moves things a few at a time.
+      if (!seen || frames.length < 2 || (each > 1 && !a.walker && (this.frame + a.o.id) % 8)) continue;
       const idle = sprite.idle ?? frames.length;
       const f =
         a.walker && a.walker.to !== null && idle < frames.length
@@ -1029,8 +1066,9 @@ export class Game implements Stage {
       if (a.node.texture !== frames[f]) a.node.texture = frames[f];
     }
     const { width, height } = this.app.renderer;
-    this.pass.vec("uView", width, height, Math.round((left - ix) * scale), Math.round((top - iy) * scale));
-    this.pass.vec("uCam", ix, iy, scale, 0);
+    this.pass.vec("uView", width, height, Math.round(left * scale), Math.round(top * scale));
+    this.pass.vec("uCam", ix, iy, scale * each, each);
+    this.pass.vec("uEdge", this.terrain.w, this.terrain.h, 0, 0);
     this.pass.vec("uSky", 8192 - Math.floor(time * (3 + sky.wind * 7)), 8192 - Math.floor(time * 2.5), sky.clouds, lampsOn(s.hour) ? 1 : 0);
     this.pass.vec("uFx", sky.rain, sky.snow * 0.5, time % 3600, 0);
     this.app.renderer.render({ container: this.root, target: this.low, clear: true, clearColor: [R.water[0] / 255, 0, 0, 1] });

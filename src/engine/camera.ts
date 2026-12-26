@@ -9,6 +9,22 @@ export interface Point {
 const NOTCH = 0.34;
 /** A scroll that stops for this long comes to rest on a whole step. */
 const REST_MS = 170;
+/** CSS pixels that bars cover, so the whole island fits between them. */
+const BARS = 150;
+/** Where there is room to spare, the island also stays clear of the news at the top and the tools below. */
+const [ABOVE, BELOW] = [290, 90];
+/** Two steps closer together than this look the same. */
+const APART = 1.3;
+
+/** Keeps a view inside the world, and as it widens more and more around all of the land, with `before` and `after` left free if there is room. */
+function clamp(v: number, view: number, size: number, from: number, to: number, before = 0, after = 0): number {
+  const t = Math.max(0, Math.min(1, (view / (to - from) - 0.7) / 0.3));
+  const inside = view >= size ? [size / 2, size / 2] : [view / 2, size - view / 2];
+  const room = Math.max(0, view - to + from) / 2;
+  const around = room ? [to - view / 2 + Math.min(room, after), from + view / 2 - Math.min(room, before)] : [(from + to) / 2, (from + to) / 2];
+  const at = (i: 0 | 1) => inside[i] * (1 - t) + around[i] * t;
+  return Math.max(at(0), Math.min(at(1), v));
+}
 
 /** Looks at the island in world pixels and turns screen positions into world ones. */
 export class Camera {
@@ -17,11 +33,13 @@ export class Camera {
   private vx = 0;
   private vy = 0;
   private held = false;
-  /** Device pixels for each world pixel. 0.5 or a whole number at rest, anything between while a zoom glides. */
+  /** Device pixels for each world pixel. At rest a whole number, 0.5, or what shows the whole island. */
   scale = 3;
   /** Zooms that look different on this screen, with their scales. */
   private steps: { zoom: number; scale: number }[] = [];
-  private stepsFor = 0;
+  private stepsFor = "";
+  /** Part of the world that has land on it, in world pixels. */
+  private land = { x0: 0, y0: 0, x1: 1, y1: 1 };
   /** Where the zoom is and where it is going, counted in steps. */
   private pos = 0;
   private goal = 0;
@@ -46,6 +64,20 @@ export class Camera {
   resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
+    if (this.steps.length) this.survey();
+  }
+
+  /** Sets what has to be in view at the widest zoom. */
+  frame(land: { x0: number; y0: number; x1: number; y1: number }): void {
+    this.land = land;
+    this.survey();
+  }
+
+  /** Scale that shows all of the land. */
+  private get whole(): number {
+    const { x0, y0, x1, y1 } = this.land;
+    const high = Math.max(this.height * 0.6, this.height - BARS * this.dpr);
+    return Math.min((this.width * 0.97) / (x1 - x0), high / (y1 - y0));
   }
 
   /** Smallest scale the glide passes through, which sets how much island has to be drawn. */
@@ -53,20 +85,27 @@ export class Camera {
     return this.steps[Math.floor(Math.min(this.pos, this.goal) + 1e-6)].scale;
   }
 
+  /** Lays out the zoom steps: from the whole island, by scales that keep pixels even, to the closest look. */
   private survey(): void {
-    if (this.stepsFor === this.dpr) return;
-    this.stepsFor = this.dpr;
-    this.steps = [];
-    for (const zoom of ZOOMS) {
-      const raw = zoom * this.dpr;
-      const scale = raw < 0.8 ? 0.5 : Math.round(raw);
-      if (this.steps.at(-1)?.scale !== scale) this.steps.push({ zoom, scale });
-    }
+    const { dpr, whole } = this;
+    const key = [dpr, whole].join();
+    if (this.stepsFor === key) return;
+    this.stepsFor = key;
+    const widest = this.zoom > 0 && this.goal === 0;
+    const least = whole < 1 ? whole : Math.floor(whole);
+    this.steps = [{ zoom: least / dpr, scale: least }];
+    for (const scale of [0.5, 1, ...ZOOMS.map((z) => Math.round(z * dpr))])
+      if (scale > this.steps.at(-1)!.scale * APART || (this.steps.length > 1 && scale > this.steps.at(-1)!.scale)) this.steps.push({ zoom: scale / dpr, scale });
     this.zoom = 0;
+    const s = useIsland.getState();
+    // Turning a phone around keeps the whole island in view.
+    s.set({ widest: this.steps[0].zoom, ...(widest ? { zoom: this.steps[0].zoom } : {}) });
+    this.pos = this.goal = this.nearest(useIsland.getState().zoom);
   }
 
   private nearest(zoom: number): number {
-    return this.steps.reduce((best, s, i) => (Math.abs(s.zoom - zoom) < Math.abs(this.steps[best].zoom - zoom) ? i : best), 0);
+    const off = (i: number) => Math.abs(Math.log(this.steps[i].zoom / zoom));
+    return this.steps.reduce((best, _s, i) => (off(i) < off(best) ? i : best), 0);
   }
 
   private limit(step: number): number {
@@ -190,15 +229,11 @@ export class Camera {
     }
     this.w = this.width / this.scale;
     this.h = this.height / this.scale;
-    const clamp = (v: number, size: number, view: number) => (view >= size ? size / 2 : Math.max(view / 2, Math.min(size - view / 2, v)));
-    this.x = clamp(this.x, world.w, this.w);
-    this.y = clamp(this.y, world.h, this.h);
-    this.left = this.x - this.w / 2;
-    this.top = this.y - this.h / 2;
-    if (this.scale === 0.5) {
-      // Every second pixel is shown here, so the view has to stay on the same ones.
-      this.left = Math.floor(this.left / 2) * 2;
-      this.top = Math.floor(this.top / 2) * 2;
-    }
+    const { x0, y0, x1, y1 } = this.land;
+    this.x = clamp(this.x, this.w, world.w, x0, x1);
+    this.y = clamp(this.y, this.h, world.h, y0, y1, (ABOVE * this.dpr) / this.scale, (BELOW * this.dpr) / this.scale);
+    // The view starts on a whole screen pixel, so the picture does not shimmer while it moves.
+    this.left = Math.round((this.x - this.w / 2) * this.scale) / this.scale;
+    this.top = Math.round((this.y - this.h / 2) * this.scale) / this.scale;
   }
 }

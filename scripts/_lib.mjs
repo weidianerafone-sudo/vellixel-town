@@ -4,9 +4,9 @@ export const base = process.env.BASE ?? "http://localhost:3000";
 export const problems = [];
 export const SIZES = { laptop: { width: 1366, height: 768 }, phone: { width: 390, height: 844 }, small: { width: 360, height: 640 }, side: { width: 844, height: 390 } };
 export const launch = () => chromium.launch({ channel: process.env.CHANNEL, executablePath: process.env.BROWSER, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-export async function open(browser, size = "laptop", query = "", context) {
+export async function open(browser, size = "laptop", query = "", context, dense = 1) {
   const touch = size !== "laptop";
-  const c = context ?? (await browser.newContext({ viewport: SIZES[size], hasTouch: touch, isMobile: touch, deviceScaleFactor: 1, acceptDownloads: true }));
+  const c = context ?? (await browser.newContext({ viewport: SIZES[size], hasTouch: touch, isMobile: touch, deviceScaleFactor: dense, acceptDownloads: true }));
   const page = await c.newPage();
   page.setDefaultTimeout(8000);
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && problems.push(`${size}: ${m.text().slice(0, 300)}`));

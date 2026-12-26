@@ -7,7 +7,7 @@ import { Game } from "../engine/game";
 import { tr, useLang, wakeLang } from "../i18n";
 import { readPrefs, writePrefs } from "../state/prefs";
 import { autosave, loadWorking } from "../state/saves";
-import { useIsland, ZOOMS, type IslandState, type Weather } from "../state/store";
+import { firstZoom, useIsland, ZOOMS, type IslandState, type Weather } from "../state/store";
 import css from "./hud.module.css";
 import Hud from "./Hud";
 
@@ -22,7 +22,7 @@ function settings(q: URLSearchParams, kept: Record<string, unknown>): Partial<Is
     if (hour >= 0 && hour < 24) out.hour = hour;
     if (SEASONS.includes(season as never)) out.season = season as IslandState["season"];
     if (WEATHERS.includes(weather as Weather)) out.weather = weather as Weather;
-    if (ZOOMS.includes(zoom)) out.zoom = zoom;
+    if (zoom > 0 && zoom <= ZOOMS[ZOOMS.length - 1]) out.zoom = zoom;
   };
   read((k) => kept[k]);
   if (kept.flow === true) out.flow = true;
@@ -53,7 +53,7 @@ export default function IslandCanvas() {
     // Pictures for checks always start from the same island and settings.
     const bare = q.has("shot");
     wakeLang();
-    set({ ...settings(q, bare ? {} : readPrefs("sky")), drawn: 1 });
+    set({ ...(bare ? {} : { zoom: firstZoom() }), ...settings(q, bare ? {} : readPrefs("sky")), drawn: 1 });
     const game = new Game(host.current!);
     // The browser tests look inside the game here.
     if (q.has("test")) Object.assign(window, { vellixel: { game, state: useIsland } });

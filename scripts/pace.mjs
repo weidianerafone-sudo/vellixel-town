@@ -4,7 +4,9 @@ const browser = await launch();
 const page = await open(browser, "laptop", "&test");
 await page.locator('input[type="file"]').first().setInputFiles(process.argv[2]);
 await page.waitForFunction(() => window.vellixel.game.world?.city && !window.vellixel.state.getState().welcome, null, { timeout: 20000 });
-await page.waitForTimeout(4000);
+// The ground of the whole island is drawn in the background first.
+await page.waitForFunction(() => Number(window.vellixel.game.host.dataset.chunks) >= 84, null, { timeout: 60000 });
+await page.waitForTimeout(1500);
 const cdp = await page.context().newCDPSession(page);
 await cdp.send("Performance.enable");
 const read = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));

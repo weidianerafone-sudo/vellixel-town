@@ -54,6 +54,7 @@ if (part === "free") {
   check("free building has no town", (await town(page)) === null);
   await page.evaluate(() => window.vellixel.state.getState().set({ panel: "inventory" }));
   await page.waitForTimeout(500);
+  await page.getByRole("tab").first().waitFor();
   check("the old inventory is there", (await page.getByRole("tab").count()) >= 10);
   await page.keyboard.press("Escape");
   const undo = () => page.evaluate(() => window.vellixel.state.getState().canUndo);

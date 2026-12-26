@@ -4,6 +4,7 @@ import { RANKS } from "../city/rules";
 import { setLang, tr, useLang } from "../i18n";
 import { useIsland } from "../state/store";
 import css from "./hud.module.css";
+import { InstallButton } from "./Install";
 import PanelHead from "./PanelHead";
 
 const when = () => new Intl.DateTimeFormat(useLang.getState().lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -83,6 +84,7 @@ export default function IslandPanel({ askClear, askNew }: { askClear: () => void
           <button type="button" onClick={() => set({ panel: "sound" })}>{tr("Sound")}</button>
         </div>
       )}
+      <InstallButton className={css.install} />
       <p>{here ? tr("You are building in \"{name}\". Changes are saved into it by themselves.", { name: here.name }) : tr("This island is in no save yet. Name it once, and changes are saved into it by themselves.")}</p>
       <form className={css.saveform} onSubmit={save}>
         <label htmlFor="save-name">{here ? tr("Go on in a new save") : tr("Name this island")}</label>

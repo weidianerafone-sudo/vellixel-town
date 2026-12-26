@@ -6,6 +6,7 @@ import { MAX_BRUSH, useIsland, ZOOMS, type Panel } from "../state/store";
 import Ask, { type Question } from "./Ask";
 import css from "./hud.module.css";
 import Icon, { type IconName } from "./Icon";
+import { InstallHelp } from "./Install";
 import Inventory from "./Inventory";
 import IslandPanel from "./IslandPanel";
 import SkyPanel from "./SkyPanel";
@@ -73,7 +74,7 @@ function Hint({ askClear }: { askClear: () => void }) {
 }
 
 export default function Hud() {
-  const { panel, erasing, canUndo, canRedo, count, zoom, still, mode, town, selected, promoted, welcome, set, send } = useIsland();
+  const { panel, erasing, canUndo, canRedo, count, zoom, widest, still, mode, town, selected, promoted, welcome, set, send } = useIsland();
   const [starting, setStarting] = useState(false);
   const city = mode === "city" && town;
   const [question, setQuestion] = useState<Question | null>(null);
@@ -130,11 +131,12 @@ export default function Hud() {
       </div>
       <div className={`${css.zoom} ${city ? css.under : ""}`} role="group" aria-label={tr("Zoom")}>
         <button type="button" aria-label={tr("Zoom in")} title={`${tr("Zoom in")} (+)`} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => send({ do: "zoom", by: 1 })}><Icon name="plus" size={16} /></button>
-        <output aria-label={tr("Zoom")}>{zoom}x</output>
-        <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= ZOOMS[0]} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>
+        <output aria-label={tr("Zoom")}>{zoom <= widest ? tr("All") : `${Number(zoom.toFixed(1))}x`}</output>
+        <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= widest} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>
       </div>
       {promoted !== null && <Promotion rank={promoted} />}
       {(welcome || starting) && <Welcome close={welcome ? undefined : () => setStarting(false)} />}
+      <InstallHelp />
       {question && <Ask q={question} close={() => setQuestion(null)} />}
     </div>
   );

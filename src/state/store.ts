@@ -75,6 +75,8 @@ export interface IslandState {
   season: Season;
   /** Screen pixels for each pixel of art. */
   zoom: number;
+  /** The zoom at which the whole island is in view. */
+  widest: number;
   wind: number;
   clouds: number;
   /** Freezes wind, water, clouds and petals. The camera still moves. */
@@ -126,7 +128,10 @@ export interface IslandState {
   set: (patch: Partial<Omit<IslandState, "set" | "send" | "say">>) => void;
 }
 
+/** Close-up steps. The camera adds wider ones, down to the whole island. */
 export const ZOOMS = [0.5, 1, 2, 3, 4, 5, 6];
+/** Shows where roads and zones can go: a phone needs to stand further back for that. */
+export const firstZoom = () => (Math.min(innerWidth, innerHeight) < 600 ? 1 : 2);
 export const MAX_BRUSH = 4;
 
 export const useIsland = create<IslandState>((set) => ({
@@ -140,6 +145,7 @@ export const useIsland = create<IslandState>((set) => ({
   now: "clear",
   season: "spring",
   zoom: 3,
+  widest: 0,
   wind: 0.6,
   clouds: 0.42,
   still: false,

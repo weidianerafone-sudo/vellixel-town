@@ -20,7 +20,8 @@ Start `npm run dev` first. Set `BASE` to test another host. Run at most two at a
 | `node --no-warnings --experimental-transform-types --import ./scripts/hook.mjs scripts/walk.mjs` | five minutes of strolling: free tiles, sort order, way home |
 | `node scripts/memory.mjs` | graphics memory while travelling and editing |
 | `node scripts/loading.mjs` | loading screen and its transition |
-| `node scripts/lost.mjs` | what happens when the graphics stop |
+| `node scripts/app.mjs` | installing, playing without internet, and coming back when the graphics stop |
+| `node scripts/far.mjs phone 3` | the whole island at the widest zoom, on dense screens |
 | `node scripts/contrast.mjs` | interface colours |
 | `node scripts/load.mjs` | time to the first view |
 

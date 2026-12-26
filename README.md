@@ -21,7 +21,15 @@ Perlu Node 22 atau lebih baru.
 
 Tombol: `B` bangun, `E` penghapus, `Ctrl+Z` urungkan, `Ctrl+Y` ulangi, spasi jeda, `1` normal, `2` cepat, `Esc` tutup. Di HP: satu jari menggeser, dua jari untuk zoom.
 
+Tombol minus (atau cubit dua jari) mundur sampai seluruh pulau terlihat, di HP dan laptop.
+
 "Membangun bebas" adalah cara main lama tanpa uang. Simpanan lama tetap bisa dibuka.
+
+## Dipasang sebagai aplikasi
+
+Tombol "Pasang aplikasi" ada di layar pertama dan di menu pulau. Chrome dan Edge langsung menawarkan pemasangan. Di iPhone dan browser lain, tombol itu menunjukkan langkahnya. Sesudah sekali dibuka dengan internet, game bisa dimainkan tanpa internet, dan versi baru terpasang sendiri saat ada internet.
+
+Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app/manifest.ts`, dan `src/state/install.ts`. Ikonnya digambar ulang dengan `node scripts/icons.mjs`.
 
 ## Tes
 
@@ -32,6 +40,8 @@ Tombol: `B` bangun, `E` penghapus, `Ctrl+Z` urungkan, `Ctrl+Y` ulangi, spasi jed
 | `npm run words` | Mencari teks yang belum punya bahasa Indonesia |
 | `node scripts/play.mjs laptop` | Main setahun di browser sungguhan. Ganti `laptop` dengan `phone` untuk HP |
 | `node scripts/more.mjs free` | Mode bebas, simpanan lama, bahasa Inggris. `look-phone`, `look-small`, `look-side`, `look-laptop` memeriksa semua panel |
+| `node scripts/far.mjs phone 3` | Seluruh pulau terlihat pada layar rapat (3 titik per piksel), cubit, dan memutar HP |
+| `node scripts/app.mjs` | Pemasangan aplikasi, bermain tanpa internet, versi baru, dan grafik yang dimatikan sistem |
 | `node scripts/pace.mjs kota.json` | Beban kota besar |
 
 Tes browser perlu permainan yang sedang berjalan (`BASE=alamat`). `more.mjs` memakai `old.json` dan `big.json` di folder `FILES`, yang dibuat oleh `npm run towns`.

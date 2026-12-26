@@ -162,6 +162,7 @@
 
 .cards.cards {
   max-height: clamp(172px, 34vh, 326px);
+  max-height: clamp(172px, 34dvh, 326px);
 }
 
 .card.card.card {
@@ -412,6 +413,16 @@
   .line > span {
     flex: 1 1 200px;
     padding: 6px 0;
+  }
+
+  /* Two answers get a row of their own below the text. */
+  .line:has(button + button) > span {
+    flex-basis: calc(100% - 32px);
+    padding-bottom: 0;
+  }
+
+  .line:has(button + button) > button:first-of-type {
+    margin-left: auto;
   }
 
   .card.card.card {

@@ -1,13 +1,13 @@
 import { BufferImageSource, Rectangle, Texture } from "pixi.js";
 import type { PixelCanvas } from "../art/canvas";
 
-export function dataTexture(data: Uint8Array, width: number, height: number, repeat = false): Texture {
+export function dataTexture(data: Uint8Array, width: number, height: number, repeat = false, format: "rgba8unorm" | "rg8unorm" = "rgba8unorm"): Texture {
   return new Texture({
     source: new BufferImageSource({
       resource: data,
       width,
       height,
-      format: "rgba8unorm",
+      format,
       // Shadow and glow texels carry data at zero alpha, so nothing may multiply them.
       alphaMode: "premultiplied-alpha",
       scaleMode: "nearest",

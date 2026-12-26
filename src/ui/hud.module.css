@@ -11,6 +11,8 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
   color: var(--ink);
   /* Jersey 10 is drawn on a 10px grid, so 20px keeps its pixels whole and the size of those in the icons. */
   font: 1.25rem/1 "Jersey 10", system-ui, sans-serif;
@@ -32,6 +34,11 @@
   border-radius: 0;
   color: inherit;
   font: inherit;
+}
+
+.hud input {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .hud button {
@@ -159,6 +166,7 @@
   gap: 12px;
   width: min(560px, calc(100vw - 16px));
   max-height: min(640px, calc(100vh - 160px));
+  max-height: min(640px, calc(100dvh - 160px));
 }
 
 .shelf {
@@ -207,6 +215,7 @@
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 4px;
   max-height: clamp(176px, 24vh, 264px);
+  max-height: clamp(176px, 24dvh, 264px);
   padding-right: 20px;
   overflow-y: auto;
 }
@@ -615,6 +624,24 @@
   background: var(--press);
 }
 
+.steps {
+  margin: 0;
+  padding: 0 0 0 24px;
+  line-height: 1.2;
+}
+
+.steps li + li {
+  margin-top: 6px;
+}
+
+.hud .install {
+  background: var(--hover);
+}
+
+.hud .install:hover {
+  background: var(--press);
+}
+
 @media (max-width: 760px) {
   .hud .tool {
     width: 44px;
@@ -758,6 +785,7 @@
 
 .town .menu {
   max-height: min(640px, calc(100vh - 290px));
+  max-height: min(640px, calc(100dvh - 290px));
 }
 
 @media (max-width: 480px) {
@@ -783,5 +811,6 @@
 
   .town .menu {
     max-height: calc(100vh - 136px);
+    max-height: calc(100dvh - 136px);
   }
 }
