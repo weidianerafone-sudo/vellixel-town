@@ -6,6 +6,7 @@ import { tradeOf } from "../city/mana";
 import { COUNTRIES, MANA_USE, type Land } from "../city/realm";
 import { barred, link, regionOf } from "../city/region";
 import { accept, favourView, thank } from "../city/favours";
+import { advance, eraView, lookOf } from "../city/eras";
 import { duty, lifeView, stateOf } from "../city/life";
 import { moodOf, type Mood } from "../city/voices";
 import { begin, check, fight, finish, taleView } from "../city/story";
@@ -56,7 +57,7 @@ export class Mayor {
     const o = this.town.objectOf(id);
     if (!o) return null;
     const s = SERVICES[o.key];
-    return { key: o.key, check: this.town.checkup(id), service: s && s.need !== "castle" && o.key !== "decor.trashbin" ? { shut: this.town.city.closed.has(id), ...(MANA_USE[o.key] ? { mana: this.town.flow.live.has(id) } : {}) } : null, duty: this.town.city.lots.has(id) ? stateOf(this.town, id) : duty(this.town, id), given: this.town.city.names.get(id) };
+    return { key: o.key, look: lookOf(this.town.city, o)?.key, check: this.town.checkup(id), service: s && s.need !== "castle" && o.key !== "decor.trashbin" ? { shut: this.town.city.closed.has(id), ...(MANA_USE[o.key] ? { mana: this.town.flow.live.has(id) } : {}) } : null, duty: this.town.city.lots.has(id) ? stateOf(this.town, id) : duty(this.town, id), given: this.town.city.names.get(id) };
   }
 
   /** True when a day went by. */
@@ -64,7 +65,7 @@ export class Mayor {
     const { town } = this;
     const s = useIsland.getState();
     // The town waits while the page asks something.
-    const goal = s.welcome || s.promoted !== null || s.scene ? 0 : PACES[s.speed] / DAY_SECONDS;
+    const goal = s.welcome || s.promoted !== null || s.dawn !== null || s.scene ? 0 : PACES[s.speed] / DAY_SECONDS;
     // Pausing is immediate, going faster takes a moment.
     this.pace = goal < this.pace ? goal : this.pace + (goal - this.pace) * Math.min(1, dt * 3);
     this.since += dt * this.pace;
@@ -120,7 +121,8 @@ export class Mayor {
         s.set({ cue: { kind: "good", at: performance.now() } });
         continue;
       }
-      if (n.rank !== undefined) s.set({ promoted: n.rank });
+      if (n.age !== undefined) s.set({ dawn: n.age, panel: null });
+      else if (n.rank !== undefined) s.set({ promoted: n.rank });
       else s.say(tr(n.text, n.with));
       if (n.kind !== "info") s.set({ cue: { kind: n.kind, at: performance.now() } });
       if (/typhoon|water rose|mana storm/.test(n.text) && !this.storm) {
@@ -142,7 +144,7 @@ export class Mayor {
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, power: town.flow.power, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
-      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), favours: favourView(town), magic: city.place === "moon" || town.open("building.moongate") > 0,
+      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), magic: city.place === "moon" || town.open("building.moongate") > 0,
     };
   }
 
@@ -159,6 +161,9 @@ export class Mayor {
         break;
       case "borrow":
         answer(town.borrow(c.id));
+        break;
+      case "advance":
+        answer(advance(town));
         break;
       case "repay":
         answer(town.repay(c.id));
@@ -263,6 +268,6 @@ export class Mayor {
 
   destroy(): void {
     if (this.storm) useIsland.getState().set({ weather: this.storm.before });
-    useIsland.getState().set({ town: null, look: null, layer: null, promoted: null, scene: null, quote: null });
+    useIsland.getState().set({ town: null, look: null, layer: null, promoted: null, dawn: null, scene: null, quote: null });
   }
 }

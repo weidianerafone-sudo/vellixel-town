@@ -6,7 +6,7 @@ import { findCovers } from "./covers";
 import { distance } from "./distance";
 import { levelUnder, toScreen } from "./place";
 import { enchanted } from "./enchanted";
-import { isTurf, isWay, isWet, ON_GRID, Mat, MAT_COUNT, MAX_LEVEL, type World } from "./types";
+import { isTurf, isWay, isWet, ON_GRID, Mat, MAT_COUNT, MAX_LEVEL, seenAs, type World } from "./types";
 
 /** A chunk covers 512x512 px, the same area as a 32x32-tile diamond. */
 export const CHUNK = 512;
@@ -133,7 +133,8 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
   const lvl = new Uint8Array(w * h);
   const U = new Float32Array(w * h);
   const V = new Float32Array(w * h);
-  const tileMat = (i: number, j: number) => (i < 0 || j < 0 || i >= n || j >= n ? Mat.Water : world.mat[j * n + i]);
+  const look = Uint8Array.from({ length: MAT_COUNT }, (_, m) => seenAs(m, world.age));
+  const tileMat = (i: number, j: number) => (i < 0 || j < 0 || i >= n || j >= n ? Mat.Water : look[world.mat[j * n + i]]);
   const tileLvl = (i: number, j: number) => (i < 0 || j < 0 || i >= n || j >= n ? 0 : world.level[j * n + i]);
 
   let anyLand = false;
@@ -154,7 +155,7 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
       const tj = Math.floor(v);
       if (ti < -1 || tj < -1 || ti > n || tj > n) continue;
       if (ti > 0 && tj > 0 && ti < n && tj < n && calm[tj * n + ti]) {
-        mat[k] = world.mat[tj * n + ti];
+        mat[k] = look[world.mat[tj * n + ti]];
         lvl[k] = world.level[tj * n + ti];
         if (mat[k]) anyLand = true;
         continue;
@@ -164,7 +165,7 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
       const i = Math.floor(wu);
       const j = Math.floor(wv);
       if (i > 0 && j > 0 && i < n && j < n && same[j * n + i]) {
-        mat[k] = world.mat[j * n + i];
+        mat[k] = look[world.mat[j * n + i]];
         lvl[k] = world.level[j * n + i];
       } else {
         share.fill(0);
@@ -176,7 +177,7 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
           for (let p = 0; p < 3; p++) {
             const s = px[p] * py[q];
             const t = (j + q - 1) * n + i + p - 1;
-            share[inside ? world.mat[t] : tileMat(i + p - 1, j + q - 1)] += s;
+            share[inside ? look[world.mat[t]] : tileMat(i + p - 1, j + q - 1)] += s;
             for (let l = inside ? world.level[t] : tileLvl(i + p - 1, j + q - 1); l > 0; l--) over[l] += s;
           }
         const wet = share[Mat.Water] + share[Mat.Fresh];
@@ -266,11 +267,18 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
     return R.grass[1 + quant((t - 0.25) * 6.6 + th * 0.2, 4)];
   };
 
+  /** How far a pixel is from the nearest side of its tile where the road ends. */
+  const rimOf = (i: number, j: number, fu: number, fv: number): number => {
+    const open = (a: number, b: number) => isWay(tileMat(i + a, j + b));
+    return Math.min(open(-1, 0) ? 1 : fu, open(1, 0) ? 1 : 1 - fu, open(0, -1) ? 1 : fv, open(0, 1) ? 1 : 1 - fv);
+  };
+
   const paint = (k: number, x: number, y: number): number => {
     const u = U[k];
     const v = V[k];
     const th = bayer(x, y) - 0.5;
-    switch (mat[k]) {
+    const m = mat[k];
+    switch (m) {
       case Mat.Grass:
         return turf(u, v, th);
       case Mat.Moss: {
@@ -363,6 +371,48 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
         const [a, b] = [along - Math.floor(along), v * 2 - row];
         if (a < 0.05 || b < 0.09) return R.stone[2];
         return hash(Math.floor(along), row, 174) > 0.7 ? R.plaster[2] : (x + y * 3) % 11 === 0 ? R.stone[4] : R.plaster[1];
+      }
+      case Mat.Setts: {
+        const [i, j] = [Math.floor(u), Math.floor(v)];
+        const [fu, fv] = [u - i, v - j];
+        if (rimOf(i, j, fu, fv) < 0.13) return R.stone[4];
+        // Small stones set in arcs.
+        const [a, b] = [u * 5, v * 5 + Math.sin(u * Math.PI * 2) * 0.5];
+        const [p, q] = [Math.floor(a + (Math.floor(b) & 1) * 0.5), Math.floor(b)];
+        if (b - q < 0.22) return R.stone[1];
+        return hash(p, q, 181) > 0.7 ? R.stone[3] : hash(p, q, 181) < 0.2 ? R.tile[2] : R.stone[2];
+      }
+      case Mat.Asphalt:
+      case Mat.Avenue:
+      case Mat.Glide: {
+        const [i, j] = [Math.floor(u), Math.floor(v)];
+        const [fu, fv] = [u - i, v - j];
+        const rim = rimOf(i, j, fu, fv);
+        const glide = m === Mat.Glide;
+        if (rim < 0.14) return glide ? R.plaster[3] : R.stone[4];
+        if (rim < 0.19) return glide ? R.water[4] : R.stone[1];
+        const way = (a: number, b: number) => isWay(tileMat(i + a, j + b));
+        const [e, w, s, n] = [way(1, 0), way(-1, 0), way(0, 1), way(0, -1)];
+        const dash = glide ? R.water[5] : m === Mat.Avenue ? R.lamp[1] : R.plaster[3];
+        // A line along the middle wherever the road is one tile wide, and a crossing before a junction.
+        const along = (e || w) && !s && !n ? [fu, fv] : (s || n) && !e && !w ? [fv, fu] : null;
+        if (along) {
+          const [a, c] = along;
+          const d = along[0] === fu ? 1 : 0;
+          const junction = (q: number) => (d ? way(q, 1) || way(q, -1) : way(1, q) || way(-1, q));
+          const near = (junction(1) && a > 0.6 && a < 0.92) || (junction(-1) && a > 0.08 && a < 0.4);
+          if (near && !glide) return (c * 6) % 1 < 0.5 ? R.plaster[3] : R.tile[2];
+          if (Math.abs(c - 0.5) < (m === Mat.Avenue ? 0.05 : 0.04) && (glide || (a * 2) % 1 < 0.5)) return dash;
+        }
+        if (glide) return hash(Math.floor(u * 2), Math.floor(v * 2), 183) > 0.8 ? R.stone[4] : R.plaster[2];
+        return hash(x >> 1, y, 182) > 0.93 ? R.tile[1] : R.tile[2];
+      }
+      case Mat.Paver: {
+        const row = Math.floor(v * 4);
+        const along = u * 2 + (row & 1) * 0.5;
+        if (v * 4 - row < 0.16 || along - Math.floor(along) < 0.08) return R.sand[1];
+        const c = hash(Math.floor(along), row, 184);
+        return c > 0.75 ? R.earth[4] : c > 0.4 ? R.sand[2] : R.sand[3];
       }
       case Mat.Path: {
         const t = fbm(u * 0.8, v * 0.8, 55, 2);

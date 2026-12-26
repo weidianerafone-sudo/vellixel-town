@@ -1,5 +1,8 @@
 import type { Sprite } from "./canvas";
 import * as a from "./sprites/animals";
+import * as e from "./sprites/ages";
+import * as mk from "./sprites/marks";
+import * as now from "./sprites/now";
 import * as b from "./sprites/buildings";
 import { bush, cedar } from "./sprites/cedar";
 import * as d from "./sprites/decor";
@@ -44,7 +47,63 @@ const small = (label: string, variants: number, make: Make) => def(label, varian
 /** A single tile with a front. */
 const turns = (label: string, variants: number, make: Make) => def(label, variants, 2, [1, 1], make);
 
+/** Buildings of Edo that get a new dress in each later age. The plot stays the same, so that one can take the place of the other. */
+export const AGED = {
+  hut: ["home", 1, [2, 2]], rowhouse: ["home", 1, [3, 2]], house: ["home", 2, [3, 3]], cottage: ["home", 2, [4, 3]], townhouse: ["home", 3, [3, 4]], villa: ["home", 3, [4, 4]], compound: ["home", 4, [5, 4]],
+  market: ["shop", 1, [2, 1]], ramen: ["shop", 2, [2, 2]], teahouse: ["shop", 3, [3, 3]], store: ["shop", 4, [4, 4]],
+  rack: ["work", 1, [2, 1]], workshop: ["work", 2, [3, 2]], storehouse: ["work", 3, [3, 3]], mill: ["work", 4, [4, 4]],
+  plot: ["farm", 1, [3, 3]], farm: ["farm", 2, [4, 4]], estate: ["farm", 3, [5, 4]],
+  school: ["civic", 1, [4, 3]], academy: ["civic", 1, [5, 4]], clinic: ["civic", 1, [3, 3]], hospital: ["civic", 1, [5, 4]], watchhouse: ["civic", 1, [2, 2]], magistrate: ["civic", 1, [5, 4]],
+  firetower: ["civic", 1, [2, 2]], bell: ["civic", 1, [2, 2]], bathhouse: ["civic", 1, [3, 3]], theatre: ["civic", 1, [5, 4]], station: ["civic", 1, [4, 3]], windmill: ["civic", 1, [3, 3]],
+} as const;
+export type Aged = keyof typeof AGED;
+export type AgeKey = `ages.${e.Age}.${Aged}`;
+const AGE_NAMES: Record<Aged, [string, string, string, string]> = {
+  hut: ["Brick cottage", "Small tin-roof house", "Slim city house", "Smart cabin"], rowhouse: ["Brick row houses", "Wooden flats", "Row of studios", "Module homes"],
+  house: ["Western house", "Mortar house", "Modern house", "Glow house"], cottage: ["Merchant's residence", "Family house with garden", "House with solar roof", "Garden shell house"],
+  townhouse: ["Brick mansion", "Concrete flats", "City apartments", "Sky apartments"], villa: ["Foreigner's villa", "Showa villa", "Designer villa", "Floating-light villa"], compound: ["Brick quarter", "Great housing block", "Apartment tower", "Living tower"],
+  market: ["Awning stall", "Street kiosk", "Snack kiosk", "Drone kiosk"], ramen: ["Beef-pot restaurant", "Neon ramen shop", "Convenience store", "Robot kitchen"], teahouse: ["Milk hall", "Shopping arcade", "Shopping centre", "Hologram mall"], store: ["Ginza store", "Department store", "Shopping tower", "Sky mall"],
+  rack: ["Smithy yard", "Bicycle workshop", "Parcel point", "Print kiosk"], workshop: ["Brick workshop", "Backstreet factory", "Maker studio", "Robot workshop"], storehouse: ["Silk mill", "Assembly hall", "Office and depot", "Drone depot"], mill: ["Steam factory", "Chemical plant", "Chip factory", "Fusion works"],
+  plot: ["Steam field", "Greenhouse field", "Smart greenhouse", "Light garden"], farm: ["Barn farm", "Cooperative farm", "High-tech farm", "Stacked farm"], estate: ["Pioneer estate", "Machine estate", "Greenhouse estate", "Farm tower"],
+  school: ["Brick school", "Showa school", "Modern school", "Future school"], academy: ["Imperial college", "State university", "City university", "Mind institute"], clinic: ["Western doctor", "Town clinic", "Medical centre", "Med pod"], hospital: ["Red Brick hospital", "General hospital", "City hospital", "Life centre"],
+  watchhouse: ["Police box", "Showa police box", "Police station", "Guard hub"], magistrate: ["Court of law", "City hall", "Government office", "Civic crown"], firetower: ["Steam pump house", "Fire station", "Fire brigade", "Rescue tower"], bell: ["Clock tower", "Siren tower", "Digital clock tower", "Chime needle"],
+  bathhouse: ["Tiled bath", "Chimney bath", "Spa", "Steam dome"], theatre: ["Opera house", "Cinema", "Film palace", "Hologram stage"], station: ["Steam railway station", "Electric railway station", "Express station", "Maglev station"], windmill: ["Wind pump", "Steel wind wheel", "Wind turbine", "Spiral turbine"],
+};
+const aged = Object.fromEntries(
+  ([1, 2, 3, 4] as const).flatMap((age) =>
+    (Object.keys(AGED) as Aged[]).map((base) => {
+      const [role, tier, [w, d]] = AGED[base];
+      const size: [number, number] = [w, d];
+      const make: Make = role === "civic" ? (v, m) => e.laterCivic(age, base as e.Civic, size, v, m) : role === "farm" ? (v, m) => e.laterFarm(age, tier, size, v, m) : (v, m) => e.later(age, role, tier, size, v, m);
+      return [`ages.${age}.${base}`, def(AGE_NAMES[base][age - 1], role === "civic" ? 2 : role === "farm" ? 8 : 12, 2, size, make)];
+    }),
+  ),
+) as Record<AgeKey, SpriteDef>;
+
+const LAMPS = ["Gas lamp", "Neon street light", "Banner street light", "Light needle"] as const;
+const RIDES = ["Carriage", "Old-time car", "Car", "Hover car"] as const;
+const RAILS = ["Steam tram", "Electric tram", "City tram", "Maglev tram"] as const;
+const AGES = [1, 2, 3, 4] as const;
+const street = Object.fromEntries(AGES.flatMap((a) => [
+  [`ages.${a}.lamp`, turns(LAMPS[a - 1], 1, (v, m) => now.lantern(a, v, m))],
+  [`people.ride${a}`, turns(RIDES[a - 1], 8, (v, m) => now.ride(a, v, m))],
+  [`people.rail${a}`, turns(RAILS[a - 1], 6, (v, m) => now.railcar(a, v, m))],
+])) as Record<`ages.${e.Age}.lamp` | `people.ride${e.Age}` | `people.rail${e.Age}`, SpriteDef>;
+
 export const SPRITES = {
+  ...aged,
+  ...street,
+  "building.expo": def("Exhibition palace", 2, 2, [5, 4], mk.expo),
+  "building.radiotower": def("Radio tower", 2, 2, [4, 4], mk.radiotower),
+  "building.wheel": def("Ferris wheel", 2, 2, [5, 3], mk.wheel),
+  "building.rocket": def("Rocket base", 2, 2, [5, 5], mk.rocket),
+  "people.gent": turns("Gentleman", 3, now.gent),
+  "people.dame": turns("Lady with parasol", 4, now.dame),
+  "people.clerk": turns("Office worker", 4, now.clerk),
+  "people.office": turns("Office lady", 6, now.office),
+  "people.youth": turns("Student", 6, now.youth),
+  "people.nova": turns("Citizen of tomorrow", 6, now.nova),
+  "people.robot": turns("Robot helper", 3, now.robot),
   "tree.sakura": small("Cherry", 4, (v) => sakura(v)),
   "tree.sakura.bare": small("Cherry, winter", 4, (v) => sakura(v, { bare: true })),
   "tree.maple": small("Maple", 4, (v) => sakura(v, { maple: true })),

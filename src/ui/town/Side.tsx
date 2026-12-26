@@ -16,6 +16,7 @@ export default function Side({ town, open }: { town: TownView; open: (p: Panel) 
     { id: "story", name: "Story", icon: "book", badge: tale.stage === "new" || tale.stage === "done" || tale.fighting ? "!" : 0, hot: true },
     { id: "favours", name: "Requests", icon: "ask", badge: favours.list.length, hot: favours.list.some((f) => f.have >= f.want) },
     { id: "quests", name: "Missions", icon: "scroll", badge: quests.filter((q) => q.have >= q.need).length, hot: true },
+    { id: "eras", name: "Ages", icon: "clock", badge: town.era.why || town.place === "moon" ? 0 : "!", hot: true },
   ];
   return (
     <nav className={t.side} aria-label={tr("People and quests")}>

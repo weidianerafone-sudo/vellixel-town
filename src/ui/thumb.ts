@@ -1,7 +1,7 @@
 import { itemOf, type GroundTool } from "../art/catalog";
 import { UNIT } from "../art/iso";
 import { buildLut } from "../art/palette";
-import { getSprite } from "../art/registry";
+import { getSprite, type SpriteKey } from "../art/registry";
 import { bakeRegion, worldSize } from "../world/chunk";
 import { Mat, type World } from "../world/types";
 
@@ -55,8 +55,8 @@ function spritePicture(id: Parameters<typeof getSprite>[0]): Picture {
 export function picture(id: string, max: number): ImageData {
   let img = known.get(id);
   if (img) return img;
-  const item = itemOf(ZONE_PICTURE[id] ?? id)!;
-  const p = "ground" in item ? groundPicture(item.ground) : spritePicture(item.id);
+  const item = itemOf(ZONE_PICTURE[id] ?? id);
+  const p = item && "ground" in item ? groundPicture(item.ground) : spritePicture((item?.id ?? id) as SpriteKey);
   lut ??= buildLut({ hour: 12, season: "spring", tick: 0, snow: false, gloom: 0 });
   const step = Math.ceil(Math.max(p.w, p.h) / max);
   img = new ImageData(Math.floor(p.w / step), Math.floor(p.h / step));

@@ -125,6 +125,10 @@ export const SERVICES: Partial<Record<SpriteKey, Service>> = {
   "building.harbor": { need: "trade", range: 0, price: 5500, upkeep: 90, rank: 3 },
   "building.observatory": { need: "pride", range: 0, price: 16000, upkeep: 150, rank: 4 },
   "building.goldhall": { need: "pride", range: 0, price: 40000, upkeep: 260, rank: 5 },
+  "building.expo": { need: "pride", range: 0, price: 12000, upkeep: 120, rank: 3 },
+  "building.radiotower": { need: "pride", range: 0, price: 32000, upkeep: 190, rank: 4 },
+  "building.wheel": { need: "fun", range: 34, price: 45000, upkeep: 240, rank: 4 },
+  "building.rocket": { need: "pride", range: 0, price: 120000, upkeep: 400, rank: 5 },
   // Traffic.
   "building.cornerpost": { need: "post", range: 8, price: 150, upkeep: 8, rank: 1 },
   "building.mound": { need: "post", range: 4, price: 350, upkeep: 4, rank: 1 },
@@ -157,7 +161,7 @@ export const TRADE: Partial<Record<SpriteKey, { of: "shop" | "work"; each: numbe
   "building.harbor": { of: "work", each: 0.5, most: 480 },
 };
 /** Visitors who come to see a landmark spend this much for each resident in a month. */
-export const VISITS: Partial<Record<SpriteKey, number>> = { "building.observatory": 0.05, "building.goldhall": 0.11, "decor.buddha": 0.03 };
+export const VISITS: Partial<Record<SpriteKey, number>> = { "building.observatory": 0.05, "building.goldhall": 0.11, "building.expo": 0.06, "building.radiotower": 0.09, "building.wheel": 0.07, "building.rocket": 0.1, "decor.buddha": 0.03 };
 /** Meals in a month from each farm worker, and from each hut of fishers. */
 export const FARM_FOOD = 12;
 export const FISH_FOOD = 70;
@@ -273,11 +277,13 @@ export interface CityItem {
   each?: boolean;
   /** Chapter of the main story that brings it. */
   chapter?: number;
+  /** Age that brings it. */
+  era?: number;
 }
 
 const ground = (id: string, tab: CityTab, price: number, rank: number, label?: string, about?: string): CityItem => ({ id, label: label ?? itemOf(id)!.label, tab, price, rank, each: true, about });
 const SERVICE_ORDER: SpriteKey[] = ["decor.well", "building.watermill", "decor.hokora", "building.shrine", "building.temple", "building.pagoda", "building.bell", "building.firetower", "decor.trashbin", "building.dump", "building.wasteyard", "building.bathhouse", "building.watchhouse", "building.magistrate", "building.clinic", "building.hospital", "building.school", "building.academy", "building.graveyard", "building.funeral"];
-const LEISURE: SpriteKey[] = ["building.gazebo", "building.hotspring", "building.park", "building.sumo", "building.theatre", "building.observatory", "building.goldhall"];
+const LEISURE: SpriteKey[] = ["building.gazebo", "building.hotspring", "building.park", "building.sumo", "building.theatre", "building.observatory", "building.goldhall", "building.expo", "building.radiotower", "building.wheel", "building.rocket"];
 const TRADES: SpriteKey[] = ["building.granary", "building.fishery", "building.relay", "building.harbor", "building.windmill", "building.kiln", "building.castle"];
 const TRAFFIC: SpriteKey[] = ["building.cornerpost", "building.mound", "building.tollgate", "building.kago", "building.landing", "building.station", "building.warpstone"];
 const MAGIC: SpriteKey[] = ["building.moongate", "building.caravanserai", "building.moonmarket", "building.tavern", "building.grove", "building.lodge", "building.magetower", "building.guild", "decor.conduit", "building.manaworks", "building.pylon", "building.dragonpad"];
@@ -308,12 +314,16 @@ const extras: CityItem[] = ITEMS.flatMap((i) => {
   return [{ id: i.id, label: i.label, tab, price, rank }];
 });
 
+/** Landmarks that only a later age can build. */
+const ERA_OF: Partial<Record<SpriteKey, number>> = { "building.expo": 1, "building.radiotower": 2, "building.wheel": 3, "building.rocket": 4 };
+
 const ABOUT: Partial<Record<SpriteKey, string>> = {
   "decor.well": "Water nearby", "building.watermill": "Water far around, beside water", "decor.hokora": "A place to pray", "building.shrine": "Prayer for a district", "building.temple": "Prayer for a large district",
   "building.pagoda": "Prayer for a whole town", "building.bell": "Puts fires out", "building.gazebo": "Rest and fun", "building.hotspring": "Fun for a district", "building.granary": "Keeps rice for bad years", "building.castle": "Makes a castle town",
   "building.firetower": "Sees fires from far away", "building.wasteyard": "Carts the dirt away", "decor.trashbin": "For the rubbish of 7 tiles around", "building.dump": "Three carts empty the bins into it", "building.graveyard": "A last rest for 60 people", "building.funeral": "Leads families to the graveyard", "building.bathhouse": "Keeps a district clean", "building.watchhouse": "Keeps thieves away", "building.magistrate": "Law for a whole district",
   "building.clinic": "Heals the sick nearby", "building.hospital": "Heals a whole district", "building.school": "Children learn to read", "building.academy": "Learning for a whole district",
   "building.park": "Pond, bridge and trees", "building.sumo": "Wrestlers draw a crowd", "building.theatre": "Plays for a whole town", "building.observatory": "Visitors come to see the stars", "building.goldhall": "Visitors come from everywhere",
+  "building.expo": "All the wonders of steam under one roof", "building.radiotower": "The whole region listens to your town", "building.wheel": "Fun for a whole town, with a view", "building.rocket": "Leads above the clouds",
   "building.fishery": "Fish for 70 people, beside water", "building.relay": "Travellers bring money to shops", "building.harbor": "Ships sell what workshops make, beside water",
   "building.windmill": "30 power without smoke", "building.kiln": "90 power, but it smokes",
   "building.cornerpost": "Crossings nearby pass twice as many", "building.mound": "A roundabout with its ring of road", "building.tollgate": "Earns from everyone on the road beside it",
@@ -336,7 +346,7 @@ export const CITY_ITEMS: CityItem[] = [
   { id: "zone.work", label: "Workshops", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Work for many" },
   { id: "zone.farm", label: "Farms", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Food and some work" },
   { id: "zone.none", label: "Clear zone", tab: "Zones", price: 0, rank: 0, each: true, about: "Empty tiles only" },
-  ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Trade", TRADES], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id] }))),
+  ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Trade", TRADES], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id], ...(ERA_OF[id] ? { era: ERA_OF[id] } : {}) }))),
   ...PRIZES.map((id, i): CityItem => ({ id, label: defOf(id).label, tab: "Story", price: 250, rank: 0, chapter: i + 1, about: "Everybody around it is proud" })),
   ground("ground.paddy", "Fields", RICE.price, 0, undefined, "Feeds 5 people a tile"),
   ground("ground.flatten", "Fields", 10, 0, undefined, "Same height as the start"),

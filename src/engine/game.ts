@@ -7,6 +7,7 @@ import { defOf, type SpriteKey } from "../art/registry";
 import { Zone } from "../city/rules";
 import type { Land } from "../city/realm";
 import { crossFree, heartOf, travel } from "../city/region";
+import { ageOf, lookOf } from "../city/eras";
 import { fillOf, MAGIC_NAMES, NAMES } from "../city/life";
 import { feel, IDLE, ON_DUTY, VOICES } from "../city/voices";
 import { itemOf } from "../art/catalog";
@@ -23,7 +24,7 @@ import { applyEdit, isEmpty, tilesUnder, type Edit } from "../world/edit";
 import { plainEdit, type Plain } from "../world/plain";
 import { pickTile, standing, toScreen, toTile, type Standing } from "../world/place";
 import { pack, unpack, type Snapshot } from "../world/save";
-import { Mat, placeOf, type Placed, type World } from "../world/types";
+import { Mat, placeOf, seenAs, type Placed, type World } from "../world/types";
 import { ArtStore, type Art, type ArtId } from "./artStore";
 import { AtlasBuilder, dataTexture } from "./atlas";
 import { Camera, type Point } from "./camera";
@@ -51,6 +52,8 @@ const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 const FILLED: SpriteKey[] = ["decor.trashbin", "building.dump", "building.graveyard"];
 interface Actor {
   o: Placed;
+  /** Its art in the age of the town. */
+  look: ArtId;
   /** Place in the depth order. */
   index: number;
   art: Art;
@@ -122,7 +125,7 @@ const ROUGH_SLOT: Partial<Record<Mat, number>> = {
   [Mat.Water]: R.water[1], [Mat.Fresh]: R.water[2], [Mat.Sand]: R.sand[3], [Mat.Path]: R.sand[1], [Mat.Flag]: R.stone[3],
   [Mat.Gravel]: R.plaster[2], [Mat.Board]: R.wood[2], [Mat.Paddy]: R.water[3], [Mat.Rail]: R.earth[2], [Mat.Lane]: R.earth[3], [Mat.Grand]: R.stone[4],
   [Mat.Crystal]: R.water[4], [Mat.Rune]: R.stone[3], [Mat.Star]: R.tile[1], [Mat.Cloud]: R.plaster[3], [Mat.Scale]: R.lacquer[1], [Mat.Root]: R.bark[2], [Mat.Mana]: R.tile[4],
-  [Mat.Dust]: R.plaster[2], [Mat.Violet]: R.sakura[1], [Mat.Lume]: R.water[4], [Mat.Pool]: R.water[5],
+  [Mat.Dust]: R.plaster[2], [Mat.Violet]: R.sakura[1], [Mat.Lume]: R.water[4], [Mat.Pool]: R.water[5], [Mat.Setts]: R.stone[2], [Mat.Asphalt]: R.tile[2], [Mat.Avenue]: R.tile[2], [Mat.Glide]: R.plaster[2], [Mat.Paver]: R.sand[2],
 };
 
 interface Petal {
@@ -412,6 +415,7 @@ export class Game implements Stage {
     this.coachAt = -1;
     for (const a of this.actors.values()) this.dropActor(a);
     this.world = world;
+    if (world.city) world.age = ageOf(world.city);
     this.terrain = worldSize(world.size);
     useIsland.getState().set({ ready: false, pack: () => pack(this.world), chart: () => ({ world: this.world, terrain: this.terrain, view: this.cam, revision: this.version }), frames: () => this.frame });
     this.cam.frame(this.landOf(world));
@@ -500,7 +504,7 @@ export class Game implements Stage {
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const t = pickTile(this.world, (x + 0.5) * ROUGH, (y + 0.5) * ROUGH, this.terrain);
-        const m = t.x < 0 || t.y < 0 || t.x >= n || t.y >= n ? Mat.Water : this.world.mat[Math.floor(t.y) * n + Math.floor(t.x)];
+        const m = t.x < 0 || t.y < 0 || t.x >= n || t.y >= n ? Mat.Water : seenAs(this.world.mat[Math.floor(t.y) * n + Math.floor(t.x)], this.world.age);
         data.set([ROUGH_SLOT[m as Mat] ?? R.grass[2], 0, 0, 255], (y * w + x) * 4);
       }
     if (this.rough) {
@@ -516,23 +520,66 @@ export class Game implements Stage {
 
   // Objects
 
+  /** Art that an object has in the age of its town. */
+  private lookFor(o: Omit<Placed, "id">): ArtId {
+    const later = this.world.city && lookOf(this.world.city, o as Placed);
+    return later ? { ...later, facing: o.facing } : { key: o.key, variant: o.variant, facing: o.facing };
+  }
+
+  /** Buildings take on the looks of a new age one after another, and all roads at once. */
+  private follow(town: Town): void {
+    const age = ageOf(town.city);
+    if ((this.world.age ?? 0) !== age) {
+      this.world.age = age;
+      this.pool.repave(age);
+      for (const t of this.thumbs.values()) t.old = true;
+    }
+    if (!age) return;
+    const gone = new Set<Actor>();
+    let whole = false;
+    let shown = 0;
+    for (const a of [...this.list]) {
+      if (a.walker || a.red) continue;
+      const to = this.lookFor(a.o);
+      if (to.key === a.look.key && to.variant === a.look.variant) continue;
+      gone.add(a);
+      this.dropActor(a);
+      this.addActor(a.o);
+      const b = this.actors.get(a.o.id)!;
+      const { reach } = b.art;
+      b.index = this.sorted.add({ box: b.stand.box, rect: { x: b.x + reach.x, y: b.y + reach.y - b.lift, w: reach.w, h: reach.h } });
+      if (b.index < 0) whole = true;
+      else b.node.zIndex = this.sorted.rank[b.index];
+      this.list.push(b);
+      // A few at a time stand in scaffolding, the others are done overnight.
+      if (shown < 6 && this.inView(b) && !useIsland.getState().still) {
+        shown++;
+        this.works.begin(b);
+      }
+    }
+    if (!gone.size) return;
+    this.list = this.list.filter((a) => !gone.has(a));
+    if (whole) this.sort();
+  }
+
   /** Art that an object shows in this season. */
   private wear(o: Omit<Placed, "id">, winter = this.winter): ArtId {
     const key = winter && BARE.includes(o.key) ? "tree.sakura.bare" : o.key;
     // Bins, dumps and graveyards show how full they are.
     if (this.mayor && FILLED.includes(key)) return { key, variant: fillOf(this.mayor.town, key, (o as Placed).id ?? -1), facing: o.facing };
-    return { key, variant: o.variant, facing: o.facing };
+    return key === o.key ? this.lookFor(o) : { key, variant: o.variant, facing: o.facing };
   }
 
   private addActor(o: Placed): void {
-    const art = this.art.get(o);
+    const look = this.lookFor(o);
+    const art = this.art.get(look);
     const node = new PixiSprite(art.frames[0]);
     const shadow = art.shadow && new PixiSprite(art.shadow);
     const glows = art.glows.map((g) => new PixiSprite(g));
     this.objects.addChild(node);
     if (shadow) this.shadows.addChild(shadow);
     if (glows.length) this.halos.addChild(...glows);
-    const a: Actor = { o, index: -1, art, worn: art, node, shadow, glows, stand: standing(this.world, o), lift: 0, winter: this.winter, turnAt: 0, walker: this.walkers.all.get(o.id), away: false, x: 0, y: 0, red: false, gone: false };
+    const a: Actor = { o, look, index: -1, art, worn: art, node, shadow, glows, stand: standing(this.world, o), lift: 0, winter: this.winter, turnAt: 0, walker: this.walkers.all.get(o.id), away: false, x: 0, y: 0, red: false, gone: false };
     this.actors.set(o.id, a);
     this.dress(a);
   }
@@ -681,7 +728,7 @@ export class Game implements Stage {
     }
     if (whole) this.sort();
     else if (moved.length) this.sortAt = performance.now() + 150;
-    const rects = dirtyRects(this.world, e, moved, this.terrain, (o) => this.art.get(o).reach);
+    const rects = dirtyRects(this.world, e, moved, this.terrain, (o) => this.art.get(this.lookFor(o)).reach);
     this.pool.edit(e, rects);
     // Ground that is only kept small has to be drawn again.
     for (const r of rects)
@@ -922,6 +969,7 @@ export class Game implements Stage {
     this.hover(town, s.still);
     if (town.city.day !== this.filledAt) {
       this.filledAt = town.city.day;
+      this.follow(town);
       for (const a of this.list) if (FILLED.includes(a.o.key) && a.worn !== this.art.get(this.wear(a.o))) this.dress(a);
     }
   }

@@ -4,6 +4,7 @@ import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edi
 import { shiftOf } from "../world/generate";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { capOfKey, charm, cityItem, CROSSING, DAYS, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
+import { craftOf, ponder, roomOf, upkeepOf } from "./eras";
 import { daily, fixPriceOf, monthly, settleEvent, unleash } from "./affairs";
 import { KINS, ORE, WAYS } from "./realm";
 import { flowOf, tradeOf, type Flow } from "./mana";
@@ -25,6 +26,8 @@ export interface News extends Line {
   at?: number;
   /** A new rank was reached. */
   rank?: number;
+  /** Age that begins. */
+  age?: number;
 }
 
 /** A building that is not there yet. */
@@ -746,6 +749,7 @@ export class Town {
     if (!card) return { ok: false, why: "Not here" };
     if (!this.allows(card.rank)) return { ok: false, why: "Still locked" };
     if (card.chapter && !this.city.sandbox && this.city.tale.at < card.chapter) return { ok: false, why: "The main story brings this" };
+    if (card.era && !this.city.sandbox && this.city.eras.length < card.era) return { ok: false, why: "A later age brings this" };
     const verdict = canPlace(this.world, spot);
     if (!verdict.ok) return verdict;
     const under = tilesUnder(this.world, spot as Placed);
@@ -1183,7 +1187,7 @@ export class Town {
   capOf(l: Lot): number {
     const o = this.objects.get(l.id);
     const tier = this.tiers[l.zone][l.tier - 1];
-    return (o ? capOfKey(tier, o.key) : tier.cap) * (l.hurt ? 0.5 : 1);
+    return (o ? capOfKey(tier, o.key) : tier.cap) * (l.hurt ? 0.5 : 1) * (l.zone === Zone.Home ? roomOf(this.city) : 1);
   }
 
   hasEvent(kind: EventKind): boolean {
@@ -1587,7 +1591,8 @@ export class Town {
     const b: Books = { homes: 0, shops: 0, works: 0, farms: 0, trade: 0, gate: 0, region: 0, services: 0, roads: this.roadUpkeep, fields: this.paddies * RICE.upkeep, office: RANKS[city.rank].office * (city.place === "home" ? 1 : 0.35 * Math.min(1, this.pop / 900)), loans: 0, decrees: 0 };
     const [home, shop, work] = [city.tax, city.shopTax, city.workTax].map((v) => v / TAX.start);
     const lift = 1 + 0.2 * this.drive;
-    const clever = skill(this);
+    const clever = skill(this) * craftOf(city);
+    const robots = upkeepOf(city);
     const market = (this.hasEvent("festival") ? 1.4 : 1) * (this.rules("market") ? 1.15 : 1);
     const craft = (this.rules("guild") ? 1.15 : 1) * (1 + Math.min(0.5, this.kinShare("dwarf") * 2));
     for (const l of city.lots.values()) {
@@ -1602,7 +1607,7 @@ export class Town {
       // What stood on the island before the town needs no money.
       if (!s || !o.mine) continue;
       const shut = city.closed.has(o.id);
-      b.services += s.upkeep * (shut ? 0.25 : 1);
+      b.services += s.upkeep * robots * (shut ? 0.25 : 1);
       if (shut) continue;
       const trade = TRADE[o.key];
       if (trade) b.trade += Math.min(trade.most, trade.each * (trade.of === "shop" ? this.staff.shop : this.staff.work)) * (o.key === "building.harbor" && city.place === "bay" ? 1.5 : 1);
@@ -1637,6 +1642,7 @@ export class Town {
     }
     if (city.money < 0 && was >= 0) this.news.push({ kind: "bad", text: "The town is in debt. Open the money book to fix it." });
     monthly(this);
+    ponder(this);
   }
 
   /** What is missing for the next rank. */

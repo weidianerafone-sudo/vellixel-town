@@ -23,6 +23,7 @@ import LotCard from "./town/LotCard";
 import GatePanel, { FreeGate } from "./town/GatePanel";
 import Hall from "./town/Hall";
 import MoneyBook from "./town/MoneyBook";
+import { Dawn, Eras } from "./town/Eras";
 import Promotion from "./town/Promotion";
 import Quests from "./town/Quests";
 import { Scene } from "./town/Story";
@@ -113,7 +114,7 @@ function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void
 }
 
 export default function Hud() {
-  const { panel, erasing, canUndo, canRedo, count, zoom, widest, still, mode, town, selected, promoted, scene, welcome, curtain, set, send } = useIsland();
+  const { panel, erasing, canUndo, canRedo, count, zoom, widest, still, mode, town, selected, promoted, dawn, scene, welcome, curtain, set, send } = useIsland();
   const { ui: size, map, counter } = useOptions();
   const ui = roomy() ? size : Math.min(1, size);
   const [starting, setStarting] = useState(false);
@@ -153,7 +154,7 @@ export default function Hud() {
       {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && <Side town={city} open={open} />}</> : <h1 className={css.name}><Icon name="logo" />Vellixel Town</h1>}
       <div className={css.stack}>
         <Hint askClear={askClear} askFlat={askFlat} />
-        {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} chapter={city.tale.at} /> : <Inventory />)}
+        {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} chapter={city.tale.at} era={city.era.now} /> : <Inventory />)}
         {city && panel === "money" && <MoneyBook town={city} />}
         {city && panel === "layers" && <Layers />}
         {city && panel === "hall" && <Hall town={city} />}
@@ -166,6 +167,7 @@ export default function Hud() {
         {city && panel === "quests" && <Quests town={city} />}
         {city && panel === "story" && <StoryBook town={city} />}
         {city && panel === "mood" && <Feelings town={city} />}
+        {city && panel === "eras" && <Eras town={city} />}
         {city && panel === "favours" && <Favours town={city} />}
         {city && selected && !panel && <LotCard />}
         {panel === "sky" && <SkyPanel />}
@@ -206,7 +208,8 @@ export default function Hud() {
       </div>
       {!welcome && map && <MiniMap />}
       {promoted !== null && <Promotion rank={promoted} />}
-      {city && scene && promoted === null && <Scene key={`${scene.chapter}${scene.part}`} end={city.tale.end} />}
+      {dawn !== null && promoted === null && <Dawn age={dawn} />}
+      {city && scene && dawn === null && promoted === null && <Scene key={`${scene.chapter}${scene.part}`} end={city.tale.end} />}
       {!curtain && (welcome || starting) && <Welcome close={welcome ? undefined : () => setStarting(false)} />}
       {counter && <Counter />}
       <InstallHelp />

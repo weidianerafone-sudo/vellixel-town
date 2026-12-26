@@ -9,6 +9,7 @@ import type { Gate, Good, Land, Ware, Way } from "../city/realm";
 import type { Stop } from "../city/region";
 import type { Ending, Move, TaleView } from "../city/story";
 import type { FavourView } from "../city/favours";
+import type { EraView } from "../city/eras";
 import type { LifeView } from "../city/life";
 import type { Mood } from "../city/voices";
 import type { Decree, Need, Zone } from "../city/rules";
@@ -17,7 +18,7 @@ import type { Snapshot } from "../world/save";
 import type { World } from "../world/types";
 
 export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -79,6 +80,7 @@ export interface TownView {
   tale: TaleView;
   life: LifeView;
   mood: Mood;
+  era: EraView;
   favours: { list: FavourView[]; helped: number; title?: string };
   /** The gate has been built, or this is the world behind it. */
   magic: boolean;
@@ -92,6 +94,7 @@ export type Command =
   | { do: "flatten"; what: Plain }
   | { do: "open"; island: Snapshot | null; mode?: Mode; flat?: boolean; then?: (error?: string) => void }
   | { do: "tax"; to: number; zone?: Zone }
+  | { do: "advance" }
   | { do: "borrow" | "repay"; id: number }
   | { do: "decree"; id: Decree["id"] }
   | { do: "unleash"; what: EventKind }
@@ -116,6 +119,8 @@ export type Command =
 
 export interface LotView {
   key: SpriteKey;
+  /** What it looks like in a later age. */
+  look?: SpriteKey;
   check: Checkup | null;
   /** `mana` is missing for what needs none. */
   service: { shut: boolean; mana?: boolean } | null;
@@ -191,6 +196,8 @@ export interface IslandState {
   quote: { cost: number; why: string | null; builds?: number; warn?: string } | null;
   /** Rank that was just reached. */
   promoted: number | null;
+  /** Age that just began. */
+  dawn: number | null;
   /** Part of the main story that is being told. `again` only reads it once more. */
   scene: { chapter: number; part: "intro" | "outro"; again?: boolean } | null;
   /** Looks up what a building on the island is like. */
@@ -257,6 +264,7 @@ export const useIsland = create<IslandState>((set) => ({
   layer: null,
   quote: null,
   promoted: null,
+  dawn: null,
   scene: null,
   look: null,
   inbox: [],

@@ -10,6 +10,7 @@ const { STORY, CAST, ENDINGS, MOVES } = await import(src("city/story.ts").href);
 const { VOICES, IDLE, ON_DUTY } = await import(src("city/voices.ts").href);
 const { ASKING, NEEDS_ASKED, TITLES } = await import(src("city/favours.ts").href);
 const { FAREWELLS } = await import(src("city/life.ts").href);
+const { EPOCHS } = await import(src("city/eras.ts").href);
 const { SONGS } = await import(src("audio/lofi.ts").href);
 const { PHRASE } = await import(src("city/town.ts").href);
 const { SPRITES } = await import(src("art/registry.ts").href);
@@ -25,6 +26,7 @@ for (const v of Object.values(IDLE).flat()) v.lines.forEach((w) => words.add(w))
 for (const [, w] of Object.values(ON_DUTY)) words.add(w);
 for (const a of Object.values(ASKING)) [a.title, a.text, a.thanks, a.act].forEach((w) => w && words.add(w));
 for (const w of [...FAREWELLS, ...TITLES.map((q) => q[1]), ...Object.values(NEEDS_ASKED).map((q) => q.what), "Furious", "Sad", "So-so", "Happy", "Delighted", "Intelligence", "Health", "Safety"]) words.add(w);
+for (const e of EPOCHS) [e.name, e.years, e.tale, e.perk, ...e.finds.flatMap((f) => [f.name, f.about])].forEach((w) => w && words.add(w));
 for (const i of ITEMS) words.add(i.label);
 for (const i of CITY_ITEMS) words.add(i.label), i.about && words.add(i.about);
 for (const t of [...Object.values(tiersOf("home")), ...Object.values(tiersOf("moon"))].flat()) words.add(t.name);
@@ -48,7 +50,7 @@ for (const f of walk("./")) {
       else if (text[i] === "," && !deep) break;
     }
   }
-  if (/town\.ts|life\.ts|favours\.ts|affairs\.ts|story\.ts|region\.ts|mayor\.ts|guide\.ts|builder\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|\\b(?:say|answer)\\(|close\\(t, e, |error: |what: |"water", |"faith", |"fire", |"fun", |need: |\\? |: )${S}`, "g"))) if (/^[A-Z{].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
+  if (/town\.ts|eras\.ts|life\.ts|favours\.ts|affairs\.ts|story\.ts|region\.ts|mayor\.ts|guide\.ts|builder\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|\\b(?:say|answer)\\(|close\\(t, e, |error: |what: |"water", |"faith", |"fire", |"fun", |need: |\\? |: )${S}`, "g"))) if (/^[A-Z{].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
   if (/LoadingScreen/.test(f)) for (const m of text.matchAll(new RegExp(`^  ${S},$`, "gm"))) add(m[1]);
   if (/ui\//.test(f)) {
     for (const m of text.matchAll(new RegExp(`(?:label=|about=| name=|label=\\{city \\? |text: |hold: |title: |\\["[a-z]+", |\\[null, |, )${S}`, "g"))) if (/^[A-Z][a-z]/.test(m[1])) add(m[1]);
@@ -56,7 +58,7 @@ for (const f of walk("./")) {
   }
 }
 for (const w of ["On the way to {place}", "Dawn", "Noon", "Dusk", "Night", "Auto", "Clear", "Rain", "Snow", "Windy", "Spring", "Summer", "Autumn", "Winter", "Music", "Wind, sea and birds", "Building sounds", "high", "some", "none", "too many"]) words.add(w);
-for (const w of ["Jersey 10", "Ctrl+Z  Ctrl+Y", "Esc", "Bahasa Indonesia", "English", "Opens at ", "Escape", "Enter", ""]) words.delete(w);
+for (const w of ["Jersey 10", "Ctrl+Z  Ctrl+Y", "Esc", "Bahasa Indonesia", "English", "Opens at ", "Escape", "Enter", "", ".lamp", "{what}"]) words.delete(w);
 for (const w of words) if (w.startsWith("#")) words.delete(w);
 const missing = [...words].filter((w) => !(w in ID));
 const spare = Object.keys(ID).filter((w) => !words.has(w));

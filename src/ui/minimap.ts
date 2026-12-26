@@ -9,7 +9,7 @@ const GROUND: Record<Mat, number> = {
   [Mat.Flag]: R.stone[3], [Mat.Gravel]: R.plaster[2], [Mat.Step]: R.stone[3], [Mat.Board]: R.wood[2], [Mat.Moss]: R.foliage[3],
   [Mat.Rail]: R.earth[1], [Mat.Lane]: R.earth[3], [Mat.Grand]: R.stone[4], [Mat.Glowstep]: R.lacquer[2],
   [Mat.Crystal]: R.water[4], [Mat.Rune]: R.stone[3], [Mat.Star]: R.tile[1], [Mat.Cloud]: R.plaster[3], [Mat.Scale]: R.lacquer[1], [Mat.Root]: R.bark[2], [Mat.Mana]: R.tile[4],
-  [Mat.Dust]: R.plaster[2], [Mat.Violet]: R.sakura[1], [Mat.Lume]: R.water[4], [Mat.Pool]: R.water[5],
+  [Mat.Dust]: R.plaster[2], [Mat.Violet]: R.sakura[1], [Mat.Lume]: R.water[4], [Mat.Pool]: R.water[5], [Mat.Setts]: R.stone[2], [Mat.Asphalt]: R.tile[2], [Mat.Avenue]: R.tile[2], [Mat.Glide]: R.plaster[2], [Mat.Paver]: R.sand[2],
 };
 
 const dot = (key: string) =>

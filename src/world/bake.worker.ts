@@ -3,7 +3,7 @@ import { applyEdit, type Edit } from "./edit";
 import { makeIsland } from "./generate";
 import type { World } from "./types";
 
-export type ToWorker = { make: true } | { world: World } | { edit: Edit } | { job: number; x: number; y: number; w: number; h: number };
+export type ToWorker = { make: true } | { world: World } | { edit: Edit } | { age: number } | { job: number; x: number; y: number; w: number; h: number };
 
 let world: World | undefined;
 
@@ -15,6 +15,10 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
   }
   if ("world" in m) {
     world = m.world;
+    return;
+  }
+  if ("age" in m) {
+    world!.age = m.age;
     return;
   }
   if ("edit" in m) {

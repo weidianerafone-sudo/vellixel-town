@@ -1,0 +1,59 @@
+.line {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line li {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  padding: 4px;
+  background: #0003;
+  text-align: center;
+}
+
+.line li:not([data-now], [data-past]) .faces {
+  filter: brightness(0) opacity(0.45);
+}
+
+.line li[data-now] {
+  outline: 2px solid #ffe193;
+  outline-offset: -2px;
+}
+
+.faces {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  height: 52px;
+}
+
+.faces canvas,
+.faces img {
+  max-width: 44px;
+  max-height: 52px;
+  object-fit: contain;
+}
+
+.finds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finds li {
+  display: grid;
+  padding: 8px;
+  background: #0003;
+}
+
+.finds li:not([data-has]) {
+  opacity: 0.65;
+}

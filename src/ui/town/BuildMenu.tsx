@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { create } from "zustand";
 import { CITY_ITEMS, CITY_TABS, cityItem, RANKS, type CityItem, type CityTab } from "../../city/rules";
+import { EPOCHS } from "../../city/eras";
 import { number, tr } from "../../i18n";
 import { useIsland } from "../../state/store";
 import css from "../hud.module.css";
@@ -16,14 +17,15 @@ export const showTab = (item: string) => useTab.setState({ tab: cityItem(item)?.
 
 const COLOUR: Record<string, string> = { "zone.home": t.homes, "zone.shop": t.shops, "zone.work": t.works, "zone.farm": t.farms };
 
-function Card({ item, rank, money, chapter }: { item: CityItem; rank: number; money: number; chapter: number }) {
+function Card({ item, rank, money, chapter, era }: { item: CityItem; rank: number; money: number; chapter: number; era: number }) {
   const on = useIsland((s) => s.item === item.id);
   const from = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
   const { set, say } = useIsland.getState();
   const told = !item.chapter || item.chapter <= chapter;
-  const locked = item.rank > rank || !told;
-  const why = !told ? tr("Comes with chapter {n} of the main story", { n: item.chapter! }) : locked ? tr("Opens at {rank}", { rank: RANKS[item.rank].name }) : null;
+  const early = !!item.era && item.era > era;
+  const locked = item.rank > rank || !told || early;
+  const why = !told ? tr("Comes with chapter {n} of the main story", { n: item.chapter! }) : early ? tr("Comes with the age of {name}", { name: EPOCHS[item.era!].name }) : locked ? tr("Opens at {rank}", { rank: RANKS[item.rank].name }) : null;
   const carries = !locked;
   const move = (e: PointerEvent) => {
     if (!carries || !from.current || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) < 7) return;
@@ -62,12 +64,12 @@ function Card({ item, rank, money, chapter }: { item: CityItem; rank: number; mo
     >
       <span className={css.picture}><Thumb id={item.id} /></span>
       <span className={css.label}>{COLOUR[item.id] && <i className={`${t.swatch} ${COLOUR[item.id]}`} />}{tr(item.label)}</span>
-      {locked ? <span className={t.locked}><Icon name="lock" size={16} />{told ? tr(RANKS[item.rank].name) : tr("Chapter {n}", { n: item.chapter! })}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
+      {locked ? <span className={t.locked}><Icon name="lock" size={16} />{early ? tr(EPOCHS[item.era!].name) : told ? tr(RANKS[item.rank].name) : tr("Chapter {n}", { n: item.chapter! })}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
     </button>
   );
 }
 
-export default function BuildMenu({ rank, money, sandbox, chapter }: { rank: number; money: number; sandbox: boolean; chapter: number }) {
+export default function BuildMenu({ rank, money, sandbox, chapter, era }: { rank: number; money: number; sandbox: boolean; chapter: number; era: number }) {
   const { tab } = useTab();
   const carried = useIsland((s) => (s.carrying ? s.item : null));
   const held = useIsland((s) => !!s.item);
@@ -100,7 +102,7 @@ export default function BuildMenu({ rank, money, sandbox, chapter }: { rank: num
         <ClosePanel />
       </div>
       <Scroller key={tab} className={`${css.cards} ${t.cards}`} id="cards" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {CITY_ITEMS.filter((i) => i.tab === tab).map((i) => <Card key={i.id} item={i} rank={sandbox ? 99 : rank} money={sandbox ? Infinity : money} chapter={sandbox ? 99 : chapter} />)}
+        {CITY_ITEMS.filter((i) => i.tab === tab).map((i) => <Card key={i.id} item={i} rank={sandbox ? 99 : rank} money={sandbox ? Infinity : money} chapter={sandbox ? 99 : chapter} era={sandbox ? 99 : era} />)}
       </Scroller>
       {carried && <Dragged id={carried} />}
     </section>

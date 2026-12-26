@@ -2,7 +2,7 @@ import { Sprite as PixiSprite, Texture, type Container } from "pixi.js";
 import { dustFrames, SITE_PAD, siteOf, STAGES } from "../art/site";
 import { footprintOf } from "../art/registry";
 import type { Placed } from "../world/types";
-import type { Art, ArtStore } from "./artStore";
+import type { Art, ArtId, ArtStore } from "./artStore";
 import type { AtlasBuilder } from "./atlas";
 
 /** Seconds from bare ground to roof, for a hut and for each tile more. */
@@ -16,6 +16,7 @@ const KEEP = 18;
 /** What the engine lends out about something it draws. */
 export interface Built {
   o: Placed;
+  look: ArtId;
   worn: Art;
   node: PixiSprite;
   shadow?: PixiSprite;
@@ -63,7 +64,7 @@ export class Works {
     this.dust = dust;
   }
 
-  private stagesOf(o: Placed, art: Art): Texture[] {
+  private stagesOf(o: ArtId, art: Art): Texture[] {
     const name = `${o.key}/${o.variant}/${o.facing}`;
     let s = this.sites.get(name);
     if (!s) {
@@ -89,7 +90,7 @@ export class Works {
     const { key, facing } = a.o;
     const [w, d] = footprintOf(key, facing);
     const large = key.startsWith("building.") || key === "decor.rack" || key === "decor.well";
-    this.jobs.set(a.o.id, { kind: large ? "raise" : "drop", t: 0, long: large ? RAISE + w * d * RAISE_TILE : DROP, stages: large ? this.stagesOf(a.o, a.worn) : null, stage: -1 });
+    this.jobs.set(a.o.id, { kind: large ? "raise" : "drop", t: 0, long: large ? RAISE + w * d * RAISE_TILE : DROP, stages: large ? this.stagesOf(a.look, a.worn) : null, stage: -1 });
     if (large) this.puff(a, 3);
   }
 
@@ -97,7 +98,7 @@ export class Works {
   end(a: Built, z: number): void {
     this.jobs.delete(a.o.id);
     if (a.o.key.startsWith("building.") || a.o.key === "decor.rack") {
-      const stages = this.stagesOf(a.o, a.worn);
+      const stages = this.stagesOf(a.look, a.worn);
       const { ox, oy } = a.worn.sprite.frames[0];
       const node = new PixiSprite(stages[STAGES - 1]);
       [node.x, node.y, node.zIndex] = [a.x - ox - SITE_PAD, a.y - oy - SITE_PAD - a.lift, z];

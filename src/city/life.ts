@@ -1,3 +1,4 @@
+import { illOf } from "./eras";
 import type { SpriteKey } from "../art/registry";
 import { Zone, type Need } from "./rules";
 import type { Lot } from "./state";
@@ -161,7 +162,7 @@ export function live(t: Town): void {
     homes.push(l);
     let ill = life.ill.get(l.id) ?? 0;
     const doctor = t.cover.health[at] > 0;
-    const risk = 0.0007 * l.pop * (1 + (life.trash.get(l.id) ?? 0) / 45 + (t.cover.water[at] ? 0 : 0.8) + (life.dead > 4 ? 0.8 : 0)) * (doctor ? 0.7 : 1) * (winter ? 1.5 : 1) * (plague ? 6 : 1);
+    const risk = 0.0007 * l.pop * (1 + (life.trash.get(l.id) ?? 0) / 45 + (t.cover.water[at] ? 0 : 0.8) + (life.dead > 4 ? 0.8 : 0)) * (doctor ? 0.7 : 1) * (winter ? 1.5 : 1) * (plague ? 6 : 1) * illOf(city);
     if (t.chance() < risk && ill < l.pop * 0.4) {
       ill++;
       if (doctor && s.doctors.length && t.chance() < 0.5) errand(t, { kind: "doctor", from: tileOf(t, nearest(t, s.doctors, at)), to: at });

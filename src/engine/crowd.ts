@@ -1,5 +1,6 @@
 import type { SpriteKey } from "../art/registry";
 import { KINS, type Kin } from "../city/realm";
+import { ageOf } from "../city/eras";
 import type { Errand } from "../city/life";
 import type { Town } from "../city/town";
 import { LEVEL_H } from "../art/iso";
@@ -20,6 +21,19 @@ const ERRANDS: Record<Errand["kind"], { pace: number; who: [key: SpriteKey, vari
   fire: { pace: 26, who: [["people.fireman", 2], ["people.fireman", 2], ["people.fireman", 2]] },
   funeral: { pace: 7, who: [["people.monk", 2], ["people.coffin", 2], ["people.mourner", 3], ["people.mourner", 3], ["people.mourner", 3]] },
 };
+/** Who walks the streets once the age of samurai is over, and what rolls there. */
+const LATER: Record<1 | 2 | 3 | 4, [key: SpriteKey, variants: number, pace: number][]> = {
+  1: [["people.gent", 3, 11], ["people.dame", 4, 9]],
+  2: [["people.clerk", 4, 14], ["people.office", 6, 13], ["people.gent", 3, 11], ["people.youth", 6, 13]],
+  3: [["people.clerk", 4, 14], ["people.office", 6, 13], ["people.youth", 6, 14], ["people.youth", 6, 12]],
+  4: [["people.nova", 6, 13], ["people.nova", 6, 11], ["people.youth", 6, 13], ["people.robot", 3, 12], ["people.clerk", 4, 13]],
+};
+/** Part of the people who dress in the way of the day. Some never give up their kimono. */
+const KEEN = [0, 0.45, 0.78, 0.88, 0.92];
+const RIDES = { 1: ["people.ride1", 4, 22], 2: ["people.ride2", 4, 32], 3: ["people.ride3", 4, 36], 4: ["people.ride4", 4, 42] } as const satisfies Record<number, [SpriteKey, number, number]>;
+const RAILS = { 1: ["people.rail1", 3, 24], 2: ["people.rail2", 3, 30], 3: ["people.rail3", 3, 36], 4: ["people.rail4", 3, 46] } as const satisfies Record<number, [SpriteKey, number, number]>;
+/** Lies along its way, and its designs count twice: towards the viewer and away. */
+const rolls = (key: SpriteKey) => /^people\.(tram|ride|rail)/.test(key);
 const PUPIL: [key: SpriteKey, variants: number, pace: number] = ["people.pupil", 4, 16];
 const PETS: SpriteKey[] = ["animal.cat", "animal.shiba", "animal.rabbit"];
 /** Everybody who may turn up, so that their pictures are ready. */
@@ -132,7 +146,7 @@ export class Crowd {
   private extend(p: Passer, town: Town, near: (k: number) => boolean): void {
     const last = p.path.length - 1;
     if (p.i !== last - 1 || !near(p.path[last]) || Math.random() < 0.08) return;
-    const goods = GOODS.some(([k]) => k === p.key) || p.key === "people.palanquin";
+    const goods = GOODS.some(([k]) => k === p.key) || rolls(p.key) || p.key === "people.palanquin";
     const more = (!goods && town.canWalk(p.path[last]) && town.stroll(p.path[last], p.path[last - 1])) || p.path.slice(-9).reverse();
     if (!goods) p.yard = true;
     const cut = Math.max(0, p.i - 1);
@@ -162,11 +176,12 @@ export class Crowd {
 
   /** Trams, caravans and unwelcome guests come by numbers of their own. */
   private special(town: Town, near: (k: number) => boolean): void {
+    const age = ageOf(town.city);
     const count = (g: Gait) => this.all.reduce((c, p) => c + (p.gait === g ? 1 : 0), 0);
     const cars = town.rails.slice(0, 5).reduce((c, r) => c + Math.min(2, Math.ceil(r.length / 24)), 0);
     if (count("tram") < cars) {
       const path = any(town.rails);
-      const p = this.born("tram", ["people.tram", 3, 17], Math.random() < 0.5 ? path : [...path].reverse(), town);
+      const p = this.born("tram", age ? [...RAILS[age]] : ["people.tram", 3, 17], Math.random() < 0.5 ? path : [...path].reverse(), town);
       p.i = Math.floor(Math.random() * Math.max(1, path.length - 2));
       this.face(p, town.world.size);
       this.all.push(p);
@@ -244,7 +259,8 @@ export class Crowd {
     for (let q = 0; q < 5 && path && !near(path[path.length >> 1]); q++) path = any(trips);
     if (!path || path.length < 3 || path.some((k) => !town.isRoadAt(k))) return null;
     const dice = Math.random();
-    const who: [SpriteKey, number, number] = dice < 0.14 && town.staff.work > 6 ? any(GOODS) : dice > 0.93 && town.open("building.kago") ? ["people.palanquin", 2, 15] : this.who(town);
+    const age = ageOf(town.city);
+    const who: [SpriteKey, number, number] = age && dice < 0.3 + age * 0.06 ? [...RIDES[age]] : dice < 0.14 && town.staff.work > 6 ? any(GOODS) : !age && dice > 0.93 && town.open("building.kago") ? ["people.palanquin", 2, 15] : this.who(town);
     return this.start(this.born("walk", who, Math.random() < 0.5 ? [...path].reverse() : path, town), anywhere, town);
   }
 
@@ -254,7 +270,8 @@ export class Crowd {
     let dice = Math.random();
     for (const q of KINS) if ((dice -= town.kinShare(q)) < 0) return PEOPLE[q];
     if (town.open("building.school") + town.open("building.academy") && Math.random() < 0.14) return PUPIL;
-    return any(KINDS);
+    const age = ageOf(town.city);
+    return age && Math.random() < KEEN[age] ? any(LATER[age]) : any(KINDS);
   }
 
   private born(gait: Gait, [key, variants, pace]: [SpriteKey, number, number], path: number[], town: Town): Passer {
@@ -271,10 +288,12 @@ export class Crowd {
 
   private face(p: Passer, n: number): void {
     const d = p.path[p.i + 1] - p.path[p.i];
-    if (p.gait === "tram") {
-      // The car lies along its rails, with the ox in front.
+    if (rolls(p.key)) {
+      // What rolls lies along its way, with the ox or the nose in front.
+      if (!d) return;
+      const half = p.key.startsWith("people.ride") ? 4 : 3;
       p.facing = Math.abs(d) === 1 ? 0 : 1;
-      p.variant = (p.variant % 3) + (d < 0 ? 3 : 0);
+      p.variant = (p.variant % half) + (d < 0 ? half : 0);
       return;
     }
     // Down-right and up-right are to the right on screen.

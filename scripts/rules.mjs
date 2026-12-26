@@ -16,6 +16,8 @@ const { fillOf } = await import(src("city/life"));
 const { moodOf } = await import(src("city/voices"));
 const { ASKING, accept, findPet, thank } = await import(src("city/favours"));
 const { DISASTERS } = await import(src("city/affairs"));
+const { ageOf, advance, lookOf, craftOf } = await import(src("city/eras"));
+const { AGED, defOf } = await import(src("art/registry"));
 const { play } = await import(new URL("./sim.mjs", import.meta.url).href);
 
 const N = SIZE;
@@ -518,4 +520,44 @@ test("ground of the magic world is saved, and old numbers keep their meaning", (
   const back = unpack(JSON.parse(JSON.stringify(pack(world))));
   assert.deepEqual(back.mat, world.mat);
   assert.deepEqual(back.level, world.level);
+});
+
+test("the town goes from age to age, changes its looks and keeps some of the old", () => {
+  const town = begin();
+  settle(town);
+  const { city } = town;
+  city.guide = -1;
+  city.disasters = false;
+  live(town, 30);
+  assert.equal(ageOf(city), 0);
+  assert.equal(typeof advance(town), "string");
+  city.sandbox = true;
+  const home = { key: "building.house", variant: 3, facing: 0, x: 50, y: 60 };
+  assert.equal(lookOf(city, home), null);
+  assert.equal(advance(town), null);
+  assert.equal(ageOf(city), 1);
+  live(town, 30 * 12);
+  assert.equal(lookOf(city, home).key, "ages.1.house");
+  assert.equal(advance(town), null);
+  live(town, 30 * 12);
+  assert.equal(lookOf(city, home).key, "ages.2.house");
+  // Some lots stay old, and so does what the player keeps.
+  const old = new Set();
+  let id = 9e6;
+  for (let x = 0; x < 400; x++) {
+    city.lots.set(++id, { id, zone: 1, tier: 1, pop: 0, happy: 0, age: 1, empty: 0, burn: 0, hurt: 0 });
+    old.add(lookOf(city, { ...home, id, x })?.key ?? "old");
+    if (x === 5) city.lots.get(id).keep = true, assert.equal(lookOf(city, { ...home, id, x }), null);
+    city.lots.delete(id);
+  }
+  assert.ok(old.has("old") && old.has("ages.2.house"));
+  // Every look stands on the same ground as what it takes the place of.
+  for (const k of Object.keys(AGED)) for (const age of [1, 2, 3, 4]) assert.deepEqual(defOf(`ages.${age}.${k}`).size, defOf(k === "rack" ? "decor.rack" : `building.${k}`).size);
+  city.life.wits = 90;
+  live(town, 30 * 30);
+  assert.ok(city.finds.size > 3);
+  const again = unpack(JSON.parse(JSON.stringify(pack(town.world))));
+  assert.deepEqual(again.city.eras, city.eras);
+  assert.deepEqual([...again.city.finds], [...city.finds]);
+  assert.ok(craftOf(city) > 1.12);
 });

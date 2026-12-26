@@ -38,13 +38,30 @@ export enum Mat {
   Violet,
   Lume,
   Pool,
+  // Streets of the later ages. In a town the old roads turn into these by themselves.
+  /** Setts between curbs, for carriages. */
+  Setts,
+  Asphalt,
+  Avenue,
+  /** Pale street with lines of light. */
+  Glide,
+  /** Small bricks for whoever walks. */
+  Paver,
 }
-export const MAT_COUNT = 26;
+export const MAT_COUNT = 31;
+
+/** What a road looks like in each age after Edo. */
+export const REPAVED: Partial<Record<Mat, [Mat, Mat, Mat, Mat]>> = {
+  [Mat.Path]: [Mat.Path, Mat.Path, Mat.Paver, Mat.Paver],
+  [Mat.Flag]: [Mat.Setts, Mat.Asphalt, Mat.Asphalt, Mat.Glide],
+  [Mat.Grand]: [Mat.Setts, Mat.Avenue, Mat.Avenue, Mat.Glide],
+};
+export const seenAs = (m: Mat, age: number | undefined): Mat => (age ? (REPAVED[m]?.[age - 1] ?? m) : m);
 
 export const isWet = (m: number) => m === Mat.Water || m === Mat.Fresh;
 export const isTurf = (m: number) => m !== Mat.Water && m !== Mat.Fresh && m !== Mat.Sand;
 /** Surfaces to walk on. They turn into steps where they meet a terrace. */
-export const isWay = (m: number) => m === Mat.Path || m === Mat.Flag || m === Mat.Gravel || m === Mat.Board || m === Mat.Rail || m === Mat.Lane || m === Mat.Grand || (m >= Mat.Crystal && m <= Mat.Mana && m !== Mat.Glowstep);
+export const isWay = (m: number) => m === Mat.Path || m === Mat.Flag || m === Mat.Gravel || m === Mat.Board || m === Mat.Rail || m === Mat.Lane || m === Mat.Grand || (m >= Mat.Crystal && m <= Mat.Mana && m !== Mat.Glowstep) || m >= Mat.Setts;
 /** Materials whose edges follow the tile grid instead of bending. */
 export const ON_GRID = Uint8Array.from({ length: MAT_COUNT }, (_, m) => +(m >= Mat.Crystal || [Mat.Paddy, Mat.Flag, Mat.Gravel, Mat.Step, Mat.Board, Mat.Rail, Mat.Lane, Mat.Grand].includes(m)));
 
@@ -70,6 +87,8 @@ export interface World {
   objects: Placed[];
   /** The town on it. Without one, the island is for building freely. */
   city?: City;
+  /** Age that the roads are paved in. Only a picture of the town's age: it is never saved. */
+  age?: number;
   /** Set on the free island behind the magic gate. A town knows its own country. */
   place?: "moon";
   /** The other towns of the player, packed, by the country they stand in. */

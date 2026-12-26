@@ -19,10 +19,10 @@ export default function LotCard() {
   useEffect(() => setNaming(null), [id]);
   const v = selected && look?.(selected.id);
   if (!selected || !v) return null;
-  const { check, service, key, given, duty } = v;
+  const { check, service, key, look: later, given, duty } = v;
   const s = SERVICES[key];
   const about = cityItem(key)?.about;
-  const kind = tr(check?.name ?? defOf(key).label);
+  const kind = tr(later && !later.endsWith(".lamp") ? defOf(later).label : (check?.name ?? defOf(key).label));
   const building = key.startsWith("building.") || !!check;
   return (
     <section className={`${css.panel} ${t.lot}`} aria-label={tr("Building")}>

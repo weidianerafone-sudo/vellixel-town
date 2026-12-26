@@ -90,6 +90,13 @@ export class ChunkPool {
     }
   }
 
+  /** Paves every road anew in the way of an age. */
+  repave(age: number): void {
+    for (const w of this.all) this.send(w, { age });
+    for (const key of this.asked) this.stale.add(key);
+    this.request(this.wanted);
+  }
+
   /** `rects` hold every pixel of ground that the edit can change. */
   edit(e: Edit, rects: Rect[]): void {
     for (const w of this.all) this.send(w, { edit: e });
