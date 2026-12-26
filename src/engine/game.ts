@@ -174,6 +174,7 @@ export class Game implements Stage {
   private editor: Hand | null = null;
   /** Set while a town is on screen. */
   private mayor: Mayor | null = null;
+  private mapped = false;
   private ground = new GroundMarks();
   private crowd = new Crowd();
   private passers = new Map<Passer, { node: PixiSprite; shadow: PixiSprite; z: number }>();
@@ -552,7 +553,14 @@ export class Game implements Stage {
     this.hasHand = true;
     if (this.version !== before) (this.editor as Builder).grown();
     const now = useIsland.getState();
-    this.ground.update(this.world, town, this.version, s.item?.startsWith("zone.") === true, now.layer, this.terrain);
+    // A map lies over the roofs, or a dense town would hide it.
+    const map = now.layer !== null || now.panel === "layers";
+    if (map !== this.mapped) {
+      this.mapped = map;
+      this.root.removeChild(this.ground.node);
+      this.root.addChildAt(this.ground.node, map ? this.root.getChildIndex(this.marks) : this.root.getChildIndex(this.shadows));
+    }
+    this.ground.update(this.world, town, this.version, map || s.item?.startsWith("zone.") === true, now.layer, this.terrain);
     this.walk(s.still || !s.speed ? 0 : dt * (s.speed === 2 ? 1.8 : 1), town, s);
     this.burn(town);
   }
