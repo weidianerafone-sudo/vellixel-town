@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ALTAR, COURTS, PIECE, SIGN_MOST, SIGNS, type HeavenView, type Sign } from "../../city/heaven";
+import { countryOf } from "../../city/realm";
 import { number, tr } from "../../i18n";
 import { SUNRISE, useIsland, type TownView } from "../../state/store";
 import css from "../hud.module.css";
@@ -68,7 +69,7 @@ export function Heaven({ town }: { town: TownView }) {
       {view.pieces === 4 && !view.sun && view.here && <button type="button" className={css.main} onClick={() => show(ALTAR)}>{tr("Show me")}</button>}
       <button type="button" className={`${css.main} ${t.portal}`} data-travel={view.here ? "home" : "sky"} disabled={!!view.why} onClick={() => send({ do: "travel", to: view.here ? "home" : "sky" })}>
         <Icon name="rocket" />
-        <span><b>{tr(view.here ? "Fly back home" : view.known ? "Fly to your town in the clouds" : "Fly up and found a town")}</b>{!view.here && !view.known && <small>{tr("{n} mon", { n: 20000 })}</small>}</span>
+        <span><b>{tr(view.here ? "Fly back home" : view.known ? "Fly to your town in the clouds" : "Fly up and found a town")}</b>{!view.here && !view.known && <small>{tr("{n} mon", { n: number(countryOf("sky").price) })}</small>}</span>
       </button>
       {view.why && <p className={css.problem}>{tr(view.why)}</p>}
       {view.here && <p className={css.aside}>{tr(view.lying ? "{n} stars lie on the island. Tap them to gather star dust." : "Stars fall here every few days. Tap one to gather its dust.", { n: view.lying })}</p>}

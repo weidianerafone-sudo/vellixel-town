@@ -26,7 +26,7 @@ export const COUNTRIES: Country[] = [
   { id: "valley", name: "Rice Valley", about: "Wide plains. Fields give a third more", price: 9000, rank: 3, ways: ["road", "rail", "sea"] },
   { id: "snow", name: "Snow Country", about: "High terraces and hot springs. Visitors spend twice as much", price: 14000, rank: 4, ways: ["road", "rail"] },
   { id: "moon", name: "Magic World", about: "Beyond the gate: elves, dwarfs, crystals and dragons", price: 5000, rank: 3, ways: ["gate"] },
-  { id: "sky", name: "Cloud Kingdom", about: "Above the clouds: falling stars, four proud courts and a broken sun", price: 20000, rank: 5, ways: ["rocket"] },
+  { id: "sky", name: "Cloud Kingdom", about: "Above the clouds: falling stars, four proud courts and a broken sun", price: 12000, rank: 5, ways: ["rocket"] },
 ];
 export const countryOf = (id: Land) => COUNTRIES.find((c) => c.id === id)!;
 

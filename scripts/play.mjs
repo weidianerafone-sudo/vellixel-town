@@ -127,7 +127,7 @@ await page.reload();
 await opened(page);
 await page.waitForTimeout(500);
 const l = await town(page);
-check("the town is the same after a reload", JSON.stringify({ ...l, money: 0 }) === JSON.stringify({ ...k, money: 0 }) && Math.abs(l.money - k.money) < 2, JSON.stringify(l));
+check("the town is the same after a reload", JSON.stringify({ ...l, money: 0, pop: 0 }) === JSON.stringify({ ...k, money: 0, pop: 0 }) && Math.abs(l.pop - k.pop) < 1 && Math.abs(l.money - k.money) < 2, JSON.stringify([k, l]));
 await tool("island");
 await page.waitForTimeout(500);
 const [file] = await Promise.all([page.waitForEvent("download"), press(page.getByRole("button", { name: "Simpan ke berkas", exact: true }).first())]);

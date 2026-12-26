@@ -37,7 +37,7 @@ export const COURTS: Record<Court, { name: string; envoy: string; role: string; 
       { text: "Ha! Finally guests! But no smoke, no kitchens, no noise. Build shops and workshops that somebody is proud of!", want: { kind: "fine", n: 3 }, dust: 6, gift: 3000 },
       { text: "It is dark here since the sun broke. Put up four ember bowls, then I can see whom I am shouting at.", want: { kind: "have", key: "light.beacon2", n: 4 }, dust: 10, gift: 5000 },
       { text: "I want to see a play! With a dragon! The dragon must win!", want: { kind: "have", key: "building.theatre", n: 1 }, dust: 14, gift: 12000 },
-      { text: "Fine, I will say it: I pulled the sun first. Help me pay for the damage, and you can have my piece.", want: { kind: "mon", n: 40000 }, dust: 45, gift: 0 },
+      { text: "Fine, I will say it: I pulled the sun first. Help me pay for the damage, and you can have my piece.", want: { kind: "mon", n: 20000 }, dust: 45, gift: 0 },
     ],
   },
   3: {
@@ -67,7 +67,7 @@ export const PIECE = 4;
 export const EVER: [kind: "pop" | "dust" | "mon" | "fine", text: string, from: number, more: number][] = [
   ["pop", "Our cousins want to move in. Make room for them.", 900, 150],
   ["dust", "We are knitting a new milky way. Could you spare some star dust?", 40, 8],
-  ["mon", "The festival of the sun is coming. Would you pay for the lanterns?", 60000, 12000],
+  ["mon", "The festival of the sun is coming. Would you pay for the lanterns?", 30000, 6000],
   ["fine", "Tall houses catch the morning first. We would love to see more of them.", 24, 5],
 ];
 

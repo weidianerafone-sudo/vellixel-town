@@ -39,6 +39,13 @@ Mulai peringkat Kota dagang, gerbang sihir bisa dibangun. Dari sana pemain mengi
 
 **Cerita utama** ada delapan bab dan berjalan di kedua dunia (`src/city/story.ts`). Tokohnya Kon, Silwen, Ozra, Brumdar, Raku, dan naga Kagero. Tiap bab punya percakapan, tujuan, hadiah uang, dan satu monumen baru di tab Cerita. Bab terakhir adalah pertarungan dengan naga dan diakhiri satu pilihan.
 
+### Zaman, warga, dan Negeri Awan
+
+- **Zaman** (`src/city/eras.ts`): sesudah Edo ada Meiji, Showa, Heisei, dan Reiwa. Tiap zaman punya syarat, harga, bangunan baru, dan warga yang berganti rupa.
+- **Warga**: tombol di sisi kiri menunjukkan perasaan, misi, dan cerita. Warga bisa sakit dan dimakamkan, dan tempat sampah penuh lalu diangkut ke tempat pembuangan.
+- **Negeri Awan** (`src/city/heaven.ts`): dicapai dengan roket, di kota dan di Membangun bebas. Ada empat istana, permintaan yang tidak pernah habis, bintang jatuh, dan rasi bintang.
+- **Inventaris** Membangun bebas: 325 barang Jepang dan 325 barang sihir dalam 16 kelompok yang sama banyak.
+
 **Musiknya** lofi santai: lima lagu yang dibuat langsung oleh kode (`src/audio/lofi.ts`), tanpa rekaman atau sampel orang lain.
 
 Tombol: `B` bangun, `E` penghapus, `Ctrl+Z` urungkan, `Ctrl+Y` ulangi, spasi jeda, `1` `2` `3` untuk kecepatan 1x, 2x, 4x, `Esc` tutup. Di HP: satu jari menggeser, dua jari untuk zoom.
@@ -64,7 +71,10 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `node scripts/guide.mjs` | Pemain baru mengikuti seluruh panduan di empat ukuran layar |
 | `node scripts/realm.mjs laptop` | Balai kota, pinjaman, sandbox, bencana, gerbang sihir, teleport, wilayah, dan kartu bangunan. Juga `phone`, `small`, `side` |
 | `node scripts/story.mjs laptop` | Cerita utama dari bab pertama sampai pilihan terakhir, naga, monumen, simpanan, dan ganti lagu. Juga `phone`, `small`, `side` |
-| `node scripts/portal.mjs laptop` | Inventaris Jepang dan Sihir (gambar tiap kartu, jumlah sama), portal di Membangun bebas, jalan pulang, dan simpanan. Juga `phone` |
+| `node scripts/eras.mjs laptop` | Zaman dan bangunannya. Juga `phone` |
+| `node scripts/folk.mjs laptop` | Perasaan, permintaan, sakit, pemakaman, dan sampah. Juga `phone` |
+| `node scripts/heaven.mjs laptop` | Roket dan Negeri Awan di kota. Juga `phone`, `small`, `side` |
+| `node scripts/portal.mjs laptop` | Inventaris Jepang dan Sihir (gambar tiap kartu, jumlah sama), portal dan roket di Membangun bebas, jalan pulang, dan simpanan. Juga `phone` |
 | `node scripts/zones.mjs laptop` | Zona, tombol jeda dan kecepatan, bangunan yang naik bertahap, peta kecil. Juga `phone` |
 | `node scripts/settings.mjs laptop` | Semua pilihan di menu Pengaturan bekerja dan diingat. Juga `phone`, `small` dan `side` |
 | `node scripts/loading.mjs` | Layar pembuka |

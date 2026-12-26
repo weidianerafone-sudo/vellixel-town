@@ -55,7 +55,7 @@ export const EPOCHS: [Epoch, Epoch, Epoch, Epoch, Epoch] = [
     ],
   },
   {
-    name: "Heisei", years: "1989 to 2019", price: 80000, pop: 2800, wits: 60, builds: [["building.academy", 1], ["building.windmill", 3], ["building.radiotower", 1]],
+    name: "Heisei", years: "1989 to 2019", price: 60000, pop: 2800, wits: 60, builds: [["building.academy", 1], ["building.windmill", 3], ["building.radiotower", 1]],
     tale: "Glass towers mirror the old temple. Trams glide without a sound, shops never close, and everyone looks at a small light in their hand. In the garden behind the station an old man still rakes the gravel.",
     perk: "Apartment towers: homes hold 25% more people",
     finds: [
@@ -66,7 +66,7 @@ export const EPOCHS: [Epoch, Epoch, Epoch, Epoch, Epoch] = [
     ],
   },
   {
-    name: "Reiwa and beyond", years: "2019 and later", price: 160000, pop: 4500, wits: 75, builds: [["building.theatre", 1], ["building.magistrate", 1], ["building.wheel", 1]],
+    name: "Reiwa and beyond", years: "2019 and later", price: 100000, pop: 4500, wits: 75, builds: [["building.theatre", 1], ["building.magistrate", 1], ["building.wheel", 1]],
     tale: "White towers grow with trees on every floor. Cars float a hand above the road, robots sweep under the cherry trees, and at the edge of the town engineers look up and ask what lies above the clouds.",
     perk: "Robots: services cost 30% less",
     finds: [

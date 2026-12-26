@@ -31,7 +31,7 @@ await opened(page);
 await page.evaluate(() => window.vellixel.state.getState().send({ do: "skip" }));
 await page.waitForTimeout(500);
 
-const bar = await page.locator("nav").boundingBox();
+const bar = await page.locator('nav:not([aria-label="Warga dan misi"])').first().boundingBox();
 const { width, height } = SIZES[size];
 check("the toolbar with its new button fits in one row", bar.x >= 0 && bar.x + bar.width <= width && bar.height < 70, bar);
 await press(page.locator('nav [data-opens="settings"]'));
@@ -139,7 +139,7 @@ await flip("Awan saat pulau dibuka");
 await flip("Peta kecil");
 await press(panel.getByRole("button", { name: narrow ? "Kecil" : "Sangat besar", exact: true }));
 await page.waitForTimeout(400);
-for (const [what, l] of [["the settings", panel], ["the toolbar", page.locator("nav")], ["the top bar", page.locator("header").first()]]) {
+for (const [what, l] of [["the settings", panel], ["the toolbar", page.locator('nav:not([aria-label="Warga dan misi"])').first()], ["the top bar", page.locator("header").first()]]) {
   const b = await l.boundingBox();
   check(`${what} stay on the screen in another size`, b.x >= -1 && b.y >= -1 && b.x + b.width <= width + 1 && b.y + b.height <= height + 1, b);
 }
