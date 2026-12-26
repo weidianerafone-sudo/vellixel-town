@@ -33,8 +33,8 @@ function settings(q: URLSearchParams, kept: Record<string, unknown>): Partial<Is
   if (x && y) out.focus = [x, y];
   if (q.get("debug") === "depth") out.showDepth = true;
   if (q.get("clouds")) out.clouds = Number(q.get("clouds"));
-  // The device may ask for calm. A choice made here counts for more.
-  out.still = typeof kept.still === "boolean" ? kept.still : matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Only the button stops people. Older versions kept "still" for everybody whose device asks for less motion, and then nobody was seen.
+  out.still = kept.halted === true;
   return out;
 }
 
@@ -82,7 +82,7 @@ export default function IslandCanvas() {
           timer = window.setTimeout(() => {
             timer = 0;
             const now = useIsland.getState();
-            writePrefs("sky", Object.fromEntries(KEPT.map((k) => [k, now[k]])));
+            writePrefs("sky", Object.fromEntries(KEPT.map((k) => [k === "still" ? "halted" : k, now[k]])));
           }, 400);
         }),
       );

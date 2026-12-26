@@ -143,6 +143,7 @@ export const ID: Record<string, string> = {
   "Ninja": "Ninja",
   "Sumo wrestler": "Pesumo",
   "Farmer": "Petani",
+  "Carpenter": "Tukang kayu",
   "Peddler": "Pedagang keliling",
   "Fisher": "Nelayan",
   "Child": "Anak kecil",

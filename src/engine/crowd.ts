@@ -10,15 +10,16 @@ const KINDS: [key: SpriteKey, variants: number, pace: number][] = [
 /** Whoever carries or pulls something, on roads only. */
 const GOODS: [key: SpriteKey, variants: number, pace: number][] = [["people.carter", 6, 9], ["people.packhorse", 6, 11], ["people.carter", 6, 10], ["people.packhorse", 6, 12]];
 const PEOPLE: Record<Kin, [key: SpriteKey, variants: number, pace: number]> = { elf: ["people.elf", 6, 13], dwarf: ["people.dwarf", 3, 9], mage: ["people.mage", 3, 10], beast: ["people.beast", 3, 14] };
+const BUILDER: [key: SpriteKey, variants: number, pace: number] = ["people.carpenter", 3, 12];
 /** Everybody who may turn up, so that their pictures are ready. */
-export const FACES: [key: SpriteKey, variants: number][] = [...KINDS, ...GOODS.slice(0, 2)].map(([k, v]) => [k, v]);
+export const FACES: [key: SpriteKey, variants: number][] = [...KINDS, ...GOODS.slice(0, 2), BUILDER].map(([k, v]) => [k, v]);
 const TILE = 18;
 /** Tiles beside the middle of the road, so those who meet pass each other. */
 const LANE = 0.2;
 export const MOST = 150;
 
-/** On foot, in a caravan, on rails, or something that came out of a rift. */
-type Gait = "walk" | "caravan" | "tram" | "haunt";
+/** On foot, looking over a plot, in a caravan, on rails, or something that came out of a rift. */
+type Gait = "walk" | "plan" | "caravan" | "tram" | "haunt";
 
 export interface Passer {
   key: SpriteKey;
@@ -33,6 +34,8 @@ export interface Passer {
   t: number;
   run: number;
   facing: number;
+  /** Building that goes up here, while it does. */
+  site?: number;
 }
 
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -43,9 +46,9 @@ export class Crowd {
   private since = 0;
 
   /** Walks everybody. Returns false for somebody whose road is gone. */
-  step(dt: number, town: Town, hour: number, near: (k: number) => boolean): void {
+  step(dt: number, town: Town, hour: number, near: (k: number) => boolean, busy: (id: number) => boolean): void {
     const awake = hour > 6 && hour < 20 ? 1 : 0.5;
-    const want = town.pop >= 1 ? Math.min(MOST, Math.ceil((7 + town.pop * 0.22) * awake)) : 0;
+    const want = town.pop >= 1 ? Math.min(MOST, Math.ceil((11 + town.pop * 0.28) * awake)) : 0;
     const walkers = this.all.reduce((c, p) => c + (p.gait === "walk" ? 1 : 0), 0);
     if (walkers < want && Math.random() < 0.3) {
       const p = this.fresh(town, true, near);
@@ -59,6 +62,17 @@ export class Crowd {
     for (let q = this.all.length - 1; q >= 0; q--) {
       const p = this.all[q];
       p.run += p.pace * dt;
+      if (p.site !== undefined) {
+        if (busy(p.site)) continue;
+        // The work is done, and the builders go home.
+        const way = town.stroll(p.path[0]);
+        if (!way) this.all.splice(q, 1);
+        else {
+          Object.assign(p, { path: way, i: 0, t: 0, yard: true, site: undefined });
+          this.face(p, town.world.size);
+        }
+        continue;
+      }
       p.t += (p.pace * dt) / TILE;
       if (p.t < 1) continue;
       p.t = 0;
@@ -79,7 +93,7 @@ export class Crowd {
       // Whoever is still in view walks on from where they stand and does not vanish.
       const here = p.path[Math.min(p.i, p.path.length - 1)];
       const goods = GOODS.some(([k]) => k === p.key) || p.key === "people.palanquin";
-      const on = !goods && town.canWalk(here) && near(here) && (p.yard || Math.random() < 0.5) ? town.stroll(here) : null;
+      const on = !goods && walkers < want * 1.4 + 4 && town.canWalk(here) && near(here) && (p.yard || Math.random() < 0.5) ? town.stroll(here) : null;
       if (on) {
         Object.assign(p, { path: on, i: 0, yard: true });
         this.face(p, town.world.size);
@@ -91,7 +105,21 @@ export class Crowd {
     }
   }
 
+  /** Builders with mallets come to a building that goes up, on the sides that can be seen. */
+  build(id: number, tiles: number[], town: Town): void {
+    if (this.all.reduce((c, p) => c + (p.site !== undefined ? 1 : 0), 0) > 24) return;
+    const n = town.world.size;
+    const here = new Set(tiles);
+    const feet = tiles.flatMap((k) => [[k + 1, 0], [k + n, 1]]).filter(([k]) => !here.has(k) && town.canWalk(k));
+    for (let q = Math.min(3, 1 + (tiles.length >> 1)); q > 0 && feet.length; q--) {
+      const [[k, facing]] = feet.splice(Math.floor(Math.random() * feet.length), 1);
+      const p = this.born("walk", BUILDER, [k, k], town);
+      this.all.push(Object.assign(p, { site: id, facing, run: Math.random() * 12 }));
+    }
+  }
+
   private goesOn(p: Passer, town: Town): boolean {
+    if (p.gait === "plan") return town.site() >= 0;
     if (p.gait === "caravan") return town.caravans.length > 0;
     return p.gait === "tram" ? town.rails.some((r) => r.includes(p.path[0])) : town.hasEvent(p.key === "fx.imp" ? "rift" : "leak");
   }
@@ -119,6 +147,12 @@ export class Crowd {
         this.all.push(p);
       }
     }
+    // Plots that wait are looked over, so it shows that somebody is coming to build.
+    if (count("plan") < 4) {
+      const at = town.site();
+      const path = at >= 0 && near(at) ? this.prowl(town, at, 2) : null;
+      if (path) this.all.push({ ...this.born("plan", BUILDER, path, town), yard: true });
+    }
     const rift = town.city.events.find((e) => (e.kind === "rift" || e.kind === "leak") && !e.handled && e.at !== undefined);
     if (rift && count("haunt") < 7 && near(rift.at!)) {
       const path = this.prowl(town, rift.at!);
@@ -127,9 +161,9 @@ export class Crowd {
   }
 
   /** A wandering way around a tile. */
-  private prowl(town: Town, at: number): number[] | null {
+  private prowl(town: Town, at: number, wide = 4): number[] | null {
     const n = town.world.size;
-    let here = at + Math.floor(Math.random() * 9 - 4) + n * Math.floor(Math.random() * 9 - 4);
+    let here = at + Math.floor(Math.random() * (2 * wide + 1) - wide) + n * Math.floor(Math.random() * (2 * wide + 1) - wide);
     if (!town.canWalk(here)) return null;
     const path = [here];
     let way = any([1, -1, n, -n]);
@@ -197,6 +231,11 @@ export class Crowd {
   /** Place in tiles, and height in pixels. */
   at(p: Passer, town: Town): [x: number, y: number, lift: number] {
     const n = town.world.size;
+    if (p.site !== undefined) {
+      // Close to the wall.
+      const k = p.path[0];
+      return [(k % n) + (p.facing ? 0.5 : 0.25), Math.floor(k / n) + (p.facing ? 0.25 : 0.5), town.world.level[k] * LEVEL_H];
+    }
     const [a, b] = [p.path[p.i], p.path[p.i + 1]];
     const [ax, ay, bx, by] = [a % n, Math.floor(a / n), b % n, Math.floor(b / n)];
     const { level } = town.world;

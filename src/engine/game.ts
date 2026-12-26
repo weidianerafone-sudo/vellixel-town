@@ -98,6 +98,8 @@ const BARE: SpriteKey[] = ["tree.sakura", "tree.maple", "tree.ginkgo"];
 
 /** How fast people walk at each speed of the calendar. They go about their business while the days stand still. */
 const STRIDE = [1, 1, 1.35, 1.8];
+/** The device asks for less motion: the picture does not shake. People still walk, unless the button stops them. */
+const CALM = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Seconds in which one season turns into the next. */
 const TURN = 2.8;
 
@@ -217,6 +219,8 @@ export class Game implements Stage {
   private mapped = false;
   private ground = new GroundMarks();
   private crowd = new Crowd();
+  /** Buildings that started to go up since the last frame. */
+  private begun: Placed[] = [];
   private spectacle = new Spectacle(this.art, this.objects, this.shadows, (x, y) => this.works.cloud(x, y, 1e6));
   /** What a mana leak keeps in the air. */
   private floats = new Set<number>();
@@ -415,6 +419,7 @@ export class Game implements Stage {
     this.mayor?.destroy();
     this.mayor = null;
     this.crowd.clear();
+    this.begun = [];
     this.floats.clear();
     for (const p of this.passers.keys()) this.dropPasser(p);
     for (const id of this.fires.keys()) this.dropFire(id);
@@ -638,7 +643,10 @@ export class Game implements Stage {
         a.node.zIndex = this.sorted.rank[a.index];
         this.list.push(a);
       }
-      if (seen) this.works.begin(a);
+      if (seen) {
+        this.works.begin(a);
+        this.begun.push(o);
+      }
     }
     if (whole) this.sort();
     else if (moved.length) this.sortAt = performance.now() + 150;
@@ -827,7 +835,10 @@ export class Game implements Stage {
       const p = toScreen(k % n, Math.floor(k / n), this.terrain);
       return Math.abs(p.x - cam.x) < cam.w * 0.6 && Math.abs(p.y - cam.y) < cam.h * 0.6;
     };
-    if (dt) crowd.step(dt, town, s.hour, near);
+    // The town enters a new building in its books after it is on the island.
+    for (const o of this.begun.splice(0)) if (town.city.lots.has(o.id)) crowd.build(o.id, tilesUnder(this.world, o), town);
+    // With motion off they stand where they are, but they are there.
+    crowd.step(dt, town, s.hour, near, (id) => this.works.busy(id));
     const out = new Set(crowd.all);
     for (const p of passers.keys()) if (!out.has(p)) this.dropPasser(p);
     crowd.all.forEach((p, i) => {
@@ -848,7 +859,7 @@ export class Game implements Stage {
       const art = this.art.get({ key: p.key, variant: p.variant, facing: p.facing });
       const { sprite, reach, frames } = art;
       const idle = sprite.idle ?? 0;
-      const f = frames[dt && idle < frames.length ? idle + (Math.floor(p.run / 4) % (frames.length - idle)) : 0];
+      const f = frames[p.site !== undefined ? Math.floor(p.run / 5) % idle : dt && idle < frames.length ? idle + (Math.floor(p.run / 4) % (frames.length - idle)) : 0];
       if (a.node.texture !== f) a.node.texture = f;
       a.node.position.set(q.x - sprite.frames[0].ox, y - sprite.frames[0].oy);
       if (sprite.shadow && art.shadow) {
@@ -1418,7 +1429,7 @@ export class Game implements Stage {
     // Counted in pixels of the low picture, which never reaches past the world.
     const ix = Math.max(0, Math.floor(left / each));
     const iy = Math.max(0, Math.floor(top / each));
-    const [sx, sy] = s.still ? [0, 0] : this.spectacle.shake();
+    const [sx, sy] = s.still || CALM ? [0, 0] : this.spectacle.shake();
     this.root.position.set(sx - ix, sy - iy);
     this.root.scale.set(1 / each);
     for (const a of this.list) {

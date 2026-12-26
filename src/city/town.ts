@@ -1379,6 +1379,13 @@ export class Town {
     return this.lands.tiles[zone];
   }
 
+  /** Some plot that waits for its building, or -1. */
+  site(): number {
+    const zone = ZONES[Math.floor(Math.random() * ZONES.length)];
+    const open = this.openTiles(zone);
+    return open.length ? open[Math.floor(Math.random() * open.length)] : -1;
+  }
+
   /** What a building of a zone needs around it before it leaves a level. */
   asks(zone: Zone, tier: number): Need[] {
     const list: Need[] = ["water"];

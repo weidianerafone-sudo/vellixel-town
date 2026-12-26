@@ -215,6 +215,7 @@ export const SPRITES = {
   "people.ninja": turns("Ninja", 2, p.ninja),
   "people.sumo": turns("Sumo wrestler", 1, p.sumo),
   "people.farmer": turns("Farmer", 2, p.farmer),
+  "people.carpenter": turns("Carpenter", 3, p.carpenter),
   "people.peddler": turns("Peddler", 2, p.peddler),
   "people.fisher": turns("Fisher", 1, p.fisher),
   "people.child": turns("Child", 2, p.child),

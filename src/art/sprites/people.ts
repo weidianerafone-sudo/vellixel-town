@@ -350,6 +350,47 @@ export const farmer: Make = (v, mirror) =>
     legs: LEGS, hair: [KASA, -3, -1], back: [HOE, -3, -12], inks: { ...[cloth(R.tile, 2), cloth(R.earth, 2)][v], ...[trousers(R.tile, 1), trousers(R.stone, 1)][v], o: R.plaster[2] },
   }), mirror);
 
+/** A mallet, held high, brought down, and carried. */
+const MALLET: Record<"up" | "down" | "carried", [Rows, number, number]> = {
+  up: [rows(`
+  mmmm...
+  mmmm...
+  mmmm...
+  ..bb...
+  ...bb..
+  ....bb.
+  .....ss
+`), -5, -19],
+  down: [rows(`
+  mmm....
+  mmmbbb.
+  mmm..ss
+  mmm....
+`), -6, -11],
+  carried: [rows(`
+  mmmm.
+  mmmm.
+  .bb..
+  .bb..
+  .ss..
+`), -3, -12],
+};
+/** Builds the houses of the town. Hammers while standing. */
+export const carpenter: Make = (v, mirror) => {
+  const look = (front: [Rows, number, number]) => person({
+    legs: LEGS, hair: [rows(`
+  ....hh...
+  ..hhhhhh.
+  .wwwwwwww
+  .s.hhhhhw
+  ......hhw
+  ......sh.
+`), 0, 1], front, inks: { ...[cloth(R.tile, 2), cloth(R.lacquer, 2), cloth(R.water, 1)][v], ...[trousers(R.plaster, 2), trousers(R.tile, 1), trousers(R.stone, 3)][v], o: R.plaster[3], m: [R.wood, 3] },
+  });
+  const [up, down, walk] = [look(MALLET.up), look(MALLET.down), look(MALLET.carried)];
+  return figure("people.carpenter", { ...walk, idle: [up.idle[0], down.idle[1]] }, mirror);
+};
+
 /** Two baskets on a carrying pole. */
 const POLE = rows(`
   ...bbbbbbbbbbbbbbbbbbbbbb...

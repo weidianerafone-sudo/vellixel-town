@@ -6,7 +6,7 @@ import type { Art, ArtStore } from "./artStore";
 import type { AtlasBuilder } from "./atlas";
 
 /** Seconds from bare ground to roof, for a hut and for each tile more. */
-const [RAISE, RAISE_TILE] = [1.5, 0.07];
+const [RAISE, RAISE_TILE] = [2.4, 0.08];
 const DROP = 0.24;
 const FALL = 0.42;
 const PUFF = 0.55;

@@ -124,6 +124,17 @@ await shot("still");
 await press(page.getByRole("button", { name: "Gerakan", exact: true }));
 check("and starts it again", (await moved()) && !(await state("still")));
 
+// A computer without animation effects still gets people, also one where an older version kept them away.
+{
+  const calm = await browser.newContext({ viewport: page.viewportSize(), reducedMotion: "reduce" });
+  await calm.addInitScript(() => localStorage.getItem("vellixel.sky") ?? localStorage.setItem("vellixel.sky", '{"still":true}'));
+  const other = await open(browser, size, "&test", calm);
+  await other.getByText("Kota baru").first().click();
+  const out = await other.waitForFunction(() => window.vellixel.game.crowd.all.filter((p) => p.run > 0).length >= 4, null, { timeout: 30000 }).then(() => true, () => false);
+  check("people walk on a device that asks for less motion", out && !(await other.evaluate(() => window.vellixel.state.getState().still)));
+  await calm.close();
+}
+
 // What the advice asks for is in hand with one press, with its card in the open menu.
 const act = page.locator("[data-news] button").filter({ hasText: "Bangun" });
 if (await act.count()) {
@@ -142,6 +153,7 @@ const jobs = () => page.evaluate(() => window.vellixel.game.works.jobs.size);
 await set({ speed: 3 });
 const seen = await page.waitForFunction(() => window.vellixel.game.works.jobs.size > 0, null, { timeout: 30000, polling: 50 }).then(() => true, () => false);
 check("a new building goes up step by step", seen);
+check("with builders beside it", await page.evaluate(() => window.vellixel.game.crowd.all.some((p) => p.site !== undefined && p.key === "people.carpenter")));
 await page.waitForTimeout(700);
 await shot("works");
 await set({ speed: 0 });
