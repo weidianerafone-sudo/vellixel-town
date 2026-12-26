@@ -1,0 +1,66 @@
+/** Icons drawn on a 16x16 grid, in the colours of the island. */
+const INK: Record<string, string> = {
+  w: "#fbf0d8", c: "#d4c5b2", s: "#80758a", b: "#545b7e", d: "#373b60", r: "#cf4035", o: "#ee7440", y: "#fdb04e", l: "#ffe193",
+  g: "#4f8148", h: "#98a640", t: "#9d6246", p: "#ee8499", k: "#fcb0ac", a: "#3a8689", f: "#a6d4b2", n: "#95243b",
+};
+
+const ART = {
+  /** The mark of Vellixel: a V in shrine red that holds a cherry blossom. src/app/icon.svg is the same drawing. */
+  logo: ["       kk       ", "oorr kkkkkk rrnn", "oorr kkyykk rrnn", " oorr kyyk rrnn ", " oorr kkkk rrnn ", "  oorr    rrnn  ", "  oorr    rrnn  ", "   oorr  rrnn   ", "   oorr  rrnn   ", "    oorrrrnn    ", "    oorrrrnn    ", "     oorrnn     ", "     oorrnn     ", "      oorr      ", "      oorr      ", "       or       "],
+  torii: ["", " bbbbbbbbbbbbbb ", "bbbbbbbbbbbbbbbb", "  rrrrrrrrrrrr  ", "   rr  dd  rr   ", "   rr  dd  rr   ", " oooooooooooooo ", " rrrrrrrrrrrrrr ", "   or      or   ", "   or      or   ", "   or      or   ", "   or      or   ", "   or      or   ", "   or      or   ", "  ssss    ssss  "],
+  eraser: ["", "          kk    ", "         kkkk   ", "        kkkkkk  ", "       pkkkkkkk ", "      pppkkkkk  ", "     wpppkkk    ", "    wwwppkk     ", "   wwwwwpk      ", "  wwwwwww       ", "  cwwwww        ", "   cwww         ", "    cw          ", "", " ssssssssssssss "],
+  undo: ["", "    ww          ", "   www          ", "  wwwwwwwww     ", " wwwwwwwwwwww   ", "  wwwwwwwwwwww  ", "   www     www  ", "    ww      ww  ", "            ww  ", "            ww  ", "           www  ", "    wwwwwwwww   ", "    wwwwwwww    "],
+  redo: ["", "          ww    ", "          www   ", "     wwwwwwwww  ", "   wwwwwwwwwwww ", "  wwwwwwwwwwww  ", "  www     www   ", "  ww      ww    ", "  ww            ", "  ww            ", "  www           ", "   wwwwwwwww    ", "    wwwwwwww    "],
+  sun: ["       yy       ", "       yy       ", "  yy        yy  ", "  yy  yyyy  yy  ", "     yllllyy    ", "    ylllllyy    ", "    yllllyyy    ", "yy  yllllyyy  yy", "yy  ylllyyyy  yy", "    yyyyyyyo    ", "    yyyyyyoo    ", "     yyyooo     ", "  yy  oooo  yy  ", "  yy        yy  ", "       yy       ", "       yy       "],
+  note: ["", "      pppppppp  ", "      pppppppp  ", "      pp    pp  ", "      pp    pp  ", "      pp    pp  ", "      pp    pp  ", "      pp    pp  ", "      pp    pp  ", "   ppppp ppppp  ", "  pppppppppppp  ", "  kpppp kppppp  ", "  kppp  kpppp   ", "   kk    kk     "],
+  camera: ["", "", "    ccccc       ", "   cccccccc     ", " wwwwwwwwwwwwww ", " wwwwwwwwwwwyyw ", " bbbbsdddsbbbbb ", " bbbsdaaadsbbbb ", " bbbdafaaadbbbb ", " bbbdaaaaadbbbb ", " bbbdaaaaadbbbb ", " bbbsdaaadsbbbb ", " bbbbsdddsbbbbb ", " cccccccccccccc "],
+  island: ["", "      pppp      ", "    ppkkkppp    ", "    pkkkpppp    ", "    pppppppp    ", "      pttp      ", "       tt       ", "    hhhtthhh    ", "  hhhhhtthhhhh  ", " hhggghhhhhgghh ", " lllllllllllllll", "  ttttttttttt   ", " f ttttttttt f  ", "aafaaatttaaafaaa", " aaaaaaaaaaaaaa ", "   aaaaaaaaaa   "],
+  turn: ["", "     wwwwww  w  ", "   wwwwwwwww w  ", "  www     wwww  ", "  ww     wwwww  ", " ww             ", " ww             ", " ww             ", "             ww ", "             ww ", "  wwwww     ww  ", "  wwww     www  ", "  w wwwwwwwww   ", "  w  wwwwww     "],
+  pause: ["", "", "", "   wwwww wwwww  ", "   wwwcs wwwcs  ", "   wwwcs wwwcs  ", "   wwwcs wwwcs  ", "   wwwcs wwwcs  ", "   wwwcs wwwcs  ", "   wwwcs wwwcs  ", "   wwwcs wwwcs  ", "   wwwcs wwwcs  ", "   sssss sssss  "],
+  play: ["", "", "    hh          ", "    hhhh        ", "    hhhhhh      ", "    hhhhhhhh    ", "    hhhhhhhhhh  ", "    hhhhhhhhhh  ", "    hhhhhhhggg  ", "    hhhhhggg    ", "    hhhggg      ", "    hggg        ", "    gg          "],
+  close: ["", "", "  www      www  ", "  wwww    wwww  ", "   wwww  wwww   ", "    wwwwwwww    ", "     wwwwww     ", "      wwww      ", "      wwww      ", "     wwwwww     ", "    wwwwwwww    ", "   wwww  wwww   ", "  wwww    wwww  ", "  www      www  "],
+  plus: ["", "", "", "       ww       ", "       ww       ", "       ww       ", "       ww       ", "   wwwwwwwwww   ", "   wwwwwwwwww   ", "       ww       ", "       ww       ", "       ww       ", "       ww       "],
+  minus: ["", "", "", "", "", "", "", "   wwwwwwwwww   ", "   wwwwwwwwww   "],
+  bin: ["", "      wwww      ", "  wwwwwwwwwwww  ", "  wwwwwwwwwwww  ", "", "   wwwwwwwwww   ", "   ww ww ww w   ", "   ww ww ww w   ", "   ww ww ww w   ", "   ww ww ww w   ", "   ww ww ww w   ", "   ww ww ww w   ", "   wwwwwwwwww   ", "    wwwwwwww    "],
+  coin: ["", "     yyyyyy     ", "   yylllllloo   ", "  yllllllllyoo  ", "  yllyyyyllyoo  ", " yllyddddyllyoo ", " yllyddddyllyoo ", " yllyddddyllyoo ", " yllyddddyllyoo ", "  yllyyyyllyoo  ", "  yllllllllyoo  ", "   yylllllloo   ", "     yooooo     "],
+  people: ["", "     dddd       ", "    dddddd      ", "    dkkkkd dd   ", "    dkkkkddddd  ", "     kkkk dkkd  ", "   rrrrrrrkkkk  ", "  rrrrrrrrrkk   ", "  rrwrrrwrraaa  ", "  rrrwwwrrraaaa ", "  rrrrrrrrraaaa ", "  nnnnnnnnnaaaa ", "  rrrrrrrrraaaa ", "  rrrrrrrrraaaa "],
+  mood: ["", "     llllll     ", "   llllllllyy   ", "  lllllllllyyy  ", "  lldllllldyyy  ", " llldlllllldyyo ", " lllllllllllyyo ", " lllllllllllyyo ", " lldllllllldyyo ", "  lldlllllldyo  ", "  yyyddddddyyo  ", "   yyyyyyyyoo   ", "     yooooo     "],
+  layers: ["", "       hh       ", "     hhhhhh     ", "   hhhhhhhhhh   ", " hhhhhhhhhhhhhh ", "   hhhhhhhhhh   ", " yy  hhhhhh  yy ", " yyyy  hh  yyyy ", "   yyyyyyyyyy   ", " aa  yyyyyy  aa ", " aaaa  yy  aaaa ", "   aaaaaaaaaa   ", "     aaaaaa     ", "       aa       "],
+  home: ["", "       tt       ", "     tttttt     ", "   tttttttttt   ", " tttttttttttttt ", "tttttttttttttttt", "  cwwwwwwwwwwc  ", "  cwwwwwwwwwwc  ", "  cwyywwwddwwc  ", "  cwyywwwddwwc  ", "  cwwwwwwddwwc  ", "  cwwwwwwddwwc  ", "  cwwwwwwddwwc  ", "  ssssssssssss  "],
+  shop: ["", "  t          t  ", " rrwwrrwwrrwwrr ", " rrwwrrwwrrwwrr ", " rrwwrrwwrrwwrr ", " nnccnnccnnccnn ", "  t          t  ", "  t  gg  yy  t  ", "  t gggg yyy t  ", " tttttttttttttt ", " toooooooooooot ", " toooooooooooot ", " tttttttttttttt ", "  t          t  "],
+  work: ["", "   bbbbbbbb     ", "  bbssssssbbb   ", "  bsscccsssbb   ", "  bbssssssbbb   ", "   bbbttbbb     ", "      tt        ", "      tt        ", "      tt        ", "      tt        ", "      tt        ", "      tt        ", "      tt        ", "      tt        "],
+  lock: ["", "     ssssss     ", "    ss    ss    ", "    ss    ss    ", "    ss    ss    ", "  yyyyyyyyyyyy  ", "  ylllllllllyo  ", "  yllllddlllyo  ", "  yllllddlllyo  ", "  ylllllddllyo  ", "  yllllddlllyo  ", "  ylllllllllyo  ", "  yooooooooooo  "],
+  fire: ["", "       o        ", "       oo       ", "      ooo  o    ", "    o ooo oo    ", "    oooyoooo    ", "   oooyyyoooo   ", "   ooyyyyyooo   ", "  oooyyllyyoo   ", "  ooyylllyyooo  ", "  ooyylllyyooo  ", "   oyyllllyoo   ", "   ooylllyyoo   ", "     oyyyoo     "],
+  fast: ["", "", " hh     hh      ", " hhhh   hhhh    ", " hhhhhh hhhhhh  ", " hhhhhhhhhhhhhh ", " hhhhhhhhhhhhhhh", " hhhhhhhgggggggg", " hhhhhg hhhhhg  ", " hhhg   hhhg    ", " hg     hg      "],
+  menu: ["", "", "  wwwwwwwwwwww  ", "  wwwwwwwwwwww  ", "", "", "  wwwwwwwwwwww  ", "  wwwwwwwwwwww  ", "", "", "  wwwwwwwwwwww  ", "  wwwwwwwwwwww  "],
+  yes: ["", "", "             hh ", "            hhh ", "           hhh  ", "          hhh   ", " hh      hhh    ", " hhh    hhh     ", "  hhh  hhh      ", "   hhhhhh       ", "    hhhh        ", "     hh         "],
+  no: ["", "", "  oo        oo  ", "  ooo      ooo  ", "   ooo    ooo   ", "    ooo  ooo    ", "     oooooo     ", "      oooo      ", "     oooooo     ", "    ooo  ooo    ", "   ooo    ooo   ", "  ooo      ooo  ", "  oo        oo  "],
+  lamp: ["", "     llllll     ", "    llllllll    ", "   llllllllll   ", "   llwwllllll   ", "   llwllllyyl   ", "   llllllyyyl   ", "    lllllyyl    ", "     llllll     ", "      yyyy      ", "      ssss      ", "      ssss      ", "       ss       "],
+} satisfies Record<string, string[]>;
+
+export type IconName = keyof typeof ART;
+
+const paths = new Map<IconName, [string, string][]>();
+
+function pathsOf(name: IconName): [string, string][] {
+  let p = paths.get(name);
+  if (!p) {
+    const by = new Map<string, string>();
+    ART[name].forEach((row, y) => {
+      for (const m of row.matchAll(/([a-z])\1*/g)) by.set(m[1], `${by.get(m[1]) ?? ""}M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`);
+    });
+    p = [...by].map(([c, d]) => [INK[c], d]);
+    paths.set(name, p);
+  }
+  return p;
+}
+
+export default function Icon({ name, size = 32 }: { name: IconName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+      {pathsOf(name).map(([fill, d]) => (
+        <path key={fill} fill={fill} d={d} />
+      ))}
+    </svg>
+  );
+}

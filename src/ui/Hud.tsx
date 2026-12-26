@@ -1,0 +1,141 @@
+import { useEffect, useState } from "react";
+import { itemOf } from "../art/catalog";
+import { cityItem } from "../city/rules";
+import { tr } from "../i18n";
+import { MAX_BRUSH, useIsland, ZOOMS, type Panel } from "../state/store";
+import Ask, { type Question } from "./Ask";
+import css from "./hud.module.css";
+import Icon, { type IconName } from "./Icon";
+import Inventory from "./Inventory";
+import IslandPanel from "./IslandPanel";
+import SkyPanel from "./SkyPanel";
+import SoundPanel from "./SoundPanel";
+import Advice from "./town/Advice";
+import BuildMenu, { Price } from "./town/BuildMenu";
+import Layers from "./town/Layers";
+import LotCard from "./town/LotCard";
+import MoneyBook from "./town/MoneyBook";
+import Promotion from "./town/Promotion";
+import TopBar from "./town/TopBar";
+import Welcome from "./town/Welcome";
+
+function Tool(p: { icon: IconName; label: string; keys?: string; on?: boolean; disabled?: boolean; opens?: Panel; className?: string; act: () => void }) {
+  return (
+    <button type="button" className={`${css.tool} ${p.className ?? ""}`} data-opens={p.opens} aria-label={tr(p.label)} title={p.keys ? `${tr(p.label)} (${p.keys})` : tr(p.label)} aria-pressed={p.on} disabled={p.disabled} onClick={p.act}>
+      <Icon name={p.icon} />
+    </button>
+  );
+}
+
+function Brush() {
+  const brush = useIsland((s) => s.brush);
+  const { set } = useIsland.getState();
+  return (
+    <span className={css.brush} role="group" aria-label={tr("Brush size")}>
+      <button type="button" aria-label={tr("Smaller brush")} disabled={brush <= 1} onClick={() => set({ brush: brush - 1 })}><Icon name="minus" size={16} /></button>
+      <output aria-label={tr("Brush size")}>{brush}</output>
+      <button type="button" aria-label={tr("Larger brush")} disabled={brush >= MAX_BRUSH} onClick={() => set({ brush: brush + 1 })}><Icon name="plus" size={16} /></button>
+    </span>
+  );
+}
+
+/** Says what a click will do with the tool in hand. */
+function Hint({ askClear }: { askClear: () => void }) {
+  const { item: id, erasing, selected, panel, notice, mode, set, send } = useIsland();
+  const priced = mode === "city" ? cityItem(id) : undefined;
+  const [shown, setShown] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    setShown(notice.text);
+    const t = setTimeout(() => setShown(null), 3500);
+    return () => clearTimeout(t);
+  }, [notice]);
+  const item = itemOf(id);
+  const turn = <button type="button" onClick={() => send({ do: "turn" })}><Icon name="turn" size={16} /> {tr("Turn")}</button>;
+  const end = (label: string, act: () => void) => <button type="button" aria-label={label} onClick={act}><Icon name="close" size={16} /></button>;
+  let bar = null;
+  if (mode === "city") {
+    if (erasing) bar = <><span>{tr("Click a building, or drag over an area to clear it")}</span>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
+    else if (priced) bar = <><span>{tr(priced.label)} <Price item={priced} />{priced.about && <small> {tr(priced.about)}</small>}</span>{!priced.each && turn}{end(tr("Put it back"), () => set({ item: null }))}</>;
+  } else if (erasing)
+    bar = <><span>{tr("Click or sweep to take away")}</span><Brush /><button type="button" onClick={askClear}><Icon name="bin" size={16} /> {tr("Delete all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
+  else if (item && "ground" in item) bar = <><span>{tr("Drag to use {name}", { name: item.label })}</span><Brush />{end(tr("Put it back"), () => set({ item: null }))}</>;
+  else if (item) bar = <><span>{tr("Click to place {name}", { name: item.label })}</span>{turn}{end(tr("Put it back"), () => set({ item: null }))}</>;
+  else if (selected)
+    bar = <><span>{tr("{name}: drag to move", { name: selected.label })}</span>{turn}<button type="button" onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>{end(tr("Let go"), () => set({ selected: null }))}</>;
+  else if (panel === "inventory") bar = <span>{tr("Drag a card onto the island, or click something there to move it")}</span>;
+  return (
+    <>
+      <p role="status" className={shown ? css.notice : css.hidden}>{shown}</p>
+      {bar && <div className={css.hint}>{bar}</div>}
+    </>
+  );
+}
+
+export default function Hud() {
+  const { panel, erasing, canUndo, canRedo, count, zoom, still, mode, town, selected, promoted, welcome, set, send } = useIsland();
+  const [starting, setStarting] = useState(false);
+  const city = mode === "city" && town;
+  const [question, setQuestion] = useState<Question | null>(null);
+  const open = (p: Panel) => {
+    // In a town the thing in hand stays there when its menu closes.
+    if (city && panel === p) set({ panel: null });
+    else set({ panel: panel === p ? null : p, erasing: false, ...(city ? { selected: null, item: null } : {}) });
+  };
+  const askClear = () =>
+    setQuestion({
+      title: tr("Delete all"),
+      text: tr("The ground stays as it is. Undo brings everything back."),
+      answers: [
+        { label: tr("What I placed ({n})", { n: count.mine }), disabled: !count.mine, act: () => send({ do: "clear", what: "mine" }) },
+        { label: tr("Everything on the island ({n})", { n: count.all }), disabled: !count.all, act: () => send({ do: "clear", what: "all" }) },
+      ],
+    });
+  const askNew = () => setStarting(true);
+  return (
+    <div className={`${css.hud} ${city ? css.town : ""}`} data-mode={mode} data-open={panel || selected ? "" : undefined}>
+      {city ? <><TopBar town={city} /><Advice town={city} /></> : <h1 className={css.name}><Icon name="logo" />Vellixel Town</h1>}
+      <div className={css.stack}>
+        <Hint askClear={askClear} />
+        {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} /> : <Inventory />)}
+        {city && panel === "money" && <MoneyBook town={city} />}
+        {city && panel === "layers" && <Layers />}
+        {city && selected && !panel && <LotCard />}
+        {panel === "sky" && <SkyPanel />}
+        {panel === "sound" && <SoundPanel />}
+        {panel === "island" && <IslandPanel askClear={askClear} askNew={askNew} />}
+        <nav className={css.toolbar} aria-label={tr("Tools")}>
+          <Tool icon={city ? "home" : "torii"} label={city ? "Build" : "Inventory"} keys="B" opens="inventory" on={panel === "inventory"} act={() => open("inventory")} />
+          <Tool icon="eraser" label="Eraser" keys="E" on={erasing} act={() => set({ erasing: !erasing, item: null, selected: null, panel: null })} />
+          <Tool icon="undo" label="Undo" keys="Ctrl+Z" disabled={!canUndo} act={() => send({ do: "undo" })} />
+          <Tool icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} act={() => send({ do: "redo" })} />
+          <span className={css.gap} />
+          {city ? (
+            <>
+              <Tool icon="coin" label="Money book" opens="money" on={panel === "money"} act={() => open("money")} />
+              <Tool icon="layers" label="Maps" opens="layers" on={panel === "layers"} act={() => open("layers")} />
+              <Tool icon="sun" label="Time and weather" className={css.extra} opens="sky" on={panel === "sky"} act={() => open("sky")} />
+              <Tool icon="note" label="Sound" className={css.extra} opens="sound" on={panel === "sound"} act={() => open("sound")} />
+            </>
+          ) : (
+            <>
+              <Tool icon="sun" label="Time, weather and season" opens="sky" on={panel === "sky"} act={() => open("sky")} />
+              <Tool icon={still ? "play" : "pause"} label="Pause motion" keys="P" on={still} act={() => set({ still: !still })} />
+              <Tool icon="note" label="Sound" opens="sound" on={panel === "sound"} act={() => open("sound")} />
+              <Tool icon="camera" label="Take a photo" className={css.camera} act={() => send({ do: "photo" })} />
+            </>
+          )}
+          <Tool icon="island" label="Island menu" opens="island" on={panel === "island"} act={() => open("island")} />
+        </nav>
+      </div>
+      <div className={`${css.zoom} ${city ? css.under : ""}`} role="group" aria-label={tr("Zoom")}>
+        <button type="button" aria-label={tr("Zoom in")} title={`${tr("Zoom in")} (+)`} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => send({ do: "zoom", by: 1 })}><Icon name="plus" size={16} /></button>
+        <output aria-label={tr("Zoom")}>{zoom}x</output>
+        <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= ZOOMS[0]} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>
+      </div>
+      {promoted !== null && <Promotion rank={promoted} />}
+      {(welcome || starting) && <Welcome close={welcome ? undefined : () => setStarting(false)} />}
+      {question && <Ask q={question} close={() => setQuestion(null)} />}
+    </div>
+  );
+}

@@ -1,0 +1,125 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { wakeSound } from "../audio/sound";
+import { SEASONS, TIMES } from "../art/palette";
+import { Game } from "../engine/game";
+import { tr, useLang, wakeLang } from "../i18n";
+import { readPrefs, writePrefs } from "../state/prefs";
+import { autosave, loadWorking } from "../state/saves";
+import { useIsland, ZOOMS, type IslandState, type Weather } from "../state/store";
+import css from "./hud.module.css";
+import Hud from "./Hud";
+
+const WEATHERS: Weather[] = ["auto", "clear", "rain", "snow", "windy"];
+const KEPT = ["hour", "flow", "weather", "season", "zoom"] as const;
+
+/** Settings from the last visit, then those in the address. */
+function settings(q: URLSearchParams, kept: Record<string, unknown>): Partial<IslandState> {
+  const out: Partial<IslandState> = {};
+  const read = (get: (k: string) => unknown) => {
+    const [hour, season, weather, zoom] = [Number(get("hour") ?? NaN), get("season"), get("weather"), Number(get("zoom") ?? NaN)];
+    if (hour >= 0 && hour < 24) out.hour = hour;
+    if (SEASONS.includes(season as never)) out.season = season as IslandState["season"];
+    if (WEATHERS.includes(weather as Weather)) out.weather = weather as Weather;
+    if (ZOOMS.includes(zoom)) out.zoom = zoom;
+  };
+  read((k) => kept[k]);
+  if (kept.flow === true) out.flow = true;
+  read((k) => q.get(k));
+  const time = q.get("time");
+  if (time && Object.hasOwn(TIMES, time)) out.hour = TIMES[time as keyof typeof TIMES];
+  const [x, y] = (q.get("at") ?? "").split(",").map(Number);
+  if (x && y) out.focus = [x, y];
+  if (q.get("debug") === "depth") out.showDepth = true;
+  if (q.get("clouds")) out.clouds = Number(q.get("clouds"));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) out.still = true;
+  return out;
+}
+
+export default function IslandCanvas() {
+  const host = useRef<HTMLDivElement>(null);
+  const error = useIsland((s) => s.error);
+  const ready = useIsland((s) => s.ready);
+  const lang = useLang((s) => s.lang);
+  const [begun, setBegun] = useState(false);
+  if (ready && !begun) setBegun(true);
+  const query = new URLSearchParams(location.search);
+  const shot = query.has("shot");
+
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const { set } = useIsland.getState();
+    // Pictures for checks always start from the same island and settings.
+    const bare = q.has("shot");
+    wakeLang();
+    set({ ...settings(q, bare ? {} : readPrefs("sky")), drawn: 1 });
+    const game = new Game(host.current!);
+    // The browser tests look inside the game here.
+    if (q.has("test")) Object.assign(window, { vellixel: { game, state: useIsland } });
+    const from = useIsland.getState();
+    // Days pass by themselves unless somebody stopped them.
+    if (!bare && !("flow" in readPrefs("sky"))) from.set({ flow: true });
+    const forced = q.get("renderer");
+    const begin = async () => {
+      const saved = bare ? null : await loadWorking();
+      if (!saved && !bare) set({ welcome: true });
+      await game.start(forced === "webgl" || forced === "webgpu" ? forced : undefined, saved);
+    };
+    begin().catch((e: unknown) => {
+      console.error(e);
+      set({ error: "The island could not start. This browser needs WebGL 2 or WebGPU." });
+    });
+    const stops = [wakeSound()];
+    if (!bare) {
+      stops.push(autosave());
+      let timer = 0;
+      stops.push(
+        useIsland.subscribe((s, was) => {
+          if (KEPT.every((k) => s[k] === was[k]) || timer) return;
+          timer = window.setTimeout(() => {
+            timer = 0;
+            const now = useIsland.getState();
+            writePrefs("sky", Object.fromEntries(KEPT.map((k) => [k, now[k]])));
+          }, 400);
+        }),
+      );
+    }
+    return () => {
+      stops.forEach((stop) => stop());
+      game.destroy();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || !new URLSearchParams(location.search).has("tune")) return;
+    let dispose: (() => void) | undefined;
+    let gone = false;
+    void import("./tuning").then((m) => {
+      if (!gone) dispose = m.openTuning();
+    });
+    return () => {
+      gone = true;
+      dispose?.();
+    };
+  }, []);
+
+  return (
+    <div style={{ position: "fixed", inset: 0 }}>
+      <div
+        ref={host}
+        role="img"
+        aria-label={tr("Pixel-art Japanese island. Drag or use the arrow keys to look around, scroll or press plus and minus to zoom.")}
+        style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#1a3357" }}
+      />
+      {!shot && !error && begun && <Hud key={lang} />}
+      {begun && !ready && !error && <p role="status" className={css.loading}>{tr("Drawing the island")}</p>}
+      {error && (
+        <div role="alert" className={css.failure}>
+          <p>{tr(error)}</p>
+          <button type="button" onClick={() => location.reload()}>{tr("Reload")}</button>
+        </div>
+      )}
+    </div>
+  );
+}

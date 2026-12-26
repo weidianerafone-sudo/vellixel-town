@@ -1,0 +1,108 @@
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { create } from "zustand";
+import { CITY_ITEMS, CITY_TABS, cityItem, RANKS, type CityItem, type CityTab } from "../../city/rules";
+import { number, tr } from "../../i18n";
+import { useIsland } from "../../state/store";
+import css from "../hud.module.css";
+import Icon from "../Icon";
+import { Dragged, Thumb } from "../Inventory";
+import { ClosePanel } from "../PanelHead";
+import { Scroller } from "../Scroller";
+import t from "./town.module.css";
+
+const useTab = create<{ tab: CityTab }>(() => ({ tab: "Roads" }));
+/** Opens the menu where a card is. */
+export const showTab = (item: string) => useTab.setState({ tab: cityItem(item)?.tab ?? "Roads" });
+
+const COLOUR: Record<string, string> = { "zone.home": t.homes, "zone.shop": t.shops, "zone.work": t.works };
+
+function Card({ item, rank, money }: { item: CityItem; rank: number; money: number }) {
+  const on = useIsland((s) => s.item === item.id);
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const dragged = useRef(false);
+  const { set, say } = useIsland.getState();
+  const locked = item.rank > rank;
+  const why = locked ? tr("Opens at {rank}", { rank: RANKS[item.rank].name }) : null;
+  // Roads and zones are drawn on the island, so only things can be dragged off their card.
+  const carries = !locked && !item.each;
+  const move = (e: PointerEvent) => {
+    if (!carries || !from.current || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) < 7) return;
+    from.current = null;
+    dragged.current = true;
+    set({ item: item.id, carrying: true, erasing: false, selected: null });
+  };
+  return (
+    <button
+      type="button"
+      className={`${css.card} ${t.card}`}
+      data-item={item.id}
+      data-locked={locked || undefined}
+      aria-pressed={on}
+      aria-disabled={locked || undefined}
+      title={why ?? undefined}
+      onPointerDown={(e) => {
+        dragged.current = false;
+        if (e.button) return;
+        from.current = { x: e.clientX, y: e.clientY };
+        if (carries) e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={move}
+      onPointerUp={() => (from.current = null)}
+      onPointerCancel={() => (from.current = null)}
+      onClick={() => {
+        if (dragged.current) dragged.current = false;
+        else if (locked) say(`${tr(item.label)}: ${why}`);
+        else {
+          set({ item: on ? null : item.id, erasing: false, selected: null });
+          // On a small screen the menu makes room for the island.
+          if (!on && matchMedia("(max-width: 760px), (max-height: 520px)").matches) set({ panel: null });
+        }
+      }}
+    >
+      <span className={css.picture}><Thumb id={item.id} /></span>
+      <span className={css.label}>{COLOUR[item.id] && <i className={`${t.swatch} ${COLOUR[item.id]}`} />}{tr(item.label)}</span>
+      {locked ? <span className={t.locked}><Icon name="lock" size={16} />{tr(RANKS[item.rank].name)}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
+    </button>
+  );
+}
+
+export default function BuildMenu({ rank, money }: { rank: number; money: number }) {
+  const { tab } = useTab();
+  const carried = useIsland((s) => (s.carrying ? s.item : null));
+  const tabs = useRef<HTMLDivElement>(null);
+  const open = (c: CityTab) => useTab.setState({ tab: c });
+  useEffect(() => {
+    tabs.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab]);
+  const arrow = (e: KeyboardEvent) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const i = (CITY_TABS.indexOf(tab) + step + CITY_TABS.length) % CITY_TABS.length;
+    open(CITY_TABS[i]);
+    (tabs.current!.children[i] as HTMLElement).focus();
+  };
+  return (
+    <section className={`${css.panel} ${css.wide}`} aria-label={tr("Build")}>
+      <div className={css.shelf}>
+        <div ref={tabs} className={css.tabs} role="tablist" aria-label={tr("Kinds of things")} onKeyDown={arrow}>
+          {CITY_TABS.map((c) => (
+            <button key={c} type="button" role="tab" id={`tab-${c}`} aria-selected={c === tab} aria-controls="cards" tabIndex={c === tab ? 0 : -1} onClick={() => open(c)}>{tr(c)}</button>
+          ))}
+        </div>
+        <ClosePanel />
+      </div>
+      <Scroller key={tab} className={`${css.cards} ${t.cards}`} id="cards" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {CITY_ITEMS.filter((i) => i.tab === tab).map((i) => <Card key={i.id} item={i} rank={rank} money={money} />)}
+      </Scroller>
+      {carried && <Dragged id={carried} />}
+    </section>
+  );
+}
+
+/** What the thing in hand costs and does. */
+export function Price({ item }: { item: CityItem }) {
+  const quote = useIsland((s) => s.quote);
+  if (quote) return <b className={quote.why ? t.minus : undefined}>{quote.why ? tr(quote.why) : tr("{n} mon", { n: quote.cost })}</b>;
+  return <b>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: number(item.price) }) : tr("Free")}</b>;
+}

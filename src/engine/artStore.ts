@@ -1,0 +1,90 @@
+import type { Texture } from "pixi.js";
+import { PixelCanvas, type Sprite } from "../art/canvas";
+import { R, slotLight } from "../art/palette";
+import { getSprite, type SpriteKey } from "../art/registry";
+import { AtlasBuilder } from "./atlas";
+import type { Rect } from "./depth";
+import { union } from "./dirty";
+
+export interface Art {
+  sprite: Sprite;
+  frames: Texture[];
+  shadow?: Texture;
+  glows: Texture[];
+  /** Pixels in use over all frames, from the sprite's origin. */
+  reach: Rect;
+  /** The same with shadow and lamplight. */
+  extent: Rect;
+}
+
+function extentOf(s: Sprite, reach: Rect): Rect {
+  let r = reach;
+  if (s.shadow) r = union(r, { x: -s.shadow.ox, y: -s.shadow.oy, w: s.shadow.w, h: s.shadow.h });
+  for (const g of s.glows ?? []) r = union(r, { x: g.x - g.r, y: g.y - g.r, w: g.r * 2, h: g.r * 2 });
+  return r;
+}
+
+export interface ArtId {
+  key: SpriteKey;
+  variant: number;
+  facing: number;
+  /** Painted in reds, for things about to be removed or that do not fit. */
+  red?: boolean;
+}
+
+const name = (a: ArtId) => `${a.key}/${a.variant}/${a.facing}${a.red ? "/red" : ""}`;
+
+function reddened(c: PixelCanvas): PixelCanvas {
+  const out = new PixelCanvas(c.w, c.h, c.ox, c.oy);
+  for (let i = 0; i < c.px.length; i++) if (c.px[i]) out.px[i] = R.lacquer[Math.min(3, Math.floor(slotLight(c.px[i]) * 5))];
+  return out;
+}
+
+function reachOf(s: Sprite): Rect {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const f of s.frames)
+    for (let y = 0; y < f.h; y++)
+      for (let x = 0; x < f.w; x++)
+        if (f.px[y * f.w + x]) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
+  const { ox, oy } = s.frames[0];
+  return { x: x0 - ox, y: y0 - oy, w: x1 - x0, h: y1 - y0 };
+}
+
+/** Textures for sprites. The first load shares one page; anything needed later gets a small page of its own. */
+export class ArtStore {
+  private known = new Map<string, Art>();
+  private pages: Texture[] = [];
+
+  load(list: ArtId[]): void {
+    const atlas = new AtlasBuilder();
+    const finish: ((slice: ReturnType<AtlasBuilder["build"]>["slice"]) => void)[] = [];
+    for (const id of list) {
+      if (this.known.has(name(id))) continue;
+      const sprite = getSprite(id.key, id.variant, id.facing);
+      const reach = reachOf(sprite);
+      const art: Art = { sprite, frames: [], glows: [], reach, extent: extentOf(sprite, reach) };
+      this.known.set(name(id), art);
+      const frames = sprite.frames.map((f) => atlas.solid(id.red ? reddened(f) : f));
+      const shadow = sprite.shadow && atlas.shadow(sprite.shadow);
+      const glows = (sprite.glows ?? []).map((g) => atlas.glow(g.r));
+      finish.push((slice) => {
+        art.frames = frames.map(slice);
+        art.shadow = shadow && slice(shadow);
+        art.glows = glows.map(slice);
+      });
+    }
+    if (!finish.length) return;
+    const { texture, slice } = atlas.build();
+    this.pages.push(texture);
+    for (const f of finish) f(slice);
+  }
+
+  get(id: ArtId): Art {
+    if (!this.known.has(name(id))) this.load([id]);
+    return this.known.get(name(id))!;
+  }
+
+  destroy(): void {
+    for (const t of this.pages) t.destroy(true);
+  }
+}

@@ -1,0 +1,325 @@
+import { isPlant, itemOf } from "../art/catalog";
+import { defOf, type SpriteKey } from "../art/registry";
+import { cityItem, SERVICES, zoneOf } from "../city/rules";
+import { costOf, type Deal, type Offer, type Town } from "../city/town";
+import { tr } from "../i18n";
+import { useIsland, type IslandState } from "../state/store";
+import { snap, tilesUnder } from "../world/edit";
+import type { Placed } from "../world/types";
+import type { Point } from "./camera";
+import type { Hand, Stage } from "./editor";
+
+const HISTORY = 200;
+/** Longest side of one drag, in tiles. */
+const SPAN = 40;
+const MARGIN = 4;
+
+type Drag = "line" | "rect";
+
+/** The hand of the player in a town: roads in lines, zones and fields in rectangles, and everything has a price. */
+export class Builder implements Hand {
+  private past: Deal[] = [];
+  private future: Deal[] = [];
+  private at: Point | null = null;
+  private from: [number, number] | null = null;
+  private variant = 0;
+  private facing = 0;
+  private stop: () => void;
+
+  constructor(private stage: Stage, private town: Town, private changed: () => void) {
+    this.stop = useIsland.subscribe((s, was) => {
+      if (s.item !== was.item && s.item) {
+        const key = this.key(s);
+        this.variant = key && isPlant(key) ? Math.floor(Math.random() * defOf(key).variants) : 0;
+        if (key && defOf(key).facings === 1) this.facing = 0;
+        this.from = null;
+      }
+      if (s.item !== was.item || s.erasing !== was.erasing || s.selected !== was.selected) this.refresh();
+    });
+  }
+
+  destroy(): void {
+    this.stop();
+    this.stage.reach(null);
+  }
+
+  reset(): void {
+    this.past = [];
+    this.future = [];
+    this.from = null;
+    useIsland.getState().set({ item: null, selected: null, erasing: false, carrying: false, quote: null });
+    this.report();
+  }
+
+  private key(s: IslandState): SpriteKey | null {
+    const item = itemOf(s.item);
+    return item && !("ground" in item) ? item.id : null;
+  }
+
+  /** How a drag with the tool in hand spreads, or null for things that are put down one by one. */
+  private drags(s: IslandState): Drag | null {
+    if (s.erasing) return "rect";
+    if (!s.item || this.key(s)) return null;
+    return cityItem(s.item)?.tab === "Roads" ? "line" : "rect";
+  }
+
+  private tile(p: Point): [number, number] {
+    const n = this.stage.world.size;
+    const t = this.stage.tileAt(p);
+    const keep = (v: number) => Math.max(MARGIN, Math.min(n - MARGIN - 1, Math.floor(v)));
+    return [keep(t.x), keep(t.y)];
+  }
+
+  /** Tiles between the start of the drag and the pointer. */
+  private span(p: Point, drag: Drag): number[] {
+    const n = this.stage.world.size;
+    const [bx, by] = this.tile(p);
+    const [ax, ay] = this.from ?? [bx, by];
+    const x = ax + Math.max(-SPAN, Math.min(SPAN, bx - ax));
+    const y = ay + Math.max(-SPAN, Math.min(SPAN, by - ay));
+    const out: number[] = [];
+    if (drag === "line") {
+      // The long way first, then one corner.
+      const wide = Math.abs(x - ax) >= Math.abs(y - ay);
+      const [cx, cy] = wide ? [x, ay] : [ax, y];
+      const run = (x0: number, y0: number, x1: number, y1: number) => {
+        const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+        for (let i = 0; i <= steps; i++) out.push((y0 + Math.sign(y1 - y0) * i) * n + x0 + Math.sign(x1 - x0) * i);
+      };
+      run(ax, ay, cx, cy);
+      run(cx, cy, x, y);
+      return [...new Set(out)];
+    }
+    for (let j = Math.min(ay, y); j <= Math.max(ay, y); j++) for (let i = Math.min(ax, x); i <= Math.max(ax, x); i++) out.push(j * n + i);
+    return out;
+  }
+
+  private spot(key: SpriteKey, p: Point): Omit<Placed, "id"> {
+    const t = this.stage.tileAt(p);
+    return { key, variant: this.variant, facing: this.facing, ...snap(key, this.facing, t.x, t.y), mine: true };
+  }
+
+  /** What the eraser takes: the building under a click, or everything in a rectangle. */
+  private victims(p: Point): { objects: Placed[]; tiles: number[] } {
+    const { stage } = this;
+    const tiles = this.span(p, "rect");
+    if (tiles.length === 1) {
+      const o = stage.objectAt(p);
+      return o ? { objects: [o], tiles: [] } : { objects: [], tiles };
+    }
+    const set = new Set(tiles);
+    return { objects: stage.world.objects.filter((o) => tilesUnder(stage.world, o).some((k) => set.has(k))), tiles };
+  }
+
+  private offer(p: Point, s: IslandState): { offer: Offer; tiles: number[]; objects: Placed[] } | null {
+    const { town, stage } = this;
+    const drag = this.drags(s);
+    if (!drag) return null;
+    if (s.erasing) {
+      const { objects, tiles } = this.victims(p);
+      return { offer: town.offerClear(objects, tiles), tiles: tiles.length ? tiles : objects.flatMap((o) => tilesUnder(stage.world, o)), objects };
+    }
+    const tiles = this.span(p, drag);
+    const id = s.item!;
+    const [x, y] = this.from ?? this.tile(p);
+    const offer = zoneOf(id) !== null ? town.offerZone(id, tiles) : town.offerGround(id, tiles, stage.world.level[y * stage.world.size + x]);
+    return { offer, tiles, objects: [] };
+  }
+
+  private refresh(): void {
+    const s = useIsland.getState();
+    const { stage, at, town } = this;
+    const { world } = stage;
+    const key = this.key(s);
+    let quote: IslandState["quote"] = null;
+    const picked = s.selected ? world.objects.find((o) => o.id === s.selected!.id) : undefined;
+    const range = (k: SpriteKey, o: Omit<Placed, "id">) => {
+      const r = SERVICES[k]?.range;
+      if (!r) return null;
+      const tiles = tilesUnder(world, o);
+      const n = world.size;
+      const [w, d] = [tiles[tiles.length - 1] % n - (tiles[0] % n) + 1, Math.floor(tiles[tiles.length - 1] / n) - Math.floor(tiles[0] / n) + 1];
+      return tiles.length ? { at: tiles[0] + Math.floor(d / 2) * n + Math.floor(w / 2), range: r } : null;
+    };
+    if (at && key && !s.erasing) {
+      const spot = this.spot(key, at);
+      const o = town.offerThing(spot);
+      const poor = o.ok && o.cost > town.city.money;
+      stage.redden([]);
+      stage.preview({ spot, ok: o.ok && !poor });
+      stage.outline(tilesUnder(world, spot), o.ok && !poor);
+      stage.reach(range(key, spot));
+    } else {
+      stage.preview(null);
+      const plan = at && this.offer(at, s);
+      stage.reach(picked ? range(picked.key, picked) : null);
+      stage.redden(plan && s.erasing ? plan.objects.map((o) => o.id) : []);
+      if (plan) {
+        const { offer, tiles } = plan;
+        const poor = offer.ok && offer.cost > 0 && offer.cost > town.city.money;
+        stage.outline(tiles, offer.ok && !poor && !s.erasing);
+        if (this.from) quote = offer.ok ? { cost: offer.cost, why: poor ? "Not enough money" : null } : { cost: 0, why: offer.why };
+      } else stage.outline(picked ? tilesUnder(world, picked) : [], true);
+    }
+    if (quote?.cost !== s.quote?.cost || quote?.why !== s.quote?.why) s.set({ quote });
+  }
+
+  hover(p: Point, touch: boolean): void {
+    if (touch) return;
+    this.at = p;
+    this.refresh();
+  }
+
+  leave(): void {
+    if (this.from) return;
+    this.at = null;
+    this.refresh();
+  }
+
+  press(p: Point): boolean {
+    if (!this.drags(useIsland.getState())) return false;
+    this.from = this.tile(p);
+    this.at = p;
+    this.refresh();
+    return true;
+  }
+
+  drag(p: Point): void {
+    this.at = p;
+    this.refresh();
+  }
+
+  release(p: Point): void {
+    if (!this.from) return;
+    const s = useIsland.getState();
+    const plan = this.offer(p, s);
+    this.from = null;
+    // A finger leaves nothing behind that points at a tile.
+    this.at = null;
+    if (plan) this.take(plan.offer);
+    this.refresh();
+  }
+
+  cancel(): void {
+    this.from = null;
+    this.at = null;
+    this.refresh();
+  }
+
+  tap(p: Point, touch: boolean): void {
+    const s = useIsland.getState();
+    const key = this.key(s);
+    if (key) {
+      this.take(this.town.offerThing(this.spot(key, p)));
+      if (isPlant(key)) this.variant = Math.floor(Math.random() * defOf(key).variants);
+    } else if (s.layer) s.set({ layer: null, panel: null });
+    else {
+      const o = this.stage.objectAt(p);
+      if (o && !o.key.startsWith("nature.flowers")) s.set({ selected: { id: o.id, label: defOf(o.key).label }, panel: null });
+      else s.set({ selected: null, panel: null });
+    }
+    this.at = touch ? null : p;
+    this.refresh();
+  }
+
+  drop(p: Point): void {
+    const s = useIsland.getState();
+    const key = this.key(s);
+    if (key) this.take(this.town.offerThing(this.spot(key, p)));
+    else if (this.press(p)) this.release(p);
+    this.at = null;
+    useIsland.getState().set({ item: null });
+    this.refresh();
+  }
+
+  /** Buys what is offered, or says why not. */
+  private take(offer: Offer): void {
+    const { town } = this;
+    const s = useIsland.getState();
+    if (!offer.ok) {
+      s.say(tr(offer.why));
+      return;
+    }
+    const deal = town.name(offer.deal);
+    const why = town.buy(deal);
+    if (why) {
+      s.say(tr(why));
+      return;
+    }
+    town.roadsBuilt += deal.tiles.filter((t) => town.isRoadAt(t[0])).length;
+    this.past.push(deal);
+    if (this.past.length > HISTORY) this.past.shift();
+    this.future = [];
+    this.report();
+    this.done(deal);
+  }
+
+  private done(d: Deal): void {
+    const s = useIsland.getState();
+    // Changes to the island itself already count.
+    if (!d.tiles.length && !d.add.length && !d.remove.length) s.set({ revision: s.revision + 1, cue: { kind: "ground", at: performance.now() } });
+    this.changed();
+  }
+
+  turn(): void {
+    const key = this.key(useIsland.getState());
+    if (!key) return;
+    const { variants, facings } = defOf(key);
+    const next = (this.variant * facings + this.facing + 1) % (variants * facings);
+    [this.variant, this.facing] = [Math.floor(next / facings), next % facings];
+    this.refresh();
+  }
+
+  removePicked(): void {
+    const { selected } = useIsland.getState();
+    const o = selected && this.stage.world.objects.find((q) => q.id === selected.id);
+    if (!o) return;
+    this.take(this.town.offerClear([o], []));
+    this.refresh();
+  }
+
+  /** Towns are not cleared at one stroke. */
+  clear(): void {}
+
+  step(back: boolean): void {
+    if (this.from) return;
+    const s = useIsland.getState();
+    const d = (back ? this.past : this.future).pop();
+    if (!d) return;
+    if (back) {
+      const r = this.town.undo(d);
+      if (r) {
+        this.future.push(r.deal);
+        const refund = costOf(r.deal);
+        s.say(r.whole ? (refund > 0 ? tr("Undone. {n} mon are back.", { n: refund }) : tr("Undone.")) : tr("Partly undone: new buildings stay. {n} mon are back.", { n: refund }));
+        this.done(r.deal);
+      } else s.say(tr("Buildings have grown there, so this stays."));
+    } else {
+      const r = this.town.redo(d);
+      if (typeof r === "string") {
+        if (r === "Not enough money") this.future.push(d);
+        s.say(tr(r));
+      } else {
+        this.past.push(r);
+        this.done(r);
+      }
+    }
+    this.report();
+    this.refresh();
+  }
+
+  /** The town grew by itself. */
+  grown(): void {
+    this.report();
+    if (this.at || useIsland.getState().selected) this.refresh();
+  }
+
+  private report(): void {
+    const s = useIsland.getState();
+    const { objects } = this.stage.world;
+    const next = { canUndo: this.past.length > 0, canRedo: this.future.length > 0 };
+    if (next.canUndo !== s.canUndo || next.canRedo !== s.canRedo) s.set(next);
+    if (s.count.all !== objects.length) s.set({ count: { mine: objects.reduce((n, o) => n + (o.mine ? 1 : 0), 0), all: objects.length } });
+    if (s.selected && !objects.some((o) => o.id === s.selected!.id)) s.set({ selected: null });
+  }
+}

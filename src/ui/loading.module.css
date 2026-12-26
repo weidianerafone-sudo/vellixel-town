@@ -1,0 +1,58 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background: #1a3357;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+}
+
+.text {
+  margin: 0;
+  color: #fbf0d8;
+  font: 1.25rem/1 "Jersey 10", system-ui, sans-serif;
+}
+
+.sea {
+  position: fixed;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.petal {
+  fill: #fcb0ac;
+}
+
+.heart {
+  fill: #e0703a;
+}
+
+.blossom[data-state="closed"] path {
+  fill: #1f4b6a;
+}
+
+.blossom[data-state="next"] path {
+  fill: #24677a;
+}
+
+/* The blossom being worked on blinks between two water colours, so a long step does not look stuck. */
+@media (prefers-reduced-motion: no-preference) {
+  .blossom[data-state="next"] path {
+    animation: work 1.2s steps(1) infinite;
+  }
+}
+
+@keyframes work {
+  50% {
+    fill: #3a8689;
+  }
+}

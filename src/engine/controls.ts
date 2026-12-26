@@ -1,0 +1,201 @@
+import { MAX_BRUSH, useIsland } from "../state/store";
+import type { Camera, Point } from "./camera";
+
+/** What the tool in hand does with the pointer. Positions are in world pixels. */
+export interface Tool {
+  hover(at: Point, touch: boolean): void;
+  leave(): void;
+  /** True when the tool wants the drag that starts here, instead of the camera. */
+  press(at: Point): boolean;
+  drag(at: Point): void;
+  release(at: Point): void;
+  /** A second finger came down: forget the drag. */
+  cancel(): void;
+  tap(at: Point, touch: boolean): void;
+  /** A card was let go over the island. */
+  drop(at: Point): void;
+}
+
+/** Movement in CSS pixels that turns a click into a drag. */
+const SLOP = 5;
+
+/** Fields and dialogs keep their own keys. */
+const typing = (e: KeyboardEvent) => (e.target as HTMLElement).closest?.(e.key === "Escape" ? "dialog" : "input, textarea, select, dialog") != null;
+
+export class Controls {
+  private abort = new AbortController();
+  private keys = new Set<string>();
+  private pointers = new Map<number, { x: number; y: number; from: Point; mode: "wait" | "pan" | "tool" | "pinch" }>();
+  private pinch = 0;
+
+  constructor(private el: HTMLElement, private cam: Camera, private tool: Tool) {
+    this.listen();
+  }
+
+  private get touches() {
+    return [...this.pointers.values()];
+  }
+
+  private cursor(): void {
+    const s = useIsland.getState();
+    const pan = this.touches.some((p) => p.mode === "pan");
+    this.el.style.cursor = pan ? "grabbing" : s.erasing || s.item ? "crosshair" : "grab";
+  }
+
+  private listen(): void {
+    const o = { signal: this.abort.signal };
+    const { el, cam, tool, pointers } = this;
+    const at = (e: { clientX: number; clientY: number }) => cam.toWorld(e.clientX, e.clientY);
+
+    el.addEventListener("pointerdown", (e) => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      el.setPointerCapture(e.pointerId);
+      const from = { x: e.clientX, y: e.clientY };
+      if (e.pointerType === "touch" && pointers.size) {
+        if (this.touches.some((p) => p.mode === "tool")) tool.cancel();
+        for (const p of this.touches) p.mode = "pinch";
+        pointers.set(e.pointerId, { ...from, from, mode: "pinch" });
+        this.pinch = this.spread();
+        cam.grab();
+        return;
+      }
+      const main = e.button === 0;
+      const mode = !main ? "pan" : tool.press(at(e)) ? "tool" : "wait";
+      pointers.set(e.pointerId, { ...from, from, mode });
+      if (mode !== "tool") cam.grab();
+      this.cursor();
+    }, o);
+
+    el.addEventListener("pointermove", (e) => {
+      const p = pointers.get(e.pointerId);
+      if (!p) {
+        tool.hover(at(e), e.pointerType === "touch");
+        return;
+      }
+      const [dx, dy] = [e.clientX - p.x, e.clientY - p.y];
+      if (p.mode === "wait") {
+        if (Math.hypot(e.clientX - p.from.x, e.clientY - p.from.y) < SLOP) return;
+        p.mode = "pan";
+        this.cursor();
+      }
+      Object.assign(p, { x: e.clientX, y: e.clientY });
+      if (p.mode === "tool") {
+        // The browser joins fast moves into one event, so a stroke reads them all.
+        const all = e.getCoalescedEvents?.() ?? [];
+        for (const c of all.length ? all : [e]) tool.drag(at(c));
+      } else if (p.mode === "pan") cam.drag(dx, dy);
+      else {
+        cam.drag(dx / pointers.size, dy / pointers.size);
+        const now = this.spread();
+        const [a, b] = this.touches;
+        if (b) cam.pinch(now / this.pinch, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+        this.pinch = now;
+      }
+    }, o);
+
+    const up = (e: PointerEvent) => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      pointers.delete(e.pointerId);
+      const lost = e.type === "pointercancel";
+      if (p.mode === "tool") lost ? tool.cancel() : tool.release(at(e));
+      else if (p.mode === "wait") {
+        cam.halt();
+        if (!lost) tool.tap(at(e), e.pointerType === "touch");
+      } else if (p.mode === "pan") cam.drop();
+      else if (!pointers.size) cam.halt();
+      this.cursor();
+    };
+    el.addEventListener("pointerup", up, o);
+    el.addEventListener("pointercancel", up, o);
+    el.addEventListener("pointerleave", () => !pointers.size && tool.leave(), o);
+    el.addEventListener("contextmenu", (e) => e.preventDefault(), o);
+    this.cursor();
+    this.abort.signal.addEventListener("abort", useIsland.subscribe(() => this.cursor()));
+
+    // A card that is being dragged holds the pointer, so its moves are read from the window.
+    window.addEventListener("pointermove", (e) => {
+      if (!useIsland.getState().carrying) return;
+      if (document.elementFromPoint(e.clientX, e.clientY) === el) tool.hover(at(e), false);
+      else tool.leave();
+    }, o);
+    window.addEventListener("pointerup", (e) => {
+      const s = useIsland.getState();
+      if (!s.carrying) return;
+      s.set({ carrying: false });
+      if (document.elementFromPoint(e.clientX, e.clientY) === el) tool.drop(at(e));
+      else {
+        s.set({ item: null });
+        tool.leave();
+      }
+    }, o);
+    window.addEventListener("pointercancel", () => {
+      if (useIsland.getState().carrying) useIsland.getState().set({ carrying: false, item: null });
+    }, o);
+
+    el.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      // One notch of a wheel is about 100. Trackpads send many small ones, and a trackpad pinch even smaller.
+      const pixels = e.deltaMode ? e.deltaY * 33 : e.deltaY;
+      cam.scroll((-pixels / 100) * (e.ctrlKey && Math.abs(pixels) < 50 ? 6 : 1), { x: e.clientX, y: e.clientY });
+    }, { ...o, passive: false });
+
+    window.addEventListener("keydown", (e) => this.key(e), o);
+    window.addEventListener("keyup", (e) => this.keys.delete(e.key), o);
+    window.addEventListener("blur", () => this.keys.clear(), o);
+  }
+
+  private spread(): number {
+    const [a, b] = this.touches;
+    return a && b ? Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) : 1;
+  }
+
+  private key(e: KeyboardEvent): void {
+    if (typing(e)) return;
+    const s = useIsland.getState();
+    const key = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey) {
+      if (key === "z") s.send({ do: e.shiftKey ? "redo" : "undo" });
+      else if (key === "y") s.send({ do: "redo" });
+      else return;
+      e.preventDefault();
+      return;
+    }
+    if (e.altKey) return;
+    // Arrows inside a row of tabs or cards belong to that row.
+    if (e.key.startsWith("Arrow")) {
+      if (!(e.target as HTMLElement).closest?.("[role=tablist], [data-arrows]")) this.keys.add(e.key);
+    } else if (key === "+" || key === "=") s.send({ do: "zoom", by: 1 });
+    else if (key === "-") s.send({ do: "zoom", by: -1 });
+    else if (key === "r") s.send({ do: "turn" });
+    else if (key === "delete" || key === "backspace") s.send({ do: "remove" });
+    else if (key === "[") s.set({ brush: Math.max(1, s.brush - 1) });
+    else if (key === "]") s.set({ brush: Math.min(MAX_BRUSH, s.brush + 1) });
+    else if (key === "e") s.set({ erasing: !s.erasing, item: null, selected: null, panel: null });
+    else if (key === "b") s.set({ panel: s.panel === "inventory" ? null : "inventory", erasing: false });
+    else if (key === "p") s.set({ still: !s.still });
+    else if (s.mode === "city" && key === " ") {
+      if ((e.target as HTMLElement).closest?.("button")) return;
+      s.set({ speed: s.speed ? 0 : 1 });
+      e.preventDefault();
+    } else if (s.mode === "city" && (key === "1" || key === "2")) s.set({ speed: Number(key) as 1 | 2 });
+    else if (key === "escape") {
+      if (s.carrying || s.item) s.set({ item: null, carrying: false });
+      else if (s.selected) s.set({ selected: null });
+      else if (s.erasing) s.set({ erasing: false });
+      else if (s.layer) s.set({ layer: null });
+      else s.set({ panel: null });
+    }
+  }
+
+  get arrows(): { x: number; y: number } {
+    return {
+      x: +this.keys.has("ArrowRight") - +this.keys.has("ArrowLeft"),
+      y: +this.keys.has("ArrowDown") - +this.keys.has("ArrowUp"),
+    };
+  }
+
+  destroy(): void {
+    this.abort.abort();
+  }
+}

@@ -1,0 +1,1142 @@
+import { Application, Container, Particle, ParticleContainer, Rectangle, RenderTexture, Sprite as PixiSprite, Texture, TextureSource } from "pixi.js";
+import { PixelCanvas } from "../art/canvas";
+import { LEVEL_H } from "../art/iso";
+import { fbm } from "../art/noise";
+import { buildLut, FIRE, lampsOn, LUT_H, LUT_W, R } from "../art/palette";
+import { defOf, type SpriteKey } from "../art/registry";
+import { foundTown } from "../city/start";
+import { Town } from "../city/town";
+import { tr } from "../i18n";
+import { useIsland, type Command, type IslandState } from "../state/store";
+import { CHUNK, worldSize } from "../world/chunk";
+import { applyEdit, tilesUnder, type Edit } from "../world/edit";
+import { pickTile, standing, toScreen, toTile, type Standing } from "../world/place";
+import { pack, unpack, type Snapshot } from "../world/save";
+import { Mat, type Placed, type World } from "../world/types";
+import { ArtStore, type Art, type ArtId } from "./artStore";
+import { AtlasBuilder, dataTexture } from "./atlas";
+import { Camera, type Point } from "./camera";
+import { chunkKey, ChunkPool, type Baked } from "./chunkPool";
+import { Controls } from "./controls";
+import { DepthOrder, touches, type Rect } from "./depth";
+import type { DepthOverlay } from "./depthOverlay";
+import { dirtyRects, subtract } from "./dirty";
+import { Builder } from "./builder";
+import { Crowd, type Passer } from "./crowd";
+import { Editor, type Hand, type Stage } from "./editor";
+import { CLOUD_H, CLOUD_W, FinalPass } from "./finalPass";
+import { GroundMarks } from "./groundMarks";
+import { Mayor } from "./mayor";
+import { Sky } from "./sky";
+import { isAway, Walkers, type Walker } from "./walkers";
+import { windAt, windFrame } from "./wind";
+
+interface Actor {
+  o: Placed;
+  /** Place in the depth order. */
+  index: number;
+  art: Art;
+  /** Art for the season, or in red. Equal to `art` otherwise. */
+  worn: Art;
+  node: PixiSprite;
+  shadow?: PixiSprite;
+  glows: PixiSprite[];
+  stand: Standing;
+  /** Set on whoever walks about. */
+  walker?: Walker;
+  /** Away from the place in the depth order. */
+  away: boolean;
+  x: number;
+  y: number;
+  red: boolean;
+  /** Not drawn: out of season, or being moved. */
+  gone: boolean;
+}
+
+interface Cover {
+  id: number;
+  node: PixiSprite;
+  rect: Rect;
+}
+
+interface Chunk {
+  ground: PixiSprite;
+  texture: Texture;
+  grass: ParticleContainer;
+  tufts: { p: Particle; frames: Texture[]; x: number; y: number }[];
+  covers: Cover[];
+  x: number;
+  y: number;
+}
+
+/** Trees that lose their leaves. */
+const BARE: SpriteKey[] = ["tree.sakura", "tree.maple", "tree.ginkgo"];
+
+/** Where a new town begins. */
+const TOWN_FOCUS: [number, number] = [121, 140];
+
+/** Baked chunks kept outside the view. Each holds about 2 MB. */
+const SPARE_CHUNKS = 16;
+
+/** World pixels for each pixel of the rough map that shows until a chunk is baked. */
+const ROUGH = 16;
+const ROUGH_SLOT: Partial<Record<Mat, number>> = {
+  [Mat.Water]: R.water[1], [Mat.Fresh]: R.water[2], [Mat.Sand]: R.sand[3], [Mat.Path]: R.sand[1], [Mat.Flag]: R.stone[3],
+  [Mat.Gravel]: R.plaster[2], [Mat.Board]: R.wood[2], [Mat.Paddy]: R.water[3],
+};
+
+interface Petal {
+  node: PixiSprite;
+  x: number;
+  y: number;
+  /** Height above sea level, in pixels. */
+  z: number;
+  spin: number;
+  rest: number;
+}
+
+function cloudTexture(): Texture {
+  const data = new Uint8Array(CLOUD_W * CLOUD_H * 4);
+  // Blend against wrapped copies so the field tiles.
+  const n = (x: number, y: number) => fbm(x / 84, y / 44, 201, 4);
+  for (let y = 0; y < CLOUD_H; y++)
+    for (let x = 0; x < CLOUD_W; x++) {
+      const fx = x / CLOUD_W;
+      const fy = y / CLOUD_H;
+      const a = n(x, y) * (1 - fx) + n(x - CLOUD_W, y) * fx;
+      const b = n(x, y - CLOUD_H) * (1 - fx) + n(x - CLOUD_W, y - CLOUD_H) * fx;
+      const v = a * (1 - fy) + b * fy;
+      const i = (y * CLOUD_W + x) * 4;
+      data[i] = Math.max(0, Math.min(255, Math.round(v * 255)));
+      data[i + 3] = 255;
+    }
+  return dataTexture(data, CLOUD_W, CLOUD_H, true);
+}
+
+/** Outline of one tile. Flame colours stay bright at night. */
+function diamond(slot: number): PixelCanvas {
+  const c = new PixelCanvas(33, 17, 16, 0);
+  for (let t = 0; t <= 16; t++) for (const x of [-t, t]) for (const y of [t >> 1, 16 - (t >> 1)]) c.set(x, y, slot);
+  return c;
+}
+
+const isSeen = (r: Rect, left: number, top: number, w: number, h: number) => r.x < left + w && r.x + r.w > left && r.y < top + h && r.y + r.h > top;
+
+export class Game implements Stage {
+  private app = new Application();
+  world!: World;
+  private terrain!: ReturnType<typeof worldSize>;
+  private pool = new ChunkPool(
+    (b) => this.addBaked(b),
+    (message) => {
+      console.error(message);
+      useIsland.getState().set({ error: "Part of the island could not be drawn. Reload the page to try again." });
+    },
+  );
+  private art = new ArtStore();
+  private chunks = new Map<string, Chunk>();
+  private rough: PixiSprite | null = null;
+  private grounds = new Container();
+  private shadows = new Container();
+  private grasses = new Container();
+  /** Everything that stands or flies, ordered by zIndex: whole numbers for objects, fractions for what slots between. */
+  private objects = new Container({ sortableChildren: true });
+  private halos = new Container();
+  private marks = new Container();
+  private sorted!: DepthOrder;
+  /** Set when lifted objects need a new order, which can wait until a stroke pauses. */
+  private sortAt = 0;
+  private overlay: DepthOverlay | null = null;
+  private overlayAsked = false;
+  private depthErrors: [number, number][] = [];
+  private checkedAt = -1;
+  private tuftFrames: Texture[][] = [];
+  private petalFrames: Texture[] = [];
+  private markFrames: Texture[] = [];
+  private low!: RenderTexture;
+  private pass!: FinalPass;
+  private lutData = new Uint8Array(LUT_W * LUT_H * 4);
+  private lut!: Texture;
+  private textures: Texture[] = [];
+  private root = new Container();
+  private actors = new Map<number, Actor>();
+  /** Actors in the order of the world's list, which the depth order uses too. */
+  private list: Actor[] = [];
+  private ghost = new PixiSprite(Texture.EMPTY);
+  private ghostShadow = new PixiSprite(Texture.EMPTY);
+  private red: number[] = [];
+  private petals: Petal[] = [];
+  /** Places in the depth order that nobody stands on at the moment. */
+  private strays = new Set<number>();
+  private walkers = new Walkers();
+  private cam!: Camera;
+  private controls: Controls | null = null;
+  private editor: Hand | null = null;
+  /** Set while a town is on screen. */
+  private mayor: Mayor | null = null;
+  private ground = new GroundMarks();
+  private crowd = new Crowd();
+  private passers = new Map<Passer, { node: PixiSprite; shadow: PixiSprite; z: number }>();
+  private fires = new Map<number, { node: PixiSprite; glow: PixiSprite }>();
+  /** Goes up with every change, also those that the town makes itself. */
+  private version = 0;
+  private sky = new Sky();
+  private glide: Point | null = null;
+  private winter = false;
+  private time = 0;
+  private frame = 0;
+  private drawnAt = 0;
+  private lastLook = "";
+  private dead = false;
+  private started = false;
+  private bakeMs = 0;
+  private bakes = 0;
+  private spare: Texture[] = [];
+
+  constructor(private host: HTMLElement) {}
+
+  async start(preference: "webgl" | "webgpu" | undefined, saved: Snapshot | null): Promise<void> {
+    // The page may have gone while the saved island was being read.
+    if (this.dead) return;
+    TextureSource.defaultOptions.scaleMode = "nearest";
+    // The island grows in a worker while the graphics start.
+    const making = this.worldFrom(saved);
+    await this.app.init({
+      preference: preference ?? "webgpu",
+      antialias: false,
+      roundPixels: true,
+      resolution: 1,
+      autoDensity: false,
+      backgroundColor: 0x1a3357,
+      autoStart: false,
+      sharedTicker: false,
+      width: 64,
+      height: 64,
+    });
+    const world = this.dead ? null : await making;
+    if (this.dead || !world) {
+      this.app.destroy(true, { children: true });
+      return;
+    }
+    this.started = true;
+    useIsland.getState().set({ drawn: 2 });
+    const { canvas } = this.app;
+    canvas.style.cssText = "display:block;width:100%;height:100%;touch-action:none;image-rendering:pixelated";
+    canvas.dataset.island = "";
+    this.host.appendChild(canvas);
+    this.cam = new Camera(canvas);
+    this.build();
+    this.show(world);
+    this.cam.glide(0);
+    this.resize();
+    const [fx, fy] = world.city && !new URLSearchParams(location.search).has("at") ? TOWN_FOCUS : useIsland.getState().focus;
+    const focus = toScreen(fx, fy, this.terrain);
+    this.cam.x = focus.x;
+    this.cam.y = focus.y - 3 * LEVEL_H;
+    const hand = () => this.editor!;
+    this.controls = new Controls(canvas, this.cam, {
+      hover: (p, touch) => hand().hover(p, touch), leave: () => hand().leave(), press: (p) => hand().press(p), drag: (p) => hand().drag(p),
+      release: (p) => hand().release(p), cancel: () => hand().cancel(), tap: (p, touch) => hand().tap(p, touch), drop: (p) => hand().drop(p),
+    });
+    new ResizeObserver((_e, ob) => (this.dead ? ob.disconnect() : this.resize())).observe(this.host);
+    this.app.ticker.add((t) => this.tick(Math.min(0.05, t.deltaMS / 1000)));
+    this.app.ticker.start();
+    this.app.stage.addChild(this.pass.mesh);
+    useIsland.getState().set({ renderer: this.app.renderer.name });
+    this.watchGraphics();
+  }
+
+  /** The system can take the graphics away, for example when its memory is full. */
+  private watchGraphics(): void {
+    const lost = () => {
+      if (this.dead) return;
+      this.app.ticker.stop();
+      this.app.canvas.style.visibility = "hidden";
+      useIsland.getState().set({ error: "The graphics stopped, often because memory ran out. Your island is still kept. Reload the page to go on." });
+    };
+    this.app.canvas.addEventListener("webglcontextlost", lost);
+    const { gpu } = this.app.renderer as { gpu?: { device: GPUDevice } };
+    void gpu?.device.lost.then(lost);
+  }
+
+  private async worldFrom(saved: Snapshot | null): Promise<World> {
+    if (saved)
+      try {
+        return unpack(saved);
+      } catch (e) {
+        console.warn(e);
+        useIsland.getState().say(tr("Your last island could not be read, so this is a new one."));
+      }
+    return this.pool.make();
+  }
+
+  private build(): void {
+    this.lut = dataTexture(this.lutData, LUT_W, LUT_H);
+    const clouds = cloudTexture();
+    const atlas = new AtlasBuilder();
+    const marks = [diamond(FIRE[2]), diamond(FIRE[0])].map((c) => atlas.solid(c));
+    const flat = GroundMarks.draw(atlas);
+    const { texture, slice } = atlas.build();
+    this.markFrames = marks.map(slice);
+    this.ground.use(flat.map(slice));
+    this.textures.push(this.lut, clouds, texture);
+    this.art.load([...Array.from({ length: 6 }, (_, variant): ArtId => ({ key: "ground.tuft", variant, facing: 0 })), { key: "fx.petal", variant: 0, facing: 0 }]);
+    this.tuftFrames = Array.from({ length: 6 }, (_, variant) => this.art.get({ key: "ground.tuft", variant, facing: 0 }).frames);
+    this.petalFrames = this.art.get({ key: "fx.petal", variant: 0, facing: 0 }).frames;
+    for (let i = 0; i < 60; i++) {
+      const node = new PixiSprite(this.petalFrames[0]);
+      node.zIndex = -1;
+      node.visible = false;
+      this.objects.addChild(node);
+      this.petals.push({ node, x: 0, y: 0, z: -1, spin: Math.random() * 4, rest: Math.random() * 6 });
+    }
+    this.ghost.visible = this.ghostShadow.visible = false;
+    this.objects.addChild(this.ghost);
+    this.root.addChild(this.grounds, this.ground.node, this.shadows, this.ghostShadow, this.grasses, this.objects, this.halos, this.marks);
+    this.low = RenderTexture.create({ width: 64, height: 64, antialias: false, scaleMode: "nearest" });
+    this.pass = new FinalPass(this.low, this.lut, clouds);
+  }
+
+  /** Puts a whole island on screen in place of the last one. */
+  private show(world: World): void {
+    for (const c of [...this.chunks.keys()]) this.dropChunk(c);
+    for (const a of this.actors.values()) this.dropActor(a);
+    this.world = world;
+    this.terrain = worldSize(world.size);
+    useIsland.getState().set({ ready: false, pack: () => pack(this.world) });
+    this.pool.use(world);
+    this.walkers.use(world);
+    this.winter = useIsland.getState().season === "winter";
+    this.drawRough();
+    for (const o of world.objects) this.walkers.add(o);
+    this.art.load(world.objects.flatMap((o) => [o, this.wear(o), ...(this.walkers.all.has(o.id) ? [{ ...o, facing: 1 - o.facing }] : [])]));
+    for (const o of world.objects) this.addActor(o);
+    this.sort();
+    this.settle();
+  }
+
+  /** Hands the island to the rules of the town, or to free building. */
+  private settle(): void {
+    const { world } = this;
+    this.editor?.destroy();
+    this.mayor?.destroy();
+    this.mayor = null;
+    this.crowd.clear();
+    for (const p of this.passers.keys()) this.dropPasser(p);
+    for (const id of this.fires.keys()) this.dropFire(id);
+    this.version++;
+    this.preview(null);
+    this.outline([], true);
+    this.red = [];
+    this.ground.reach(null);
+    const { set } = useIsland.getState();
+    set({ mode: world.city ? "city" : "free" });
+    if (world.city) {
+      const town = new Town(world, (e) => this.commit(e));
+      const mayor = new Mayor(town, (k) => this.goTo(k));
+      this.mayor = mayor;
+      const builder = new Builder(this, town, () => mayor.touch());
+      this.editor = builder;
+      this.art.load([0, 1].flatMap((facing) => (["people.farmer", "people.lady", "people.peddler", "people.child", "people.samurai", "people.monk"] as const).flatMap((key) => [0, 1, 2].map((variant): ArtId => ({ key, variant: variant % defOf(key).variants, facing })))));
+      set({ town: mayor.view(), speed: 1 });
+    } else this.editor = new Editor(this);
+    this.editor.reset();
+  }
+
+  private goTo(k: number): void {
+    const n = this.world.size;
+    const p = toScreen((k % n) + 0.5, Math.floor(k / n) + 0.5, this.terrain);
+    this.glide = { x: p.x, y: p.y - this.world.level[k] * LEVEL_H };
+  }
+
+  private drawRough(): void {
+    const [w, h] = [Math.ceil(this.terrain.w / ROUGH), Math.ceil(this.terrain.h / ROUGH)];
+    const data = new Uint8Array(w * h * 4);
+    const n = this.world.size;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const t = pickTile(this.world, (x + 0.5) * ROUGH, (y + 0.5) * ROUGH, this.terrain);
+        const m = t.x < 0 || t.y < 0 || t.x >= n || t.y >= n ? Mat.Water : this.world.mat[Math.floor(t.y) * n + Math.floor(t.x)];
+        data.set([ROUGH_SLOT[m as Mat] ?? R.grass[2], 0, 0, 255], (y * w + x) * 4);
+      }
+    if (this.rough) {
+      (this.rough.texture.source.resource as Uint8Array).set(data);
+      this.rough.texture.source.update();
+      return;
+    }
+    const texture = dataTexture(data, w, h);
+    this.textures.push(texture);
+    this.rough = new PixiSprite(texture);
+    this.rough.scale.set(ROUGH);
+    this.grounds.addChildAt(this.rough, 0);
+  }
+
+  // Objects
+
+  /** Art that an object shows in this season. */
+  private wear(o: Omit<Placed, "id">): ArtId {
+    const key = this.winter && BARE.includes(o.key) ? "tree.sakura.bare" : o.key;
+    return { key, variant: o.variant, facing: o.facing };
+  }
+
+  private addActor(o: Placed): void {
+    const art = this.art.get(o);
+    const node = new PixiSprite(art.frames[0]);
+    const shadow = art.shadow && new PixiSprite(art.shadow);
+    const glows = art.glows.map((g) => new PixiSprite(g));
+    this.objects.addChild(node);
+    if (shadow) this.shadows.addChild(shadow);
+    if (glows.length) this.halos.addChild(...glows);
+    const a: Actor = { o, index: -1, art, worn: art, node, shadow, glows, stand: standing(this.world, o), walker: this.walkers.all.get(o.id), away: false, x: 0, y: 0, red: false, gone: false };
+    this.actors.set(o.id, a);
+    this.dress(a);
+  }
+
+  private dropActor(a: Actor): void {
+    this.actors.delete(a.o.id);
+    this.walkers.remove(a.o.id);
+    if (a.index >= 0) this.sorted.remove(a.index);
+    a.node.destroy();
+    a.shadow?.destroy();
+    for (const g of a.glows) g.destroy();
+  }
+
+  /** Sets textures and position for the season and the ground an object stands on. */
+  private dress(a: Actor): void {
+    const id = this.wear(a.o);
+    a.worn = this.art.get({ ...id, red: a.red });
+    a.gone = this.winter && a.o.key === "nature.flowers" && !a.o.mine;
+    a.stand = standing(this.world, a.o);
+    const { lift, at } = a.stand;
+    const p = toScreen(...at, this.terrain);
+    [a.x, a.y] = [p.x, p.y];
+    const { sprite } = a.worn;
+    a.node.texture = a.worn.frames[0];
+    a.node.position.set(p.x - sprite.frames[0].ox, p.y - sprite.frames[0].oy - lift);
+    if (a.shadow && sprite.shadow && a.worn.shadow) {
+      a.shadow.texture = a.worn.shadow;
+      a.shadow.position.set(p.x - sprite.shadow.ox, p.y - sprite.shadow.oy - lift);
+    }
+    (a.art.sprite.glows ?? []).forEach((g, i) => a.glows[i].position.set(p.x + g.x - g.r, p.y + g.y - g.r - lift));
+  }
+
+  /** Moves people and animals. While something is being built they are all at home, where they can be picked up. */
+  private stroll(dt: number, s: IslandState): void {
+    const home = s.mode === "free" && (s.panel === "inventory" || s.erasing);
+    if (dt) this.walkers.step(dt, home);
+    const out: { a: Actor; box: Standing["box"]; rect: Rect; z: number }[] = [];
+    for (const a of this.list) {
+      const w = a.walker;
+      if (!w) continue;
+      if (home && s.still && isAway(w)) this.walkers.reset(w);
+      const away = isAway(w) || w.facing !== a.o.facing;
+      if (!away) {
+        if (a.away) {
+          a.away = false;
+          this.dress(a);
+          a.node.zIndex = this.sorted.rank[a.index];
+        }
+        continue;
+      }
+      a.away = true;
+      const [tx, ty] = this.walkers.at(w);
+      const p = toScreen(tx, ty, this.terrain);
+      const { lift } = a.stand;
+      const worn = this.art.get({ ...a.o, facing: w.facing, red: a.red });
+      const { sprite, reach } = worn;
+      if (worn !== a.worn) a.node.texture = worn.frames[0];
+      a.worn = worn;
+      [a.x, a.y] = [p.x, p.y];
+      a.node.position.set(p.x - sprite.frames[0].ox, p.y - sprite.frames[0].oy - lift);
+      if (a.shadow && sprite.shadow && worn.shadow) {
+        a.shadow.texture = worn.shadow;
+        a.shadow.position.set(p.x - sprite.shadow.ox, p.y - sprite.shadow.oy - lift);
+      }
+      const it = { box: { x0: tx - 0.3, y0: ty - 0.3, x1: tx + 0.3, y1: ty + 0.3 }, rect: { x: p.x + reach.x, y: p.y + reach.y - lift, w: reach.w, h: reach.h } };
+      out.push({ a, ...it, z: this.sorted.fit(it, (i) => i === a.index || this.strays.has(i)) });
+    }
+    this.strays.clear();
+    for (const a of this.list) if (a.away) this.strays.add(a.index);
+    // Those who meet on the way are ordered among themselves, from the back.
+    out.sort((p, q) => p.box.x0 + p.box.y0 - q.box.x0 - q.box.y0);
+    out.forEach((q, i) => {
+      for (let k = 0; k < i; k++) if (touches(out[k].rect, q.rect)) q.z = Math.max(q.z, out[k].z + 0.0001);
+      if (q.a.node.zIndex !== q.z) q.a.node.zIndex = q.z;
+    });
+  }
+
+  private sort(): void {
+    this.sortAt = 0;
+    this.list = this.world.objects.map((o) => this.actors.get(o.id)!);
+    this.sorted = new DepthOrder(
+      this.list.map((a) => {
+        const { reach } = a.art;
+        return { box: a.stand.box, rect: { x: a.x + reach.x, y: a.y + reach.y - a.stand.lift, w: reach.w, h: reach.h } };
+      }),
+    );
+    this.list.forEach((a, i) => {
+      a.index = i;
+      if (!a.away) a.node.zIndex = this.sorted.rank[i];
+    });
+    this.strays = new Set(this.list.filter((a) => a.away).map((a) => a.index));
+    for (const c of this.chunks.values()) for (const k of c.covers) k.node.zIndex = this.rankOf(k.id) + 0.25;
+  }
+
+  private rankOf(id: number): number {
+    const a = this.actors.get(id);
+    return a ? this.sorted.rank[a.index] : -1;
+  }
+
+  /** Makes a change to the island: data, workers and picture. A town that changes by itself does so in silence. */
+  commit(e: Edit): void {
+    this.version++;
+    const lifted = new Set(e.tiles.filter(([, , l0, , l1]) => l0 !== l1).map(([k]) => k));
+    for (const o of e.remove) {
+      const a = this.actors.get(o.id);
+      if (a) this.dropActor(a);
+    }
+    applyEdit(this.world, e);
+    this.walkers.changed();
+    const moved: Placed[] = [];
+    if (lifted.size)
+      for (const a of this.actors.values()) {
+        if (!tilesUnder(this.world, a.o).some((k) => lifted.has(k))) continue;
+        moved.push(a.o);
+        if (a.walker) this.walkers.reset(a.walker);
+        this.dress(a);
+      }
+    for (const o of e.add) {
+      this.walkers.add(o);
+      this.addActor(o);
+    }
+    if (e.add.length) this.sort();
+    else {
+      if (e.remove.length) this.list = this.list.filter((a) => this.actors.has(a.o.id));
+      if (moved.length) this.sortAt = performance.now() + 150;
+    }
+    this.pool.edit(e, dirtyRects(this.world, e, moved, this.terrain, (o) => this.art.get(o).reach));
+    if (!this.hasHand) return;
+    const s = useIsland.getState();
+    s.set({ revision: s.revision + 1, cue: { kind: e.add.length ? "place" : e.remove.length ? "erase" : "ground", at: performance.now() } });
+  }
+
+  /** The change comes from the player and not from the calendar. */
+  private hasHand = true;
+
+  reach(r: { at: number; range: number } | null): void {
+    this.ground.reach(r);
+  }
+
+  private dropPasser(p: Passer): void {
+    const a = this.passers.get(p)!;
+    a.node.destroy();
+    a.shadow.destroy();
+    this.passers.delete(p);
+  }
+
+  private dropFire(id: number): void {
+    const f = this.fires.get(id)!;
+    f.node.destroy();
+    f.glow.destroy();
+    this.fires.delete(id);
+  }
+
+  /** The town: its calendar, zones on the ground, people on the roads and flames. */
+  private live(dt: number, s: IslandState): void {
+    const { mayor } = this;
+    if (!mayor) return;
+    const { town } = mayor;
+    const before = this.version;
+    this.hasHand = false;
+    if (s.ready) mayor.tick(dt);
+    this.hasHand = true;
+    if (this.version !== before) (this.editor as Builder).grown();
+    const now = useIsland.getState();
+    this.ground.update(this.world, town, this.version, s.item?.startsWith("zone.") === true, now.layer, this.terrain);
+    this.walk(s.still || !s.speed ? 0 : dt * (s.speed === 2 ? 1.8 : 1), town, s);
+    this.burn(town);
+  }
+
+  private walk(dt: number, town: Town, s: IslandState): void {
+    const { crowd, passers, cam } = this;
+    if (dt) crowd.step(dt, town, s.hour);
+    const out = new Set(crowd.all);
+    for (const p of passers.keys()) if (!out.has(p)) this.dropPasser(p);
+    crowd.all.forEach((p, i) => {
+      let a = passers.get(p);
+      const fresh = !a;
+      if (!a) {
+        a = { node: new PixiSprite(Texture.EMPTY), shadow: new PixiSprite(Texture.EMPTY), z: 0 };
+        this.objects.addChild(a.node);
+        this.shadows.addChild(a.shadow);
+        passers.set(p, a);
+      }
+      const [tx, ty, lift] = crowd.at(p, town);
+      const q = toScreen(tx, ty, this.terrain);
+      const y = q.y - lift;
+      const seen = q.x > cam.left - 20 && q.x < cam.left + cam.w + 20 && y > cam.top - 10 && y < cam.top + cam.h + 40;
+      a.node.visible = a.shadow.visible = seen;
+      if (!seen) return;
+      const art = this.art.get({ key: p.key, variant: p.variant, facing: p.facing });
+      const { sprite, reach, frames } = art;
+      const idle = sprite.idle ?? 0;
+      const f = frames[dt && idle < frames.length ? idle + (Math.floor(p.run / 4) % (frames.length - idle)) : 0];
+      if (a.node.texture !== f) a.node.texture = f;
+      a.node.position.set(q.x - sprite.frames[0].ox, y - sprite.frames[0].oy);
+      if (sprite.shadow && art.shadow) {
+        a.shadow.texture = art.shadow;
+        a.shadow.position.set(q.x - sprite.shadow.ox, y - sprite.shadow.oy);
+      }
+      // Finding the place in the order is the dear part, so people take turns.
+      if (fresh || !a.z || (this.frame + i) % 4 === 0) {
+        const box = { x0: tx - 0.25, y0: ty - 0.25, x1: tx + 0.25, y1: ty + 0.25 };
+        a.z = this.sorted.fit({ box, rect: { x: q.x + reach.x, y: y + reach.y, w: reach.w, h: reach.h } }, (k) => this.strays.has(k)) + (tx + ty) * 0.0002;
+        a.node.zIndex = a.z;
+      }
+    });
+  }
+
+  private burn(town: Town): void {
+    const burning = town.city.events.some((e) => e.kind === "fire");
+    if (!burning && !this.fires.size) return;
+    for (const id of [...this.fires.keys()]) if (!town.city.lots.get(id)?.burn || !this.actors.has(id)) this.dropFire(id);
+    const art = this.art.get({ key: "fx.fire", variant: 0, facing: 0 });
+    for (const l of town.city.lots.values()) {
+      const a = l.burn ? this.actors.get(l.id) : undefined;
+      if (!a) continue;
+      let f = this.fires.get(l.id);
+      if (!f) {
+        f = { node: new PixiSprite(art.frames[0]), glow: new PixiSprite(art.glows[0]) };
+        this.objects.addChild(f.node);
+        this.halos.addChild(f.glow);
+        this.fires.set(l.id, f);
+      }
+      const { box, lift } = a.stand;
+      const p = toScreen((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, this.terrain);
+      f.node.texture = art.frames[Math.floor(this.time * 8) % art.frames.length];
+      f.node.position.set(p.x - art.sprite.frames[0].ox, p.y - art.sprite.frames[0].oy - lift);
+      f.node.zIndex = a.node.zIndex + 0.3;
+      const [g] = art.sprite.glows!;
+      f.glow.position.set(p.x + g.x - g.r, p.y + g.y - g.r - lift);
+    }
+  }
+
+  objectAt(p: Point): Placed | undefined {
+    const [px, py] = [Math.floor(p.x), Math.floor(p.y)];
+    const under = this.sorted.under(px, py).reverse();
+    // Thin things such as stems are hard to hit, so a near miss counts when nothing is hit.
+    for (const d of [0, 1, 2])
+      for (const i of under) {
+        const a = this.byIndex(i);
+        if (!a || a.gone) continue;
+        const f = a.worn.sprite.frames[0];
+        const [x, y] = [px - a.x, py - a.y + a.stand.lift];
+        if ([[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].some(([dx, dy]) => f.get(x + dx, y + dy))) return a.o;
+      }
+    return undefined;
+  }
+
+  private byIndex(i: number): Actor | undefined {
+    // Removing leaves gaps in the numbers, never a new order, so this finds it at or before i.
+    for (let k = Math.min(i, this.list.length - 1); k >= 0 && this.list[k].index >= i; k--) if (this.list[k].index === i) return this.list[k];
+    return undefined;
+  }
+
+  /** Looks at the place where every town begins. */
+  private goHome(): void {
+    const p = toScreen(...TOWN_FOCUS, this.terrain);
+    this.cam.x = p.x;
+    this.cam.y = p.y - LEVEL_H;
+  }
+
+  tileAt(p: Point): Point {
+    return pickTile(this.world, p.x, p.y, this.terrain);
+  }
+
+  preview(p: { spot: Omit<Placed, "id">; ok: boolean; lifted?: number } | null): void {
+    for (const a of this.actors.values()) if (a.node.renderable === false) a.node.renderable = true;
+    this.ghost.visible = this.ghostShadow.visible = !!p;
+    if (!p) return;
+    const lifted = p.lifted === undefined ? undefined : this.actors.get(p.lifted);
+    if (lifted) lifted.node.renderable = false;
+    const { spot } = p;
+    const n = this.world.size;
+    if (spot.x < 2 || spot.y < 2 || spot.x > n - 2 || spot.y > n - 2) {
+      this.ghost.visible = this.ghostShadow.visible = false;
+      return;
+    }
+    const art = this.art.get({ ...this.wear(spot), red: !p.ok });
+    const { at, box, lift } = standing(this.world, spot);
+    const q = toScreen(...at, this.terrain);
+    const { sprite, reach } = art;
+    this.ghost.texture = art.frames[0];
+    this.ghost.position.set(q.x - sprite.frames[0].ox, q.y - sprite.frames[0].oy - lift);
+    this.ghost.zIndex = this.sorted.fit({ box, rect: { x: q.x + reach.x, y: q.y + reach.y - lift, w: reach.w, h: reach.h } });
+    if (sprite.shadow && art.shadow) {
+      this.ghostShadow.texture = art.shadow;
+      this.ghostShadow.position.set(q.x - sprite.shadow.ox, q.y - sprite.shadow.oy - lift);
+    } else this.ghostShadow.visible = false;
+  }
+
+  outline(tiles: number[], ok: boolean): void {
+    const n = this.world.size;
+    while (this.marks.children.length < tiles.length) this.marks.addChild(new PixiSprite(this.markFrames[0]));
+    this.marks.children.forEach((c, i) => {
+      c.visible = i < tiles.length;
+      if (!c.visible) return;
+      const k = tiles[i];
+      const p = toScreen(k % n, Math.floor(k / n), this.terrain);
+      (c as PixiSprite).texture = this.markFrames[ok ? 0 : 1];
+      c.position.set(p.x - 16, p.y - this.world.level[k] * LEVEL_H);
+    });
+  }
+
+  redden(ids: number[]): void {
+    if (ids.length === this.red.length && ids.every((id, i) => id === this.red[i])) return;
+    const now = new Set(ids);
+    const was = new Set(this.red);
+    this.red = ids;
+    for (const id of new Set([...ids, ...was])) {
+      const a = this.actors.get(id);
+      if (!a || a.red === now.has(id)) continue;
+      a.red = now.has(id);
+      this.dress(a);
+    }
+  }
+
+  // Ground
+
+  private addBaked(b: Baked): void {
+    if (this.dead) return;
+    this.bakeMs += b.ms;
+    this.bakes++;
+    if (b.chunk && !this.chunks.has(b.chunk)) {
+      const texture = this.spare.pop() ?? dataTexture(new Uint8Array(CHUNK * CHUNK * 4), CHUNK, CHUNK);
+      const ground = new PixiSprite(texture);
+      ground.position.set(b.x, b.y);
+      this.grounds.addChild(ground);
+      const grass = new ParticleContainer({
+        texture: this.tuftFrames[0][0],
+        dynamicProperties: { position: false, uvs: true, vertex: false, rotation: false, color: false },
+      });
+      this.grasses.addChild(grass);
+      this.chunks.set(b.chunk, { ground, texture, grass, tufts: [], covers: [], x: b.x, y: b.y });
+    }
+    for (let cy = Math.floor(b.y / CHUNK); cy * CHUNK < b.y + b.h; cy++)
+      for (let cx = Math.floor(b.x / CHUNK); cx * CHUNK < b.x + b.w; cx++) {
+        const c = this.chunks.get(chunkKey(cx, cy));
+        if (c) this.patch(c, b);
+      }
+  }
+
+  /** Copies baked ground into the part of a chunk that it covers. */
+  private patch(c: Chunk, b: Baked): void {
+    const [x0, y0] = [Math.max(c.x, b.x), Math.max(c.y, b.y)];
+    const [x1, y1] = [Math.min(c.x + CHUNK, b.x + b.w), Math.min(c.y + CHUNK, b.y + b.h)];
+    if (x0 >= x1 || y0 >= y1) return;
+    const px = c.texture.source.resource as Uint8Array;
+    for (let y = y0; y < y1; y++) {
+      const from = ((y - b.y) * b.w + x0 - b.x) * 4;
+      px.set(b.data.subarray(from, from + (x1 - x0) * 4), ((y - c.y) * CHUNK + x0 - c.x) * 4);
+    }
+    c.texture.source.update();
+
+    const inside = (x: number, y: number) => x >= x0 && x < x1 && y >= y0 && y < y1;
+    c.tufts = c.tufts.filter((t) => !inside(t.x, t.y));
+    for (let i = 0; i < b.tufts.length; i += 3) {
+      const [x, y, v] = b.tufts.subarray(i, i + 3);
+      if (!inside(x, y)) continue;
+      const frames = this.tuftFrames[v];
+      c.tufts.push({ p: new Particle({ texture: frames[0], x: x - 8, y: y - 8 }), frames, x, y });
+    }
+    c.tufts.sort((p, q) => p.y - q.y);
+    c.grass.particleChildren = c.tufts.map((t) => t.p);
+    c.grass.update();
+
+    const area = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    const old = c.covers;
+    c.covers = [];
+    for (const k of old) {
+      const kept = subtract(k.rect, area);
+      if (kept.length === 1 && kept[0] === k.rect) c.covers.push(k);
+      else {
+        this.dropCover(k);
+        for (const r of kept) this.addCover(c, k.id, r);
+      }
+    }
+    for (let i = 0; i < b.covers.length; i += 5) {
+      const [id, x, y, w, h] = b.covers.subarray(i, i + 5);
+      const [l, t] = [Math.max(x, x0), Math.max(y, y0)];
+      const [r, d] = [Math.min(x + w, x1), Math.min(y + h, y1)];
+      if (l < r && t < d) this.addCover(c, id, { x: l, y: t, w: r - l, h: d - t });
+    }
+  }
+
+  private addCover(c: Chunk, id: number, rect: Rect): void {
+    if (!this.actors.has(id)) return;
+    const node = new PixiSprite(new Texture({ source: c.texture.source, frame: new Rectangle(rect.x - c.x, rect.y - c.y, rect.w, rect.h) }));
+    node.position.set(rect.x, rect.y);
+    node.zIndex = this.rankOf(id) + 0.25;
+    this.objects.addChild(node);
+    c.covers.push({ id, node, rect });
+  }
+
+  private dropCover(k: Cover): void {
+    const frame = k.node.texture;
+    k.node.destroy();
+    frame.destroy(false);
+  }
+
+  private dropChunk(key: string): void {
+    const c = this.chunks.get(key)!;
+    this.chunks.delete(key);
+    c.ground.destroy();
+    c.grass.destroy();
+    c.covers.forEach((k) => this.dropCover(k));
+    // The renderer may still have this texture bound, so it goes back into use instead of being destroyed.
+    this.spare.push(c.texture);
+    this.pool.forget(key);
+  }
+
+  /** Shows baked chunks in view and asks for missing ones, nearest first, then a ring around the view. */
+  private streamChunks(): void {
+    const { left, top, w, h, scale } = this.cam;
+    const cols = Math.ceil(this.terrain.w / CHUNK);
+    const rows = Math.ceil(this.terrain.h / CHUNK);
+    const wanted: { cx: number; cy: number; d: number }[] = [];
+    let missing = 0;
+    let inView = 0;
+    const hidden: { key: string; d: number }[] = [];
+    // Far out there are thousands of tufts, so they take turns.
+    const turns = scale < 1 ? 6 : scale < 2 ? 3 : 1;
+    for (let cy = 0; cy < rows; cy++)
+      for (let cx = 0; cx < cols; cx++) {
+        const x = cx * CHUNK;
+        const y = cy * CHUNK;
+        const seen = x < left + w && x + CHUNK > left && y < top + h && y + CHUNK > top;
+        const d = Math.hypot(x + CHUNK / 2 - left - w / 2, y + CHUNK / 2 - top - h / 2);
+        const chunk = this.chunks.get(chunkKey(cx, cy));
+        // Bake a ring just past the view, so a normal pan never meets a gap.
+        const soon = x < left + w + CHUNK / 2 && x + CHUNK * 1.5 > left && y < top + h + CHUNK / 2 && y + CHUNK * 1.5 > top;
+        if (soon) wanted.push({ cx, cy, d: seen ? d : d + 1e5 });
+        if (seen) inView++;
+        if (!chunk) {
+          if (seen) missing++;
+          continue;
+        }
+        chunk.ground.visible = chunk.grass.visible = seen;
+        for (const k of chunk.covers) k.node.visible = seen;
+        if (!seen) {
+          hidden.push({ key: chunkKey(cx, cy), d });
+          continue;
+        }
+        for (let i = this.frame % turns; i < chunk.tufts.length; i += turns) {
+          const g = chunk.tufts[i];
+          if (g.x < left - 10 || g.x > left + w + 10 || g.y < top - 10 || g.y > top + h + 10) continue;
+          g.p.texture = g.frames[windFrame(windAt(g.x, g.y, this.time, this.sky.wind), 4)];
+        }
+      }
+    this.pool.request(wanted.sort((a, b) => a.d - b.d));
+    if (hidden.length > SPARE_CHUNKS) {
+      hidden.sort((a, b) => b.d - a.d);
+      for (const { key } of hidden.slice(0, hidden.length - SPARE_CHUNKS)) this.dropChunk(key);
+    }
+    this.rough!.visible = missing > 0;
+    const s = useIsland.getState();
+    if (!missing && !s.ready) {
+      this.host.dataset.renderer = this.app.renderer.name;
+      s.set({ ready: true });
+    } else if (!s.ready) {
+      const drawn = 2 + Math.floor((2 * (inView - missing)) / Math.max(1, inView));
+      if (drawn > s.drawn) s.set({ drawn });
+    }
+    const { dataset } = this.host;
+    dataset.chunks = String(this.chunks.size);
+    dataset.missing = String(missing);
+    dataset.busy = String(missing > 0 || this.pool.behind({ x: left, y: top, w, h }));
+    dataset.bakeMs = (this.bakeMs / Math.max(1, this.bakes)).toFixed(0);
+  }
+
+  // Frame
+
+  private resize(): void {
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(this.host.clientWidth * dpr));
+    const h = Math.max(1, Math.round(this.host.clientHeight * dpr));
+    this.app.renderer.resize(w, h);
+    this.cam.resize(w, h);
+    this.pass.mesh.scale.set(w, h);
+    this.resizeLow();
+  }
+
+  /** The low picture has room for the widest view of a glide, so it changes size once and not every frame. */
+  private resizeLow(): void {
+    const { width, height } = this.app.renderer;
+    this.drawnAt = this.cam.widest;
+    this.low.resize(Math.ceil(width / this.drawnAt) + 2, Math.ceil(height / this.drawnAt) + 2);
+    this.pass.setWorld(this.low);
+  }
+
+  private look(s: IslandState): void {
+    // One step every 180 ms drives foam, ripples and glints.
+    const tick = Math.floor(this.time / 0.18);
+    const { gloom, white } = this.sky;
+    const key = [Math.round(s.hour * 4), s.season, tick, white, Math.round(gloom * 8)].join();
+    if (key === this.lastLook) return;
+    this.lastLook = key;
+    buildLut({ hour: s.hour, season: s.season, tick, snow: white, gloom }, this.lutData);
+    this.lut.source.update();
+  }
+
+  private run(c: Command): void {
+    const s = useIsland.getState();
+    const editor = this.editor!;
+    switch (c.do) {
+      case "undo":
+      case "redo":
+        return editor.step(c.do === "undo");
+      case "turn":
+        return editor.turn();
+      case "remove":
+        return editor.removePicked();
+      case "clear":
+        return editor.clear(c.what);
+      case "zoom":
+        return this.cam.zoomBy(c.by);
+      case "photo":
+        return this.photo();
+      case "shrine": {
+        const o = this.world.objects.find((q) => q.key === "building.shrine");
+        const p = toScreen(...((o ? [o.x - 2, o.y - 1.5] : s.focus) as [number, number]), this.terrain);
+        this.glide = { x: p.x, y: p.y - 3 * LEVEL_H };
+        return;
+      }
+      case "open":
+        if (c.island)
+          try {
+            const world = unpack(c.island);
+            this.show(world);
+            if (world.city) this.goHome();
+            c.then?.();
+          } catch (e) {
+            c.then?.(e instanceof Error ? e.message : "This island could not be opened.");
+          }
+        else
+          void this.pool.make().then((w) => {
+            if (this.dead) return;
+            if (c.mode === "city") {
+              foundTown(w, Math.floor(Math.random() * 0xffffffff));
+            }
+            this.show(w);
+            if (c.mode === "city") {
+              // Far enough away to see where roads and zones can go.
+              useIsland.getState().set({ zoom: 2 });
+              this.goHome();
+            }
+            c.then?.();
+          });
+    }
+  }
+
+  private photo(): void {
+    this.outline([], true);
+    this.redden([]);
+    this.preview(null);
+    this.draw();
+    this.app.render();
+    this.app.canvas.toBlob!((blob) => {
+      const s = useIsland.getState();
+      if (!blob) return s.say(tr("The photo could not be taken."));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "vellixel-town.png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      s.say(tr("Photo saved to your downloads."));
+    }, "image/png");
+  }
+
+  private tick(dt: number): void {
+    const { inbox, set } = useIsland.getState();
+    if (inbox.length) {
+      set({ inbox: [] });
+      for (const c of inbox) if (!this.mayor?.run(c)) this.run(c);
+    }
+    this.frame++;
+    this.sky.update(dt, useIsland.getState());
+    const s = useIsland.getState();
+    const live = s.still ? 0 : dt;
+    this.time += live;
+    const { cam } = this;
+    cam.glide(dt);
+    if (cam.widest !== this.drawnAt) this.resizeLow();
+    const { x: kx, y: ky } = this.controls!.arrows;
+    if (this.glide) {
+      const t = s.still ? 1 : 1 - Math.exp(-5 * dt);
+      const [dx, dy] = [this.glide.x - cam.x, this.glide.y - cam.y];
+      cam.x += dx * t;
+      cam.y += dy * t;
+      if (Math.hypot(dx, dy) < 1 || kx || ky || cam.grabbed) this.glide = null;
+    }
+    cam.move(dt, kx, ky, this.terrain);
+    if (this.sortAt && performance.now() > this.sortAt) this.sort();
+    if ((s.season === "winter") !== this.winter) {
+      this.winter = !this.winter;
+      this.art.load(this.list.map((a) => this.wear(a.o)));
+      for (const a of this.list) this.dress(a);
+    }
+    this.streamChunks();
+    this.stroll(live, s);
+    this.live(dt, s);
+    if (live) this.movePetals(live, s);
+    this.look(s);
+    this.draw();
+    const { left, top, w, h } = cam;
+    this.drawOverlay(s.showDepth && s.ready, left, top, w, h);
+  }
+
+  private draw(): void {
+    const { left, top, w, h, scale } = this.cam;
+    const { time, sky } = this;
+    const s = useIsland.getState();
+    const ix = Math.floor(left);
+    const iy = Math.floor(top);
+    this.root.position.set(-ix, -iy);
+    for (const a of this.list) {
+      const e = a.worn.extent;
+      const [x, y] = [a.x + e.x, a.y + e.y - a.stand.lift];
+      const seen = !a.gone && x < left + w && x + e.w > left && y < top + h && y + e.h > top;
+      a.node.visible = seen;
+      if (a.shadow) a.shadow.visible = seen;
+      for (const g of a.glows) g.visible = seen;
+      const { frames, sprite } = a.worn;
+      if (!seen || frames.length < 2) continue;
+      const idle = sprite.idle ?? frames.length;
+      const f =
+        a.walker && a.walker.to !== null && idle < frames.length
+          ? idle + (Math.floor(a.walker.run / 4) % (frames.length - idle))
+          : sprite.fps
+            ? Math.floor(time * sprite.fps + a.o.id * 0.37) % idle
+            : windFrame(windAt(a.x, a.y, time, sky.wind), frames.length);
+      if (a.node.texture !== frames[f]) a.node.texture = frames[f];
+    }
+    const { width, height } = this.app.renderer;
+    this.pass.vec("uView", width, height, Math.round((left - ix) * scale), Math.round((top - iy) * scale));
+    this.pass.vec("uCam", ix, iy, scale, 0);
+    this.pass.vec("uSky", 8192 - Math.floor(time * (3 + sky.wind * 7)), 8192 - Math.floor(time * 2.5), sky.clouds, lampsOn(s.hour) ? 1 : 0);
+    this.pass.vec("uFx", sky.rain, sky.snow * 0.5, time % 3600, 0);
+    this.app.renderer.render({ container: this.root, target: this.low, clear: true, clearColor: [R.water[0] / 255, 0, 0, 1] });
+  }
+
+  private groundAt(px: number, py: number): number {
+    const { x, y } = toTile(px, py, this.terrain);
+    const n = this.world.size;
+    return x < 0 || y < 0 || x >= n || y >= n ? 0 : this.world.level[Math.floor(y) * n + Math.floor(x)] * LEVEL_H;
+  }
+
+  private drawOverlay(show: boolean, left: number, top: number, w: number, h: number): void {
+    if (!show) {
+      this.overlay?.destroy();
+      this.overlay = null;
+      this.overlayAsked = false;
+      return;
+    }
+    if (!this.overlay) {
+      if (this.overlayAsked) return;
+      this.overlayAsked = true;
+      void import("./depthOverlay").then((m) => {
+        if (!this.dead && this.overlayAsked && !this.overlay) this.overlay = new m.DepthOverlay(this.host);
+      });
+      return;
+    }
+    const now = performance.now();
+    if (this.checkedAt < 0 || now - this.checkedAt > 1000) {
+      this.checkedAt = now;
+      // Read back the order Pixi really draws in, not the ranks it was given.
+      const place = new Map(this.objects.children.map((c, i) => [c, i]));
+      const drawn = new Float64Array(this.sorted.items.length);
+      // Nobody is at the home of a walker who is out, so nothing there can be wrong.
+      for (const a of this.list) drawn[a.index] = a.away ? NaN : place.get(a.node)!;
+      this.depthErrors = this.sorted.errors(drawn);
+      this.host.dataset.depthErrors = String(this.depthErrors.length);
+    }
+    const covers = [...this.chunks.values()].flatMap((c) => c.covers.map((k) => k.rect)).filter((r) => isSeen(r, left, top, w, h));
+    this.host.dataset.covers = String(covers.length);
+    this.overlay.draw({
+      left,
+      top,
+      scale: this.cam.scale / (window.devicePixelRatio || 1),
+      sorted: this.sorted,
+      objects: this.list
+        .filter((a) => a.node.visible && !a.away && isSeen(this.sorted.items[a.index].rect, left, top, w, h))
+        .map((a) => ({ index: a.index, name: a.o.key, box: a.stand.box, lift: a.stand.lift })),
+      covers,
+      movers: [...this.petals.filter((p) => p.node.visible).map((p) => p.node.position), ...this.list.filter((a) => a.away && a.node.visible).map((a) => ({ x: a.x, y: a.y - a.stand.lift }))],
+      errors: this.depthErrors,
+      toPixel: (x, y) => toScreen(x, y, this.terrain),
+    });
+  }
+
+  private movePetals(dt: number, s: IslandState): void {
+    const trees = this.list.filter((a) => a.node.visible && (a.o.key === "tree.sakura" || (a.o.key === "tree.maple" && s.season === "autumn")));
+    const active = s.season === "spring" || s.season === "autumn";
+    for (const p of this.petals) {
+      p.node.visible = active && p.z >= 0;
+      if (!active) continue;
+      if (p.rest > 0) {
+        p.rest -= dt;
+        if (p.rest > 0) continue;
+        const tree = trees[Math.floor(Math.random() * trees.length)];
+        if (!tree) {
+          p.rest = 0.5;
+          p.z = -1;
+          continue;
+        }
+        if (p.z <= this.groundAt(p.x, p.y)) {
+          p.x = tree.x + (Math.random() - 0.5) * 66;
+          p.y = tree.y + (Math.random() - 0.3) * 22;
+          p.z = tree.stand.lift + 38 + Math.random() * 28;
+        }
+      }
+      const wind = windAt(p.x, p.y, this.time, this.sky.wind);
+      p.x += (6 + wind * 34) * dt;
+      p.y += (2 + wind * 6) * dt;
+      p.z -= (9 - wind * 4) * dt;
+      p.spin += (2 + wind * 6) * dt;
+      const ground = this.groundAt(p.x, p.y);
+      const landed = p.z <= ground;
+      if (landed) {
+        p.z = ground;
+        p.rest = 2 + Math.random() * 3;
+      }
+      p.node.texture = this.petalFrames[landed ? 1 : Math.floor(p.spin) & 3];
+      const at = { x: Math.round(p.x), y: Math.round(p.y - p.z) };
+      p.node.position.set(at.x, at.y);
+      const tile = toTile(p.x, p.y, this.terrain);
+      const slot = this.sorted.slot(tile.x, tile.y, at.x + 1, at.y + 1, p.node.zIndex);
+      if (slot !== p.node.zIndex) p.node.zIndex = slot;
+    }
+  }
+
+  destroy(): void {
+    if (this.dead) return;
+    this.dead = true;
+    this.controls?.destroy();
+    this.editor?.destroy();
+    this.mayor?.destroy();
+    this.pool.destroy();
+    this.overlay?.destroy();
+    if (!this.started) return;
+    useIsland.getState().set({ pack: null });
+    this.app.ticker.stop();
+    this.app.stage.removeChildren();
+    this.textures.push(...this.spare, ...[...this.chunks.values()].map((c) => c.texture));
+    this.pass.destroy();
+    this.root.destroy({ children: true });
+    this.low.destroy(true);
+    this.art.destroy();
+    for (const t of this.textures) t.destroy(true);
+    this.app.destroy(true, { children: true });
+    useIsland.getState().set({ ready: false });
+  }
+}

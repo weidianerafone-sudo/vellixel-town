@@ -1,0 +1,40 @@
+import { buildLut, R } from "../art/palette";
+import { Mat, type World } from "../world/types";
+
+const W = 96;
+const H = 48;
+
+const GROUND: Record<Mat, number> = {
+  [Mat.Water]: R.water[1], [Mat.Fresh]: R.water[3], [Mat.Sand]: R.sand[4], [Mat.Grass]: R.grass[3], [Mat.Paddy]: R.water[4], [Mat.Path]: R.sand[2],
+  [Mat.Flag]: R.stone[3], [Mat.Gravel]: R.plaster[2], [Mat.Step]: R.stone[3], [Mat.Board]: R.wood[2], [Mat.Moss]: R.foliage[3],
+};
+
+const dot = (key: string) =>
+  key === "tree.sakura" ? R.sakura[3] : key.startsWith("tree.") ? R.foliage[1] : key.startsWith("building.") ? R.lacquer[2] : key.startsWith("light.") ? R.lamp[1] : 0;
+
+/** Draws the island as a small map and returns it as a data URL. */
+export function minimap(world: World): string {
+  const n = world.size;
+  const slots = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const [sum, diff] = [((y + 0.5) / H) * 2 * n, (((x + 0.5) / W) * 2 - 1) * n];
+      const [i, j] = [Math.floor((sum + diff) / 2), Math.floor((sum - diff) / 2)];
+      if (i < 0 || j < 0 || i >= n || j >= n) continue;
+      const k = j * n + i;
+      const m = world.mat[k];
+      slots[y * W + x] = m === Mat.Grass ? R.grass[Math.min(5, 2 + world.level[k])] : GROUND[m as Mat];
+    }
+  for (const o of world.objects) {
+    const slot = dot(o.key);
+    if (slot) slots[Math.floor(((o.x + o.y) / (2 * n)) * H) * W + Math.floor(((o.x - o.y) / n + 1) * (W / 2))] = slot;
+  }
+  const lut = buildLut({ hour: 12, season: "spring", tick: 0, snow: false, gloom: 0 });
+  const img = new ImageData(W, H);
+  slots.forEach((slot, p) => slot && img.data.set([lut[slot * 4], lut[slot * 4 + 1], lut[slot * 4 + 2], 255], p * 4));
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  c.getContext("2d")!.putImageData(img, 0, 0);
+  return c.toDataURL("image/png");
+}

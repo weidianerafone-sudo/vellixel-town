@@ -1,0 +1,787 @@
+.hud {
+  --ink: #fbf0d8;
+  --soft: #d4c5b2;
+  --base: rgb(30 27 48 / 0.92);
+  --line: #545b7e;
+  --hover: #373b60;
+  --press: #545b7e;
+  --pick: rgb(214 78 48 / 0.58);
+  --edge: #ff9a6b;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--ink);
+  /* Jersey 10 is drawn on a 10px grid, so 20px keeps its pixels whole and the size of those in the icons. */
+  font: 1.25rem/1 "Jersey 10", system-ui, sans-serif;
+}
+
+.hud h2,
+.hud h3,
+.hud p,
+.hud ul {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.hud button,
+.hud input {
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.hud button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud button:hover {
+  background: var(--hover);
+}
+
+.hud button:active {
+  background: var(--press);
+}
+
+.hud button:disabled {
+  background: transparent;
+  color: #a39bab;
+  cursor: not-allowed;
+}
+
+.hud button:disabled svg {
+  opacity: 0.4;
+}
+
+.hud button[aria-pressed="true"],
+.hud button[aria-selected="true"] {
+  background: var(--pick);
+  box-shadow: inset 0 0 0 2px var(--edge);
+}
+
+.hud :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -4px;
+}
+
+.name {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 12px 6px 8px;
+  background: var(--base);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+.stack {
+  position: absolute;
+  inset: 0 0 max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.stack > * {
+  pointer-events: auto;
+}
+
+/* Stepped corners, as if cut from the same pixels. */
+.name,
+.toolbar,
+.panel,
+.hint,
+.notice,
+.zoom {
+  background: var(--base);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 4px 4px);
+}
+
+.toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - 8px);
+  padding: 4px;
+}
+
+.hud .tool {
+  width: 52px;
+  height: 48px;
+  padding: 0;
+}
+
+.gap {
+  width: 2px;
+  margin: 8px 6px;
+  background: var(--line);
+}
+
+.panel {
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  min-height: 0;
+  width: min(464px, calc(100vw - 16px));
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.wide {
+  display: flex;
+  flex-direction: column;
+  width: min(904px, calc(100vw - 16px));
+  padding: 8px;
+  overflow: hidden;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(560px, calc(100vw - 16px));
+  max-height: min(640px, calc(100vh - 160px));
+}
+
+.shelf {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.hud .shut {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+
+.top {
+  position: sticky;
+  z-index: 1;
+  top: -12px;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  margin: -12px -12px 0;
+  padding: 4px 4px 4px 12px;
+  background: #1e1b30;
+}
+
+.top + .field {
+  margin-top: 12px;
+}
+
+.tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hud .tabs button {
+  flex: none;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 4px;
+  max-height: clamp(176px, 24vh, 264px);
+  padding-right: 20px;
+  overflow-y: auto;
+}
+
+.scroller {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  margin-top: 8px;
+}
+
+/* The edge thins out in steps where the list goes on. */
+.view {
+  --near: 1;
+  --nearer: 1;
+  --far: 1;
+  --farther: 1;
+  --way: to bottom;
+  flex: 1;
+  min-width: 0;
+  scrollbar-width: none;
+  mask-image: linear-gradient(var(--way), rgb(0 0 0 / var(--near)) 0 4px, rgb(0 0 0 / var(--nearer)) 4px 8px, #000 8px calc(100% - 8px), rgb(0 0 0 / var(--farther)) calc(100% - 8px) calc(100% - 4px), rgb(0 0 0 / var(--far)) calc(100% - 4px));
+}
+
+.view[data-across="true"] {
+  --way: to right;
+}
+
+.view[data-before="true"] {
+  --near: 0.25;
+  --nearer: 0.6;
+}
+
+.view[data-after="true"] {
+  --far: 0.25;
+  --farther: 0.6;
+}
+
+.rail {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 16px;
+  background: linear-gradient(90deg, transparent 6px, rgb(84 91 126 / 0.6) 6px 10px, transparent 10px);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.rail[hidden] {
+  display: none;
+}
+
+/* A bamboo stalk: lit from the left, with a joint every 20px. */
+.stalk {
+  box-sizing: border-box;
+  width: 16px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 16px, #2f6449 16px 18px, #c4c058 18px 20px) 4px 0 / 8px 100% no-repeat,
+    linear-gradient(90deg, #c4c058 2px, #98a640 2px 6px, #4f8148 6px) 4px 0 / 8px 100% no-repeat;
+  clip-path: polygon(6px 0, 10px 0, 10px 2px, 12px 2px, 12px calc(100% - 2px), 10px calc(100% - 2px), 10px 100%, 6px 100%, 6px calc(100% - 2px), 4px calc(100% - 2px), 4px 2px, 6px 2px);
+  cursor: grab;
+}
+
+.stalk:hover {
+  filter: brightness(1.2);
+}
+
+.stalk:active {
+  cursor: grabbing;
+}
+
+.rail[data-across="true"] {
+  inset: auto 0 0;
+  width: auto;
+  height: 16px;
+  background: linear-gradient(transparent 6px, rgb(84 91 126 / 0.6) 6px 10px, transparent 10px);
+}
+
+.rail[data-across="true"] .stalk {
+  height: 16px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 16px, #2f6449 16px 18px, #c4c058 18px 20px) 0 4px / 100% 8px no-repeat,
+    linear-gradient(#c4c058 2px, #98a640 2px 6px, #4f8148 6px) 0 4px / 100% 8px no-repeat;
+  clip-path: polygon(0 6px, 2px 6px, 2px 4px, calc(100% - 2px) 4px, calc(100% - 2px) 6px, 100% 6px, 100% 10px, calc(100% - 2px) 10px, calc(100% - 2px) 12px, 2px 12px, 2px 10px, 0 10px);
+}
+
+/* Panels that rarely scroll use the browser's own bar, dressed the same. */
+.panel::-webkit-scrollbar {
+  width: 12px;
+}
+
+.panel::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, transparent 2px, #c4c058 2px 4px, #98a640 4px 8px, #4f8148 8px 10px, transparent 10px);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .panel {
+    scrollbar-color: #98a640 transparent;
+  }
+}
+
+.hud .card {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+  height: 128px;
+  padding: 8px 4px;
+  background: rgb(84 91 126 / 0.28);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hud .card:hover {
+  background: var(--hover);
+}
+
+.hud .card[aria-pressed="true"] {
+  background: var(--pick);
+}
+
+.picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: 74px;
+}
+
+.picture canvas,
+.dragged canvas {
+  image-rendering: pixelated;
+}
+
+.label {
+  line-height: 1;
+  text-align: center;
+}
+
+.dragged {
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  pointer-events: none;
+}
+
+.hint,
+.notice {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  min-height: 44px;
+  padding: 0 4px 0 16px;
+}
+
+.hint > span:only-child,
+.hud .notice {
+  padding: 12px 12px 12px 0;
+}
+
+.hud .notice {
+  padding-left: 12px;
+  /* It only tells, so a click goes through to the island. */
+  pointer-events: none;
+  background: #fbf0d8;
+  color: #232241;
+}
+
+.brush {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+}
+
+.field + .field,
+.field + .row {
+  margin-top: 16px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--soft);
+}
+
+.head output {
+  color: var(--ink);
+}
+
+.field h3 {
+  color: var(--soft);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.hud .toggle {
+  min-width: 64px;
+}
+
+.hud input[type="range"] {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.hud input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  background: #7b86a2;
+}
+
+.hud input[type="range"]::-moz-range-track {
+  height: 8px;
+  background: #7b86a2;
+}
+
+.hud input[type="range"]::-webkit-slider-thumb {
+  width: 16px;
+  height: 24px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+  appearance: none;
+}
+
+.hud input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 24px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+}
+
+.hud .row {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.saveform,
+.rename {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.saveform label {
+  width: 100%;
+  color: var(--soft);
+}
+
+.saveform input,
+.rename input {
+  flex: 1 1 160px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  background: #131129;
+  box-shadow: inset 0 0 0 2px #7b86a2;
+}
+
+.saveform input::placeholder {
+  color: #aab5be;
+}
+
+.hud .main {
+  background: #a83224;
+}
+
+.hud .main:hover {
+  background: #8d2a20;
+}
+
+.hud .main:disabled {
+  background: var(--hover);
+}
+
+.problem {
+  color: #ffc9a8;
+}
+
+.hud .saves {
+  display: grid;
+  flex: none;
+  gap: 4px;
+  list-style: none;
+}
+
+.save {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px;
+  background: rgb(84 91 126 / 0.28);
+}
+
+.save[aria-current] {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 2px var(--edge);
+}
+
+.about .open {
+  color: #c4c058;
+}
+
+.save img {
+  image-rendering: pixelated;
+}
+
+.about {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.about strong {
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+
+.about span {
+  color: var(--soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+}
+
+.hud .danger {
+  color: #ffb59a;
+}
+
+.hud .photo {
+  display: none;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.zoom {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  padding: 4px;
+  pointer-events: auto;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ask {
+  width: min(400px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 0;
+  border: 2px solid var(--line);
+  background: #1e1b30;
+  color: var(--ink);
+  pointer-events: auto;
+}
+
+.ask::backdrop {
+  background: rgb(19 17 41 / 0.6);
+}
+
+.ask > div {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+
+.ask button {
+  background: var(--hover);
+}
+
+.ask button:hover {
+  background: var(--press);
+}
+
+@media (max-width: 760px) {
+  .hud .tool {
+    width: 44px;
+  }
+
+  .gap {
+    margin: 8px 1px;
+  }
+
+  .zoom {
+    top: max(12px, env(safe-area-inset-top));
+    bottom: auto;
+    right: max(8px, env(safe-area-inset-right));
+  }
+
+  /* Cards slide sideways here, so a finger that moves up picks one up. */
+  .cards {
+    grid-template-rows: repeat(2, 124px);
+    grid-template-columns: none;
+    grid-auto-columns: 104px;
+    grid-auto-flow: column;
+    max-height: none;
+    padding: 0 0 20px;
+    overflow: auto hidden;
+  }
+
+  .hud .card {
+    height: 124px;
+    touch-action: pan-x;
+  }
+}
+
+@media (max-width: 760px) and (max-height: 620px), (max-height: 520px) {
+  .cards {
+    grid-template-rows: 124px;
+    grid-template-columns: none;
+    grid-auto-columns: 104px;
+    grid-auto-flow: column;
+    padding: 0 0 20px;
+    overflow: auto hidden;
+  }
+
+  .hud .card {
+    touch-action: pan-x;
+  }
+}
+
+.loading {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 12px 20px;
+  transform: translateX(-50%);
+  background: #1e1b30;
+  color: #fbf0d8;
+  font: 1.25rem/1 "Jersey 10", system-ui, sans-serif;
+  pointer-events: none;
+}
+
+/* On a low, wide screen the panel needs the bottom corner. */
+@media (max-height: 520px) {
+  .zoom {
+    top: max(12px, env(safe-area-inset-top));
+    bottom: auto;
+  }
+}
+
+.failure {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  transform: translateX(-50%);
+  background: #1e1b30;
+  color: #fbf0d8;
+  font: 1.25rem/1.2 "Jersey 10", system-ui, sans-serif;
+}
+
+.failure p {
+  margin: 0 0 16px;
+}
+
+.failure button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  background: #a83224;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.failure button:hover {
+  background: #8d2a20;
+}
+
+.failure button:active {
+  background: #545b7e;
+}
+
+.failure button:focus-visible {
+  outline: 2px solid #fbf0d8;
+  outline-offset: 2px;
+}
+
+/* Nine tools of 44px need 408px. Below that the camera moves into the island menu. */
+@media (max-width: 419px) {
+  .hud .camera {
+    display: none;
+  }
+
+  .hud .photo {
+    display: inline-flex;
+  }
+}
+
+.aside {
+  color: var(--soft);
+}
+
+/* Below the bar of a town, which takes the top of the screen. */
+.under {
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 760px) {
+  .zoom.under {
+    top: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 176px);
+  }
+
+  .town[data-open] .zoom {
+    display: none;
+  }
+}
+
+.town .menu {
+  max-height: min(640px, calc(100vh - 290px));
+}
+
+@media (max-width: 480px) {
+  .hud .extra {
+    display: none;
+  }
+}
+
+.hint small {
+  color: var(--soft);
+  font-size: inherit;
+}
+
+@media (max-height: 520px) {
+  .town[data-open] .zoom {
+    display: none;
+  }
+
+  .zoom.under {
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .town .menu {
+    max-height: calc(100vh - 136px);
+  }
+}

@@ -1,0 +1,173 @@
+import { create } from "zustand";
+import type { Season } from "../art/palette";
+import type { SpriteKey } from "../art/registry";
+import type { Advice, Budget, Checkup } from "../city/town";
+import type { EventKind, Report } from "../city/state";
+import type { Snapshot } from "../world/save";
+
+export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers";
+export type Mode = "city" | "free";
+export type Layer = "water" | "fire" | "faith" | "fun" | "happy" | "traffic";
+
+/** What the interface shows of the town. A new object each time something changed. */
+export interface TownView {
+  money: number;
+  budget: Budget;
+  reports: Report[];
+  tax: number;
+  pop: number;
+  happy: number;
+  employed: number;
+  fed: number;
+  crowded: number;
+  rice: number;
+  demand: [none: number, home: number, shop: number, work: number];
+  rank: number;
+  next: { name: string; pop: number; happy: number; castle: boolean } | null;
+  day: number;
+  /** 0 for January. */
+  month: number;
+  year: number;
+  advice: Advice;
+  /** Step of the guide, or -1. */
+  guide: number;
+  events: { kind: EventKind; price: number; handled: boolean; days: number; lots: number; at?: number }[];
+  feastPrice: number;
+  /** Months until another festival may be held. */
+  feastIn: number;
+  disasters: boolean;
+}
+
+/** What the interface asks of the engine. */
+export type Command =
+  | { do: "undo" | "redo" | "turn" | "remove" | "photo" | "shrine" }
+  | { do: "zoom"; by: 1 | -1 }
+  | { do: "clear"; what: "mine" | "all" }
+  | { do: "open"; island: Snapshot | null; mode?: Mode; then?: (error?: string) => void }
+  | { do: "tax"; to: number }
+  | { do: "feast" | "help" | "skip" }
+  | { do: "fix"; what: EventKind }
+  | { do: "shut"; id: number }
+  | { do: "disasters"; on: boolean }
+  | { do: "look"; at: number };
+
+export interface LotView {
+  key: SpriteKey;
+  check: Checkup | null;
+  service: { shut: boolean } | null;
+}
+
+export interface IslandState {
+  ready: boolean;
+  /** Steps of the first load that are done, 0 to 4. */
+  drawn: number;
+  error: string | null;
+  renderer: string;
+
+  /** 0 to 24. */
+  hour: number;
+  /** Lets the clock run. */
+  flow: boolean;
+  weather: Weather;
+  /** Weather that is really going on, also while `weather` is "auto". */
+  now: Exclude<Weather, "auto">;
+  season: Season;
+  /** Screen pixels for each pixel of art. */
+  zoom: number;
+  wind: number;
+  clouds: number;
+  /** Freezes wind, water, clouds and petals. The camera still moves. */
+  still: boolean;
+  /** Debug overlay with the draw order. */
+  showDepth: boolean;
+  /** Tile the camera starts on. */
+  focus: [number, number];
+
+  panel: Panel | null;
+  /** Inventory item in hand. */
+  item: string | null;
+  /** The item is being dragged from its card. */
+  carrying: boolean;
+  erasing: boolean;
+  brush: number;
+  /** Object picked on the island, with what the hint bar says about it. */
+  selected: { id: number; label: string } | null;
+  /** Why the last action did nothing, or what it did. */
+  notice: { text: string; at: number } | null;
+  canUndo: boolean;
+  canRedo: boolean;
+  /** Objects on the island: put there by the player, and all of them. */
+  count: { mine: number; all: number };
+  /** Goes up with every change to the island. */
+  revision: number;
+  /** Last change, for its sound. */
+  cue: { kind: "place" | "erase" | "ground" | "good" | "bad"; at: number } | null;
+
+  mode: Mode;
+  /** Asks what to play. Shown when no island is kept yet. */
+  welcome: boolean;
+  town: TownView | null;
+  /** 0 stops the calendar of the town, 1 is normal and 2 fast. */
+  speed: 0 | 1 | 2;
+  layer: Layer | null;
+  /** What the drag under way would cost, or why it does not work. */
+  quote: { cost: number; why: string | null } | null;
+  /** Rank that was just reached. */
+  promoted: number | null;
+  /** Looks up what a building on the island is like. */
+  look: ((id: number) => LotView | null) | null;
+  /** The island as data. Null until it is on screen. */
+  pack: (() => Snapshot) | null;
+
+  inbox: Command[];
+  send: (c: Command) => void;
+  say: (text: string) => void;
+  set: (patch: Partial<Omit<IslandState, "set" | "send" | "say">>) => void;
+}
+
+export const ZOOMS = [0.5, 1, 2, 3, 4, 5, 6];
+export const MAX_BRUSH = 4;
+
+export const useIsland = create<IslandState>((set) => ({
+  ready: false,
+  drawn: 0,
+  error: null,
+  renderer: "",
+  hour: 12.5,
+  flow: false,
+  weather: "auto",
+  now: "clear",
+  season: "spring",
+  zoom: 3,
+  wind: 0.6,
+  clouds: 0.42,
+  still: false,
+  showDepth: false,
+  focus: [93, 79],
+  panel: null,
+  item: null,
+  carrying: false,
+  erasing: false,
+  brush: 1,
+  selected: null,
+  notice: null,
+  canUndo: false,
+  canRedo: false,
+  count: { mine: 0, all: 0 },
+  revision: 0,
+  cue: null,
+  pack: null,
+  mode: "free",
+  welcome: false,
+  town: null,
+  speed: 1,
+  layer: null,
+  quote: null,
+  promoted: null,
+  look: null,
+  inbox: [],
+  send: (c) => set((s) => ({ inbox: [...s.inbox, c] })),
+  say: (text) => set({ notice: { text, at: Date.now() } }),
+  set: (patch) => set(patch),
+}));

@@ -1,0 +1,44 @@
+# Vellixel Town
+
+Permainan membangun kota di browser. Dusun kecil di Jepang zaman Edo tumbuh menjadi kota kastel, dalam gambar isometrik pixel art. Semua gambar dan suara dibuat oleh kode di folder ini.
+
+## Menjalankan
+
+```
+npm ci
+npm run dev        # http://localhost:3000
+npm run build      # versi jadi, lalu: npm start
+```
+
+Perlu Node 22 atau lebih baru.
+
+## Cara main
+
+1. Buat jalan, lalu warnai zona rumah, toko, dan bengkel di tepinya. Bangunan tumbuh sendiri jika ada permintaan, jalan, dan tanah rata.
+2. Pajak masuk setiap bulan. Pakai uangnya untuk air, jaga api, kuil, hiburan, sawah, dan hiasan.
+3. Baris di bawah bar atas selalu menyebut kebutuhan terbesar kota.
+4. Naik peringkat: Dusun, Desa, Kota pos, Kota dagang, Kota kastel. Kastel adalah tujuan akhir, tetapi permainan boleh terus berjalan.
+
+Tombol: `B` bangun, `E` penghapus, `Ctrl+Z` urungkan, `Ctrl+Y` ulangi, spasi jeda, `1` normal, `2` cepat, `Esc` tutup. Di HP: satu jari menggeser, dua jari untuk zoom.
+
+"Membangun bebas" adalah cara main lama tanpa uang. Simpanan lama tetap bisa dibuka.
+
+## Tes
+
+| Perintah | Isi |
+| --- | --- |
+| `npm test` | Aturan kota tanpa browser: urungkan, laporan, utang, bencana, simpanan, dan pemain otomatis yang harus mencapai kota kastel |
+| `npm run sim 10 3 fair` | Simulasi 10 tahun untuk 3 kota. Gaya lain: `greedy` (pajak dari `TAX=18`) dan `idle` |
+| `npm run words` | Mencari teks yang belum punya bahasa Indonesia |
+| `node scripts/play.mjs laptop` | Main setahun di browser sungguhan. Ganti `laptop` dengan `phone` untuk HP |
+| `node scripts/more.mjs free` | Mode bebas, simpanan lama, bahasa Inggris. `look-phone`, `look-small`, `look-side`, `look-laptop` memeriksa semua panel |
+| `node scripts/pace.mjs kota.json` | Beban kota besar |
+
+Tes browser perlu permainan yang sedang berjalan (`BASE=alamat`). `more.mjs` memakai `old.json` dan `big.json` di folder `FILES`, yang dibuat oleh `npm run towns`.
+
+## Isi folder
+
+- `src/city` aturan kota, tanpa kode gambar. Semua angka harga dan syarat ada di `rules.ts`.
+- `src/engine` gambar, kamera, dan tangan pemain. `src/world` pulau. `src/art` semua gambar.
+- `src/ui` antarmuka. `src/ui/town` khusus untuk kota. `src/i18n.id.ts` bahasa Indonesia.
+- `docs/PLAN.md` rancangan mesin gambar, `docs/TOWN.md` rancangan kota, `docs/STYLE.md` gaya gambar.
