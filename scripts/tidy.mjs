@@ -44,7 +44,7 @@ for (const realm of ["Japanese", "Magic", "Cloud", "Abyss"]) {
 }
 const rows = await page.evaluate(() => Object.values(Object.groupBy(document.querySelectorAll('[role="tab"]'), (b) => Math.round(b.getBoundingClientRect().top))).map((r) => r.length));
 if (size === "laptop") check("the kinds fill three even rows", rows.join() === "8,8,8", rows);
-await page.locator('[id="tab-Waterpark"]').evaluate((b) => b.click());
+await page.locator('[id="tab-Rides"]').evaluate((b) => b.click());
 await page.waitForTimeout(1200);
 await shot("abyss");
 await page.locator('[id="tab-Portals"]').evaluate((b) => b.click());

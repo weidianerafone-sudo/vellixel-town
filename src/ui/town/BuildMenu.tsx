@@ -89,7 +89,7 @@ export default function BuildMenu({ rank, money, sandbox, chapter, era, sun }: {
   const { text, scope, group } = useFinder();
   const paddy = useIsland((s) => s.town?.paddyPrice);
   // Seedlings are cheap in spring.
-  const items = CITY_ITEMS.map((i) => (i.id === "ground.paddy" && paddy ? { ...i, price: paddy } : i)).filter((i) => (!i.realm || i.realm === world) && (scope === "all" || (scope === "every") === !i.realm) && inGroup(group, i.tab));
+  const items = CITY_ITEMS.map((i) => (i.id === "ground.paddy" && paddy ? { ...i, price: paddy } : i)).filter((i) => !i.old && (!i.realm || i.realm === world) && (scope === "all" || (scope === "every") === !i.realm) && inGroup(group, i.tab));
   const kinds = CITY_TABS.filter((c) => items.some((i) => i.tab === c));
   const shown = kinds.includes(tab) ? tab : (kinds[0] ?? tab);
   const wish = text.trim();

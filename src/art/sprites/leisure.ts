@@ -20,28 +20,28 @@ const { sin, cos, PI, hypot, abs, floor, round, max, sqrt } = Math;
 type Size = readonly [number, number];
 type Draw = (p: Pen, w: World, v: number, f: number, W: number, D: number, z: number) => void;
 /** What there is of a family: a name, the plot, the height, and how it is drawn on its ground. */
-export type Kind = { name: string; size: Size; high: number; draw: Draw; bare?: boolean };
+export type Kind = { name: string; size: Size; high: number; draw: Draw; bare?: boolean; /** Never moves by itself. */ still?: boolean };
 export type Family = Record<string, Kind>;
 const kind = (name: string, size: Size, high: number, paint: Draw, bare = false): Kind => ({ name, size, high, draw: paint, bare });
 
 export const build = (family: string, w: World, id: string, it: Kind): Make => (v, mirror) => {
   const [W, D] = [it.size[0] * 16, it.size[1] * 16];
   const single = W === 16 && D === 16;
-  return draw(`${family}.${w}.${id}`, [it.size[0], it.size[1]], it.high, mirror, single ? [[0, 0, 14, 20]] : glows(W, D), (p, f) => it.draw(p, w, v, f, W, D, it.bare || single ? 0 : ground(p, w, W, D, v)), { frames: 4, fps: 3 });
+  return draw(`${family}.${w}.${id}`, [it.size[0], it.size[1]], it.high, mirror, single ? [[0, 0, 14, 20]] : glows(W, D), (p, f) => it.draw(p, w, v, f, W, D, it.bare || single ? 0 : ground(p, w, W, D, v)), it.still ? {} : { frames: 4, fps: 3 });
 };
 
 // Who can be seen there
 
 type Seen = [name: string, make: Make, variants: number];
 const who = (name: string, make: Make, variants = 3): Seen => [name, make, variants];
-const ZOO: Record<World, Seen[]> = {
+export const ZOO: Record<World, Seen[]> = {
   1: [who("deer", a.deer, 2), who("macaque", a.macaque, 1), who("bear", pl.bear, 2), who("tanuki", a.tanuki, 1), who("fox", a.fox, 2), who("boar", pl.boar, 2), who("crane", a.crane, 1), who("turtle", a.turtle, 1)],
   2: [who("griffin", k.griffin), who("wyvern", m.wyvern), who("slime", k.slime, 4), who("ninetails", k.ninetails), who("spiritdeer", k.spiritdeer), who("salamander", pl.salamander, 2), who("captoad", k.captoad), who("jackalope", k.jackalope)],
   3: [who("sunlion", sf.lion), who("cloudpanda", sf.panda), who("cloudelephant", sf.elephant), who("raiju", sf.raiju), who("stardeer", sf.stardeer), who("skydragon", sf.dragon), who("dreamtapir", sf.tapir), who("starturtle", sf.starturtle)],
   4: [who("penguin", oc.penguin), who("seal", oc.seal), who("shark", oc.shark), who("octopus", oc.octopus), who("seaturtle", oc.seaturtle), who("mantaray", oc.mantaRay), who("crab", oc.crab), who("seadragon", oc.seadragon)],
 };
 const PENS = { 1: ["Deer park", "Monkey hill", "Bear den", "Tanuki burrow", "Fox run", "Boar thicket", "Crane marsh", "Turtle pond"], 2: ["Griffin rock", "Wyvern nest", "Slime garden", "Nine-tails glade", "Spirit deer glade", "Salamander pit", "Toad swamp", "Horned hare burrow"], 3: ["Sun lion terrace", "Cloud panda grove", "Cloud elephant field", "Thunder beast rock", "Star deer meadow", "Sky dragon roost", "Dream eater garden", "Star turtle pool"], 4: ["Penguin ice", "Seal rock", "Shark lagoon", "Octopus grotto", "Sea turtle cove", "Manta lagoon", "Giant crab flats", "Sea dragon garden"] } as const;
-const BIRDS: Record<World, Seen[]> = { 1: [who("crane", a.crane, 1), who("crow", pl.crow, 2), who("duck", a.duck, 2)], 2: [who("phoenix", k.phoenix, 2), who("owl", k.owl)], 3: [who("parrot", sf.parrot), who("suncrane", sf.suncrane), who("swan", sf.swan)], 4: [who("clownfish", oc.clown), who("nautilus", oc.nautilus), who("puffer", oc.pufferfish)] };
+export const BIRDS: Record<World, Seen[]> = { 1: [who("crane", a.crane, 1), who("crow", pl.crow, 2), who("duck", a.duck, 2)], 2: [who("phoenix", k.phoenix, 2), who("owl", k.owl)], 3: [who("parrot", sf.parrot), who("suncrane", sf.suncrane), who("swan", sf.swan)], 4: [who("clownfish", oc.clown), who("nautilus", oc.nautilus), who("puffer", oc.pufferfish)] };
 const SMALL: Record<World, Seen[]> = { 1: [who("rabbit", a.rabbit, 2), who("chicken", a.chicken, 2), who("shiba", a.shiba)], 2: [who("wingcat", k.wingcat), who("jackalope", k.jackalope), who("slime", k.slime, 4)], 3: [who("puppy", sf.puppy), who("cloudsheep", pl.cloudsheep, 2), who("panda", sf.panda)], 4: [who("otter", oc.otter), who("penguin", oc.penguin), who("crab", oc.crab)] };
 const HERD: Record<World, Seen[]> = { 1: [who("goat", sf.goat), who("rabbit", a.rabbit, 2), who("horse", a.horse)], 2: [who("spiritdeer", k.spiritdeer), who("jackalope", k.jackalope), who("unicorn", k.unicorn)], 3: [who("elephant", sf.elephant), who("cloudsheep", pl.cloudsheep, 2), who("rainbowhorse", sf.rainbowhorse)], 4: [who("seaturtle", oc.seaturtle), who("otter", oc.otter), who("dolphin", oc.dolphin)] };
 const FOLK: Record<World, Seen[]> = { 1: [who("maiden", pp.maiden, 1), who("farmer", pp.farmer, 2), who("child", pp.child, 2)], 2: [who("elf", pp.elf), who("dwarf", pp.dwarf), who("mage", pp.mage)], 3: (["cloudsinger", "skychild", "sunpriest"] as const).map((n, i) => who(n, Object.values(sf.FOLK)[i * 5 + 2][1])), 4: (["bubblehead", "sailor", "pearldiver"] as const).map((n) => who(n, oc.SEAFOLK[n][1])) };
@@ -61,8 +61,9 @@ function placard(p: Pen, w: World, art: readonly string[], x: number, y: number,
   p.box(round(x - wide / 2), y, z, round(x + wide / 2), y + 2, z + high, WOOD[w], 2, (q, i, j) => (q === "top" || j < z + 1 || j > z + high - 2 || i === round(x - wide / 2) || i === round(x + wide / 2) - 1 ? 0 : w === 1 ? R.plaster[3] : w === 2 ? R.tile[1] : w === 3 ? R.sakura[5] : R.water[1]));
   art.forEach((l, j) => [...l].forEach((c, i) => INK[c] && p.dot(x + i - art[0].length / 2, y + 2, z + 1 + (high + art.length) / 2 - j - 1, INK[c])));
 }
+export const PAW = ART.paw;
 /** Arch between two towers. */
-const gateway = (art: readonly string[], ramp?: (w: World, v: number) => Ramp): Draw => (p, w, v, f, W, _D, z) => {
+export const gateway = (art: readonly string[], ramp?: (w: World, v: number) => Ramp): Draw => (p, w, v, f, W, _D, z) => {
   const c = (ramp ?? hue)(w, v);
   tower(p, w, v, 7, 8, z, 5, 26, f);
   p.box(12, 6, z + 24, W - 12, 11, z + 28, WOOD[w], 2);

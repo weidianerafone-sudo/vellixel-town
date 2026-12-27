@@ -10,7 +10,7 @@ export type Group = "All" | "Ground" | "Buildings" | "Attractions" | "Decoration
 export const GROUPS: Record<Exclude<Group, "All">, readonly string[]> = {
   Ground: ["Paths", "Terrain", "Nature", "Roads", "Traffic", "Transit", "Zones", "Fields"],
   Buildings: ["Homes", "Shops", "Work", "Farms", "Public", "Portals", "Shrines", "Services", "Trade", "Magic", "Story"],
-  Attractions: ["Leisure", "Zoo", "Waterpark", "Ranch", "Fishing", "Dining", "Festival", "Attractions", "Restaurants"],
+  Attractions: ["Leisure", "Zoo", "Rides", "Ranch", "Fishing", "Dining", "Festival", "Attractions", "Restaurants"],
   Decoration: ["Decor", "Garden", "Lights", "Magic decor", "Cloud decor", "Undersea decor", "Nature"],
   Life: ["People", "Vehicles", "Animals", "Transit", "Ranch"],
 };

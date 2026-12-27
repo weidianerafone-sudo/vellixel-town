@@ -89,7 +89,7 @@ function kindOf(key: string) {
       rail: Number(/^rail\.([1-4])(\.span)?$/.exec(key)?.[1] ?? 0) as Realm | 0,
       tube: Number(/^rail\.([1-4])\.tube$/.exec(key)?.[1] ?? 0) as Realm | 0,
       station: Number(STATION.exec(key)?.[1] ?? 0) as Realm | 0,
-      house: /^(building|ages|kingdom|cloud|deep|renew|zoo|waterpark|ranch|fishing|dining|transit)\./.test(key),
+      house: /^(building|ages|kingdom|cloud|deep|renew|zoo|waterpark|rides|ranch|fishing|dining|transit)\./.test(key),
     }));
   return k;
 }

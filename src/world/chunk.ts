@@ -711,8 +711,10 @@ function stampPaddies(world: World, s: Stamp, full: { ox: number; oy: number }):
           dot(-1, 1, R.water[1]), dot(0, 1, R.water[1]), dot(1, 1, R.water[1]);
           dot(-1, 0, R.crop[0]), dot(0, 0, R.crop[0]), dot(1, 0, R.crop[0]);
           dot(-2, -1, R.crop[1]), dot(-1, -1, R.crop[0]), dot(0, -1, R.crop[1]), dot(1, -1, R.crop[0]);
-          dot(-2, -2, R.crop[1]), dot(0, -2, R.crop[1]), dot(1, -2, R.crop[1]);
-          dot(-1, -3, R.crop[2]), dot(1, -3, R.crop[2]);
+          dot(-2, -2, R.crop[1]), dot(-1, -2, R.crop[1]), dot(0, -2, R.crop[2]), dot(1, -2, R.crop[1]);
+          // The ears are ripe: they turn yellow and hang down a little.
+          dot(-2, -3, R.crop[2]), dot(-1, -3, R.lamp[1]), dot(1, -3, R.crop[2]), dot(2, -2, R.crop[2]);
+          if ((a + b) % 8) dot(-1, -4, R.crop[2]), dot(1, -4, R.lamp[1]);
         }
     }
 }

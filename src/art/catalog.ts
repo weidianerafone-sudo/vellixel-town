@@ -3,7 +3,7 @@ import { COSTUMED, defOf, familyOf, MOVERS, type FamilyName, type Aged, type Sky
 import { SEAFOLK } from "./sprites/seafolk";
 import { FOLK } from "./sprites/skyfolk";
 
-export const CATEGORIES = ["Paths", "Terrain", "Nature", "Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Zoo", "Waterpark", "Ranch", "Fishing", "Dining", "Festival", "Transit", "Portals", "Shrines", "Decor", "Garden", "Lights", "People", "Vehicles", "Animals"] as const;
+export const CATEGORIES = ["Paths", "Terrain", "Nature", "Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Zoo", "Rides", "Ranch", "Fishing", "Dining", "Festival", "Transit", "Portals", "Shrines", "Decor", "Garden", "Lights", "People", "Vehicles", "Animals"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 /** The four parts of the inventory. All hold the same kinds of things, and equally many of them. */
@@ -20,10 +20,10 @@ export type GroundTool = { op: "raise" | "lower" | "flatten" | "water" } | { op:
 
 export type Item =
   | { id: string; label: string; category: Category; realm: Realm | null; ground: GroundTool }
-  | { id: SpriteKey; label: string; category: Category; realm: Realm | null; footing: Footing };
+  | { id: SpriteKey; label: string; category: Category; realm: Realm | null; footing: Footing; /** Stands in older games, and is on no shelf any more. */ old?: true };
 
 /** Buildings of the inventory. */
-export const isHouse = (c: Category) => ["Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Zoo", "Waterpark", "Ranch", "Fishing", "Dining"].includes(c);
+export const isHouse = (c: Category) => ["Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Zoo", "Rides", "Ranch", "Fishing", "Dining"].includes(c);
 
 const paint = (id: string, label: string, category: Category, mat: Mat, realm: Realm = "Japanese"): Item => ({ id, label, category, realm, ground: { op: "paint", mat } });
 const shape = (op: "raise" | "lower" | "flatten" | "water", label: string): Item => ({ id: `ground.${op}`, label, category: "Terrain", realm: null, ground: { op } });
@@ -56,16 +56,22 @@ export function footingOf(key: SpriteKey): Footing {
 /** Plants step aside when something is built on their spot. */
 export const isPlant = (key: SpriteKey) => key.startsWith("tree.") || key.startsWith("nature.");
 
+/** Beds of vegetables and fruit, which are sown over a field like a zone. */
+export const isCrop = (key: string) => key.startsWith("crop.");
+
 /** The ways to the magic world, above the clouds and down to the sea floor. */
 export const PORTALS: SpriteKey[] = ["building.moongate", "building.rocket", "building.subdock"];
 
 /** Zoos, water parks, ranches, piers, restaurants, festival stalls, tracks and trophies: every world has its own. */
-export const OUTING = /^(zoo|waterpark|ranch|fishing|dining|festival|transit|trophy|rail|craft|keep|garden)\.([1-4])/;
+export const OUTING = /^(zoo|waterpark|ranch|fishing|dining|festival|transit|trophy|rail|craft|keep|garden|rides|crop)\.([1-4])/;
 /** The name on a card. Where a shelf holds one world only, its things need not say which. */
 export const shortName = (id: string, label: string): string => {
-  const plain = OUTING.test(id) ? id.replace(/\.[2-4]/, ".1") : id;
+  const plain = OUTING.test(id) && !id.startsWith("crop.") ? id.replace(/\.[2-4]/, ".1") : id;
   return plain === id ? label : defOf(plain as SpriteKey).label;
 };
+
+/** Single pens of older games. They still stand and can be moved, but a zoo is now one large place. */
+export const PEN = /^zoo\.\d\.pen\d$/;
 
 export const ITEMS: Item[] = [
   paint("ground.path", "Dirt path", "Paths", Mat.Path),
@@ -219,8 +225,9 @@ export const ITEMS: Item[] = [
     const of = (name: FamilyName) => familyOf(name, w);
     const moving = (kind: string) => MOVERS.filter((k) => k.startsWith(`people.${kind}${w}`));
     return [
-      ...own("Zoo", ...of("zoo")),
-      ...own("Waterpark", ...of("waterpark")),
+      ...own("Zoo", ...of("zoo")).map((i) => (PEN.test(i.id) ? { ...i, old: true as const } : i)),
+      ...own("Rides", ...of("rides"), ...of("waterpark")),
+      ...own("Farms", ...of("crop")),
       ...own("Ranch", ...of("ranch"), ...moving("mount")),
       ...own("Fishing", ...of("fishing")),
       ...own("Dining", ...of("dining")),
@@ -244,4 +251,4 @@ const byId = new Map(ITEMS.map((i) => [i.id, i]));
 export const itemOf = (id: string | null) => (id ? byId.get(id) : undefined);
 
 /** What one tab of the inventory shows. Tools that shape the land serve all parts. */
-export const shelf = (realm: Realm, category: Category): Item[] => ITEMS.filter((i) => i.category === category && (i.realm === null || i.realm === realm));
+export const shelf = (realm: Realm, category: Category): Item[] => ITEMS.filter((i) => i.category === category && !("old" in i) && (i.realm === null || i.realm === realm));

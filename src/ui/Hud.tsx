@@ -4,7 +4,7 @@ import PersonCard from "./PersonCard";
 import Seasons from "./town/Seasons";
 import { AbyssPanel, FreeSub } from "./town/Abyss";
 import { useEffect, useState, type CSSProperties } from "react";
-import { itemOf } from "../art/catalog";
+import { isCrop, itemOf } from "../art/catalog";
 import { planOf } from "../world/plans";
 import { cityItem } from "../city/rules";
 import { GUIDE } from "../city/guide";
@@ -122,7 +122,7 @@ function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void
     else if (priced) bar = <><span>{tr(priced.label)} <Price item={priced} />{!(quote && priced.each) && (priced.about || priced.each) && <small> {tr(priced.each ? (coarse() ? "Drag to paint. Two fingers move the island." : "Drag to paint. The right button moves the island.") : priced.about!)}</small>}</span>{draft && priced.each && priced.tab !== "Roads" && <small>{tr("Pull a corner to change the size")}</small>}{!draft && <>{!priced.each && turn}{end(tr("Put it back"), () => set({ item: null }))}</>}</>;
   } else if (erasing)
     bar = <><span>{tr("Click or sweep to take away")}</span><Brush /><button type="button" onClick={askClear}><Icon name="bin" size={16} /> {tr("Delete all")}</button><button type="button" onClick={askFlat}><Icon name="plain" size={16} /> {tr("Flatten all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
-  else if (item && "ground" in item) bar = <><span>{tr("Drag to use {name}", { name: item.label })}</span><Brush />{!draft && end(tr("Put it back"), () => set({ item: null }))}</>;
+  else if (item && ("ground" in item || isCrop(item.id))) bar = <><span>{tr("Drag to use {name}", { name: item.label })}</span><Brush />{!draft && end(tr("Put it back"), () => set({ item: null }))}</>;
   else if (item) bar = <><span>{tr(draft ? "{name}: drag to move it, then press the green tick" : "Click to place {name}", { name: item.label })}</span>{!draft && <>{turn}{end(tr("Put it back"), () => set({ item: null }))}</>}</>;
   else if (selected)
     bar = <><span>{tr("{name}: drag to move", { name: selected.label })}</span>{selected.way && <button type="button" className={css.main} onClick={() => set({ panel: selected.way!, selected: null })}><Icon name={selected.way === "gate" ? "gate" : selected.way === "abyss" ? "sub" : "rocket"} size={16} /> {tr(selected.way === "gate" ? "Enter the gate" : selected.way === "abyss" ? "Board the submarine" : "Board the rocket")}</button>}{turn}<button type="button" onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>{end(tr("Let go"), () => set({ selected: null }))}</>;

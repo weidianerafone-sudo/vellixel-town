@@ -12,6 +12,7 @@ import { teachMe } from "./Advice";
 import PanelHead from "../PanelHead";
 import { showTab } from "./BuildMenu";
 import t from "./town.module.css";
+import { Asked } from "./Folk";
 import WorldTabs, { worldOpen } from "./WorldTabs";
 
 /** What Kon can teach in one world. */
@@ -44,18 +45,21 @@ function School({ town, world }: { town: TownView; world: Realm }) {
 export default function Quests({ town }: { town: TownView }) {
   const { set, send } = useIsland.getState();
   const [world, pick] = useState<Realm>(realmOf(town.place));
-  const [page, turn] = useState<"quests" | "school">("quests");
+  const [page, turn] = useState<"people" | "quests" | "school">(town.favours.list.length ? "people" : "quests");
   const list = town.quests.filter((q) => q.world === world);
+  const asks = town.favours.list.length;
   const all = QUESTS.filter((q) => (q.world ?? 1) === world).length;
   return (
     <section className={`${css.panel} ${css.menu}`} aria-label={tr("Missions")}>
       <PanelHead title={tr("Missions")} />
       <p className={css.aside}>{tr("{n} of {m} done. Each one brings a gift from the lord.", { n: town.questsDone, m: QUESTS.length })}</p>
-      <WorldTabs value={world} here={town.place} pick={pick} open={(r) => worldOpen(town, r)} badge={(r) => town.quests.filter((q) => q.world === r && q.have >= q.need).length} />
+      {page !== "people" && <WorldTabs value={world} here={town.place} pick={pick} open={(r) => worldOpen(town, r)} badge={(r) => town.quests.filter((q) => q.world === r && q.have >= q.need).length} />}
       <div className={t.pages} role="group" aria-label={tr("Missions")}>
+        <button type="button" data-page="people" aria-pressed={page === "people"} onClick={() => turn("people")}>{tr("Residents")}{asks > 0 && <i>{asks}</i>}</button>
         <button type="button" data-page="quests" aria-pressed={page === "quests"} onClick={() => turn("quests")}>{tr("Missions")}</button>
         <button type="button" data-page="school" aria-pressed={page === "school"} onClick={() => turn("school")}>{tr("Learn from Kon")}</button>
       </div>
+      {page === "people" && <Asked town={town} />}
       {page === "school" && <School town={town} world={world} />}
       {page === "quests" && <ul className={t.quests}>
         {list.map((q) => {

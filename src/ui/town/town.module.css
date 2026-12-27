@@ -276,6 +276,10 @@
   padding: 8px 8px 8px 0;
 }
 
+.line > span > b {
+  color: #ffe193;
+}
+
 .line .go {
   flex: none;
   color: #ffe193;
@@ -1635,13 +1639,21 @@
 
 .pages {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   margin: 0 0 8px;
 }
 
 .pages button {
   min-height: 44px;
+}
+
+.pages i {
+  margin-left: 6px;
+  padding: 0 5px;
+  background: #95243b;
+  color: #fbf0d8;
+  font-style: normal;
 }
 
 .school {

@@ -1,7 +1,7 @@
 import type { SpriteKey } from "../art/registry";
 import type { Realm } from "../joy/goods";
 import { realmOf } from "../joy/goods";
-import { cityItem } from "./rules";
+import { cityItem, Zone, type Land } from "./rules";
 import type { Town } from "./town";
 
 /** Everyday wishes: what children, parents, workers and old people miss in a town, each world in its own way. */
@@ -24,9 +24,11 @@ export interface Wish {
   per: number;
   /** How many one family asks for. */
   want?: number;
+  /** Counts what people build in such a zone, and only what is new since they asked. */
+  zone?: Land;
 }
 
-const w = (id: string, who: Who, title: string, text: string, thanks: string, item: string, keys: string, per: number, want?: number, realms?: Realm[]): Wish => ({ id, who, title, text, thanks, item, keys, per, ...(want ? { want } : {}), ...(realms ? { realms } : {}) });
+const w = (id: string, who: Who, title: string, text: string, thanks: string, item: string, keys: string, per: number, want?: number, realms?: Realm[], zone?: Land): Wish => ({ id, who, title, text, thanks, item, keys, per, ...(want ? { want } : {}), ...(realms ? { realms } : {}), ...(zone ? { zone } : {}) });
 
 export const WISHES: Wish[] = [
   // Everywhere
@@ -53,6 +55,44 @@ export const WISHES: Wish[] = [
   w("fish", "elder", "A fishing pier", "My rod has been standing in the corner for years. A small pier would be enough.", "The big one got away. Tomorrow!", "fishing.{r}.pier", "^fishing\\.", 700),
   w("milk", "parent", "Fresh milk", "The little ones need milk. Is there a dairy anywhere near?", "They have milk moustaches every morning.", "ranch.{r}.milk", "^ranch\\.", 700),
   w("inn", "worker", "Beds for travellers", "My brother wants to visit, but there is no bed in our house. We need an inn.", "He stayed three days longer than planned!", "craft.{r}.inn", "\\.inn$|hotel|building\\.lodge", 900),
+  // Shops, workshops and neighbours, which people build themselves in the zones
+  w("corner", "worker", "A shop around the corner", "For a bag of salt I walk across half the town. Our street needs {n} shops!", "Salt, thread, a chat with the shopkeeper: all in five minutes.", "zone.shop", "^zone\\.shop$", Infinity, 2, undefined, Zone.Shop),
+  w("bench", "youth", "A workshop to learn in", "I am good with my hands, but there is no workshop that takes me. Could {n} open near us?", "My first chair has four legs. Almost the same length!", "zone.work", "^zone\\.work$", Infinity, 2, undefined, Zone.Work),
+  w("field", "parent", "A farm next door", "Vegetables from far away are limp when they get here. We want {n} farms close by.", "The carrots still had earth on them. That is how it should be!", "zone.farm", "^zone\\.farm$", Infinity, 2, undefined, Zone.Farm),
+  w("neighbours", "elder", "Neighbours", "All I hear at night is the wind. I would love to have {n} new houses around us.", "Somebody plays the flute next door. Badly, but it is lovely.", "zone.home", "^zone\\.home$", Infinity, 3, undefined, Zone.Home),
+  // From the fields, the funfair and the kitchen
+  w("melons", "child", "Watermelons", "It is so hot! We want to grow watermelons. {n} beds, please!", "I can spit the seeds further than my brother!", "crop.{r}.melon", "^crop\\.\\d\\.melon$", 260, 4),
+  w("carrots", "parent", "Carrots for the soup", "Without carrots it is only hot water. Would you sow {n} beds?", "Even the little one had a second bowl.", "crop.{r}.carrot", "^crop\\.\\d\\.carrot$", 260, 4),
+  w("potatoes", "worker", "Potatoes", "Whoever works hard needs potatoes. {n} beds would feed our whole crew.", "Boiled, fried, baked. We are never late for lunch now.", "crop.{r}.potato", "^crop\\.\\d\\.(potato|yam)$", 260, 4),
+  w("corn", "youth", "Corn on the fire", "The fire is burning, the friends are here, and nobody has corn. {n} beds?", "My fingers are sticky, and I am happy.", "crop.{r}.corn", "^crop\\.\\d\\.corn$", 320, 4),
+  w("berries", "child", "Strawberries", "I would only eat every second one. Honest! Please plant {n} beds.", "There were none left for the basket. Sorry!", "crop.{r}.strawberry", "^crop\\.\\d\\.strawberry$", 320, 4),
+  w("sunny", "elder", "Sunflowers", "They always look towards the light, like my late wife. Plant {n} beds, please.", "I say good morning to each of them.", "crop.{r}.sunflower", "^crop\\.\\d\\.sunflower$", 320, 3),
+  w("teafield", "elder", "Our own tea", "Tea from a sack tastes of the sack. I dream of {n} beds of our own.", "The second cup is the best. I had five.", "crop.{r}.tea", "^crop\\.\\d\\.tea$", 360, 4),
+  w("hot", "worker", "Chillies", "My food puts me to sleep. {n} beds of chillies would wake us all up!", "I am crying, and I want more.", "crop.{r}.chilli", "^crop\\.\\d\\.chilli$", 360, 3),
+  w("coaster", "youth", "A roller coaster", "Nothing here goes faster than a cart. We want a roller coaster!", "I screamed so loud that I lost my voice. Again!", "rides.{r}.coaster", "^rides\\.\\d\\.(coaster|drop|flume)$", 1300, 1),
+  w("ferris", "parent", "A Ferris wheel", "Just once I want to see our house from above. Is there room for a Ferris wheel?", "Our house is so small from up there, and still the nicest.", "rides.{r}.wheel", "^rides\\.\\d\\.wheel$|^building\\.wheel$", 1100, 1),
+  w("ponies", "child", "A carousel", "Round and round on a horse, that is my dream! Please build a carousel.", "I rode the white one! It is called Cloud.", "rides.{r}.carousel", "^rides\\.\\d\\.(carousel|cups|planes)$|\\.carousel$", 800, 1),
+  w("spooky", "youth", "A haunted house", "I am not afraid of anything. Build a haunted house, and I will prove it!", "I was NOT afraid. I ran because I was in a hurry.", "rides.{r}.ghosts", "^rides\\.\\d\\.ghosts$", 1100, 1),
+  w("bigtop", "child", "A circus", "A clown came through town, and then he went on! We want a tent of our own.", "He pulled an egg out of my ear! How did it get there?", "rides.{r}.circus", "^rides\\.\\d\\.circus$|magiccircus", 1300, 1),
+  w("bump", "worker", "Bumper cars", "All day I stand behind slow carts. In the evening I want to bump into somebody!", "I got my boss three times. Best evening of the year.", "rides.{r}.bumpers", "^rides\\.\\d\\.bumpers$", 1100, 1),
+  w("minitrain", "parent", "A little train", "My son knows the name of every engine. A little train would make him so happy!", "He is the driver now. He says so himself.", "rides.{r}.train", "^rides\\.\\d\\.train$", 900, 1),
+  w("floss", "child", "Candy floss", "My friend ate a pink cloud! Where can I get one?", "My hair is pink now too.", "rides.{r}.floss", "^rides\\.\\d\\.floss$|candycart", 500, 1),
+  w("claw", "youth", "A hall of claw machines", "There is one toy bear in the world that belongs to me. I only have to win it!", "Forty tries. But look at that face!", "rides.{r}.arcade", "^rides\\.\\d\\.(arcade|prizes)$", 700, 1),
+  w("lost", "youth", "A maze", "I never get lost. Build a garden maze and I will show you.", "I was in there for three hours. It was very nice.", "rides.{r}.maze", "^rides\\.\\d\\.maze$", 900, 1),
+  w("bigzoo", "parent", "A real zoo", "The children only know animals from books. A zoo with everything in one place, that would be something!", "We stayed until the gate closed, and then we went back for the hat.", "zoo.{r}.zoo", "^zoo\\.\\d\\.(zoo|great|safari)$", 1500, 1),
+  w("bread", "parent", "A bakery", "Nothing wakes children up like the smell of bread. We need a bakery!", "They are at the table before I call them.", "dining.{r}.bakery", "\\.bakery$", 520, 1),
+  w("noodles", "worker", "A noodle cart", "After work I want noodles, right on the street, standing up. Is that too much to ask?", "Two bowls, and my day is saved.", "dining.{r}.cart", "^dining\\.\\d\\.(cart|ramen)$", 320, 1),
+  w("juice", "child", "Something cold to drink", "My tongue sticks to my teeth! Can we have a place with juice?", "One of each, please! And then I had a stomach ache.", "dining.{r}.juice", "^dining\\.\\d\\.(juice|icecream)$", 420, 1),
+  w("eggs", "parent", "Fresh eggs", "My cake has been waiting for eggs since Tuesday. A chicken coop would be a blessing.", "The cake is ready. Come over!", "ranch.{r}.coop", "^ranch\\.\\d\\.coop$", 700, 1),
+  w("swingset", "child", "Swings", "I can almost touch the sky with my feet. I only need a swing!", "I touched it! Nobody saw it, but I did.", "decor.playground", "playground|swing", 300, 1),
+  w("healer", "parent", "A bigger hospital", "The doctor here is kind, but there is only one bed. We need a hospital.", "Our baby was born there. A girl!", "building.hospital", "hospital", 2200, 1),
+  w("firemen", "parent", "Somebody who puts out fires", "Last night there were sparks on the roof. Who comes when it burns?", "They showed the children the big ladder.", "building.bell", "^building\\.(bell|firetower)$|\\.bell$", 500, 1),
+  w("prayers", "elder", "A place to pray", "I talk to my ancestors in the kitchen. They deserve a better place.", "It was quiet there. I think they listened.", "decor.hokora", "hokora|shrine|temple|altar", 300, 1),
+  w("wells", "worker", "Water without a long walk", "I carry two buckets, three times a day, uphill. A well nearby, please!", "My back sends its regards.", "decor.well", "^decor\\.well$|watermill|manabath", 200, 1),
+  w("pier", "youth", "Boats", "Everybody has a story about the water, and I have never been in a boat.", "I fell in twice. Now I have a story too!", "fishing.{r}.boat", "^fishing\\.\\d\\.(boat|raft|boathouse)$", 900, 1),
+  w("clean", "worker", "Somebody who empties the bins", "The bins are full to the brim. Somebody has to empty them!", "I saw the bottom of the bin. I had forgotten what it looks like.", "building.wasteyard", "wasteyard|dump", 900, 1),
+  w("yard", "elder", "A garden with a pond", "I would like to feed fish and think of nothing. A pond with a few stones is enough.", "The big one comes when I whistle.", "garden.{r}.koipond", "^garden\\.\\d\\.koipond$|pond|tidepool", 600, 1),
+  w("photo", "youth", "A place for photos", "My cousin has a picture of herself in front of everything. I have none!", "I look wonderful. My cousin agrees, a little.", "festival.{r}.photo", "\\.photo$", 900, 1),
   // Japan
   w("shade", "elder", "Cherry trees", "Once more I want to sit under blossoms. Plant {n} cherry trees near our house.", "Pink snow on my tea! Thank you, dear.", "tree.sakura", "^tree\\.sakura", 80, 3, [1]),
   w("carp", "child", "Carp streamers", "All my friends from the next village have carp streamers! Can we have {n} too?", "They swim in the wind! Mine is the red one.", "decor.koinobori", "koinobori|banner", 200, 2, [1]),
@@ -128,6 +168,7 @@ export function lacking(t: Town): Lack[] {
   for (const o of t.world.objects) counts.set(o.key, (counts.get(o.key) ?? 0) + 1);
   const keys = [...counts];
   return list
+    .filter((q) => !q.zone)
     .map((q) => ({ id: q.id, have: keys.reduce((s, [key, n]) => s + (grants(q.id, key) ? n : 0), 0), need: Math.max(1, Math.ceil(t.pop / q.per)) }))
     .filter((q) => q.have < q.need)
     .sort((a, b) => a.have / a.need - b.have / b.need || (a.id < b.id ? -1 : 1));

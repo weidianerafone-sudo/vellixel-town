@@ -1202,3 +1202,51 @@ test("every lesson and mission asks for things that exist, in every world", asyn
   t.teach();
   assert.ok(t.city.lessons.has("treats.1") && !t.city.lesson && t.city.money === money + 200);
 });
+
+test("crops are sown like a zone, feed the town, and a great zoo is one place with many animals", async () => {
+  const { shelf } = await import("../src/art/catalog.ts");
+  const { beasts } = await import("../src/city/lessons.ts");
+  const { WISHES } = await import("../src/city/wishes.ts");
+  assert.equal(new Set(WISHES.map((q) => q.id)).size, WISHES.length);
+  assert.ok(!shelf("Japanese", "Zoo").some((i) => /pen\d/.test(i.id)) && cityItem("zoo.1.pen1"), "old pens still work but are on no shelf");
+  const town = begin();
+  const { city, world, n } = town;
+  city.money = 90000;
+  city.rank = 6;
+  const at = (x, y, w, d) => Array.from({ length: w * d }, (_, i) => (y + Math.floor(i / w)) * n + x + (i % w));
+  const flat = (w, d) => {
+    for (let y = 8; y < n - 8 - d; y++) for (let x = 8; x < n - 8 - w; x++) {
+      const t = at(x, y, w, d);
+      if (town.offerField("crop.1.carrot", t).deal?.add.length === t.length && t.every((k) => world.level[k] === world.level[t[0]])) return [x, y];
+    }
+  };
+  const [x, y] = flat(6, 5);
+  const field = at(x, y, 6, 5);
+  const before = town.usual;
+  const o = town.offerField("crop.1.carrot", field);
+  assert.equal(o.cost, 30 * cityItem("crop.1.carrot").price);
+  assert.equal(town.buy(town.name(o.deal)), null);
+  town.census(1);
+  assert.equal(town.beds, 30);
+  assert.ok(town.usual > before + 80, `${before} ${town.usual}`);
+  assert.equal(town.offerField("crop.1.carrot", field).ok, false);
+  // Another crop takes the place of the first, and a second kind makes all beds give more.
+  assert.equal(town.buy(town.name(town.offerField("crop.1.melon", at(x, y, 6, 1)).deal)), null);
+  town.census(1);
+  assert.deepEqual([town.beds, town.crops], [30, 2]);
+  assert.ok(town.greens > 120);
+  assert.equal(town.offerField("crop.2.melon", at(x, y, 2, 2)).ok, false);
+  const back = unpack(JSON.parse(JSON.stringify(pack(world))));
+  assert.equal(back.objects.filter((q) => q.key.startsWith("crop.")).length, 30);
+  assert.equal(town.buy(town.offerClear(world.objects.filter((q) => q.key.startsWith("crop.")), field).deal), null);
+  const [zx, zy] = flat(14, 12) ?? [];
+  if (zx) {
+    const z = town.offerThing({ key: "zoo.1.safari", variant: 0, facing: 0, x: zx + 14, y: zy + 12, mine: true });
+    assert.ok(z.ok, z.why);
+    assert.equal(town.buy(town.name(z.deal)), null);
+    assert.equal(beasts(town, 1), 8);
+    // Nothing fits into the far corner of it any more.
+    assert.equal(town.offerThing({ key: "decor.bench", variant: 0, facing: 0, x: zx + 0.5, y: zy + 0.5, mine: true }).ok, false);
+    assert.equal(town.offerThing({ key: "zoo.1.zoo", variant: 0, facing: 0, x: zx + 14 + 7, y: zy + 12, mine: true }).ok, false);
+  } else assert.fail("no room for a safari park");
+});

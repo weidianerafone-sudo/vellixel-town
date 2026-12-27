@@ -37,10 +37,20 @@ const everywhere = (n: 1 | 2 | 3 | 4, realm: Realm, road: string, square: string
     ground: "+ 0 0 20 17; = 9 0 2 17; = 0 8 20 2",
     things: all(`festival.${n}.banner 8 7`, `festival.${n}.banner 11 7`, `festival.${n}.banner 8 10`),
     houses: all(
-      `zoo.${n}.pen1 0 0`, `zoo.${n}.pen2 3 0`, `zoo.${n}.pen3 6 0`, `zoo.${n}.pen4 0 3`, `zoo.${n}.petting 3 3`, `zoo.${n}.pen5 6 3`, `zoo.${n}.gate 3 7`, `zoo.${n}.booth 1 7`,
+      `zoo.${n}.zoo 0 0`, `zoo.${n}.booth 1 7`, `zoo.${n}.feeder 5 7`,
       `waterpark.${n}.spiral 11 0`, `waterpark.${n}.funnel 14 0`, `waterpark.${n}.bucket 18 0`, `waterpark.${n}.pool 11 4`, `waterpark.${n}.jets 15 4`, `waterpark.${n}.sunbeds 18 3`, `waterpark.${n}.sunbeds 18 5 0 1`, `waterpark.${n}.gate 14 7`,
       `ranch.${n}.barn 0 10`, `ranch.${n}.stable 4 10`, `ranch.${n}.paddock 0 14`, `ranch.${n}.coop 4 14`, `ranch.${n}.silo 6 14`,
       `dining.${n}.sushi 11 10`, `dining.${n}.steak 14 10`, `dining.${n}.stew 17 10`, `dining.${n}.icecream 11 14`, `dining.${n}.coffee 14 14`, `dining.${n}.dessert 17 14`),
+  },
+  {
+    id: `funfair${n}`, label: "Funfair", about: "Rides around an open square, with a gate and sweets", tip: "Tall rides at the back and low ones in front: then all of them can be seen.",
+    realm, size: [20, 18], road, square, way: "ground.path", free: true,
+    ground: "+ 0 0 20 18; = 0 17 20 1",
+    things: all(row(3, `festival.${n}.banner`, 1, 16, 2, 0), row(4, `festival.${n}.banner`, 12, 16, 2, 0)),
+    houses: all(
+      `rides.${n}.wheel 0 0`, `rides.${n}.coaster 6 0`, `rides.${n}.drop 14 0`, `rides.${n}.swings 17 0`, `rides.${n}.ship 0 3`, `rides.${n}.ghosts 15 4`,
+      `rides.${n}.circus 0 6`, `rides.${n}.carousel 6 7`, `rides.${n}.cups 11 7`, `rides.${n}.flume 15 8`, `rides.${n}.bumpers 0 11`, `rides.${n}.planes 5 12`, `rides.${n}.helter 9 12`, `rides.${n}.maze 12 12`, `rides.${n}.arcade 17 13`,
+      `rides.${n}.floss 1 15`, `rides.${n}.balloons 10 15`, `rides.${n}.prizes 17 15`, `rides.${n}.gate 8 16`),
   },
   {
     id: `ring${n}`, label: "Station square", about: "A train line above the streets runs around shops and a station", tip: "Track that closes into a ring never makes the train turn back. Two tiles of road below keep the way free.",

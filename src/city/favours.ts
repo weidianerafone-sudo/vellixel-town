@@ -92,7 +92,9 @@ function there(t: Town, f: Pick<Favour, "kind" | "at" | "need" | "wish">): numbe
     case "pretty":
       return Math.round(t.nearby(t.charm, f.at, 4));
     case "wish": {
-      const item = itemFor(wishOf(f.wish)!, realmOf(t.city.place));
+      const wish = wishOf(f.wish)!;
+      if (wish.zone) return [...t.city.lots.values()].reduce((c, l) => c + (l.zone === wish.zone && t.objects.has(l.id) && far(t, t.tileOf(t.objects.get(l.id)!), f.at) <= 16 ? 1 : 0), 0);
+      const item = itemFor(wish, realmOf(t.city.place));
       return around(t, f.at, /^(decor|tree|light|nature|animal)\./.test(item) ? 10 : 18, (k) => grants(f.wish!, k));
     }
     case "bin":
@@ -113,7 +115,7 @@ export const progress = (t: Town, f: Favour): number => (f.done ? f.want : Math.
 const pick = <T,>(t: Town, list: readonly T[]): T => list[Math.floor(t.chance() * list.length)];
 
 /** A larger town has more people at the door. */
-export const MOST_ASK = 5;
+export const MOST_ASK = 6;
 const seats = (t: Town) => Math.min(MOST_ASK, 3 + Math.floor(t.pop / 150));
 
 /** Somebody comes with a wish. */
@@ -131,12 +133,12 @@ function ask(t: Town): void {
   const open = kinds.filter((k) => !favours.list.some((f) => f.kind === k) && !(k === "bin" && there(t, { kind: "bin", at })) && !(k === "feast" && (t.hasEvent("festival") || t.month - city.feast < 12)) && !(k === "rice" && city.rice < 60) && !(k === "loan" && city.money < 600));
   // Most people miss something of everyday life, and first of all what the town has none of.
   const poor = new Set(lacking(t).map((q) => q.id));
-  const fits = wishesFor(t).filter((q) => !favours.past.includes(q.id) && !favours.list.some((f) => f.wish === q.id) && !there(t, { kind: "wish", at, wish: q.id }));
-  const first = fits.filter((q) => poor.has(q.id));
-  const wish = t.pop >= 20 && t.chance() < 0.62 ? pick(t, first.length ? first : fits) : undefined;
+  const fits = wishesFor(t).filter((q) => !favours.past.includes(q.id) && !favours.list.some((f) => f.wish === q.id) && (q.zone || !there(t, { kind: "wish", at, wish: q.id })));
+  const first = fits.filter((q) => q.zone || poor.has(q.id));
+  const wish = t.pop >= 20 && t.chance() < 0.74 ? pick(t, first.length ? first : fits) : undefined;
   if (!open.length && !wish) return;
   const kind = wish ? "wish" : pick(t, open);
-  if (wish) favours.past = [...favours.past, wish.id].slice(-14);
+  if (wish) favours.past = [...favours.past, wish.id].slice(-40);
   const step = city.rank + 1;
   const want: Partial<Record<FavourKind, number>> = { trees: 3 + Math.floor(t.chance() * 3), light: 2, pretty: 5, pals: 2, stone: 6, rice: 30 + step * 10, loan: 100 * step + 100 };
   const realm = realmOf(city.place);
@@ -145,7 +147,7 @@ function ask(t: Town): void {
     from: 0, want: wish?.want ?? want[kind] ?? 1, gift: Math.round((90 + step * 80 + t.chance() * 60) / 10) * 10 * (kind === "feast" ? 2 : 1), until: city.day + 150, on: false,
   });
   const f = favours.list[favours.list.length - 1];
-  f.from = f.kind === "wish" || f.kind === "need" || f.kind === "feast" || f.kind === "bin" ? 0 : there(t, f);
+  f.from = (f.kind === "wish" && !wish?.zone) || f.kind === "need" || f.kind === "feast" || f.kind === "bin" ? 0 : there(t, f);
   t.news.push({ kind: "info", text: "{name} has a request for you.", with: { name: f.name }, at });
 }
 
@@ -256,7 +258,7 @@ export function unpackFavours(d: unknown, places: (number | undefined)[], num: (
   out.next = num(v.next ?? 1, 0, 1e7, true);
   out.rest = num(v.rest ?? 0, 0, 1e7, true);
   out.helped = num(v.helped ?? 0, 0, 1e6, true);
-  out.past = (Array.isArray(v.past) ? v.past : []).filter((q) => wishOf(q)).slice(-14);
+  out.past = (Array.isArray(v.past) ? v.past : []).filter((q) => wishOf(q)).slice(-40);
   for (const o of (Array.isArray(v.owed) ? v.owed : []).slice(0, 20)) out.owed.push({ sum: num(o?.sum, 0, 1e6), day: num(o?.day, 0, 1e7), name: String(o?.name).slice(0, 24) });
   for (const f of (Array.isArray(v.list) ? v.list : []).slice(0, MOST_ASK)) {
     if (!f || !KINDS.includes(f.kind) || (f.kind === "need" && !NEEDS_ASKED[f.need!]) || (f.kind === "wish" && !wishOf(f.wish))) continue;

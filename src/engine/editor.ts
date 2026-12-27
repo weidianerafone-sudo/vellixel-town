@@ -1,5 +1,5 @@
 import { peel } from "../world/rails";
-import { isPlant, itemOf, type Item } from "../art/catalog";
+import { isCrop, isPlant, itemOf, type Item } from "../art/catalog";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
 import type { Spot, Town } from "../city/town";
 import { tr } from "../i18n";
@@ -283,7 +283,7 @@ export class Editor implements Hand {
       this.hold = { x: this.at.x - p.x, y: this.at.y - p.y };
       return true;
     }
-    if (s.erasing || this.ground(s) || key?.startsWith("rail.")) {
+    if (s.erasing || this.ground(s) || key?.startsWith("rail.") || (key && isCrop(key))) {
       const t = this.stage.tileAt(p);
       const { world } = this.stage;
       const k = Math.floor(t.y) * world.size + Math.floor(t.x);
@@ -331,13 +331,18 @@ export class Editor implements Hand {
     const t = stage.tileAt(p);
     const key = this.key(s);
     if (key) {
+      // Crops are sown with the whole brush, and a track is one tile wide.
+      if (isCrop(key)) {
+        for (const k of brushTiles(world, t.x, t.y, s.brush)) if (canPlace(world, this.track(key, k % world.size, Math.floor(k / world.size))).ok) stroke.tiles.add(k);
+        return;
+      }
       const [x, y] = [Math.floor(t.x), Math.floor(t.y)];
       if (canPlace(world, this.track(key, x, y)).ok) stroke.tiles.add(y * world.size + x);
     } else for (const k of brushTiles(world, t.x, t.y, s.brush)) stroke.tiles.add(k);
   }
 
   private track(key: SpriteKey, x: number, y: number): Omit<Placed, "id"> {
-    return { key, variant: 0, facing: 0, x: x + 0.5, y: y + 0.5 };
+    return { key, variant: isCrop(key) ? (x * 7 + y * 5) % 4 : 0, facing: 0, x: x + 0.5, y: y + 0.5 };
   }
 
   /** Everything the stroke does to the island, as one change. */

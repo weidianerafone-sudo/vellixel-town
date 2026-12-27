@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { GUIDE } from "../../city/guide";
 import type { Cause } from "../../city/unrest";
 import type { EventKind } from "../../city/state";
+import { tellOf } from "../../city/favours";
 import { cityItem } from "../../city/rules";
 import { TRADERS } from "../../city/market";
 import { CAST, STORY } from "../../city/story";
-import { tr } from "../../i18n";
+import { number, tr } from "../../i18n";
 import { realmOf } from "../../joy/goods";
 import { useOptions } from "../../state/options";
 import { useIsland, type TownView } from "../../state/store";
@@ -118,6 +119,35 @@ function Guide({ step: n }: { step: number }) {
   );
 }
 
+/** What one resident wants, how much of it is there, and the gift for it. */
+function Ask({ q, town, build }: { q: TownView["favours"]["list"][number]; town: TownView; build: (item: string) => void }) {
+  const { set, send } = useIsland.getState();
+  const a = tellOf(q);
+  const ready = q.have >= q.want;
+  const act = "act" in a ? a.act : undefined;
+  const item = q.item && cityItem(q.item);
+  const what = q.what ? tr(q.what) : "";
+  const wants = q.kind === "wish" || q.kind === "need";
+  const title = tr(a.title, { what });
+  return (
+    <div className={t.line} role="status" data-ask={q.id}>
+      <span className={t.kon}><i className={t.who}><Thumb id={q.face} /></i></span>
+      <span>
+        <b>{wants ? tr("{name} wants: {title}", { name: q.name, title }) : `${q.name}: ${title}`}{q.want > 1 && !act && ` (${q.have}/${q.want})`} </b>
+        {tr(ready ? a.thanks : a.text, { n: q.want, what })}
+      </span>
+      {ready
+        ? <button type="button" className={t.go} data-gift="" onClick={() => send({ do: "thank", id: q.id })}>{q.gift ? `+${number(q.gift)}` : tr("You are welcome")}</button>
+        : act && !q.on
+          ? <button type="button" className={t.go} onClick={() => send({ do: "accept", id: q.id })}>{tr(act)}</button>
+          : item && (town.sandbox || item.rank <= town.rank)
+            ? <button type="button" className={t.go} onClick={() => build(q.item!)}>{tr("Build")}</button>
+            : <button type="button" className={t.go} onClick={() => send({ do: "look", at: q.at })}>{tr("Look")}</button>}
+      <button type="button" aria-label={tr("All wishes")} title={tr("All wishes")} onClick={() => set({ panel: "favours", item: null, erasing: false, selected: null })}><Icon name="ask" size={16} />{town.favours.list.length}</button>
+    </div>
+  );
+}
+
 /** The guide for new players, then the one thing that the town needs most, and whatever is happening. */
 export default function Advice({ town }: { town: TownView }) {
   const { set, send } = useIsland.getState();
@@ -133,6 +163,7 @@ export default function Advice({ town }: { town: TownView }) {
   const tips = useOptions((s) => s.tips);
   const guided = town.guide >= 0 && town.guide < GUIDE.length;
   const { advice } = town;
+  const ask = advice.ask === undefined ? undefined : town.favours.list.find((q) => q.id === advice.ask);
   // The newest first, and only two of them, so that a bad day does not hide the town.
   const events = town.events.filter((e) => TEXT[e.kind] && !(MENDED.includes(e.kind) && !e.lots && !e.fields) && !(e.kind === "lord" && e.handled) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
   return (
@@ -145,10 +176,11 @@ export default function Advice({ town }: { town: TownView }) {
           <button type="button" aria-label={tr("End the lesson")} title={tr("End the lesson")} onClick={() => send({ do: "learn", id: null })}><Icon name="close" size={16} /></button>
         </div>
       )}
-      {!guided && tips && !town.lesson && (
+      {!guided && tips && !town.lesson && ask && <Ask q={ask} town={town} build={(item) => help(item)} />}
+      {!guided && tips && !town.lesson && !ask && (
         <div className={t.line} role="status">
           <span className={t.kon}>{advice.face ? <i className={t.who}><Thumb id={advice.face} /></i> : <Fox size={36} />}</span>
-          <span>{tr(advice.text, advice.with)}</span>
+          <span>{advice.title && <b>{tr("Residents want: {title}", { title: tr(advice.title) })} </b>}{tr(advice.text, advice.with)}</span>
           {advice.learn && <button type="button" className={t.go} data-learn={advice.learn} onClick={() => send({ do: "learn", id: advice.learn! })}>{tr("Learn")}</button>}
           {(advice.item || advice.open || advice.at !== undefined) && (
             <button type="button" className={t.go} onClick={() => help(advice.item, advice.open, advice.at)}>{advice.item ? tr("Build") : tr("Look")}</button>

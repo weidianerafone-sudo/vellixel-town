@@ -39,7 +39,13 @@ export const kinds = (family: string, only = /./) => (t: Town, r: Realm) => {
   const head = `${family}.${r}.`;
   return new Set(t.world.objects.filter((o) => o.mine && o.key.startsWith(head) && only.test(o.key.slice(head.length))).map((o) => o.key)).size;
 };
-const many = (test: RegExp) => (t: Town) => t.world.objects.reduce((c, o) => c + (o.mine && test.test(o.key) ? 1 : 0), 0);
+const HERD: Record<string, number> = { zoo: 4, great: 6, safari: 8 };
+/** How many kinds of animals can be seen. A zoo has many of them behind one fence. */
+export const beasts = (t: Town, r: Realm) => {
+  const seen = new Set(t.world.objects.flatMap((o) => (o.mine && o.key.startsWith(`zoo.${r}.`) ? o.key.slice(6) : [])));
+  return [...seen].reduce((c, id) => c + (HERD[id] ?? (/^(pen|aviary|reptile|tank|petting)/.test(id) ? 1 : 0)), 0);
+};
+export const many = (test: RegExp) => (t: Town) => t.world.objects.reduce((c, o) => c + (o.mine && test.test(o.key) ? 1 : 0), 0);
 
 /** Lines above the ground: how many stations and floating tiles the best of them has. */
 function lines(t: Town): { stations: number; spans: number }[] {
@@ -106,10 +112,19 @@ export const LESSONS: Lesson[] = [
     s("rail.{r}.span", 5, built("rail.{r}.span"), "Take the floating track and drag it across the roofs. It has no pillars and climbs by itself."),
     s("rail.{r}", 5, floats, "Come down on the other side with elevated track again, and join a station. Trains now cross above the houses."),
   ] },
-  { id: "zoo", name: "Your first zoo", about: "Pens, keepers and tickets", face: "zoo.{r}.pen1", rank: 2, gift: 500, steps: [
-    s("zoo.{r}.gate", 1, built("zoo.{r}.gate"), "Children dream of a zoo. The gate goes beside a road."),
-    s("zoo.{r}.pen1", 2, kinds("zoo", /^(pen|aviary|reptile|tank|petting)/), "Two different kinds of animals make it worth a visit."),
+  { id: "zoo", name: "Your first zoo", about: "One large park with all the animals", face: "zoo.{r}.zoo", rank: 2, gift: 700, steps: [
+    s("zoo.{r}.zoo", 4, beasts, "Children dream of a zoo. It is one large park: enclosures, paths and gate come together. Put it beside a road."),
+    s("zoo.{r}.petting", 5, beasts, "Next to it, a corner where the small ones may stroke the animals."),
     s("zoo.{r}.keeper", 1, built("zoo.{r}.keeper"), "Somebody has to feed them. A keeper's hut belongs in every zoo."),
+  ] },
+  { id: "crops", name: "Vegetables and fruit", about: "Colourful fields that feed the town", face: "crop.{r}.melon", rank: 0, gift: 150, steps: [
+    s("crop.{r}.carrot", 8, (t) => t.beds, "Rice alone gets boring. Take the carrots and drag them over a piece of meadow, like a zone. Each bed feeds four people."),
+    s("crop.{r}.melon", 3, (t) => t.crops, "Now two more kinds. The more kinds you grow, the more each bed gives."),
+  ] },
+  { id: "funfair", name: "A funfair", about: "Rides that make a whole town laugh", face: "rides.{r}.wheel", rank: 2, gift: 700, steps: [
+    s("rides.{r}.carousel", 1, kinds("rides"), "A carousel is where every funfair begins. Put it beside a road."),
+    s("rides.{r}.floss", 3, kinds("rides"), "Now a stand with candy floss, and one more ride. Visitors pay more when there is much to see."),
+    s("rides.{r}.ship", 6, kinds("rides"), "Six different things, and people come from the next town. From rank three there are the Ferris wheel and the roller coaster."),
   ] },
   { id: "splash", name: "Slides and pools", about: "A water park for hot summers", face: "waterpark.{r}.spiral", rank: 2, gift: 500, steps: [
     s("waterpark.{r}.pool", 1, built("waterpark.{r}.pool"), "It gets hot in summer. A pool cools a whole district down."),

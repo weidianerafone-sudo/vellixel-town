@@ -25,7 +25,10 @@ import * as d from "./sprites/decor";
 import { lantern, torii } from "./sprites/gate";
 import * as h from "./sprites/homes";
 import * as c from "./sprites/civic";
+import * as cp from "./sprites/crops";
 import * as f from "./sprites/farms";
+import * as rd from "./sprites/rides";
+import { GREAT_ZOOS } from "./sprites/zoo";
 import { farmhouse, storehouse } from "./sprites/house";
 import * as p from "./sprites/people";
 import * as m from "./sprites/moon";
@@ -405,10 +408,10 @@ const street = Object.fromEntries(AGES.flatMap((a) => [
 ])) as Record<`ages.${e.Age}.lamp` | `people.ride${e.Age}` | `people.rail${e.Age}`, SpriteDef>;
 
 // What every world has in a dress of its own: zoos, water parks, ranches, the shore, restaurants, festivals and trains.
-const FAMILIES = { zoo: le.zooOf, waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf, craft: cr.craftOf, keep: cr.keepOf, garden: cr.gardenOf } as const;
+const FAMILIES = { zoo: (w: World) => ({ ...GREAT_ZOOS, ...le.zooOf(w) }), waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf, craft: cr.craftOf, keep: cr.keepOf, garden: cr.gardenOf, rides: rd.ridesOf, crop: cp.cropsOf } as const;
 export type FamilyName = keyof typeof FAMILIES;
 /** Families whose things have a name of their own in each world. */
-const OWN_NAME = new Set<FamilyName>(["craft", "keep", "garden"]);
+const OWN_NAME = new Set<FamilyName>(["craft", "keep", "garden", "crop"]);
 /** How a thing is called in each world. */
 const DRESS: Record<World, string> = { 1: "", 2: "Enchanted ", 3: "Sky ", 4: "Undersea " };
 const called = (w: World, name: string) => { const full = DRESS[w] + name; return full[0].toUpperCase() + full.slice(1); };

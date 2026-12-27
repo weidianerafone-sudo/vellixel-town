@@ -86,13 +86,17 @@ const spend = (joy: Joy, id: string, n: number) => {
 
 const COUNTED = new WeakMap<World, { list: unknown; n: number; sources: Record<Source, number[]> }>();
 /** Buildings that bring goods, as places in the list of objects. */
+const HERDS: Record<string, number> = { zoo: 4, great: 6, safari: 9 };
 export function sourcesOf(w: World): Record<Source, number[]> {
   const was = COUNTED.get(w);
   if (was && was.list === w.objects && was.n === w.objects.length) return was.sources;
   const sources: Record<Source, number[]> = { zoo: [], waterpark: [], ranch: [], fishing: [], dining: [], festival: [], foe: [] };
   w.objects.forEach((o, i) => {
     const m = SOURCE_KEY.exec(o.key);
-    if (m) sources[m[1] as Source].push(i);
+    if (!m) return;
+    // A great zoo has as many animals as a row of pens.
+    const times = m[1] === "zoo" ? (HERDS[o.key.split(".")[2]] ?? 1) : 1;
+    for (let q = 0; q < times; q++) sources[m[1] as Source].push(i);
   });
   COUNTED.set(w, { list: w.objects, n: w.objects.length, sources });
   return sources;

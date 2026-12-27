@@ -170,18 +170,25 @@ export const SERVICES: Partial<Record<SpriteKey, Service>> = {
   "building.guild": { need: "guild", range: 0, price: 2800, upkeep: 80, rank: 3 },
   "building.pylon": { need: "ward", range: 18, price: 3500, upkeep: 30, rank: 4 },
 };
+/** Tiles that count for the price and the guests of an attraction. Much of a very large one is lawn and paths. */
+const worthOf = (key: SpriteKey) => {
+  const size = defOf(key).size[0] * defOf(key).size[1];
+  return Math.round(Math.min(size, 40) + Math.max(0, size - 40) * 0.4);
+};
+/** Rank from which a town may build a zoo of each size. */
+const GREAT: Record<string, number> = { zoo: 2, great: 3, safari: 4 };
 // What every world has in a dress of its own: fun for the people around it, guests, and goods.
 for (const { id } of ITEMS) {
   const made = /^craft\.[1-4]\.(\w+)$/.exec(id);
   if (made) SERVICES[id as SpriteKey] = { need: "trade", range: 0, ...CRAFTS[made[1]] };
-  const m = /^(zoo|waterpark|ranch|fishing|dining|transit)\.[1-4]\.(\w+)$/.exec(id);
+  const m = /^(zoo|waterpark|rides|ranch|fishing|dining|transit)\.[1-4]\.(\w+)$/.exec(id);
   if (!m) continue;
   const [w, d] = defOf(id as SpriteKey).size;
-  const size = w * d;
+  const size = worthOf(id as SpriteKey);
   if (m[1] === "transit") {
     if (m[2] === "station") SERVICES[id as SpriteKey] = { need: "ride", range: 13, price: 2600, upkeep: 60, rank: 2, share: 45 };
     if (m[2] === "metro") SERVICES[id as SpriteKey] = { need: "ride", range: 11, price: 1600, upkeep: 40, rank: 3, share: 40 };
-  } else if (size >= 4) SERVICES[id as SpriteKey] = { need: "fun", range: 7 + w + d, price: 130 * size, upkeep: 5 + size * 3, rank: size > 9 ? 3 : size > 4 ? 2 : 1 };
+  } else if (size >= 4) SERVICES[id as SpriteKey] = { need: "fun", range: Math.min(24, 7 + w + d), price: 130 * size, upkeep: 5 + size * 3, rank: GREAT[m[2]] ?? (size > 9 ? 3 : size > 4 ? 2 : 1) };
 }
 
 /** What trade brings in a month: a share for each worker of a kind, up to a limit, for each building. */
@@ -192,10 +199,12 @@ export const TRADE: Partial<Record<SpriteKey, { of: "shop" | "work"; each: numbe
 /** Visitors who come to see a landmark spend this much for each resident in a month. */
 export const VISITS: Partial<Record<SpriteKey, number>> = { "building.observatory": 0.05, "building.goldhall": 0.11, "building.expo": 0.06, "building.radiotower": 0.09, "building.wheel": 0.07, "building.rocket": 0.1, "decor.buddha": 0.03 };
 VISITS["building.subdock"] = 0.08;
-for (const { id } of ITEMS) if (/^(zoo|waterpark|ranch|fishing|dining)\./.test(id) && SERVICES[id as SpriteKey]) VISITS[id as SpriteKey] = 0.0028 * defOf(id as SpriteKey).size[0] * defOf(id as SpriteKey).size[1];
+for (const { id } of ITEMS) if (/^(zoo|waterpark|rides|ranch|fishing|dining)\./.test(id) && SERVICES[id as SpriteKey]) VISITS[id as SpriteKey] = 0.0028 * worthOf(id as SpriteKey);
 /** Meals in a month from each farm worker, and from each hut of fishers. */
 export const FARM_FOOD = 12;
 export const FISH_FOOD = 70;
+/** People that a tile of vegetables or fruit feeds, and how much more each further kind of crop adds. */
+export const CROP = { yield: 4, price: 18, mix: 0.04 } as const;
 
 export interface Loan {
   name: string;
@@ -320,6 +329,8 @@ export interface CityItem {
   wins?: number;
   /** Keepsake that has to be won first. */
   keep?: string;
+  /** Stands in older games, and is on no shelf any more. */
+  old?: true;
 }
 
 const ground = (id: string, tab: CityTab, price: number, rank: number, label?: string, about?: string): CityItem => ({ id, label: label ?? itemOf(id)!.label, tab, price, rank, each: true, about });
@@ -355,9 +366,10 @@ const outings: CityItem[] = ITEMS.flatMap((i): CityItem[] => {
   if (!m || "ground" in i) return [];
   const [w, d] = defOf(i.id).size;
   const [kind, realm] = [m[1], Number(m[2]) as Realm];
-  const base = { id: i.id, label: i.label, realm };
+  const base = { id: i.id, label: i.label, realm, ...(i.old ? { old: true as const } : {}) };
   if (kind === "trophy") return [{ ...base, tab: "Story", price: 0, rank: 0, wins: TROPHY[i.id.split(".")[2]] ?? 1, about: "Everybody around it is proud" }];
   if (kind === "keep") return [{ ...base, tab: "Story", price: 0, rank: 0, keep: i.id.split(".")[2], about: "A keepsake that nobody sells. Its story is in the town chronicle" }];
+  if (kind === "crop") return [{ ...base, tab: "Fields", price: CROP.price, rank: 0, each: true, about: "Feeds 4 people a tile, and more the more kinds you grow" }];
   if (kind === "garden") return [{ ...base, tab: "Decor", price: 30 * w * d, rank: 0 }];
   if (kind === "craft") return [{ ...base, tab: "Trade", price: SERVICES[i.id]!.price, rank: SERVICES[i.id]!.rank, about: CRAFT_ABOUT[i.id.split(".")[2]] }];
   if (kind === "rail") {
@@ -423,6 +435,7 @@ export const CITY_ITEMS: CityItem[] = [
   ...PRIZES.map((id, i): CityItem => ({ id, label: defOf(id).label, tab: "Story", price: 250, rank: 0, chapter: i + 1, about: "Everybody around it is proud" })),
   { id: "building.sunaltar", label: defOf("building.sunaltar").label, tab: "Story", price: 30000, rank: 5, sun: true, about: "Brings the sun back above the clouds" },
   ground("ground.paddy", "Fields", RICE.price, 0, undefined, "Feeds 5 people a tile"),
+  ...outings.filter((i) => i.tab === "Fields"),
   { id: "decor.dike", label: "Dike", tab: "Fields", price: 16, rank: 0, about: "Keeps storm and flood off paddies and low houses 4 tiles around" },
   ground("ground.flatten", "Fields", 10, 0, undefined, "Same height as the start"),
   ground("ground.raise", "Fields", 14, 1),
@@ -430,7 +443,7 @@ export const CITY_ITEMS: CityItem[] = [
   ground("ground.water", "Fields", 12, 1),
   ground("ground.grass", "Fields", 4, 0),
   ground("ground.moss", "Fields", 5, 1),
-  ...outings,
+  ...outings.filter((i) => i.tab !== "Fields"),
   ...extras,
 ];
 

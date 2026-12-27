@@ -1,7 +1,7 @@
 import { peel } from "../world/rails";
 import { findPet } from "../city/favours";
 import { gather } from "../city/heaven";
-import { isPlant, itemOf } from "../art/catalog";
+import { isCrop, isPlant, itemOf } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
 import { cityItem, LEAST, SERVICES, Zone, ZONE_NAME, zoneOf, type Land } from "../city/rules";
 import { lift } from "../city/circle";
@@ -126,7 +126,8 @@ export class Builder implements Hand {
 
   private key(s: IslandState): SpriteKey | null {
     const item = itemOf(s.item);
-    return item && !("ground" in item) ? item.id : null;
+    // Crops are sown over a whole field, like a zone.
+    return item && !("ground" in item) && !isCrop(item.id) ? item.id : null;
   }
 
   /** How a drag with the tool in hand spreads, or null for things that are put down one by one. */
@@ -236,7 +237,7 @@ export class Builder implements Hand {
     const tiles = kept.length ? [...new Set([...kept.flatMap((q) => q.tiles), ...now])] : now;
     if (!tiles.length) return null;
     const id = s.item!;
-    const offer = zoneOf(id) !== null ? town.offerZone(id, tiles) : town.offerGround(id, tiles, kept[0]?.flat ?? this.level(p!));
+    const offer = zoneOf(id) !== null ? town.offerZone(id, tiles) : isCrop(id) ? town.offerField(id as SpriteKey, tiles) : town.offerGround(id, tiles, kept[0]?.flat ?? this.level(p!));
     return { offer, tiles, objects: [] };
   }
 

@@ -71,13 +71,15 @@ export function tilesUnder(world: World, o: Spot): number[] {
   return out;
 }
 
+/** Two things whose middles lie further apart cannot touch, not even the largest zoos. */
+const FAR = 15;
 /** Things that reach higher than a floating track. */
-const TALL = /castle|pagoda|tower|rocket|wheel|buddha|observatory|goldhall|palace|spire|monument|expo/;
+const TALL = /castle|pagoda|tower|rocket|wheel|buddha|observatory|goldhall|palace|spire|monument|expo|rides\.\d\.(coaster|swings|ship|drop|circus|flume)/;
 /** A floating track or a tunnel shares its tile with everything but its own kind. */
 function runsHere(world: World, o: Spot, k: number, ignore?: number): Verdict {
   const span = isSpan(o.key);
   for (const q of world.objects) {
-    if (q.id === ignore || Math.abs(q.x - o.x) > 9 || Math.abs(q.y - o.y) > 9) continue;
+    if (q.id === ignore || Math.abs(q.x - o.x) > FAR || Math.abs(q.y - o.y) > FAR) continue;
     if (!(span ? /^rail\.\d(\.span)?$|^transit\.\d\.station$/.test(q.key) || TALL.test(q.key) : isTube(q.key)) || !tilesUnder(world, q).includes(k)) continue;
     return { ok: false, why: TALL.test(q.key) ? "This building is too tall to cross" : "Something is already here" };
   }
@@ -101,7 +103,7 @@ export function canPlace(world: World, o: Spot, ignore?: number): Verdict {
   const clears: Placed[] = [];
   for (const q of world.objects) {
     if (isOver(q.key) && !(isSpan(q.key) && (/^rail\./.test(o.key) || TALL.test(o.key)))) continue;
-    if (q.id === ignore || Math.abs(q.x - o.x) > 9 || Math.abs(q.y - o.y) > 9) continue;
+    if (q.id === ignore || Math.abs(q.x - o.x) > FAR || Math.abs(q.y - o.y) > FAR) continue;
     if (!overlap(box, standing(world, q).box) || (footing === "track" && !q.key.startsWith("people."))) continue;
     if (isPlant(q.key) && !isPlant(o.key)) clears.push(q);
     else return { ok: false, why: isSpan(q.key) && !o.key.startsWith("rail.") ? "Too tall for the track above" : "Something is already here" };

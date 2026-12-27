@@ -172,12 +172,21 @@ export function Feelings({ town }: { town: TownView }) {
 
 /** The favours that residents ask for. */
 export function Favours({ town }: { town: TownView }) {
+  return (
+    <section className={`${css.panel} ${css.menu}`} aria-label={tr("Requests")}>
+      <PanelHead title={tr("Requests from the people")} />
+      <Asked town={town} />
+    </section>
+  );
+}
+
+/** Who wants what, and what is there of it already. */
+export function Asked({ town }: { town: TownView }) {
   const { send } = useIsland.getState();
   const { list, helped, title } = town.favours;
   const next = TITLES.find(([n]) => n > helped);
   return (
-    <section className={`${css.panel} ${css.menu}`} aria-label={tr("Requests")}>
-      <PanelHead title={tr("Requests from the people")} />
+    <>
       <p className={css.aside}>
         {tr("Helped {n} times.", { n: helped })}{title && ` ${tr("They call you: {title}.", { title: tr(title) })}`}{next && ` ${tr("{n} more for the title \"{title}\".", { n: next[0] - helped, title: tr(next[1]) })}`}
       </p>
@@ -193,8 +202,8 @@ export function Favours({ town }: { town: TownView }) {
             <li key={q.id} data-favour={q.kind} data-done={ready || undefined}>
               <span className={f.portrait}><Thumb id={q.face} /></span>
               <div className={f.words}>
-                <h3>{tr(a.title, { what: what ?? "" }).replace(/^./, (c) => c.toUpperCase())}</h3>
-                <p><b>{q.name}</b>{tr(ready ? a.thanks : a.text, { n: q.want, what: what ?? "" })}</p>
+                <h3>{q.kind === "wish" || q.kind === "need" ? tr("{name} wants: {title}", { name: q.name, title: tr(a.title, { what: what ?? "" }) }) : tr(a.title)}</h3>
+                <p>{q.kind !== "wish" && q.kind !== "need" && <b>{q.name}</b>}{tr(ready ? a.thanks : a.text, { n: q.want, what: what ?? "" })}</p>
               </div>
               {!ready && q.want > 1 && !act && <span className={t.bar2}><i style={{ width: `${(100 * q.have) / q.want}%` }} /></span>}
               <div className={f.foot}>
@@ -211,7 +220,7 @@ export function Favours({ town }: { town: TownView }) {
           );
         })}
       </ul>
-    </section>
+    </>
   );
 }
 

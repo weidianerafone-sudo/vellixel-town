@@ -2,13 +2,13 @@ import { isOver, linkedMetros, METRO } from "../world/rails";
 import { REALM_IDS, type Realm } from "../joy/goods";
 import { lay, type Laid, type Quarter } from "../world/quarter";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
-import { isPlant, itemOf } from "../art/catalog";
+import { isCrop, isPlant, itemOf } from "../art/catalog";
 import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edit, type TileChange } from "../world/edit";
 import { shiftOf } from "../world/generate";
 import { spunFrom } from "../world/spin";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { boost, gradeOf, reachOf, shareOf, upkeepAt } from "./upgrades";
-import { capOfKey, charm, cityItem, CROSSING, DAYS, LEAST, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
+import { capOfKey, charm, cityItem, CROP, CROSSING, DAYS, LEAST, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
 import { remember, reward } from "./annals";
 import { active, circlePay, lift, serve } from "./circle";
 import { labour, storeOf } from "./market";
@@ -23,7 +23,7 @@ import { daily, fixPriceOf, monthly, settleEvent, unleash } from "./affairs";
 import { KINS, ORE, WAYS } from "./realm";
 import { flowOf, tradeOf, type Flow } from "./mana";
 import { realmOf } from "../joy/goods";
-import { tendFavours } from "./favours";
+import { progress, tellOf, tendFavours } from "./favours";
 import { causesOf, simmer, smart, willing } from "./unrest";
 import { facesOf, itemFor, lacking, wishOf } from "./wishes";
 import { gloom, live, skill, type Errand } from "./life";
@@ -60,6 +60,10 @@ export interface Advice extends Line {
   /** A lesson that Kon offers. */
   learn?: string;
   at?: number;
+  /** Request of a resident that this is about. */
+  ask?: number;
+  /** What people miss, in a few words. */
+  title?: string;
   /** Somebody of the town says it, not Kon. */
   face?: SpriteKey;
 }
@@ -213,6 +217,10 @@ export class Town {
   private roads = 0;
   private roadUpkeep = 0;
   paddies = 0;
+  /** People that vegetables and fruit feed, tiles of them, and how many kinds there are. */
+  greens = 0;
+  beds = 0;
+  crops = 0;
   /** Those far from any water, which suffer in summer. */
   dryPaddies = 0;
   /** All tiles of paddies, for whoever works on them. */
@@ -402,7 +410,9 @@ export class Town {
     let metros: Map<number, number> | null = null;
     this.idle = [];
     this.granaries = 0;
+    const grown = new Map<string, number>();
     for (const o of world.objects) {
+      if (isCrop(o.key)) grown.set(o.key, (grown.get(o.key) ?? 0) + 1);
       this.objects.set(o.id, o);
       const at = this.tileOf(o);
       const nice = charm(o.key);
@@ -430,6 +440,9 @@ export class Town {
       else if (s.need === "ride" && o.key !== "building.warpstone") this.serve("ride", at, this.reach(o), shareOf(o.key, grade));
       else if (s.need !== "ward" && s.need in this.cover) this.spread(this.cover[s.need as Reach], at, this.reach(o), 1 + grade);
     }
+    this.beds = [...grown.values()].reduce((a, b) => a + b, 0);
+    this.crops = grown.size;
+    this.greens = this.beds * CROP.yield * (1 + CROP.mix * Math.max(0, grown.size - 1));
     this.flow = flowOf(this, mana);
     for (const o of mana) {
       if (!this.flow.live.has(o.id)) continue;
@@ -833,6 +846,32 @@ export class Town {
     return { ok: true, deal: d, cost: costOf(d) };
   }
 
+  /** Beds of one crop on every free tile of a drag. Another crop makes room for it. */
+  offerField(key: SpriteKey, tiles: number[]): Offer {
+    this.fresh();
+    const card = cityItem(key);
+    const why = this.barred(card);
+    if (why || !card) return { ok: false, why: why ?? "Not here" };
+    const { world, city } = this;
+    const d = noDeal();
+    d.addPrice = card.price;
+    const bare = new Set<number>();
+    let wet = false;
+    for (const k of tiles) {
+      const m = world.mat[k];
+      const o = this.full[k] ? this.objects.get(this.full[k] - 1) : undefined;
+      if (isWet(m)) wet = true;
+      if (isWet(m) || isRoad(m) || isTrack(m) || m === Mat.Paddy || (o && (!isCrop(o.key) || o.key === key)) || (this.full[k] && !o)) continue;
+      if (o) d.remove.push(o);
+      bare.add(k);
+      d.add.push({ key, id: -1, x: (k % this.n) + 0.5, y: Math.floor(k / this.n) + 0.5, variant: ((k % this.n) * 7 + Math.floor(k / this.n) * 5) % 4, facing: 0, mine: true });
+      if (city.zones[k]) d.zones.push([k, city.zones[k], 0]);
+    }
+    if (!d.add.length) return { ok: false, why: wet ? "Needs dry land" : "Something is already here" };
+    for (const o of world.objects) if (isPlant(o.key) && bare.has(this.tileOf(o))) d.remove.push(o);
+    return { ok: true, deal: d, cost: costOf(d) };
+  }
+
   offerZone(id: string, tiles: number[]): Offer {
     this.fresh();
     const z = zoneOf(id);
@@ -1026,7 +1065,7 @@ export class Town {
   }
   /** Homes, shops and workshops belong to their plots, and a roundabout to its road. */
   movable(o: Placed): boolean {
-    return !this.city.lots.has(o.id) && !!o.mine && !!cityItem(o.key) && o.key !== "building.mound" && !o.key.startsWith("rail.");
+    return !this.city.lots.has(o.id) && !!o.mine && !!cityItem(o.key) && o.key !== "building.mound" && !o.key.startsWith("rail.") && !isCrop(o.key);
   }
 
   offerThing(spot: Omit<Placed, "id">, moves?: Placed): Offer {
@@ -1601,7 +1640,7 @@ export class Town {
     this.classes = classes;
     const poor = this.hasEvent("harvest") ? (this.rules("store") ? 0.68 : 0.35) : 1;
     // What the land gives in a year, by the month, and what it gives in this season.
-    const crop = (fields: number, farms: number) => (this.paddies * RICE.yield * fields + staff.farm * FARM_FOOD * farms * (1 + this.kinShare("beast") * 1.5)) * poor * (city.place === "valley" ? 1.33 : 1) * (1 + boon(city, "carp") / 100) + this.might("building.fishery") * FISH_FOOD * (city.place === "bay" ? 1.5 : 1);
+    const crop = (fields: number, farms: number) => ((this.paddies * RICE.yield + this.greens) * fields + staff.farm * FARM_FOOD * farms * (1 + this.kinShare("beast") * 1.5)) * poor * (city.place === "valley" ? 1.33 : 1) * (1 + boon(city, "carp") / 100) + this.might("building.fishery") * FISH_FOOD * (city.place === "bay" ? 1.5 : 1);
     const usual = crop(1, 1);
     const paddies = crop(fieldsNow(this), farmsNow(this));
     this.harvest = paddies;
@@ -2054,20 +2093,26 @@ export class Town {
     if (season(this) === "autumn" && this.pop > 60 && this.store < this.pop * 0.6 && city.rice < this.pop * 0.6) return { text: "Winter is near. A granary keeps the harvest until spring.", item: "building.granary" };
     if (season(this) === "summer" && this.dryPaddies > Math.max(8, this.paddies * 0.4)) return { text: "{n} paddies are drying out. A well beside them helps.", with: { n: this.dryPaddies }, item: "decor.well" };
     if (b.net < 0 && city.money < -b.net * 12) return { text: "The town spends more than it earns. Look at the money book.", open: "money" };
-    // Everyday wishes take turns with what the town as a whole needs, so that the same few things are not asked for all year.
     const round = Math.floor(city.day / 12);
+    // Residents come first: the line at the top tells who wants what, one after the other, and who has a gift ready.
+    const asks = city.favours.list;
+    if (asks.length && city.guide < 0) {
+      const f = asks.find((q) => progress(this, q) >= q.want) ?? asks[round % asks.length];
+      return { text: tellOf(f).text, ask: f.id };
+    }
+    // Everyday wishes take turns with what the town as a whole needs, so that the same few things are not asked for all year.
     // Now and then Kon offers to explain something new.
     if (city.guide < 0 && !city.lesson && round % 4 === 1) {
       const next = this.nextLesson();
       if (next) return { text: "Shall I show you something new? Lesson: {name}", with: { name: next.name }, learn: next.id };
     }
-    if (this.pop > 60 && round % 3) {
+    if (this.pop > 25 && round % 6) {
       const lacks = lacking(this).slice(0, 12);
       const lack = lacks[round % Math.max(1, lacks.length)];
       const wish = wishOf(lack?.id);
       if (wish) {
         const faces = facesOf(realmOf(city.place), wish.who);
-        return { text: wish.text, with: { n: Math.min(4, Math.max(wish.want ?? 1, 2)) }, item: itemFor(wish, realmOf(city.place)), face: faces[round % faces.length] };
+        return { title: wish.title, text: wish.text, with: { n: Math.min(4, Math.max(wish.want ?? 1, 2)) }, item: itemFor(wish, realmOf(city.place)), face: faces[round % faces.length] };
       }
     }
     if (this.employed < 0.85) {

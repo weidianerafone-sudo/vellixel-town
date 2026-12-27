@@ -29,6 +29,14 @@ export class Pen {
     return [Math.round(this.mirror ? y - x : x - y), Math.round((x + y) / 2 - z)];
   }
 
+  /** A pen for the same picture with its origin somewhere else, to put a whole piece into a larger one. */
+  moved(dx: number, dy: number): Pen {
+    const [sx, sy] = this.at(dx, dy, 0);
+    const p = new Pen(this.c.view(sx, sy), this.mirror);
+    p.cast = (...s: Solid) => this.cast(s[0] + dx, s[1] + dy, s[2], s[3] + dx, s[4] + dy, s[5]);
+    return p;
+  }
+
   dot(x: number, y: number, z: number, slot: number): void {
     const [sx, sy] = this.at(x, y, z);
     this.c.set(sx, sy, slot);

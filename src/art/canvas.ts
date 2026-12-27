@@ -7,6 +7,11 @@ export class PixelCanvas {
     this.px = new Uint8Array(w * h);
   }
 
+  /** The same pixels, seen from another origin. */
+  view(dx: number, dy: number): PixelCanvas {
+    return Object.assign(Object.create(PixelCanvas.prototype), { w: this.w, h: this.h, px: this.px, ox: this.ox + dx, oy: this.oy + dy }) as PixelCanvas;
+  }
+
   get(x: number, y: number): number {
     x += this.ox;
     y += this.oy;

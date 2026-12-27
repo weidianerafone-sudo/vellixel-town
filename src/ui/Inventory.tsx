@@ -114,7 +114,7 @@ export default function Inventory() {
   const kinds = CATEGORIES.filter((c) => inGroup(group, c) && (scope === "all" || shelf(realm, c).some(fits)));
   const shown = kinds.includes(tab) ? tab : (kinds[0] ?? tab);
   const wish = text.trim();
-  const found = wish ? ITEMS.filter((i) => (i.realm === null || i.realm === realm) && inGroup(group, i.category) && fits(i) && matches(wish, i.label)) : kinds.length ? shelf(realm, shown).filter(fits) : [];
+  const found = wish ? ITEMS.filter((i) => !("old" in i) && (i.realm === null || i.realm === realm) && inGroup(group, i.category) && fits(i) && matches(wish, i.label)) : kinds.length ? shelf(realm, shown).filter(fits) : [];
   const carried = useIsland((s) => (s.carrying ? s.item : null));
   const away = useIsland((s) => !!s.item);
   const tabs = useRef<HTMLDivElement>(null);
