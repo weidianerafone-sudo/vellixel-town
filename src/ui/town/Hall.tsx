@@ -1,3 +1,4 @@
+import { storeOf, TRADERS } from "../../city/market";
 import { countryOf } from "../../city/realm";
 import { number, tr } from "../../i18n";
 import { useIsland, type Panel, type TownView } from "../../state/store";
@@ -14,6 +15,9 @@ export default function Hall({ town }: { town: TownView }) {
     ["money", "coin", "Money book", tr("{n} mon a month", { n: town.budget.net })],
     ["stats", "stats", "Statistics", tr("{n} residents", { n: town.pop })],
     ["rules", "scroll", "Town rules", tr("{n} of {m} in force", { n: town.decrees.length, m: town.decreeSlots })],
+    ["market", "ship", "Goods and trade", town.market.ship ? tr("{who} is here", { who: tr(TRADERS[town.market.realm].name) }) : tr("{n} pieces in store", { n: Math.floor(storeOf(town.market)) })],
+    ["circle", "people", "People of note", tr("{n} of {m} work here", { n: town.circle.active.length, m: town.circle.places })],
+    ["annals", "book", "Town chronicle", tr("History, album, names, keepsakes")],
     ["gate", "gate", "Magic gate", town.magic ? tr("Trade: {n} mon a month", { n: town.trade.net }) : tr("Not built yet")],
     ["region", "map", "Region", tr("{n} towns, here: {place}", { n: cities, place: countryOf(town.place).name })],
     ["trouble", "storm", "Disasters and sandbox", tr(town.sandbox ? "Sandbox is on" : town.disasters ? "Disasters can happen" : "No disasters")],

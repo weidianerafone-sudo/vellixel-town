@@ -34,6 +34,7 @@ import { Controls } from "./controls";
 import { DepthOrder, touches, type Rect } from "./depth";
 import type { DepthOverlay } from "./depthOverlay";
 import { dirtyRects, subtract } from "./dirty";
+import { snapshot } from "./album";
 import { Builder } from "./builder";
 import { Crowd, FACES, type Passer } from "./crowd";
 import { Fair } from "./fair";
@@ -492,7 +493,7 @@ export class Game implements Stage {
     set({ mode: world.city ? "city" : "free", realm: placeOf(world), ...(world.city ? {} : { town: null, layer: null, quote: null, promoted: null, scene: null }) });
     if (world.city) {
       const town = new Town(world, (e) => this.commit(e));
-      const mayor = new Mayor(town, (k) => this.goTo(k), () => this.payday(town));
+      const mayor = new Mayor(town, (k) => this.goTo(k), () => this.payday(town), (art) => this.snap(art), () => this.centre());
       this.mayor = mayor;
       const builder = new Builder(this, town, () => mayor.touch());
       this.editor = builder;
@@ -1716,6 +1717,9 @@ export class Game implements Stage {
         return this.goTo(c.at);
       case "photo":
         return this.photo();
+      case "carry":
+        if (editor instanceof Builder) editor.carry(c.id);
+        return;
       case "follow": {
         const s = useIsland.getState();
         s.set({ follow: c.on && !!this.friend, zoom: c.on ? Math.max(s.zoom, 2) : s.zoom });
@@ -1815,6 +1819,28 @@ export class Game implements Stage {
     set({ opening: false });
   }
 
+  /** The tile in the middle of the free part of the screen. A road close by is meant itself. */
+  private centre(): { x: number; y: number; road: boolean } {
+    const { cam, world } = this;
+    const at = this.tileAt({ x: cam.left + cam.w / 2, y: cam.top + cam.h / 2 });
+    const n = world.size;
+    const [x, y] = [Math.max(0, Math.min(n - 1, Math.floor(at.x))), Math.max(0, Math.min(n - 1, Math.floor(at.y)))];
+    const town = this.mayor?.town;
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) if (town?.isRoadAt((y + b) * n + x + a)) return { x: x + a + 0.5, y: y + b + 0.5, road: true };
+    return { x: x + 0.5, y: y + 0.5, road: false };
+  }
+
+  /** A small picture of what is on the screen, for the album. */
+  private snap(art: boolean): string | null {
+    try {
+      this.draw();
+      this.app.render();
+      return snapshot(this.app.canvas as HTMLCanvasElement, art);
+    } catch {
+      return null;
+    }
+  }
+
   private photo(): void {
     this.outline([], true);
     this.redden([]);
@@ -1899,6 +1925,17 @@ export class Game implements Stage {
     this.drawOverlay(s.showDepth && s.ready, left, top, w, h);
   }
 
+  private named = "";
+  /** Names of roads and districts stand over the island. */
+  private nameplates(): void {
+    const list = useOptions.getState().names ? (this.mayor?.town.city.annals.signs ?? []) : [];
+    const key = JSON.stringify(list);
+    if (key !== this.named) {
+      this.named = key;
+      this.notes.signs(list.map((q) => ({ ...this.cornerAt(q.x, q.y), text: q.name, road: !!q.road })));
+    }
+  }
+
   private draw(): void {
     const { left, top, w, h, scale } = this.cam;
     const { time, sky, each } = this;
@@ -1931,6 +1968,7 @@ export class Game implements Stage {
       if (a.node.texture !== frames[f]) a.node.texture = frames[f];
     }
     this.workDt = 0;
+    this.nameplates();
     this.notes.place(this.cam);
     this.placeDraft();
     const { width, height } = this.app.renderer;

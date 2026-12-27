@@ -95,7 +95,7 @@ await press(page.locator('[data-goal="pray"] button'));
 check("a goal shows its card", await page.locator('[data-item="decor.hokora"]').isVisible());
 await press(page.locator("#tab-Story"));
 await page.waitForTimeout(400);
-check("the monuments wait for their chapter", (await page.locator("#cards [data-locked]").count()) === 12);
+check("the monuments wait for their chapter", (await page.locator("#cards [data-locked]:not([data-item^=\"keep.\"])").count()) === 12);
 await shot("shelf");
 await cheat({ got: ["pray", "folk"] });
 await set({ panel: null });
@@ -113,7 +113,7 @@ await hear();
 check("the chapter pays", (await view("town.money")) === money + 400, [money, await view("town.money")]);
 await set({ panel: "inventory" });
 await page.waitForTimeout(400);
-check("and opens its monument", (await page.locator("#cards [data-locked]").count()) === 11);
+check("and opens its monument", (await page.locator("#cards [data-locked]:not([data-item^=\"keep.\"])").count()) === 11);
 
 // On to the last chapter.
 await page.evaluate(() => (window.vellixel.game.mayor.town.city.tale.at = 7));

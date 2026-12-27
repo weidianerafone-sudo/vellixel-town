@@ -351,9 +351,7 @@ const outings: CityItem[] = ITEMS.flatMap((i): CityItem[] => {
   const [kind, realm] = [m[1], Number(m[2]) as Realm];
   const base = { id: i.id, label: i.label, realm };
   if (kind === "trophy") return [{ ...base, tab: "Story", price: 0, rank: 0, wins: TROPHY[i.id.split(".")[2]] ?? 1, about: "Everybody around it is proud" }];
-  // These follow with the goods that they make.
-  if (kind === "keep" || (kind === "craft" && !i.id.endsWith(".inn"))) return [];
-  if (kind === "keep") return [{ ...base, tab: "Story", price: 0, rank: 0, keep: i.id.split(".")[2], about: "A keepsake that nobody sells" }];
+  if (kind === "keep") return [{ ...base, tab: "Story", price: 0, rank: 0, keep: i.id.split(".")[2], about: "A keepsake that nobody sells. Its story is in the town chronicle" }];
   if (kind === "garden") return [{ ...base, tab: "Decor", price: 30 * w * d, rank: 0 }];
   if (kind === "craft") return [{ ...base, tab: "Trade", price: SERVICES[i.id]!.price, rank: SERVICES[i.id]!.rank, about: CRAFT_ABOUT[i.id.split(".")[2]] }];
   if (kind === "rail") return [{ ...base, tab: "Traffic", price: 70, rank: 2, about: "High above the streets. Trains run once a station joins it" }];

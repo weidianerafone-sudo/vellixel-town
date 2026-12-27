@@ -1,3 +1,6 @@
+import { annalsView, nameSign, NAME_LENGTH, paste } from "../city/annals";
+import { circleView, invite } from "../city/circle";
+import { marketView, vend } from "../city/market";
 import { bedsOf, wayOf } from "../city/procession";
 import { GUIDE, QUESTS } from "../city/guide";
 import { DAYS, DAY_SECONDS, PACES, RICE, SERVICES } from "../city/rules";
@@ -37,7 +40,7 @@ export class Mayor {
   private pace = 0;
   private beat = 0;
 
-  constructor(readonly town: Town, private look: (tile: number) => void, private payday: () => void) {
+  constructor(readonly town: Town, private look: (tile: number) => void, private payday: () => void, private take: (art: boolean) => string | null, private middle: () => { x: number; y: number; road: boolean }) {
     useIsland.getState().set({ look: (id) => this.lotView(id) });
   }
 
@@ -54,11 +57,17 @@ export class Mayor {
     return this.mood.is;
   }
 
+  /** A page for the album: what is on the screen now. */
+  private picture(page: { kind: "rank" | "art"; rank?: number }): void {
+    const img = this.take(page.kind === "art");
+    if (img) paste(this.town.city, { ...page, img, day: this.town.city.day });
+  }
+
   private lotView(id: number): LotView | null {
     const o = this.town.objectOf(id);
     if (!o) return null;
     const s = SERVICES[o.key];
-    return { key: o.key, look: lookOf(this.town.city, o)?.key, check: this.town.checkup(id), service: s && s.need !== "castle" && o.key !== "decor.trashbin" ? { shut: this.town.city.closed.has(id), ...(MANA_USE[o.key] ? { mana: this.town.flow.live.has(id) } : {}) } : null, upgrade: upgradeOf(this.town, o), zone: zoneOfBuilding(this.town, o), duty: this.town.city.lots.has(id) ? stateOf(this.town, id) : duty(this.town, id), given: this.town.city.names.get(id) };
+    return { key: o.key, move: this.town.movable(o) ? this.town.movePrice(o.key) : null, look: lookOf(this.town.city, o)?.key, check: this.town.checkup(id), service: s && s.need !== "castle" && o.key !== "decor.trashbin" ? { shut: this.town.city.closed.has(id), ...(MANA_USE[o.key] ? { mana: this.town.flow.live.has(id) } : {}) } : null, upgrade: upgradeOf(this.town, o), zone: zoneOfBuilding(this.town, o), duty: this.town.city.lots.has(id) ? stateOf(this.town, id) : duty(this.town, id), given: this.town.city.names.get(id) };
   }
 
   /** True when a day went by. */
@@ -114,17 +123,25 @@ export class Mayor {
   }
 
   private tell(): void {
-    const { news, city } = this.town;
+    const { city } = this.town;
+    if (this.town.sitting) {
+      this.town.sitting = false;
+      this.picture({ kind: "art" });
+    }
+    const news = this.town.hear();
     if (!news.length) return;
     const s = useIsland.getState();
-    for (const n of news.splice(0)) {
+    for (const n of news) {
       if (n.kind === "step") {
         s.set({ cue: { kind: "good", at: performance.now() } });
         continue;
       }
       if (n.sun) s.set({ dawn: SUNRISE, panel: null });
       else if (n.age !== undefined) s.set({ dawn: n.age, panel: null });
-      else if (n.rank !== undefined) s.set({ promoted: n.rank });
+      else if (n.rank !== undefined) {
+        s.set({ promoted: n.rank });
+        this.picture({ kind: "rank", rank: n.rank });
+      }
       else s.say(tr(n.text, n.with));
       if (n.kind !== "info") s.set({ cue: { kind: n.kind, at: performance.now() } });
       if (/typhoon|water rose|mana storm/.test(n.text) && !this.storm) {
@@ -146,7 +163,7 @@ export class Mayor {
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, power: town.flow.power, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
-      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), abyss: abyssView(town, barred(town, city.place === "deep" ? "home" : "deep")), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
+      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), market: marketView(town), circle: circleView(town), annals: annalsView(town), abyss: abyssView(town, barred(town, city.place === "deep" ? "home" : "deep")), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
     };
   }
 
@@ -239,6 +256,29 @@ export class Mayor {
         s.say(whyText(why));
         break;
       }
+      case "vend": {
+        const sum = vend(town, c.cargo, c.n, c.local);
+        if (sum) s.set({ cue: { kind: "good", at: performance.now() } });
+        answer(sum ? null : "There is nothing to sell yet", sum ? tr("Sold for {n} mon.", { n: number(sum) }) : undefined);
+        break;
+      }
+      case "auto":
+        city.market.auto = c.on;
+        break;
+      case "invite":
+        answer(invite(town, c.who));
+        break;
+      case "sign": {
+        const { x, y, road } = this.middle();
+        answer(nameSign(city, { x, y, name: c.name, ...(road ? { road } : {}) }), tr("The sign stands. You see it on the island."));
+        break;
+      }
+      case "unsign":
+        city.annals.signs.splice(c.at, 1);
+        break;
+      case "title":
+        city.annals.title = c.name.trim().slice(0, NAME_LENGTH);
+        break;
       case "feast":
         answer(town.holdFeast());
         break;

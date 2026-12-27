@@ -85,7 +85,7 @@ for (const size of sizes) {
   await at(5, "the well");
   await pointed();
   await at(6, "a pause");
-  check(`${size}: the calendar says so`, await page.locator("[data-paused]").getByText("Dijeda").isVisible());
+  check(`${size}: the calendar says so`, await page.locator("[data-paused]", { hasText: "Dijeda" }).first().isVisible());
   await take("zone.shop");
   await follow("shop");
   await at(7, "the shop zone");

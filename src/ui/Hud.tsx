@@ -30,6 +30,9 @@ import Layers from "./town/Layers";
 import LotCard from "./town/LotCard";
 import ZoneBar from "./town/ZoneBar";
 import GatePanel, { FreeGate } from "./town/GatePanel";
+import Chronicle from "./town/Chronicle";
+import Circle from "./town/Circle";
+import Market from "./town/Market";
 import Hall from "./town/Hall";
 import MoneyBook from "./town/MoneyBook";
 import { Dawn, Eras } from "./town/Eras";
@@ -89,13 +92,13 @@ function Counter() {
 }
 
 /** Rooms of the town hall. */
-const HALL: Panel[] = ["hall", "stats", "rules", "trouble", "gate", "region"];
+const HALL: Panel[] = ["hall", "stats", "rules", "trouble", "gate", "region", "market", "circle", "annals"];
 
 const coarse = () => matchMedia("(pointer: coarse)").matches;
 
 /** Says what a click will do with the tool in hand. */
 function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void }) {
-  const { draft, item: id, erasing, selected, panel, notice, mode, quote, set, send } = useIsland();
+  const { draft, moving, item: id, erasing, selected, panel, notice, mode, quote, set, send } = useIsland();
   const priced = mode === "city" ? cityItem(id) : undefined;
   const [shown, setShown] = useState<string | null>(null);
   useEffect(() => {
@@ -112,6 +115,7 @@ function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void
   if (plan) bar = <><span>{tr("{name}: drag to move it, then press the green tick", { name: plan.label })}</span>{end(tr("Put it back"), () => send({ do: "discard" }))}</>;
   else if (mode === "city") {
     if (erasing) bar = <><span>{tr("Click a building, or drag over an area to clear it")}</span><button type="button" onClick={askFlat}><Icon name="plain" size={16} /> {tr("Flatten all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
+    else if (priced && moving) bar = <span>{tr("{name}: drag to move it, then press the green tick", { name: priced.label })}</span>;
     else if (priced) bar = <><span>{tr(priced.label)} <Price item={priced} />{!(quote && priced.each) && (priced.about || priced.each) && <small> {tr(priced.each ? (coarse() ? "Drag to paint. Two fingers move the island." : "Drag to paint. The right button moves the island.") : priced.about!)}</small>}</span>{!draft && <>{!priced.each && turn}{end(tr("Put it back"), () => set({ item: null }))}</>}</>;
   } else if (erasing)
     bar = <><span>{tr("Click or sweep to take away")}</span><Brush /><button type="button" onClick={askClear}><Icon name="bin" size={16} /> {tr("Delete all")}</button><button type="button" onClick={askFlat}><Icon name="plain" size={16} /> {tr("Flatten all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
@@ -199,6 +203,9 @@ export default function Hud() {
         {city && panel === "favours" && <Favours town={city} />}
         {city && selected && !panel && (zoning ? <ZoneBar /> : <LotCard />)}
         {!panel && !selected && <PersonCard />}
+        {city && panel === "market" && <Market town={city} />}
+        {city && panel === "circle" && <Circle town={city} />}
+        {city && panel === "annals" && <Chronicle town={city} />}
         {city && panel === "season" && <Seasons town={city} />}
         {panel === "sky" && <SkyPanel />}
         {panel === "sound" && <SoundPanel />}

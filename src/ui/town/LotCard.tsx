@@ -63,7 +63,7 @@ export default function LotCard() {
       {duty.map((d) => <p key={d.text} className={d.bad ? css.problem : undefined} data-duty="">{tr(d.text, d.with)}</p>)}
       {s && (
         <p className={css.aside}>
-          {about && `${tr(about)}. `}{s.range > 0 && `${tr("Reaches {n} tiles", { n: reachOf(key, grown?.grade ?? 0) })}. `}{tr("Costs {n} mon a month", { n: number(upkeepAt(key, grown?.grade ?? 0) / (service?.shut ? 4 : 1)) })}{service?.shut && `. ${tr("It is shut now")}`}.
+          {about && `${tr(about)}. `}{s.range > 0 && `${tr("Reaches {n} tiles", { n: v.zone?.sizes[Math.min(grown?.grade ?? 0, v.zone.sizes.length - 1)].reach ?? reachOf(key, grown?.grade ?? 0) })}. `}{tr("Costs {n} mon a month", { n: number(upkeepAt(key, grown?.grade ?? 0) / (service?.shut ? 4 : 1)) })}{service?.shut && `. ${tr("It is shut now")}`}.
           {service?.mana !== undefined && ` ${tr(service.mana ? "It gets the mana it needs." : "It has no mana. Join it to a gate or mana works with conduits.")}`}
         </p>
       )}
@@ -80,6 +80,8 @@ export default function LotCard() {
         {key === "building.moongate" && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "gate", selected: null })}><Icon name="gate" size={16} /> {tr("Enter the gate")}</button>}
         {key === "building.rocket" && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "heaven", selected: null })}><Icon name="rocket" size={16} /> {tr("Board the rocket")}</button>}
         {key === "building.subdock" && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "abyss", selected: null })}><Icon name="sub" size={16} /> {tr("Board the submarine")}</button>}
+        {/^craft\.\d\.(?!inn)/.test(key) && <button type="button" className={css.main} data-goods-open="" onClick={() => set({ panel: "market", selected: null })}><Icon name="ship" size={16} /> {tr("Goods and trade")}</button>}
+        {v.move !== null && <button type="button" data-move="" onClick={() => send({ do: "carry", id: selected.id })}><Icon name="box" size={16} /> {tr("Move")}{!town?.sandbox && v.move > 0 && ` (${tr("{n} mon", { n: number(v.move) })})`}</button>}
         {service && <button type="button" onClick={() => send({ do: "shut", id: selected.id })}>{service.shut ? tr("Open again") : tr("Shut")}</button>}
         {check && <button type="button" aria-pressed={!!check.lot.keep} onClick={() => send({ do: "keep", id: selected.id })}><Icon name="lock" size={16} /> {tr("Keep as it is")}</button>}
         {building && defOf(key).variants > 1 && key !== "building.castle" && <button type="button" data-redesign="" onClick={() => send({ do: "redesign", id: selected.id })}><Icon name="turn" size={16} /> {tr("Other design")}</button>}

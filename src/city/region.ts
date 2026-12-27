@@ -20,7 +20,7 @@ export const heartOf = (world: World): [number, number] => {
 };
 
 /** What belongs to the player and not to one town. */
-const SHARED = ["money", "day", "rank", "loans", "decrees", "feast", "calm", "shame", "guide", "won", "quests", "sandbox", "sisters", "links", "gate", "tale", "disasters", "reports", "eras", "finds", "heaven", "abyss"] as const satisfies readonly (keyof City)[];
+const SHARED = ["money", "day", "rank", "loans", "decrees", "feast", "calm", "shame", "guide", "won", "quests", "sandbox", "sisters", "links", "gate", "tale", "disasters", "reports", "eras", "finds", "heaven", "abyss", "circle", "keeps"] as const satisfies readonly (keyof City)[];
 
 const FIRST: [zone: Zone.Home | Zone.Shop | Zone.Work, x: number, y: number][] = [
   [Zone.Home, 93, 99], [Zone.Home, 96, 99], [Zone.Home, 99, 99], [Zone.Shop, 104, 99], [Zone.Work, 107, 99],
@@ -177,7 +177,7 @@ export function crossFree(world: World, to: Place): World {
   return next;
 }
 
-const nameOf = (c: City) => countryOf(c.place).name;
+const nameOf = (c: City) => c.annals.title || countryOf(c.place).name;
 
 export interface Stop {
   id: Place;

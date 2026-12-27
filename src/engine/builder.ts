@@ -3,9 +3,10 @@ import { gather } from "../city/heaven";
 import { isPlant, itemOf } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
 import { cityItem, PLOT, SERVICES, Zone, ZONE_NAME, zoneOf, type Land } from "../city/rules";
+import { lift } from "../city/circle";
 import { gradeOf } from "../city/upgrades";
 import { costOf, type Deal, type Offer, type Spot, type Town } from "../city/town";
-import { peersOf, tintOf, zoneSize } from "../city/zones";
+import { peersOf, tintOf, zoneSize as plainSize } from "../city/zones";
 import { tr } from "../i18n";
 import { useOptions } from "../state/options";
 import { useIsland, type IslandState } from "../state/store";
@@ -39,6 +40,8 @@ export class Builder implements Hand {
   private strokes: { tiles: number[]; flat: number; end: Point }[] = [];
   /** A whole quarter in hand. */
   private layout: Layout;
+  /** A building that stands already and looks for another place. */
+  private carried: Placed | null = null;
   private stop: () => void;
 
   constructor(private stage: Stage, private town: Town, private changed: () => void) {
@@ -46,6 +49,8 @@ export class Builder implements Hand {
     this.stop = useIsland.subscribe((s, was) => {
       if (s.item !== was.item) {
         this.settle();
+        this.carried = null;
+        if (s.moving) s.set({ moving: false });
         this.layout.take(s.item);
       }
       if (s.item !== was.item && s.item) {
@@ -143,6 +148,24 @@ export class Builder implements Hand {
     return out;
   }
 
+  /** Takes up a building to put it somewhere else. */
+  carry(id: number): void {
+    const o = this.stage.world.objects.find((q) => q.id === id);
+    const s = useIsland.getState();
+    if (!o || !this.town.movable(o)) return s.say(tr("This has to stay where it is"));
+    s.set({ item: o.key, selected: null, panel: null, erasing: false });
+    this.carried = o;
+    s.set({ moving: true });
+    [this.variant, this.facing] = [o.variant, o.facing];
+    this.at = this.stage.frontOf(o);
+    this.pinned = true;
+    this.refresh();
+  }
+  /** What it takes to put the thing in hand there. */
+  private place(spot: Omit<Placed, "id">): Offer {
+    return this.carried ? this.town.offerMove(this.carried, spot) : this.town.offerThing(spot);
+  }
+
   private spot(key: SpriteKey, p: Point): Omit<Placed, "id"> {
     const t = this.stage.tileAt(p);
     return { key, variant: this.variant, facing: this.facing, ...snap(key, this.facing, t.x, t.y), mine: true };
@@ -204,11 +227,11 @@ export class Builder implements Hand {
     const picked = s.selected ? world.objects.find((o) => o.id === s.selected!.id) : undefined;
     if (at && key && !s.erasing) {
       const spot = this.spot(key, at);
-      const o = town.offerThing(spot);
+      const o = this.place(spot);
       const poor = o.ok && !town.affords(o.cost);
       stage.redden([]);
-      if (this.pinned) showDraft({ ok: o.ok && !poor, why: !o.ok ? o.why : poor ? "Not enough money" : null, cost: o.ok ? o.cost : null, turns: canTurn(key), again: true });
-      stage.preview({ spot, ok: o.ok && !poor });
+      if (this.pinned) showDraft({ ok: o.ok && !poor, why: !o.ok ? o.why : poor ? "Not enough money" : null, cost: o.ok ? o.cost : null, turns: canTurn(key), again: !this.carried });
+      stage.preview({ spot, ok: o.ok && !poor, lifted: this.carried?.id });
       stage.outline(tilesUnder(world, spot), o.ok && !poor);
       stage.reach(this.zone(spot));
     } else {
@@ -233,10 +256,12 @@ export class Builder implements Hand {
   /** The zone of a building that stands, or of one in hand. */
   private zone(o: Omit<Placed, "id"> & { id?: number }, look: IslandState["zoning"] = null): Reach | null {
     const { town } = this;
-    const now = o.id === undefined ? 0 : gradeOf(town.city, o.id);
+    const zoneSize = (key: SpriteKey, grade: number) => Math.round(plainSize(key, grade) * lift(town.city, key));
+    const own = o.id ?? this.carried?.id;
+    const now = own === undefined ? 0 : gradeOf(town.city, own);
     const grade = look?.grade ?? now;
     if (!zoneSize(o.key, 0)) return null;
-    const peers = peersOf(town, o.key).filter((p) => p.id !== o.id).map((p) => ({ at: town.tileOf(p), range: zoneSize(p.key, gradeOf(town.city, p.id)) }));
+    const peers = peersOf(town, o.key).filter((p) => p.id !== own).map((p) => ({ at: town.tileOf(p), range: zoneSize(p.key, gradeOf(town.city, p.id)) }));
     return { at: town.tileOf(o), range: zoneSize(o.key, Math.min(now, grade)), ahead: zoneSize(o.key, grade), peers, tint: tintOf(o.key), dim: look ? 0.42 : 0.24 };
   }
 
@@ -340,7 +365,8 @@ export class Builder implements Hand {
     const key = this.key(s);
     if (key) {
       if (this.rest(p)) return;
-      this.take(this.town.offerThing(this.spot(key, p)));
+      const moves = !!this.carried;
+      if (this.take(this.place(this.spot(key, p))) && moves) return s.set({ item: null });
       if (isPlant(key)) this.variant = Math.floor(Math.random() * defOf(key).variants);
     } else if (s.layer) s.set({ layer: null, panel: null });
     else if ((star = gather(this.town, x, y))) {
@@ -360,7 +386,7 @@ export class Builder implements Hand {
     const s = useIsland.getState();
     const key = this.key(s);
     if (key && this.rest(p)) return;
-    if (key) this.take(this.town.offerThing(this.spot(key, p)));
+    if (key) this.take(this.place(this.spot(key, p)));
     else if (this.press(p)) this.release(p);
     this.at = null;
     this.refresh();
@@ -391,7 +417,8 @@ export class Builder implements Hand {
     const s = useIsland.getState();
     const key = this.key(s);
     if (this.pinned && this.at && key) {
-      if (!this.take(this.town.offerThing(this.spot(key, this.at)))) return;
+      if (this.carried) again = false;
+      if (!this.take(this.place(this.spot(key, this.at)))) return;
       if (isPlant(key)) this.variant = Math.floor(Math.random() * defOf(key).variants);
     } else {
       const plan = this.strokes.length && !this.from ? this.offer(null, s) : null;

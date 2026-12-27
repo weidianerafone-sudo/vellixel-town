@@ -49,6 +49,10 @@ Mulai peringkat Kota dagang, gerbang sihir bisa dibangun. Dari sana pemain mengi
 - **Festival, koleksi, tunggangan, medali, dan monster tahunan** (`src/joy/`): sama di kota dan di Membangun bebas, di keempat dunia. Permainan busurnya ada di `src/ui/Hunt.tsx`.
 - **Kendaraan dan kereta layang** (`src/engine/parade.ts`): kereta jalan sendiri di rel yang punya stasiun.
 - **Bentuk pulau** (`src/world/terrain.ts`): sepuluh pilihan saat mulai baru. Gambarnya dibuat oleh `scripts/lands.mjs`.
+- **Dunia yang hidup** (`src/city/seasons.ts`, `dikes.ts`, `procession.ts`, `person.ts`): empat musim dengan efeknya, tanggul, hikeshi, tamu agung, dan warga yang bisa ditanya dan diikuti.
+- **Barang dagang** (`src/city/market.ts`): delapan rumah produksi di tiap dunia, gudang, dan pedagang yang datang dengan permintaan berbeda.
+- **Tokoh kota** (`src/city/circle.ts`): lima tokoh di tiap dunia, dua yang boleh aktif, tiga mulai Kota kastel.
+- **Catatan kota** (`src/city/annals.ts`): riwayat, album, nama jalan dan distrik, dan kenangan yang dimenangkan. Bangunan layanan bisa dipindahkan.
 - **Inventaris** Membangun bebas: 325 barang Jepang, 325 barang sihir, dan 325 barang awan dalam 16 kelompok yang sama banyak.
 
 **Musiknya** lofi santai: lima lagu yang dibuat langsung oleh kode (`src/audio/lofi.ts`), tanpa rekaman atau sampel orang lain.

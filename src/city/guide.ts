@@ -73,6 +73,8 @@ export const QUESTS: Quest[] = [
   { id: "school", text: "Build a school", need: 1, have: things("building.school"), gift: 400, item: "building.school" },
   { id: "post", text: "Become a {rank}", with: { rank: "Post town" }, need: 2, have: rank, gift: 800 },
   { id: "riders", text: "Move {n} trips a month off the roads", need: 60, have: (t) => t.riders, gift: 600, item: "building.kago" },
+  { id: "crafts", text: "Open {n} workshops that make trade goods", need: 2, have: (t) => t.world.objects.filter((o) => o.mine && /^craft\.\d\.(?!inn)/.test(o.key) && !t.city.closed.has(o.id)).length, gift: 600, item: "craft.1.lumber" },
+  { id: "ships", text: "Sell goods to {n} trade ships", need: 3, have: (t) => t.city.market.served, gift: 1200 },
   { id: "power", text: "Build a windmill", need: 1, have: things("building.windmill"), gift: 500, item: "building.windmill" },
   { id: "town2", text: "Found a second town in the region", need: 1, have: (t) => t.city.sisters.length, gift: 1500 },
   { id: "bath", text: "Build a hot spring", need: 1, have: things("building.hotspring"), gift: 700, item: "building.hotspring" },

@@ -63,7 +63,7 @@ const innAt = (t: Town): number => {
   return o ? t.tileOf(o) : -1;
 };
 /** The end of the road that lies furthest away, where strangers come in. */
-function edge(t: Town, from: number): number {
+export function farEnd(t: Town, from: number): number {
   const { n, world } = t;
   const back = new Set([from]);
   let last = from;
@@ -85,8 +85,8 @@ export function escort(t: Town, e: Happening): void {
     const at = innAt(t);
     const door = at >= 0 ? t.doorOf(t.objectOf(t.full[at] - 1)!) : (t.trips[0]?.[0] ?? -1);
     if (door < 0) return;
-    const far = edge(t, door);
-    const other = at >= 0 ? door : edge(t, far);
+    const far = farEnd(t, door);
+    const other = at >= 0 ? door : farEnd(t, far);
     if (far !== other) t.errands.push({ kind: "lord", from: home ? other : far, to: home ? far : other });
     e.at = at >= 0 ? at : door;
   };

@@ -36,11 +36,13 @@ export interface Options {
   menus: boolean;
   /** What is put down waits for the green tick. */
   confirm: boolean;
+  /** Names of roads and districts over the island. */
+  names: boolean;
 }
 
 export const NORMAL: Options = {
   people: 1, shake: true, petals: true, notes: true, voices: true, clouds: 0.42, light: 1, colour: 1, ui: 1, map: true, tips: true, rate: 0, counter: false, intro: true, zones: false,
-  pan: 1, wheel: 1, flip: false, rim: false, away: false, menus: false, confirm: true,
+  pan: 1, wheel: 1, flip: false, rim: false, away: false, menus: false, confirm: true, names: true,
 };
 
 /** Smallest and largest value of what is a number. */

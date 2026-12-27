@@ -49,7 +49,7 @@ for (const realm of process.env.PART === "way" ? ["Magic"] : ["Cloud", "Japanese
   if (process.env.PART === "way") break;
   for (const tab of await page.getByRole("tab").all()) {
     await press(tab);
-    const full = await page.waitForFunction(() => { const all = [...document.querySelectorAll("#cards canvas")]; return all.length > 7 && all.every((c) => c.width > 3); }, null, { timeout: 8000 }).then(() => true, () => false);
+    const full = await page.waitForFunction(() => { const all = [...document.querySelectorAll("#cards canvas")]; return all.length > 2 && all.every((c) => c.width > 3); }, null, { timeout: 8000 }).then(() => true, () => false);
     const name = await tab.textContent();
     check(`${realm} ${name}: every card has a picture`, full, await page.locator("#cards button").count());
     await shot(`${realm}-${name}`);

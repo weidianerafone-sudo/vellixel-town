@@ -22,7 +22,8 @@ export const SOURCES: { id: Source; name: string; about: string }[] = [
 
 export type Shape =
   | "token" | "sack" | "fence" | "slide" | "tile" | "ring" | "fan" | "bottle" | "wool" | "egg" | "fish" | "vase" | "shell" | "bowl" | "sushi" | "box" | "steak" | "bread" | "pot"
-  | "lantern" | "ticket" | "pin" | "fang" | "feather" | "leaf" | "ribbon" | "core" | "cheese" | "heart";
+  | "lantern" | "ticket" | "pin" | "fang" | "feather" | "leaf" | "ribbon" | "core" | "cheese" | "heart"
+  | "log" | "block" | "bolt" | "cask" | "hammer";
 /** What eating or lighting it does: a better mood, more guests, or luck in finding things. */
 export interface Boost { kind: "mood" | "guests" | "luck"; power: number; days: number }
 export interface Good {

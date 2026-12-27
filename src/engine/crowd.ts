@@ -23,6 +23,7 @@ const ERRANDS: Record<Exclude<Errand["kind"], "lord">, { pace: number; who: [key
   trash: { pace: 10, who: [["people.trashcart", 3]] },
   doctor: { pace: 19, who: [["people.healer", 2]] },
   fire: { pace: 26, who: [["people.fireman", 2], ["people.fireman", 2], ["people.fireman", 2]] },
+  trade: { pace: 10, who: [["people.peddler", 2], ["people.packhorse", 6], ["people.carter", 6], ["people.packhorse", 6]] },
   funeral: { pace: 7, who: [["people.monk", 2], ["people.coffin", 2], ["people.mourner", 3], ["people.mourner", 3], ["people.mourner", 3]] },
 };
 /** Who walks the streets once the age of samurai is over, and what rolls there. */
@@ -213,7 +214,7 @@ export class Crowd {
     for (const e of town.errands.splice(0)) {
       if (count("errand") > 24) break;
       const path = town.route(e.from, e.to);
-      if (!path || path.length < 3 || (e.kind !== "lord" && !path.some(near))) continue;
+      if (!path || path.length < 3 || (e.kind !== "lord" && e.kind !== "trade" && !path.some(near))) continue;
       const { pace, who } = e.kind === "lord" ? { pace: 8, who: columnOf(town) } : ERRANDS[e.kind];
       who.forEach(([key, variants], q) => {
         const p = this.born("errand", [key, variants, pace], path, town);

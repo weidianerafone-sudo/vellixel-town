@@ -1,5 +1,8 @@
 import type { Terrain } from "../world/terrain";
 import { create } from "zustand";
+import type { AnnalsView } from "../city/annals";
+import type { CircleView, Notable } from "../city/circle";
+import type { Cargo, MarketView } from "../city/market";
 import { tr } from "../i18n";
 import type { Season } from "../art/palette";
 import type { SpriteKey } from "../art/registry";
@@ -28,7 +31,7 @@ export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
 /** Stands in for the number of an age when the sun returns above the clouds. */
 export const SUNRISE = 99;
 
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds" | "plans" | "abyss" | "joy" | "hunt" | "season";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds" | "plans" | "abyss" | "joy" | "hunt" | "season" | "market" | "circle" | "annals";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -105,6 +108,9 @@ export interface TownView {
   era: EraView;
   heaven: HeavenView;
   abyss: AbyssView;
+  market: MarketView;
+  circle: CircleView;
+  annals: AnnalsView;
   favours: { list: FavourView[]; helped: number; title?: string };
   /** The gate has been built, or this is the world behind it. */
   magic: boolean;
@@ -133,6 +139,15 @@ export type Command =
   | { do: "grant"; court: Court }
   | { do: "kindle"; sign: Sign }
   | { do: "feast" | "help" | "skip" }
+  /** Goods for the ship, or for merchants in town. */
+  | { do: "vend"; cargo: Cargo; n: number; local: boolean }
+  | { do: "auto"; on: boolean }
+  | { do: "invite"; who: Notable }
+  /** A name for the place in the middle of the screen, or for the town itself. */
+  | { do: "sign" | "title"; name: string }
+  | { do: "unsign"; at: number }
+  /** Takes a building up to put it somewhere else. */
+  | { do: "carry"; id: number }
   | { do: "claim"; id: string }
   | { do: "accept" | "thank"; id: number }
   | { do: "guide" | "begin" }
@@ -187,6 +202,8 @@ export interface LotView {
   duty: { text: string; with?: Record<string, string | number>; bad?: boolean }[];
   /** Name that the player gave it. */
   given?: string;
+  /** What it costs to put it somewhere else, or null when it has to stay. */
+  move: number | null;
 }
 
 export interface Draft {
@@ -242,6 +259,8 @@ export interface IslandState {
   /** The item is being dragged from its card. */
   carrying: boolean;
   erasing: boolean;
+  /** The thing in hand stood on the island already and only changes its place. */
+  moving: boolean;
   brush: number;
   /** Object picked on the island, with what the hint bar says about it. */
   person: Person | null;
@@ -333,6 +352,7 @@ export const useIsland = create<IslandState>((set) => ({
   item: null,
   carrying: false,
   erasing: false,
+  moving: false,
   brush: 1,
   person: null,
   follow: false,

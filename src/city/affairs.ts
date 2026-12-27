@@ -3,6 +3,7 @@ import { isWet, Mat, type Placed } from "../world/types";
 import { Zone } from "./rules";
 import { FUEL, KIN, KIN_SHARE, KINS, MOST_REP, ORDERS, STOCK, WARES } from "./realm";
 import { tradeOf } from "./mana";
+import { active } from "./circle";
 import { DIG, drown, restore } from "./dikes";
 import { announce, escort } from "./procession";
 import { strikes, tend } from "./story";
@@ -23,6 +24,8 @@ const pick = <T,>(t: Town, list: T[]): T => list[Math.floor(t.random() * list.le
 function some(t: Town, list: Lot[], count: number): Lot[] {
   const left = [...list];
   const out: Lot[] = [];
+  // Prayers and good advice keep half of the harm away.
+  if (active(t.city, "monk")) count /= 2;
   while (out.length < Math.min(count, MOST_HIT) && left.length) out.push(...left.splice(Math.floor(t.random() * left.length), 1));
   return out;
 }

@@ -30,11 +30,16 @@ const ART: Record<Shape, string[]> = {
   ribbon: ["            ", "  kk    kk  ", " kaakkkkbbk ", "kaaaakkbbbbk", "kaaakcckbbbk", " kaaakkbbbk ", "  kkkaabkk  ", "   kabkabk  ", "  kabk kabk ", " kabk   kabk", " kkk     kkk", "            "],
   core: ["     kk     ", "    kaak    ", "   kaaabk   ", "  kaawabbk  ", " kaawwwbbbk ", "kaawwwwwbbbk", "kbbawwwbbbck", " kbbawbbbck ", "  kbbabbck  ", "   kbbbck   ", "    kbck    ", "     kk     "],
   cheese: ["            ", "      kkkk  ", "    kkaaabk ", "  kkaaaaaabk", "kkaaaaaaaaak", "kkkkkkkkkkkk", "kbbbcbbbbbck", "kbccbbbccbck", "kbbbbbbccbck", "kbbcbbbbbbck", "kkkkkkkkkkkk", "            "],
+  log: ["            ", "     kkkkk  ", "    kwaabbk ", "    kawabbbk", " kkkkkaabbbk", "kwaabbkbbbck", "kawabbbkbbk ", "kaabbbbkkk  ", "kabbbbck    ", " kbbbck     ", "  kkkk      ", "            "],
+  block: ["            ", "     kkk    ", "   kkaaakk  ", " kkaaaaaaakk", "kbkkaaaakkck", "kbbbkaakccck", "kbabbkkcccck", "kbbbbkcccack", "kbbabkcccck ", " kkbbkcckk  ", "   kkkkk    ", "            "],
+  bolt: ["            ", " kkkkkkkkk  ", "kaaaaaaaabk ", "kawwaawwabbk", "kaaaaaaaabbk", " kkkkkkkkkbk", " kbbbbbbbkbk", " kbwbbwbbkck", " kbbbbbbbkck", " kcccccccck ", " kkkkkkkkk  ", "            "],
+  cask: ["            ", "   kkkkkk   ", "  kaaaaabk  ", " kcccccccck ", " kaawabbbbk ", "kaawaabbbbck", "kaawaabbbbck", " kaawabbbck ", " kcccccccck ", "  kabbbbck  ", "   kkkkkk   ", "            "],
+  hammer: ["  kkkkkkk   ", " kwaaabbbk  ", " kaaabbbbck ", " kabbbbbcck ", "  kkkcckkk  ", "    kttk    ", "    kttk    ", "    kttk    ", "    kttk    ", "    kttk    ", "    kttk    ", "    kkkk    "],
   heart: ["            ", "  kkk  kkk  ", " kaaakkbbbk ", "kaawaaabbbbk", "kawwaabbkbbk", "kaaaabkkbbck", "kbaaabbkkbck", " kbabbbkbck ", "  kbbbbbck  ", "   kbbbck   ", "    kbck    ", "     kk     "],
 };
 const FIXED: Record<string, string> = { w: "#fffaf0", k: "#373b60", y: "#fdb04e", t: "#9d6246", h: "#98a640" };
 
-export default function GoodIcon({ good, size = 36 }: { good: Good; size?: number }) {
+export default function GoodIcon({ good, size = 36 }: { good: Pick<Good, "shape" | "tones">; size?: number }) {
   const [a, b, c] = good.tones;
   const ink: Record<string, string> = { ...FIXED, a, b, c };
   const by = new Map<string, string>();

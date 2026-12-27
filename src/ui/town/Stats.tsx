@@ -81,8 +81,8 @@ export default function Stats({ town }: { town: TownView }) {
       {list.length < 2 ? <p className={css.aside}>{tr("The first lines appear after two months.")}</p> : table ? (
         <div className={t.sheet} tabIndex={0} role="region" aria-label={tr("Statistics")}>
           <table className={t.book}>
-            <thead><tr><th scope="col">{tr("Month")}</th><th scope="col">{tr("Residents")}</th><th scope="col">{tr("Money")}</th><th scope="col">{tr("Left over")}</th><th scope="col">{tr("Happiness")}</th></tr></thead>
-            <tbody>{[...list].reverse().map((r) => <tr key={r.month}><th scope="row">{when(r.month)}</th><td>{number(r.pop)}</td><td>{number(r.money)}</td><td>{number(incomeOf(r))}</td><td>{number(r.happy)}</td></tr>)}</tbody>
+            <thead><tr><th scope="col">{tr("Month")}</th><th scope="col">{tr("Residents")}</th><th scope="col">{tr("Money")}</th><th scope="col">{tr("Left over")}</th><th scope="col">{tr("Happiness")}</th><th scope="col">{tr("Rice")}</th><th scope="col">{tr("Goods")}</th></tr></thead>
+            <tbody>{[...list].reverse().map((r) => <tr key={r.month}><th scope="row">{when(r.month)}</th><td>{number(r.pop)}</td><td>{number(r.money)}</td><td>{number(incomeOf(r))}</td><td>{number(r.happy)}</td><td>{number(r.rice ?? 0)}</td><td>{number(r.wares ?? 0)}</td></tr>)}</tbody>
           </table>
         </div>
       ) : (
@@ -92,6 +92,8 @@ export default function Stats({ town }: { town: TownView }) {
             <Line name="Residents" list={list} read={(r) => r.pop} floor={0} at={at} pick={pick} />
             <Line name="Money" list={list} read={(r) => r.money} at={at} pick={pick} />
             <Line name="Left over each month" list={list} read={incomeOf} floor={0} at={at} pick={pick} />
+            <Line name="Rice in store" list={list} read={(r) => r.rice ?? 0} floor={0} at={at} pick={pick} />
+            <Line name="Trade goods in store" list={list} read={(r) => r.wares ?? 0} floor={0} at={at} pick={pick} />
             <Line name="Happiness" list={list} read={(r) => r.happy} floor={0} at={at} pick={pick} />
           </div>
         </>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { GUIDE } from "../../city/guide";
 import type { EventKind } from "../../city/state";
 import { cityItem } from "../../city/rules";
+import { TRADERS } from "../../city/market";
 import { CAST, STORY } from "../../city/story";
 import { tr } from "../../i18n";
 import { realmOf } from "../../joy/goods";
@@ -131,6 +132,13 @@ export default function Advice({ town }: { town: TownView }) {
           <span className={t.kon}><Face who={STORY[town.tale.at].who} size={36} /></span>
           <span>{tr("{name} wants to talk to you.", { name: CAST[STORY[town.tale.at].who].name })}</span>
           <button type="button" className={t.go} data-listen="" onClick={() => listen(town)}>{tr("Listen")}</button>
+        </div>
+      )}
+      {town.market.ship && !guided && !town.market.auto && town.market.ship.wants.some((w) => w.left && town.market.stock[w.cargo] >= 1) && (
+        <div className={t.line} role="status" data-trader="">
+          <Icon name="ship" size={16} />
+          <span>{tr("{who}: buys your goods for {n} more days.", { who: tr(TRADERS[town.market.realm].name), n: town.market.ship.days })}</span>
+          <button type="button" className={t.go} onClick={() => set({ panel: "market", item: null, erasing: false, selected: null })}>{tr("Sell")}</button>
         </div>
       )}
       {(all ? events : events.slice(0, 2)).map((e) => {

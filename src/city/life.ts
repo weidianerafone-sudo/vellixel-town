@@ -1,5 +1,7 @@
 import { illOf } from "./eras";
 import { BEDS, bedPay, bedsOf } from "./procession";
+import { cargoName, roomOf, workOf } from "./market";
+import { realmOf } from "../joy/goods";
 import type { SpriteKey } from "../art/registry";
 import { Zone, type Need } from "./rules";
 import type { Lot } from "./state";
@@ -10,7 +12,7 @@ import { boost, gradeOf } from "./upgrades";
 
 /** Something that people carry through the town, for the picture only. */
 export interface Errand {
-  kind: "trash" | "funeral" | "doctor" | "fire" | "lord";
+  kind: "trash" | "funeral" | "doctor" | "fire" | "lord" | "trade";
   from: number;
   to: number;
 }
@@ -373,7 +375,13 @@ export function stateOf(t: Town, id: number): { text: string; with?: Record<stri
 }
 
 /** What a service does right now, in one or two lines. */
-export function duty(t: Town, id: number): { text: string; with?: Record<string, string | number> }[] {
+/** Why a workshop stands still, as a sentence for its card. */
+export const WHY_STILL: Record<string, string> = {
+  Shut: "It is shut.", "The store is full": "It stands still: the store is full. Sell something first.", "Needs more farms": "It stands still: a loom needs farms with people at work.",
+  "Needs a fishing hut": "It stands still: no fishing hut in this town.", "Waits for rice that is left over": "It stands still: the town needs all of its rice.",
+};
+
+export function duty(t: Town, id: number): { text: string; with?: Record<string, string | number>; bad?: boolean }[] {
   const o = t.objects.get(id);
   if (!o) return [];
   const { life } = t.city;
@@ -423,7 +431,10 @@ export function duty(t: Town, id: number): { text: string; with?: Record<string,
     case "craft.3.inn":
     case "craft.4.inn":
       return [{ text: "Beds in this inn: {n}. All open inns together: {m}.", with: { n: Math.round(BEDS * more), m: bedsOf(t) } }, { text: "Travellers bring {n} mon a month to the inns.", with: { n: Math.round(bedPay(t)) } }];
-    default:
+    default: {
+      const w = workOf(t, o);
+      if (w) return [w.why ? { text: w.why === "Needs {what}" ? "It stands still: no {what} in store." : WHY_STILL[w.why], with: w.lacks && { what: cargoName(w.lacks, realmOf(t.city.place)) }, bad: true } : { text: "Makes {n} {what} a month.", with: { n: Math.round(w.makes), what: cargoName(w.cargo, realmOf(t.city.place)) } }, { text: "In store: {n} of {m}.", with: { n: Math.floor(t.city.market.stock[w.cargo]), m: roomOf(t) } }];
       return range && pop ? [{ text: "{n} people live in reach.", with: { n } }] : [];
+    }
   }
 }

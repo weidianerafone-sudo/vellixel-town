@@ -1,3 +1,4 @@
+import { KEEPS } from "../../city/annals";
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { create } from "zustand";
 import { CITY_ITEMS, CITY_TABS, cityItem, RANKS, type CityItem, type CityTab } from "../../city/rules";
@@ -30,8 +31,9 @@ function Card({ item, rank, money, chapter, era, sun }: { item: CityItem; rank: 
   const dark = !!item.sun && !sun;
   const won = useIsland((s) => (item.realm && s.joy?.wins[item.realm]) || 0);
   const beast = !!item.wins && rank < 99 && won < item.wins;
-  const locked = item.rank > rank || !told || early || dark || beast;
-  const why = beast ? tr("Win against the yearly beast {n} times ({m} so far)", { n: item.wins!, m: won }) : dark ? tr("Needs all four pieces of the sun") : !told ? tr("Comes with chapter {n} of the main story", { n: item.chapter! }) : early ? tr("Comes with the age of {name}", { name: EPOCHS[item.era!].name }) : locked ? tr("Opens at {rank}", { rank: RANKS[item.rank].name }) : null;
+  const kept = useIsland((s) => !item.keep || rank >= 99 || !!s.town?.annals.keeps.includes(item.keep));
+  const locked = item.rank > rank || !told || early || dark || beast || !kept;
+  const why = !kept ? tr(KEEPS[item.keep!].how) : beast ? tr("Win against the yearly beast {n} times ({m} so far)", { n: item.wins!, m: won }) : dark ? tr("Needs all four pieces of the sun") : !told ? tr("Comes with chapter {n} of the main story", { n: item.chapter! }) : early ? tr("Comes with the age of {name}", { name: EPOCHS[item.era!].name }) : locked ? tr("Opens at {rank}", { rank: RANKS[item.rank].name }) : null;
   const carries = !locked;
   const move = (e: PointerEvent) => {
     if (!carries || !from.current || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) < 7) return;
@@ -70,7 +72,7 @@ function Card({ item, rank, money, chapter, era, sun }: { item: CityItem; rank: 
     >
       <span className={css.picture}><Thumb id={item.id} /></span>
       <span className={css.label}>{COLOUR[item.id] && <i className={`${t.swatch} ${COLOUR[item.id]}`} />}{tr(shortName(item.id, item.label))}</span>
-      {locked ? <span className={t.locked}><Icon name="lock" size={16} />{beast ? `${won} / ${item.wins}` : dark ? tr("Cloud Kingdom") : early ? tr(EPOCHS[item.era!].name) : told ? tr(RANKS[item.rank].name) : tr("Chapter {n}", { n: item.chapter! })}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
+      {locked ? <span className={t.locked}><Icon name="lock" size={16} />{!kept ? tr("Keepsake") : beast ? `${won} / ${item.wins}` : dark ? tr("Cloud Kingdom") : early ? tr(EPOCHS[item.era!].name) : told ? tr(RANKS[item.rank].name) : tr("Chapter {n}", { n: item.chapter! })}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
     </button>
   );
 }

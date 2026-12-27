@@ -3,6 +3,7 @@ import type { Placed } from "../world/types";
 import { isMana, MANA_LINK } from "./realm";
 import { SERVICES, Zone, type Service } from "./rules";
 import type { Town } from "./town";
+import { lift } from "./circle";
 import { BEST, gradeOf, grows, reachOf } from "./upgrades";
 
 /** The ground that a service looks after, at each of its levels. */
@@ -48,7 +49,7 @@ export function zoneOfBuilding(t: Town, o: Placed): ZoneFacts | null {
     key: o.key,
     grade: gradeOf(t.city, o.id),
     sizes: Array.from({ length: steps }, (_, g) => {
-      const reach = zoneSize(o.key, g);
+      const reach = Math.round(zoneSize(o.key, g) * lift(t.city, o.key));
       return { reach, homes: far.filter((d) => d <= reach + 0.5).length };
     }),
     homes: homes.length,

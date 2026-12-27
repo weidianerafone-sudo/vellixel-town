@@ -38,6 +38,15 @@ for (const a of Object.values(ASKING)) [a.title, a.text, a.thanks, a.act].forEac
 for (const w of [...FAREWELLS, ...TITLES.map((q) => q[1]), ...Object.values(NEEDS_ASKED).map((q) => q.what), "Furious", "Sad", "So-so", "Happy", "Delighted", "Intelligence", "Health", "Safety"]) words.add(w);
 const { SEASON_FACTS } = await import(src("city/seasons.ts").href);
 const { LORDS, MINISTER } = await import(src("city/procession.ts").href);
+const { CARGO, TRADERS } = await import(src("city/market.ts").href);
+const { NOTABLES } = await import(src("city/circle.ts").href);
+const { KEEPS } = await import(src("city/annals.ts").href);
+const { WHY_STILL } = await import(src("city/life.ts").href);
+for (const c of CARGO) Object.values(c.names).forEach((w) => words.add(w));
+for (const c of Object.values(TRADERS)) Object.values(c).forEach((w) => words.add(w));
+for (const c of NOTABLES) [c.about, ...Object.values(c.names)].forEach((w) => words.add(w));
+for (const c of Object.values(KEEPS)) words.add(c.how);
+for (const w of [...Object.values(WHY_STILL), "History", "Album", "Names", "Keepsakes"]) words.add(w);
 const { TRADES } = await import(src("city/person.ts").href);
 for (const f of SEASON_FACTS) [f.name, f.work, f.look, f.news, ...f.effects].forEach((w) => words.add(w));
 for (const l of [...Object.values(LORDS), MINISTER]) Object.values(l).forEach((w) => words.add(w));

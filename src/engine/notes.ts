@@ -45,6 +45,20 @@ export class Notes {
     this.list.push({ el, x, y, born: performance.now() });
   }
 
+  private plates: { el: HTMLElement; x: number; y: number }[] = [];
+  /** Names that stay where they are. */
+  signs(list: { text: string; x: number; y: number; road: boolean }[]): void {
+    for (const p of this.plates) p.el.remove();
+    this.plates = list.map(({ text, x, y, road }) => {
+      const el = document.createElement("span");
+      el.textContent = text;
+      el.dataset.sign = road ? "road" : "district";
+      el.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;padding:3px 8px 5px;font-size:${road ? 1.1 : 1.35}rem;color:${road ? "#373b60" : "#fbf0d8"};background:${road ? "#f0dcc0" : "rgb(35 34 65 / .78)"};box-shadow:0 2px 0 #232241`;
+      this.layer.prepend(el);
+      return { el, x, y };
+    });
+  }
+
   /** Puts the tip of the finger on a place, or takes the hand away. */
   point(at: { x: number; y: number } | null): void {
     this.at = at;
@@ -63,6 +77,7 @@ export class Notes {
       n.el.style.opacity = String(t > 0.7 ? (1 - t) / 0.3 : 1);
       return true;
     });
+    for (const p of this.plates) p.el.style.transform = `translate(${Math.round((p.x - cam.left) * k)}px, ${Math.round((p.y - cam.top) * k)}px) translate(-50%, -50%)`;
     this.hand.style.visibility = this.at ? "visible" : "hidden";
     if (this.at) this.hand.style.transform = `translate(${Math.round((this.at.x - cam.left) * k - 13)}px, ${Math.round((this.at.y - cam.top) * k - 2)}px)`;
   }

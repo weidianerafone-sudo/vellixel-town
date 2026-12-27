@@ -1,3 +1,4 @@
+import { active } from "./circle";
 import type { SpriteKey } from "../art/registry";
 import { Mat } from "../world/types";
 import type { Happening } from "./state";
@@ -13,6 +14,7 @@ export const DIG = 6;
 
 /** Covers some of the open fields with mud, near each other, the way water comes in. Returns the tiles. */
 export function drown(t: Town, share: number, only: (k: number) => boolean = () => true): number[] {
+  if (active(t.city, "monk")) share /= 2;
   const open = t.paddyTiles.filter((k) => !t.dike[k] && only(k));
   const n = Math.min(MOST, Math.ceil(open.length * share));
   if (!n) return [];
