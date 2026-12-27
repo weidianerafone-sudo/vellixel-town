@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { create } from "zustand";
 import { CITY_ITEMS, CITY_TABS, cityItem, RANKS, type CityItem, type CityTab } from "../../city/rules";
+import { shortName } from "../../art/catalog";
 import { EPOCHS } from "../../city/eras";
 import { number, tr } from "../../i18n";
 import { useIsland } from "../../state/store";
@@ -48,7 +49,7 @@ function Card({ item, rank, money, chapter, era, sun }: { item: CityItem; rank: 
       data-locked={locked || undefined}
       aria-pressed={on}
       aria-disabled={locked || undefined}
-      title={why ?? undefined}
+      title={why ?? tr(item.label)}
       onPointerDown={(e) => {
         dragged.current = false;
         if (e.button) return;
@@ -68,7 +69,7 @@ function Card({ item, rank, money, chapter, era, sun }: { item: CityItem; rank: 
       }}
     >
       <span className={css.picture}><Thumb id={item.id} /></span>
-      <span className={css.label}>{COLOUR[item.id] && <i className={`${t.swatch} ${COLOUR[item.id]}`} />}{tr(item.label)}</span>
+      <span className={css.label}>{COLOUR[item.id] && <i className={`${t.swatch} ${COLOUR[item.id]}`} />}{tr(shortName(item.id, item.label))}</span>
       {locked ? <span className={t.locked}><Icon name="lock" size={16} />{beast ? `${won} / ${item.wins}` : dark ? tr("Cloud Kingdom") : early ? tr(EPOCHS[item.era!].name) : told ? tr(RANKS[item.rank].name) : tr("Chapter {n}", { n: item.chapter! })}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
     </button>
   );
@@ -106,14 +107,17 @@ export default function BuildMenu({ rank, money, sandbox, chapter, era, sun }: {
   };
   return (
     <section data-menu="" data-away={held || undefined} className={`${css.panel} ${css.wide} ${t.menu}`} aria-label={tr("Build")}>
-      <div className={css.shelf}>
+      <div className={css.crown}>
+        <h2>{tr("Build")}</h2>
         <div ref={tabs} className={css.tabs} role="tablist" aria-label={tr("Kinds of things")} onKeyDown={arrow}>
           {kinds.map((c) => (
             <button key={c} type="button" role="tab" id={`tab-${c}`} aria-selected={c === shown && !wish} aria-controls="cards" tabIndex={c === shown ? 0 : -1} onClick={() => { useFinder.setState({ text: "" }); open(c); }}>{tr(c)}</button>
           ))}
         </div>
-        <FinderButton />
-        <button type="button" className={p.open} onClick={() => set({ panel: "plans", item: null, erasing: false, selected: null })}><Icon name="plan" size={16} /> {tr("Templates")}</button>
+        <div className={css.tools}>
+          <button type="button" className={p.open} onClick={() => set({ panel: "plans", item: null, erasing: false, selected: null })}><Icon name="plan" size={16} /> {tr("Templates")}</button>
+          <FinderButton />
+        </div>
         <ClosePanel />
       </div>
       <Finder count={wish || group === "All" ? found.length : items.length} />

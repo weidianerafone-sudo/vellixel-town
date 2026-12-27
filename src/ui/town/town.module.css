@@ -509,16 +509,13 @@
   max-height: clamp(172px, calc(34dvh / var(--ui, 1)), 326px);
 }
 
-.card.card.card {
-  height: 152px;
-}
-
 .card[data-locked] canvas {
   filter: grayscale(1) brightness(0.55);
 }
 
 .price,
 .locked {
+  min-height: 20px;
   margin-top: auto;
   color: #ffe193;
   text-align: center;
@@ -820,23 +817,15 @@
     margin-left: auto;
   }
 
-  .card.card.card {
-    height: 144px;
-  }
-
   .cards.cards {
-    grid-template-rows: 144px;
+    grid-template-rows: auto;
     max-height: none;
   }
 }
 
 @media (max-height: 520px) {
-  .card.card.card {
-    height: 144px;
-  }
-
   .cards.cards {
-    grid-template-rows: 144px;
+    grid-template-rows: auto;
     max-height: none;
   }
 }
@@ -855,38 +844,6 @@
   /* The menu can be shut by itself, so the tools make way for the ground. */
   .menu:not([data-away]) ~ nav {
     display: none;
-  }
-}
-
-@media (max-height: 520px) {
-  .menu .card.card.card {
-    flex-direction: column;
-    height: var(--small);
-    gap: 0;
-    padding: 4px;
-  }
-
-  .menu .cards.cards {
-    grid-template-rows: var(--small);
-    grid-auto-columns: 124px;
-    padding-bottom: 12px;
-  }
-
-  .menu .card > span:first-child {
-    height: 32px;
-    overflow: hidden;
-  }
-
-  .menu .card canvas {
-    width: auto !important;
-    height: 32px !important;
-  }
-
-  .menu .card > span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 

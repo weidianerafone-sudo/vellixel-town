@@ -35,6 +35,37 @@
   font-size: inherit;
 }
 
+/* With room to spare: two rows with one edge, and equal parts in each. */
+@media (min-width: 900px) and (min-height: 700px) {
+  .finder {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 4px;
+    padding: 8px 0 0;
+  }
+
+  .finder > div {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 4px;
+  }
+
+  .finder > div button {
+    padding: 0 2px;
+  }
+
+  .finder input {
+    min-height: 44px;
+  }
+
+  .finder small {
+    grid-area: 2 / 1;
+    align-self: center;
+    padding-left: 10px;
+  }
+}
+
 .button.button {
   position: relative;
   flex: none;

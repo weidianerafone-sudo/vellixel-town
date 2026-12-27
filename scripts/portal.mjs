@@ -38,7 +38,7 @@ await there();
 check("none of them stays on the free island", (await marks()) === 0, await marks());
 check("and nothing of the town in the menus", (await state("town")) === null && (await state("layer")) === null);
 
-// The inventory has a Japanese part, a magic one and one from the clouds, with equally many things. The gate is among the wonders.
+// The inventory has a Japanese part, a magic one and one from the clouds, with equally many things. The gate has a kind of its own, with the rocket and the submarine.
 await press(page.locator('nav [data-opens="inventory"]'));
 const parts = await page.locator("[data-realm] small").allTextContents();
 check("all four parts hold equally many things", parts.length === 4 && new Set(parts).size === 1 && +parts[0] >= 300, parts);
@@ -59,7 +59,7 @@ if (process.env.PART === "shelves") {
   await browser.close();
   process.exit();
 }
-await press(page.getByRole("tab", { name: "Keajaiban" }));
+await press(page.getByRole("tab", { name: "Antar dunia" }));
 const card = page.locator("#cards button").first();
 check("the gate is in the inventory", /Gerbang sihir/i.test(await card.textContent()), await card.textContent());
 await press(card);

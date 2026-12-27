@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { CATEGORIES, ITEMS, itemOf, nameOf, REALMS, shelf, type Category, type Item, type Realm } from "../art/catalog";
+import { CATEGORIES, ITEMS, itemOf, nameOf, REALMS, shelf, shortName, type Category, type Item, type Realm } from "../art/catalog";
 import { tr } from "../i18n";
 import { useIsland } from "../state/store";
 import css from "./hud.module.css";
@@ -68,6 +68,7 @@ function Card({ item }: { item: Item }) {
     <button
       type="button"
       className={css.card}
+      title={tr(item.label)}
       aria-pressed={on}
       onPointerDown={(e) => {
         dragged.current = false;
@@ -86,7 +87,7 @@ function Card({ item }: { item: Item }) {
       <span className={css.picture}>
         <Thumb id={item.id} />
       </span>
-      <span className={css.label}>{tr(item.label)}</span>
+      <span className={css.label}>{tr(shortName(item.id, item.label))}</span>
     </button>
   );
 }
@@ -130,25 +131,27 @@ export default function Inventory() {
   };
   return (
     <section data-away={away || undefined} className={`${css.panel} ${css.wide}`} aria-label={tr("Inventory")}>
-      <div className={css.realms} role="group" aria-label={tr("Style of the things")}>
-        {REALMS.map((r) => (
-          <button key={r} type="button" data-realm={r} aria-pressed={r === realm} onClick={() => pick(r)}>
-            {tr(r)}
-            <small>{CATEGORIES.reduce((n, c) => n + shelf(r, c).length, 0)}</small>
-          </button>
-        ))}
+      <div className={css.crown}>
+        <div className={css.realms} role="group" aria-label={tr("Style of the things")}>
+          {REALMS.map((r) => (
+            <button key={r} type="button" data-realm={r} aria-pressed={r === realm} onClick={() => pick(r)}>
+              {tr(r)}
+              <small>{CATEGORIES.reduce((n, c) => n + shelf(r, c).length, 0)}</small>
+            </button>
+          ))}
+        </div>
+        <div ref={tabs} className={css.tabs} role="tablist" aria-label={tr("Kinds of things")} onKeyDown={arrow}>
+          {kinds.map((c) => (
+            <button key={c} type="button" role="tab" id={`tab-${c}`} aria-selected={c === shown && !wish} aria-controls="cards" tabIndex={c === shown ? 0 : -1} onClick={() => { useFinder.setState({ text: "" }); open(c); }}>
+              {tr(nameOf(c, realm))}
+            </button>
+          ))}
+        </div>
+        <div className={css.tools}>
+          <button type="button" className={p.open} onClick={() => useIsland.getState().set({ panel: "plans", item: null, erasing: false, selected: null })}><Icon name="plan" size={16} /> {tr("Templates")}</button>
+          <FinderButton />
+        </div>
         <ClosePanel />
-      </div>
-      <div className={css.shelf}>
-      <div ref={tabs} className={css.tabs} role="tablist" aria-label={tr("Kinds of things")} onKeyDown={arrow}>
-        {kinds.map((c) => (
-          <button key={c} type="button" role="tab" id={`tab-${c}`} aria-selected={c === shown && !wish} aria-controls="cards" tabIndex={c === shown ? 0 : -1} onClick={() => { useFinder.setState({ text: "" }); open(c); }}>
-            {tr(nameOf(c, realm))}
-          </button>
-        ))}
-      </div>
-        <FinderButton />
-        <button type="button" className={p.open} onClick={() => useIsland.getState().set({ panel: "plans", item: null, erasing: false, selected: null })}><Icon name="plan" size={16} /> {tr("Templates")}</button>
       </div>
       <Finder count={wish || group === "All" ? found.length : kinds.reduce((n, c) => n + shelf(realm, c).filter(fits).length, 0)} />
       <Scroller key={`${realm}-${shown}-${wish}-${scope}`} className={css.cards} id="cards" role="tabpanel" aria-labelledby={`tab-${shown}`}>
