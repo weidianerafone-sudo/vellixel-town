@@ -37,6 +37,7 @@ const ART: Record<number, string[]> = {
   19: ["  yyyyy  ", " yyoooyy ", "yyoyyyoyy", "yoyyoyyoy", "yoyyoyyoy", "yoyyoyyoy", "yyoyyyoyy", " yyoooyy ", "  yyyyy  "],
   20: ["bbbbb    ", "   b     ", "  b      ", " b   bbbb", "bbbbb  b ", "      b  ", "     bbbb", "         ", "         "],
   21: ["   rrr   ", "   rrr   ", "   rrr   ", "   rrr   ", "   rrr   ", "    r    ", "         ", "   rrr   ", "   rrr   "],
+  23: ["  lllll  ", " llyyyll ", " lyyyyyl ", " lyyyyyl ", " llyyyll ", "  llyll  ", "   sss   ", "   sss   ", "    s    "],
   22: ["    y    ", "    y    ", "   yyy   ", "yyyyyyyyy", " yyyyyyy ", "  yyyyy  ", "  yyyyy  ", " yyy yyy ", " y     y "],
 };
 
@@ -80,7 +81,7 @@ export class Talk {
   }
 
   /** Without words it is only the picture. */
-  say(who: object, head: Head, sign: number, mood: number, text?: string, name?: string): void {
+  say(who: object, head: Head, sign: number, mood: number, text?: string, name?: string, values?: Record<string, number>): void {
     this.hush(who);
     const el = document.createElement("div");
     el.dataset.mood = mood < 0 ? "bad" : "good";
@@ -89,7 +90,7 @@ export class Talk {
       el.dataset.words = "";
       const p = document.createElement("span");
       if (name) p.append(Object.assign(document.createElement("b"), { textContent: name }));
-      p.append(tr(text));
+      p.append(tr(text, values));
       el.append(p);
     }
     this.layer.appendChild(el);

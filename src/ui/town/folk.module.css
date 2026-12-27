@@ -206,3 +206,99 @@
 .gap {
   flex: 1;
 }
+
+/* How angry the town is. */
+.anger {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgb(84 91 126 / 0.28);
+}
+
+.anger[data-anger="2"],
+.anger[data-anger="3"],
+.anger[data-anger="4"] {
+  background: rgb(149 36 59 / 0.55);
+}
+
+.heat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.heat > span {
+  flex: 1 1 150px;
+  display: grid;
+  gap: 4px;
+}
+
+.heat b {
+  font-weight: 400;
+}
+
+.heat small {
+  color: var(--soft);
+  font-size: inherit;
+}
+
+.heat button,
+.causes button {
+  background: var(--hover);
+}
+
+.anger[data-anger="3"] .steps i,
+.anger[data-anger="4"] .steps i {
+  background: #cf4035;
+}
+
+.causes .track {
+  grid-column: auto;
+}
+
+/* Marks where grumbling, anger, protest and strike begin. */
+.steps {
+  position: relative;
+  display: block;
+  height: 12px;
+  background: linear-gradient(90deg, transparent 18%, #1e1b30 18% 18.6%, transparent 18.6% 36%, #1e1b30 36% 36.6%, transparent 36.6% 56%, #1e1b30 56% 56.6%, transparent 56.6% 80%, #1e1b30 80% 80.6%, transparent 80.6%) #545b7e;
+}
+
+.steps i {
+  display: block;
+  height: 100%;
+  background: #fdb04e;
+  opacity: 0.85;
+}
+
+.causes.causes {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+}
+
+.causes li {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.mini {
+  flex: none;
+  width: 48px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+
+.wishes li > .mini {
+  flex: none;
+}
+
+.mini canvas {
+  max-width: 48px;
+  max-height: 44px;
+}

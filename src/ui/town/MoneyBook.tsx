@@ -57,6 +57,9 @@ export default function MoneyBook({ town }: { town: TownView }) {
             <output htmlFor={`tax-${zone}`}>{town.taxes[i]}%</output>
           </div>
         ))}
+        {town.unrest.pop && town.taxes.some((v, i) => v >= town.unrest.used[i] + 2) && (
+          <p className={t.sting} data-sting="">{tr("People are used to {a}% on homes, {b}% on shops and {c}% on workshops. They will be angry about more, until they get used to it.", { a: town.unrest.used[0], b: town.unrest.used[1], c: town.unrest.used[2] })}</p>
+        )}
         <p className={css.aside}>{tr(high > 15 ? "Very high: many people will be unhappy or stay away." : high > TAX.start ? "High: homes are a little less happy, and fewer shops open." : Math.min(...town.taxes) < TAX.start ? "Low: people are happier, but less money comes in." : "Normal: nobody complains.")}</p>
       </div>
       <table className={t.book}>

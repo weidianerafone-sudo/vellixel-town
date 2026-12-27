@@ -8,7 +8,7 @@ const { pack, unpack } = await import(src("world/save"));
 const { Mat } = await import(src("world/types"));
 const { foundTown } = await import(src("city/start"));
 const { Town } = await import(src("city/town"));
-const { RANKS, SERVICES } = await import(src("city/rules"));
+const { cityItem, RANKS, SERVICES, Zone } = await import(src("city/rules"));
 const { travel, link, regionOf } = await import(src("city/region"));
 const { COUNTRIES } = await import(src("city/realm"));
 const { tradeOf } = await import(src("city/mana"));
@@ -211,7 +211,7 @@ test("a free island has days, ages and houses that follow at their own pace", as
 
 test("each disaster comes, is told, and can be treated", () => {
   const seen = new Set();
-  for (let seed = 1; seed <= 3; seed++) {
+  for (let seed = 1; seed <= 16 && !["fire", "typhoon", "harvest"].every((q) => seen.has(q)); seed++) {
     const town = begin(seed);
     settle(town);
     town.city.rank = 1;
@@ -233,10 +233,10 @@ test("each disaster comes, is told, and can be treated", () => {
   calm.city.disasters = false;
   for (let i = 0; i < 360 * 6; i++) {
     calm.step();
-    assert.equal(calm.city.events.length, 0);
+    assert.equal(calm.city.events.filter((e) => e.kind !== "protest").length, 0);
   }
   assert.equal(calm.holdFeast(), null);
-  assert.equal(calm.city.events[0].kind, "festival");
+  assert.equal(calm.city.events.at(-1).kind, "festival");
 });
 
 test("a saved town opens the same and lives on the same", () => {
@@ -1038,4 +1038,78 @@ test("the chronicle remembers, names places, hands out keepsakes and survives a 
   delete file.city.market;
   delete file.city.circle;
   assert.equal(unpack(file).city.annals.list.length, 0);
+});
+
+test("a tax that rises makes people angry, a crowd gathers, and listening helps", async () => {
+  const { hear, stingOf } = await import("../src/city/unrest.ts");
+  const town = begin();
+  settle(town);
+  const { city } = town;
+  city.disasters = false;
+  city.money = 90000;
+  for (let d = 0; d < 400 && town.pop < 70; d++) town.step();
+  assert.ok(town.pop >= 60, `only ${town.pop} people`);
+  city.unrest.heat = 0;
+  city.unrest.stage = 0;
+  town.news.length = 0;
+  const was = town.happy;
+  town.setTax(17, Zone.Home);
+  town.step();
+  const said = town.news.find((q) => /furious/.test(q.text));
+  assert.deepEqual(said?.with, { a: 10, b: 17 }, "the news name the tax and both numbers");
+  assert.ok(town.happy < was - 5, `${was} to ${town.happy}`);
+  for (let d = 0; d < 60 && city.unrest.stage < 3; d++) town.step();
+  assert.ok(city.unrest.stage >= 3, `heat ${city.unrest.heat}`);
+  const crowd = city.events.find((e) => e.kind === "protest");
+  assert.ok(crowd?.at > 0);
+  const file = JSON.parse(JSON.stringify(pack(town.world)));
+  assert.equal(unpack(file).city.unrest.stage, city.unrest.stage);
+  delete file.city.unrest;
+  assert.equal(stingOf({ city: unpack(file).city }), 0, "an older town is used to its tax");
+  assert.equal(town.fix("protest"), null);
+  assert.ok(city.unrest.heat < 56);
+  town.setTax(8, Zone.Home);
+  town.step();
+  assert.ok(town.news.some((q) => /cheer/.test(q.text)));
+  for (let d = 0; d < 60; d++) town.step();
+  assert.ok(city.unrest.stage < 3 && !city.events.some((e) => e.kind === "protest"));
+  void hear;
+});
+
+test("everyday wishes: every world has its own, they can be granted, and they do not repeat", async () => {
+  const { grants, itemFor, lacking, WISHES, wishesFor } = await import("../src/city/wishes.ts");
+  const { accept, progress, thank, tellOf } = await import("../src/city/favours.ts");
+  for (const r of [1, 2, 3, 4]) {
+    const own = WISHES.filter((q) => q.realms?.includes(r));
+    assert.ok(own.length >= 8, `world ${r} has ${own.length}`);
+    for (const q of WISHES.filter((w) => !w.realms || w.realms.includes(r))) assert.ok(cityItem(itemFor(q, r)) && grants(q.id, itemFor(q, r)), `${q.id} in world ${r}`);
+  }
+  const town = begin();
+  settle(town);
+  const { city } = town;
+  city.disasters = false;
+  city.money = 90000;
+  city.guide = -1;
+  const seen = [];
+  for (let d = 0; d < 700; d++) {
+    town.step();
+    for (const f of city.favours.list) if (f.wish && !seen.includes(f)) seen.push(f);
+    if (d % 90 === 89) city.favours.list = [];
+  }
+  assert.ok(new Set(seen.map((f) => f.wish)).size >= 5, seen.map((f) => f.wish).join());
+  assert.ok(lacking(town).length > 0 && wishesFor(town).length > 5);
+  const f = { ...seen[0], done: false, from: 0, until: city.day + 100, id: 9999, wish: "flowers", want: 2 };
+  city.favours.list = [f];
+  const o = town.world.objects.find((q) => q.id === f.lot) ?? town.world.objects[0];
+  f.at = town.tileOf(o);
+  f.want = 99;
+  f.from = progress(town, f);
+  f.want = 2;
+  assert.equal(progress(town, f), 0);
+  for (let i = 0; i < 2; i++) town.world.objects.push({ id: 900000 + i, key: "decor.flowerbed", variant: 0, facing: 0, x: o.x + 2 + i, y: o.y + 3, mine: true });
+  assert.equal(progress(town, f), 2);
+  assert.equal(unpack(JSON.parse(JSON.stringify(pack(town.world)))).city.favours.list[0]?.wish, "flowers");
+  assert.ok(tellOf(f).text.includes("flowers"));
+  assert.equal(thank(town, 9999), null);
+  void accept;
 });

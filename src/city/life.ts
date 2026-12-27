@@ -72,7 +72,7 @@ export const BIN_REACH = 7;
 export const DUMP_ROOM = 220;
 export const GRAVES = 60;
 
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** Where bins, dumps and graveyards stand. Worked out once for each look at the island. */
 interface Sites {

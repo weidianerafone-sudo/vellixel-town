@@ -1,7 +1,6 @@
 import type { SpriteKey } from "../art/registry";
 import type { Realm } from "../joy/goods";
 import { realmOf } from "../joy/goods";
-import { MAGIC_NAMES, NAMES } from "./life";
 import { cityItem } from "./rules";
 import type { Town } from "./town";
 
@@ -100,10 +99,7 @@ export const wishOf = (id: string | undefined) => (id === undefined ? undefined 
 export const grants = (id: string, key: string) => TESTS.get(id)!.test(key);
 export const itemFor = (q: Wish, realm: Realm) => q.item.replace("{r}", String(realm));
 
-/** Names and faces of the people of each world. */
-const SKY_NAMES = ["Seraphe", "Nimbo", "Altair", "Cirra", "Vega", "Zephyrin", "Lumi", "Orion", "Halo", "Breeza", "Solenne", "Cumulo"];
-const SEA_NAMES = ["Marella", "Coralin", "Nerio", "Tidara", "Kelpo", "Ondine", "Finnick", "Pearla", "Moray", "Delphi", "Brine", "Nautia"];
-export const namesOf = (realm: Realm): readonly string[] => [NAMES, MAGIC_NAMES, SKY_NAMES, SEA_NAMES][realm - 1];
+/** Faces of the people of each world. */
 const FACES: Record<Realm, Record<Who, SpriteKey[]>> = {
   1: { child: ["people.child"], parent: ["people.lady", "people.farmer"], worker: ["people.carpenter", "people.peddler", "people.farmer"], youth: ["people.maiden", "people.samurai"], elder: ["people.monk", "people.peddler"] },
   2: { child: ["people.fairy", "people.goblin"], parent: ["people.elf", "people.dwarf"], worker: ["people.dwarf", "people.alchemist", "people.golem"], youth: ["people.witch", "people.beast", "people.bard"], elder: ["people.mage", "people.druid"] },

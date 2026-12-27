@@ -7,9 +7,12 @@ import { defOf, type SpriteKey } from "../art/registry";
 import { Zone } from "../city/rules";
 import type { Land } from "../city/realm";
 import { crossFree, heartOf, travel } from "../city/region";
-import { residentOf, strangerOf, type Person } from "../city/person";
+import { namesOf, residentOf, strangerOf, type Person } from "../city/person";
 import { ageOf, lookOf, roadsOf, type Age } from "../city/eras";
 import { fillOf, MAGIC_NAMES, NAMES } from "../city/life";
+import { causesOf, SLOGANS } from "../city/unrest";
+import { wishOf } from "../city/wishes";
+import { realmOf } from "../joy/goods";
 import { feel, IDLE, ON_DUTY, VOICES } from "../city/voices";
 import { itemOf } from "../art/catalog";
 import { GUIDE } from "../city/guide";
@@ -1018,14 +1021,17 @@ export class Game implements Stage {
         return talk.say(who, head, wild ? 16 : fest ? 14 : sign, wild ? -1 : 1, aloud && !wild && who.gait !== "caravan" ? line : undefined);
       }
       const { town } = mayor;
-      if (who.gait === "errand" || who.gait === "pet" || who.gait === "haunt") {
-        const [sign, text] = who.gait === "pet" ? [13, undefined] : who.gait === "haunt" ? [16, undefined] : (ON_DUTY[who.key] ?? [14, undefined]);
+      if (who.gait === "errand" || who.gait === "pet" || who.gait === "haunt" || who.gait === "mob") {
+        const [sign, text] = who.gait === "mob" ? [16, any(SLOGANS[town.city.unrest.stage >= 3 ? causesOf(town)[0]?.id ?? "gloom" : "gloom"])] : who.gait === "pet" ? [13, undefined] : who.gait === "haunt" ? [16, undefined] : (ON_DUTY[who.key] ?? [14, undefined]);
         return talk.say(who, head, sign, sign === 15 ? -1 : 1, aloud ? text : undefined);
       }
       const k = who.path[who.i];
       const home = town.nearestLot(k);
       if (!home) return;
       const id = feel(town, home);
+      // Not only what hurts: everybody has a wish of their own as well.
+      const wish = aloud && !["raise", "hurt", "storm", "ill"].includes(id) && Math.random() < 0.4 ? wishOf(any(this.mayor!.lacks())?.id) : undefined;
+      if (wish) return talk.say(who, head, 23, -1, wish.text, any(namesOf(realmOf(town.city.place))), { n: wish.want ?? 1 });
       const v = VOICES[id];
       const names = who.key === "people.elf" || who.key === "people.dwarf" || who.key === "people.mage" || who.key === "people.beast" ? MAGIC_NAMES : NAMES;
       return talk.say(who, head, v.sign, v.mood, aloud ? any(v.lines) : undefined, aloud ? names[(home.id + who.variant) % names.length] : undefined);

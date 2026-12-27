@@ -1,5 +1,8 @@
-import { ASKING, TITLES } from "../../city/favours";
+import { TITLES, tellOf } from "../../city/favours";
 import { cityItem } from "../../city/rules";
+import { ANGER, STAGES } from "../../city/unrest";
+import { itemFor, wishOf } from "../../city/wishes";
+import { realmOf } from "../../joy/goods";
 import { VOICES } from "../../city/voices";
 import { signPath } from "../../engine/talk";
 import { number, tr } from "../../i18n";
@@ -40,6 +43,37 @@ function Dial({ name, value, about }: { name: string; value: number; about: stri
   );
 }
 
+const STAGE_SIGN = [14, 20, 16, 16, 16];
+/** How angry the town is, and what makes it so. */
+function Anger({ town }: { town: TownView }) {
+  const { set, send } = useIsland.getState();
+  const u = town.unrest;
+  if (!u.pop) return null;
+  const most = Math.max(1, ...u.causes.map((c) => c.points));
+  return (
+    <div className={f.anger} data-anger={u.stage}>
+      <div className={f.heat}>
+        <Sign n={STAGE_SIGN[u.stage]} size={27} />
+        <span><b>{tr(STAGES[u.stage])}</b><small>{tr("Anger of the people")}: {u.heat} / 100</small></span>
+        {u.at !== undefined && <button type="button" onClick={() => look(u.at!)}>{tr("Look")}</button>}
+        {u.stage >= 3 && <button type="button" className={f.go} disabled={!town.sandbox && town.money < u.price} onClick={() => send({ do: "fix", what: "protest" })}>{tr("Listen to them")}{!town.sandbox && ` (${tr("{n} mon", { n: u.price })})`}</button>}
+      </div>
+      <span className={f.steps} role="meter" aria-label={tr("Anger of the people")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={u.heat}><i style={{ width: `${u.heat}%` }} /></span>
+      {u.causes.length > 0 && (
+        <ul className={f.causes}>
+          {u.causes.map((c) => (
+            <li key={c.id}>
+              <span>{tr(ANGER[c.id].title)}</span>
+              <span className={f.track}><i style={{ width: `${(100 * c.points) / most}%`, background: "#ee7440" }} /></span>
+              {c.id === "tax" && <button type="button" onClick={() => set({ panel: "money" })}>{tr("Money book")}</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** How the people feel, what they wish for, and what they say. */
 export function Feelings({ town }: { town: TownView }) {
   const { mood, life } = town;
@@ -60,6 +94,7 @@ export function Feelings({ town }: { town: TownView }) {
           ))}
         </div>
       )}
+      <Anger town={town} />
       {mood.said.length > 0 && (
         <ul className={f.said}>
           {mood.said.map((q, i) => (
@@ -85,6 +120,24 @@ export function Feelings({ town }: { town: TownView }) {
                   <span><b>{tr(v.title)}</b><small>{tr("{n} people", { n: number(w.n) })}</small></span>
                   <button type="button" onClick={() => look(w.at)}>{tr("Look")}</button>
                   {open && <button type="button" className={f.go} onClick={() => build(v.item!)}>{tr("Build")}</button>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {mood.lacks.length > 0 && (
+        <div>
+          <h3>{tr("What is missing in town")}</h3>
+          <ul className={f.wishes} data-lacks="">
+            {mood.lacks.slice(0, 8).map((q) => {
+              const wish = wishOf(q.id)!;
+              const item = itemFor(wish, realmOf(town.place));
+              return (
+                <li key={q.id} data-lack={q.id}>
+                  <span className={f.mini}><Thumb id={item} /></span>
+                  <span><b>{tr(wish.title)}</b><small>{tr("{a} of {b}", { a: q.have, b: q.need })}</small></span>
+                  <button type="button" className={f.go} onClick={() => build(item)}>{tr("Build")}</button>
                 </li>
               );
             })}
@@ -131,7 +184,8 @@ export function Favours({ town }: { town: TownView }) {
       {!list.length && <p>{tr("Nobody needs anything now. Somebody will knock at your door soon.")}</p>}
       <ul className={f.asks}>
         {list.map((q) => {
-          const a = ASKING[q.kind];
+          const a = tellOf(q);
+          const act = "act" in a ? a.act : undefined;
           const ready = q.have >= q.want;
           const item = q.item && cityItem(q.item);
           const what = q.what && tr(q.what);
@@ -142,13 +196,13 @@ export function Favours({ town }: { town: TownView }) {
                 <h3>{tr(a.title, { what: what ?? "" }).replace(/^./, (c) => c.toUpperCase())}</h3>
                 <p><b>{q.name}</b>{tr(ready ? a.thanks : a.text, { n: q.want, what: what ?? "" })}</p>
               </div>
-              {!ready && q.want > 1 && !a.act && <span className={t.bar2}><i style={{ width: `${(100 * q.have) / q.want}%` }} /></span>}
+              {!ready && q.want > 1 && !act && <span className={t.bar2}><i style={{ width: `${(100 * q.have) / q.want}%` }} /></span>}
               <div className={f.foot}>
                 {q.gift > 0 && <span className={t.gift}><Icon name="coin" size={16} />{number(q.gift)}</span>}
-                {!ready && <small>{q.want > 1 && !a.act && `${q.have} / ${q.want}. `}{tr("{n} days left", { n: Math.max(0, q.until - (town.life.day)) })}</small>}
+                {!ready && <small>{q.want > 1 && !act && `${q.have} / ${q.want}. `}{tr("{n} days left", { n: Math.max(0, q.until - (town.life.day)) })}</small>}
                 <span className={f.gap} />
                 {!ready && <button type="button" onClick={() => look(q.kind === "pet" && q.on ? q.at + 3 : q.at)}>{tr("Look")}</button>}
-                {!ready && a.act && !q.on && <button type="button" className={f.go} data-accept="" onClick={() => { send({ do: "accept", id: q.id }); if (q.kind === "pet") look(q.at); }}>{tr(a.act)}</button>}
+                {!ready && act && !q.on && <button type="button" className={f.go} data-accept="" onClick={() => { send({ do: "accept", id: q.id }); if (q.kind === "pet") look(q.at); }}>{tr(act)}</button>}
                 {!ready && q.kind === "feast" && <button type="button" className={f.go} onClick={() => useIsland.getState().set({ panel: "money" })}>{tr("Money book")}</button>}
                 {!ready && item && (town.sandbox || item.rank <= town.rank) && <button type="button" className={f.go} onClick={() => build(q.item!)}>{tr("Build")}</button>}
                 {ready && <button type="button" className={f.take} data-thank="" onClick={() => send({ do: "thank", id: q.id })}>{tr(q.gift ? "Take the gift" : "You are welcome")}</button>}

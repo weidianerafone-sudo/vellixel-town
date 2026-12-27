@@ -6,6 +6,7 @@ import { tradeOf } from "./mana";
 import { active } from "./circle";
 import { DIG, drown, restore } from "./dikes";
 import { announce, escort } from "./procession";
+import { hear, hearPrice } from "./unrest";
 import { strikes, tend } from "./story";
 import type { EventKind, Happening, Lot } from "./state";
 import type { Town } from "./town";
@@ -172,6 +173,10 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
     t.news.push({ kind: "bad", text: "A wild dragon! It goes for the greatest houses that no dome protects.", at: placeOf(t, l) });
     return null;
   },
+  protest(t) {
+    t.city.unrest.heat = Math.max(t.city.unrest.heat, 70);
+    return null;
+  },
   leak(t) {
     const works = t.world.objects.filter((o) => o.key === "building.manaworks" || o.key === "building.moongate");
     if (!works.length) return "There is no mana in this town";
@@ -214,6 +219,8 @@ export function fixPriceOf(t: Town, e: Happening): number {
       return 500 + rank * 300;
     case "dragon":
       return 800 + rank * 500;
+    case "protest":
+      return hearPrice(t);
     case "leak":
       return 300 + rank * 150;
     default:
@@ -262,6 +269,11 @@ export function settleEvent(t: Town, e: Happening): void {
       break;
     case "dragon":
       say("The dragon took the gold and flew away.");
+      e.until = city.day;
+      break;
+    case "protest":
+      say("You brought rice and tea, and listened to everyone. The people calm down.");
+      hear(t);
       e.until = city.day;
       break;
     case "leak":
@@ -390,7 +402,7 @@ function chance(t: Town): void {
   if (!city.disasters) return;
   const [asked, there] = t.flow.mana;
   if (asked > there && there > 0 && !t.hasEvent("leak") && t.random() < 0.35) START.leak(t, []);
-  if (t.month < city.calm || city.events.some((e) => !["festival", "thief", "lord"].includes(e.kind))) return;
+  if (t.month < city.calm || city.events.some((e) => !["festival", "thief", "lord", "protest"].includes(e.kind))) return;
   const lots = [...city.lots.values()].filter((l) => !l.burn);
   if (lots.length < 12) return;
   const roll = t.random();

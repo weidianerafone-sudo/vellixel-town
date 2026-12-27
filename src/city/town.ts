@@ -21,7 +21,10 @@ import { craftOf, ponder, roomOf, upkeepOf } from "./eras";
 import { daily, fixPriceOf, monthly, settleEvent, unleash } from "./affairs";
 import { KINS, ORE, WAYS } from "./realm";
 import { flowOf, tradeOf, type Flow } from "./mana";
+import { realmOf } from "../joy/goods";
 import { tendFavours } from "./favours";
+import { causesOf, simmer, smart, willing } from "./unrest";
+import { facesOf, itemFor, lacking, wishOf } from "./wishes";
 import { gloom, live, skill, type Errand } from "./life";
 import { GUIDE, QUESTS, type Quest } from "./guide";
 import type { Books, City, EventKind, Happening, Lot } from "./state";
@@ -51,8 +54,10 @@ export type Spot = Pick<Placed, "key" | "variant" | "facing" | "x" | "y">;
 export interface Advice extends Line {
   /** Card in the building menu that helps. */
   item?: string;
-  open?: "money" | "gate";
+  open?: "money" | "gate" | "mood";
   at?: number;
+  /** Somebody of the town says it, not Kon. */
+  face?: SpriteKey;
 }
 
 /**
@@ -1262,6 +1267,7 @@ export class Town {
     if (city.day % 5 === 0 && this.flow.linked.size) this.stale = true;
     this.fresh();
     if (city.day % 10 === 0 || (this.staleTrips && city.day % 3 === 0)) this.travel();
+    simmer(this);
     this.census(1);
     this.burn();
     if (city.day % 2 === 0) this.grow();
@@ -1525,7 +1531,8 @@ export class Town {
     h += Math.min(10, this.nearby(this.charm, at, 4) * 0.8);
     const over = city.tax - TAX.start;
     // A little more is borne, much more drives people away.
-    h -= over > 0 ? over * 2.5 + over * over * 0.45 : over * 1.6;
+    h -= over > 0 ? over * 2.2 + over * over * 0.18 : over * 1.6;
+    h -= smart(this, l.tier);
     h -= Math.min(22, (this.crowdOf.get(l.id) ?? 0) * 30);
     if (this.hasEvent("festival")) h += 9;
     if (guestsIn(this)) h += 4;
@@ -1559,7 +1566,7 @@ export class Town {
           const want = cap * clamp((l.happy - 22) / 26, 0, 1);
           // People only come while the town has something to offer. They leave on their own account.
           if (l.pop < want && this.demand[Zone.Home] > -0.15) l.pop = Math.min(want, l.pop + 0.12 + cap * 0.03);
-          else if (l.pop > want) l.pop = Math.max(want, l.pop - 0.1 - cap * 0.02);
+          else if (l.pop > want) l.pop = Math.max(want, l.pop - 0.06 - cap * 0.012);
           l.empty = l.pop < 0.5 ? l.empty + 1 : 0;
         }
         pop += l.pop;
@@ -1934,12 +1941,13 @@ export class Town {
     const robots = upkeepOf(city);
     const market = (this.hasEvent("festival") ? 1.4 : 1) * (this.rules("market") ? 1.15 : 1);
     const craft = (this.rules("guild") ? 1.15 : 1) * (1 + Math.min(0.5, this.kinShare("dwarf") * 2));
+    const calm = [willing(this, Zone.Home), willing(this, Zone.Shop)];
     for (const l of city.lots.values()) {
       const t = l.pop * this.tiers[l.zone][l.tier - 1].tax;
-      if (l.zone === Zone.Home) b.homes += t * home * homeTax(this);
-      else if (l.zone === Zone.Shop) b.shops += t * shop * market * clever * (l.tier > 2 ? lift : 1);
-      else if (l.zone === Zone.Farm) b.farms += t * work * farmTax(this);
-      else b.works += t * work * craft * clever * (l.tier > 2 ? lift : 1);
+      if (l.zone === Zone.Home) b.homes += t * home * homeTax(this) * calm[0];
+      else if (l.zone === Zone.Shop) b.shops += t * calm[1] * shop * market * clever * (l.tier > 2 ? lift : 1);
+      else if (l.zone === Zone.Farm) b.farms += t * calm[1] * work * farmTax(this);
+      else b.works += t * calm[1] * work * craft * clever * (l.tier > 2 ? lift : 1);
     }
     for (const o of this.world.objects) {
       const s = SERVICES[o.key];
@@ -2022,6 +2030,11 @@ export class Town {
     const most = (list: Lot[], part: number) => list.length > Math.max(1, homes.length * part);
     if (city.money < 0 && city.tax > 15 && this.happy < 55) return { text: "High taxes drive people away. Lower the tax and ask the lord to pay the debt.", open: "money" };
     if (city.money < 0) return { text: "The town is in debt. Raise the tax, shut a service, or ask the lord for help.", open: "money" };
+    if (city.unrest.stage === 2) {
+      const [cause] = causesOf(this);
+      if (cause?.id === "tax") return { text: "The people are angry about the tax. Lower it, or listen to them.", open: "money" };
+      if (cause) return { text: "The people are angry. See what they miss most.", open: "mood" };
+    }
     if (!homes.length && !this.hasRoom(Zone.Home)) return { text: "Paint a home zone beside a road.", item: "zone.home" };
     const dry = lacks("water");
     if (most(dry, 0.25)) return { text: "Homes have no water. Build a well near them.", item: "decor.well", at: spot(dry[0]) };
@@ -2029,6 +2042,17 @@ export class Town {
     if (season(this) === "autumn" && this.pop > 60 && this.store < this.pop * 0.6 && city.rice < this.pop * 0.6) return { text: "Winter is near. A granary keeps the harvest until spring.", item: "building.granary" };
     if (season(this) === "summer" && this.dryPaddies > Math.max(8, this.paddies * 0.4)) return { text: "{n} paddies are drying out. A well beside them helps.", with: { n: this.dryPaddies }, item: "decor.well" };
     if (b.net < 0 && city.money < -b.net * 12) return { text: "The town spends more than it earns. Look at the money book.", open: "money" };
+    // Everyday wishes take turns with what the town as a whole needs, so that the same few things are not asked for all year.
+    const round = Math.floor(city.day / 12);
+    if (this.pop > 60 && round % 3) {
+      const lacks = lacking(this).slice(0, 12);
+      const lack = lacks[round % Math.max(1, lacks.length)];
+      const wish = wishOf(lack?.id);
+      if (wish) {
+        const faces = facesOf(realmOf(city.place), wish.who);
+        return { text: wish.text, with: { n: Math.min(4, Math.max(wish.want ?? 1, 2)) }, item: itemFor(wish, realmOf(city.place)), face: faces[round % faces.length] };
+      }
+    }
     if (this.employed < 0.85) {
       const zone = demand[Zone.Work] >= demand[Zone.Shop] ? Zone.Work : Zone.Shop;
       if (!this.hasRoom(zone)) return zone === Zone.Work ? { text: "People look for work. Paint a workshop zone.", item: "zone.work" } : { text: "People look for work. Paint a shop zone.", item: "zone.shop" };

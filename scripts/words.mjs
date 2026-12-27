@@ -47,6 +47,12 @@ for (const c of Object.values(TRADERS)) Object.values(c).forEach((w) => words.ad
 for (const c of NOTABLES) [c.about, ...Object.values(c.names)].forEach((w) => words.add(w));
 for (const c of Object.values(KEEPS)) words.add(c.how);
 for (const w of [...Object.values(WHY_STILL), "History", "Album", "Names", "Keepsakes"]) words.add(w);
+const { WISHES } = await import(src("city/wishes.ts").href);
+const { ANGER, SLOGANS, STAGES } = await import(src("city/unrest.ts").href);
+for (const q of WISHES) [q.title, q.text, q.thanks].forEach((w) => words.add(w));
+for (const a of Object.values(ANGER)) Object.values(a).forEach((w) => words.add(w));
+for (const w of [...STAGES, ...Object.values(SLOGANS).flat()]) words.add(w);
+for (const m of readFileSync(src("ui/town/Advice.tsx"), "utf8").match(/PLACARD[^}]+/)[0].matchAll(/: ("(?:[^"\\]|\\.)+")/g)) words.add(JSON.parse(m[1]));
 const { TRADES } = await import(src("city/person.ts").href);
 for (const f of SEASON_FACTS) [f.name, f.work, f.look, f.news, ...f.effects].forEach((w) => words.add(w));
 for (const l of [...Object.values(LORDS), MINISTER]) Object.values(l).forEach((w) => words.add(w));
@@ -92,7 +98,7 @@ for (const w of ["On the way to {place}", "Dawn", "Noon", "Dusk", "Night", "Auto
 for (const w of ["Jersey 10", "Ctrl+Z  Ctrl+Y", "Esc", "Bahasa Indonesia", "English", "Opens at ", "Escape", "Enter", "", ".lamp", "{what}", "gate", "Yukiha", "Hibari", "Minamo", "Soranji"]) words.delete(w);
 for (const w of words) if (w.startsWith("#")) words.delete(w);
 // Names of rooms and results that only stand in a condition.
-for (const w of ["waterpark", "abyss", "lost", "won"]) words.delete(w);
+for (const w of ["protest", "waterpark", "abyss", "lost", "won"]) words.delete(w);
 const missing = [...words].filter((w) => !(w in ID));
 const spare = Object.keys(ID).filter((w) => !words.has(w));
 const holes = [...words].filter((w) => ID[w] && [...w.matchAll(/\{\w+\}/g)].map(String).sort().join() !== [...ID[w].matchAll(/\{\w+\}/g)].map(String).sort().join());

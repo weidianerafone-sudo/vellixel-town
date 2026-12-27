@@ -1,12 +1,14 @@
 import type { SpriteKey } from "../art/registry";
 import { isWet, Mat } from "../world/types";
-import { MAGIC_NAMES, NAMES } from "./life";
+import { realmOf } from "../joy/goods";
+import { namesOf } from "./person";
+import { ALL_FACES, facesOf, grants, itemFor, lacking, wishesFor, wishOf } from "./wishes";
 import { Zone, type Need } from "./rules";
 import type { Town } from "./town";
 
 /** Side quests: small favours that residents ask for, about what is really around their home. */
 
-export type FavourKind = "need" | "trees" | "light" | "pretty" | "bin" | "pet" | "feast" | "rice" | "loan" | "stone" | "pals" | "tale";
+export type FavourKind = "need" | "trees" | "light" | "pretty" | "bin" | "pet" | "feast" | "rice" | "loan" | "stone" | "pals" | "tale" | "wish";
 
 export interface Favour {
   id: number;
@@ -18,6 +20,8 @@ export interface Favour {
   /** Tile that it is about: the home, or where the pet hides. */
   at: number;
   need?: Need;
+  /** Which everyday wish, for the kind "wish". */
+  wish?: string;
   /** How much there was when they asked. */
   from: number;
   want: number;
@@ -36,10 +40,12 @@ export interface Favours {
   /** Day on which somebody may ask again. */
   rest: number;
   helped: number;
+  /** Wishes that were asked for lately, so that they do not come again soon. */
+  past: string[];
   /** Money lent, and the day on which it comes back. */
   owed: { sum: number; day: number; name: string }[];
 }
-export const newFavours = (): Favours => ({ list: [], next: 1, rest: 6, helped: 0, owed: [] });
+export const newFavours = (): Favours => ({ list: [], next: 1, rest: 6, helped: 0, past: [], owed: [] });
 
 /** How each kind is told. {name} asks; {n} is how much. */
 export const ASKING: Record<FavourKind, { title: string; text: string; thanks: string; item?: string; act?: string }> = {
@@ -54,12 +60,17 @@ export const ASKING: Record<FavourKind, { title: string; text: string; thanks: s
   loan: { title: "A bold plan", text: "I want to open a noodle stall. Lend me {n} mon, and in 60 days you get more back!", thanks: "The stall is open! The first bowl is for you.", act: "Lend the money" },
   stone: { title: "Muddy feet", text: "After each rain we walk through mud. Please pave {n} tiles of road near us with stone.", thanks: "My sandals are clean for the first time in years!", item: "ground.flag" },
   pals: { title: "A house full of life", text: "It is so quiet here. I wish {n} animals lived around our house.", thanks: "They follow me everywhere now!", item: "animal.cat" },
+  // Told by the wish itself.
+  wish: { title: "A wish", text: "", thanks: "" },
   tale: { title: "The old man's story", text: "Sit down with me for a while. Nobody listens to my stories any more.", thanks: "In return I tell you where my grandfather buried his savings.", act: "Listen to the story" },
 };
 export const NEEDS_ASKED: Partial<Record<Need, { what: string; item: string }>> = {
   water: { what: "water", item: "decor.well" }, faith: { what: "a place to pray", item: "decor.hokora" }, fire: { what: "a fire watch", item: "building.bell" }, fun: { what: "entertainment", item: "building.gazebo" },
   health: { what: "a doctor", item: "building.clinic" }, learn: { what: "a school", item: "building.school" }, safety: { what: "a night watch", item: "building.watchhouse" }, clean: { what: "cleanliness", item: "building.wasteyard" },
 };
+
+/** How somebody puts it. */
+export const tellOf = (f: Pick<Favour, "kind" | "wish">): { title: string; text: string; thanks: string; item?: string; act?: string } => wishOf(f.wish) ?? ASKING[f.kind];
 
 const far = (t: Town, a: number, b: number) => Math.max(Math.abs((a % t.n) - (b % t.n)), Math.abs(Math.floor(a / t.n) - Math.floor(b / t.n)));
 const around = (t: Town, at: number, reach: number, fits: (key: string) => boolean) => t.world.objects.reduce((c, o) => c + (fits(o.key) && far(t, t.tileOf(o), at) <= reach ? 1 : 0), 0);
@@ -70,7 +81,7 @@ const paved = (t: Town, at: number) => {
 };
 
 /** What there is of the thing that a favour asks for. */
-function there(t: Town, f: Pick<Favour, "kind" | "at" | "need">): number {
+function there(t: Town, f: Pick<Favour, "kind" | "at" | "need" | "wish">): number {
   switch (f.kind) {
     case "need":
       return t.cover[f.need!][f.at] ? 1 : 0;
@@ -80,6 +91,10 @@ function there(t: Town, f: Pick<Favour, "kind" | "at" | "need">): number {
       return around(t, f.at, 5, (k) => k.startsWith("light."));
     case "pretty":
       return Math.round(t.nearby(t.charm, f.at, 4));
+    case "wish": {
+      const item = itemFor(wishOf(f.wish)!, realmOf(t.city.place));
+      return around(t, f.at, /^(decor|tree|light|nature|animal)\./.test(item) ? 10 : 18, (k) => grants(f.wish!, k));
+    }
     case "bin":
       return around(t, f.at, 7, (k) => k === "decor.trashbin");
     case "pals":
@@ -95,11 +110,13 @@ function there(t: Town, f: Pick<Favour, "kind" | "at" | "need">): number {
 
 export const progress = (t: Town, f: Favour): number => (f.done ? f.want : Math.max(0, Math.min(f.want, f.kind === "need" || f.kind === "feast" || f.kind === "bin" ? there(t, f) : there(t, f) - f.from)));
 
-const FACES: SpriteKey[] = ["people.lady", "people.farmer", "people.samurai", "people.child", "people.monk", "people.peddler"];
-const MAGIC_FACES: SpriteKey[] = ["people.elf", "people.dwarf", "people.mage", "people.beast"];
 const pick = <T,>(t: Town, list: readonly T[]): T => list[Math.floor(t.chance() * list.length)];
 
-/** Somebody comes with a wish, at most three at a time. */
+/** A larger town has more people at the door. */
+export const MOST_ASK = 5;
+const seats = (t: Town) => Math.min(MOST_ASK, 3 + Math.floor(t.pop / 150));
+
+/** Somebody comes with a wish. */
 function ask(t: Town): void {
   const { city } = t;
   const { favours } = city;
@@ -112,17 +129,23 @@ function ask(t: Town): void {
   const missing = t.asks(Zone.Home, l.tier).filter((q) => !t.cover[q][at] && NEEDS_ASKED[q]);
   if (missing.length) kinds.push("need", "need", "need");
   const open = kinds.filter((k) => !favours.list.some((f) => f.kind === k) && !(k === "bin" && there(t, { kind: "bin", at })) && !(k === "feast" && (t.hasEvent("festival") || t.month - city.feast < 12)) && !(k === "rice" && city.rice < 60) && !(k === "loan" && city.money < 600));
-  if (!open.length) return;
-  const kind = pick(t, open);
+  // Most people miss something of everyday life, and first of all what the town has none of.
+  const poor = new Set(lacking(t).map((q) => q.id));
+  const fits = wishesFor(t).filter((q) => !favours.past.includes(q.id) && !favours.list.some((f) => f.wish === q.id) && !there(t, { kind: "wish", at, wish: q.id }));
+  const first = fits.filter((q) => poor.has(q.id));
+  const wish = t.pop >= 20 && t.chance() < 0.62 ? pick(t, first.length ? first : fits) : undefined;
+  if (!open.length && !wish) return;
+  const kind = wish ? "wish" : pick(t, open);
+  if (wish) favours.past = [...favours.past, wish.id].slice(-14);
   const step = city.rank + 1;
   const want: Partial<Record<FavourKind, number>> = { trees: 3 + Math.floor(t.chance() * 3), light: 2, pretty: 5, pals: 2, stone: 6, rice: 30 + step * 10, loan: 100 * step + 100 };
-  const foreign = city.place === "moon";
+  const realm = realmOf(city.place);
   favours.list.push({
-    id: favours.next++, kind, name: pick(t, foreign ? MAGIC_NAMES : NAMES), face: pick(t, foreign ? MAGIC_FACES : FACES), lot: l.id, at, ...(kind === "need" ? { need: pick(t, missing) } : {}),
-    from: 0, want: want[kind] ?? 1, gift: Math.round((90 + step * 80 + t.chance() * 60) / 10) * 10 * (kind === "feast" ? 2 : 1), until: city.day + 150, on: false,
+    id: favours.next++, kind, name: pick(t, namesOf(realm)), face: pick(t, facesOf(realm, wish?.who)), lot: l.id, at, ...(wish ? { wish: wish.id } : {}), ...(kind === "need" ? { need: pick(t, missing) } : {}),
+    from: 0, want: wish?.want ?? want[kind] ?? 1, gift: Math.round((90 + step * 80 + t.chance() * 60) / 10) * 10 * (kind === "feast" ? 2 : 1), until: city.day + 150, on: false,
   });
   const f = favours.list[favours.list.length - 1];
-  f.from = f.kind === "need" || f.kind === "feast" || f.kind === "bin" ? 0 : there(t, f);
+  f.from = f.kind === "wish" || f.kind === "need" || f.kind === "feast" || f.kind === "bin" ? 0 : there(t, f);
   t.news.push({ kind: "info", text: "{name} has a request for you.", with: { name: f.name }, at });
 }
 
@@ -159,9 +182,9 @@ export function tendFavours(t: Town): void {
     t.news.push({ kind: "good", text: "{name} has paid back {n} mon. The noodle stall is a success!", with: { name: o.name, n: o.sum } });
   }
   favours.owed = favours.owed.filter((q) => q.day > city.day);
-  if (city.guide < 0 && t.pop >= 8 && favours.list.length < 3 && city.day >= favours.rest) {
+  if (city.guide < 0 && t.pop >= 8 && favours.list.length < seats(t) && city.day >= favours.rest) {
     ask(t);
-    favours.rest = city.day + 14 + Math.floor(t.chance() * 16);
+    favours.rest = city.day + 9 + Math.floor(t.chance() * 12);
   }
 }
 
@@ -202,7 +225,7 @@ export function thank(t: Town, id: number): string | null {
       const o = t.objects.get(l.id);
       if (o && l.zone === Zone.Home && far(t, t.tileOf(o), t.tileOf(home)) < 7) l.happy = Math.min(100, l.happy + 12);
     }
-  t.news.push({ kind: "good", text: ASKING[f.kind].thanks });
+  t.news.push({ kind: "good", text: tellOf(f).thanks });
   const title = TITLES.find(([n]) => n === favours.helped);
   if (title) {
     const gift = favours.helped * 60;
@@ -233,12 +256,13 @@ export function unpackFavours(d: unknown, places: (number | undefined)[], num: (
   out.next = num(v.next ?? 1, 0, 1e7, true);
   out.rest = num(v.rest ?? 0, 0, 1e7, true);
   out.helped = num(v.helped ?? 0, 0, 1e6, true);
+  out.past = (Array.isArray(v.past) ? v.past : []).filter((q) => wishOf(q)).slice(-14);
   for (const o of (Array.isArray(v.owed) ? v.owed : []).slice(0, 20)) out.owed.push({ sum: num(o?.sum, 0, 1e6), day: num(o?.day, 0, 1e7), name: String(o?.name).slice(0, 24) });
-  for (const f of (Array.isArray(v.list) ? v.list : []).slice(0, 3)) {
-    if (!f || !KINDS.includes(f.kind) || (f.kind === "need" && !NEEDS_ASKED[f.need!])) continue;
+  for (const f of (Array.isArray(v.list) ? v.list : []).slice(0, MOST_ASK)) {
+    if (!f || !KINDS.includes(f.kind) || (f.kind === "need" && !NEEDS_ASKED[f.need!]) || (f.kind === "wish" && !wishOf(f.wish))) continue;
     const lot = places[num(f.lot, 0, places.length, true)];
     if (lot === undefined) continue;
-    out.list.push({ id: num(f.id, 0, 1e7, true), kind: f.kind, name: String(f.name).slice(0, 24), face: [...FACES, ...MAGIC_FACES].includes(f.face) ? f.face : FACES[0], lot, at: num(f.at, 0, tiles - 1, true), ...(f.need ? { need: f.need } : {}), from: num(f.from, 0, 1e5), want: num(f.want, 1, 1e5), gift: num(f.gift, 0, 1e6), until: num(f.until, 0, 1e7), on: f.on === true, ...(f.done === true ? { done: true } : {}) });
+    out.list.push({ id: num(f.id, 0, 1e7, true), kind: f.kind, name: String(f.name).slice(0, 24), face: ALL_FACES.has(f.face) ? f.face : "people.lady", lot, at: num(f.at, 0, tiles - 1, true), ...(f.need ? { need: f.need } : {}), ...(f.kind === "wish" ? { wish: f.wish } : {}), from: num(f.from, 0, 1e5), want: num(f.want, 1, 1e5), gift: num(f.gift, 0, 1e6), until: num(f.until, 0, 1e7), on: f.on === true, ...(f.done === true ? { done: true } : {}) });
   }
   return out;
 }
@@ -250,5 +274,5 @@ export interface FavourView extends Favour {
 }
 export const favourView = (t: Town): { list: FavourView[]; helped: number; title?: string } => ({
   helped: t.city.favours.helped, title: titleOf(t.city.favours.helped),
-  list: t.city.favours.list.map((f) => ({ ...f, have: progress(t, f), what: f.need && NEEDS_ASKED[f.need]!.what, item: f.need ? NEEDS_ASKED[f.need]!.item : ASKING[f.kind].item })),
+  list: t.city.favours.list.map((f) => ({ ...f, have: progress(t, f), what: f.need && NEEDS_ASKED[f.need]!.what, item: f.need ? NEEDS_ASKED[f.need]!.item : f.wish ? itemFor(wishOf(f.wish)!, realmOf(t.city.place)) : ASKING[f.kind].item })),
 });

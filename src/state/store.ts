@@ -1,3 +1,4 @@
+import type { UnrestView } from "../city/unrest";
 import type { Woe } from "../city/woes";
 import type { Terrain } from "../world/terrain";
 import { create } from "zustand";
@@ -116,6 +117,7 @@ export interface TownView {
   circle: CircleView;
   annals: AnnalsView;
   favours: { list: FavourView[]; helped: number; title?: string };
+  unrest: UnrestView;
   /** Trouble that the view can jump to. */
   woes: Woe[];
   /** The gate has been built, or this is the world behind it. */

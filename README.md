@@ -95,6 +95,7 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `node scripts/settings.mjs laptop` | Semua pilihan di menu Pengaturan bekerja dan diingat. Juga `phone`, `small` dan `side` |
 | `node scripts/turns.mjs laptop` | Memutar pulau per seperempat dan tembus pandang. Juga `phone`, `side` |
 | `node scripts/aim.mjs laptop` | Kartu target, tombol foto, dan lompat ke masalah. Juga `phone`, `small`, `side` |
+| `node scripts/anger.mjs laptop` | Permintaan warga, kemarahan karena pajak, unjuk rasa, dan mendengarkan warga. Juga `phone`, `small`, `side` |
 | `node scripts/loading.mjs` | Layar pembuka |
 | `node scripts/more.mjs free` | Mode bebas, simpanan lama, bahasa Inggris. `look-phone`, `look-small`, `look-side`, `look-laptop` memeriksa semua panel |
 | `node scripts/far.mjs phone 3` | Seluruh pulau terlihat pada layar rapat (3 titik per piksel), cubit, dan memutar HP |

@@ -1589,3 +1589,23 @@
     max-height: 52px;
   }
 }
+
+.sting {
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  background: rgb(149 36 59 / 0.55);
+}
+
+/* Somebody of the town in place of Kon. */
+.who {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+}
+
+.who canvas {
+  max-width: 36px;
+  max-height: 40px;
+}

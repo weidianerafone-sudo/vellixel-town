@@ -1,3 +1,4 @@
+import { facesOf } from "../city/wishes";
 import type { SpriteKey } from "../art/registry";
 import { settled, type Court } from "../city/heaven";
 import { KINS, type Kin } from "../city/realm";
@@ -60,7 +61,7 @@ const LANE = 0.2;
 export const MOST = 150;
 
 /** On foot, looking over a plot, in a caravan, on rails, or something that came out of a rift. */
-type Gait = "field" | "play" | "walk" | "plan" | "caravan" | "tram" | "haunt" | "errand" | "pet" | "stall" | "air" | "gift" | "foe";
+type Gait = "field" | "play" | "walk" | "plan" | "caravan" | "tram" | "haunt" | "mob" | "errand" | "pet" | "stall" | "air" | "gift" | "foe";
 
 export interface Passer {
   key: SpriteKey;
@@ -243,6 +244,14 @@ export class Crowd {
       const path = at >= 0 && near(at) ? this.prowl(town, at, 2) : null;
       if (path) this.all.push({ ...this.born("plan", BUILDER, path, town), yard: true });
     }
+    // Angry people stand together in the square. On a strike it is twice as many.
+    const angry = town.city.events.find((e) => e.kind === "protest" && !e.handled && e.at !== undefined);
+    if (angry && near(angry.at!)) {
+      for (let q = 0; q < 3 && count("mob") < (town.city.unrest.stage === 4 ? 28 : 14); q++) {
+        const path = this.prowl(town, angry.at!, 3);
+        if (path) this.all.push({ ...this.born("mob", [any(facesOf(realmOf(town.city.place))), 1, 5], path, town), yard: true });
+      }
+    } else if (!angry) for (let q = this.all.length - 1; q >= 0; q--) if (this.all[q].gait === "mob") this.all.splice(q, 1);
     const rift = town.city.events.find((e) => (e.kind === "rift" || e.kind === "leak") && !e.handled && e.at !== undefined);
     if (rift && count("haunt") < 7 && near(rift.at!)) {
       const path = this.prowl(town, rift.at!);

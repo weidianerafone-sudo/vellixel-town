@@ -1,6 +1,9 @@
 import type { SpriteKey } from "../art/registry";
 import { Zone, type Need } from "./rules";
-import { MAGIC_NAMES, NAMES } from "./life";
+import { stingOf } from "./unrest";
+import { facesOf, lacking, type Lack } from "./wishes";
+import { realmOf } from "../joy/goods";
+import { namesOf } from "./person";
 import type { Lot } from "./state";
 import type { Town } from "./town";
 
@@ -8,7 +11,7 @@ import type { Town } from "./town";
 
 export type Feeling =
   | "road" | "water" | "rice" | "work" | "faith" | "fire" | "fun" | "clean" | "health" | "learn" | "safety"
-  | "trash" | "ill" | "grave" | "crowd" | "tax" | "dirt" | "hurt" | "storm"
+  | "trash" | "ill" | "grave" | "crowd" | "tax" | "raise" | "dirt" | "hurt" | "storm"
   | "joy" | "love" | "feast" | "green" | "clever" | "rich" | "proud" | "new" | "calm";
 
 export interface Voice {
@@ -39,7 +42,8 @@ export const VOICES: Record<Feeling, Voice> = {
   ill: { sign: 17, mood: -3, title: "Somebody is ill at home", item: "building.clinic", lines: ["*cough* ... I do not feel well.", "My mother has a fever.", "I need medicine..."] },
   grave: { sign: 12, mood: -3, title: "A last rest for their dead", item: "building.graveyard", lines: ["Grandfather has no grave yet.", "I miss her so much.", "Where can we say goodbye?"] },
   crowd: { sign: 9, mood: -2, title: "Calmer roads", item: "ground.flag", lines: ["I stood still for an hour today!", "So many carts on one road!", "We need a wider road."] },
-  tax: { sign: 19, mood: -2, title: "Lower taxes", lines: ["The tax takes half of my rice!", "I work only for the tax man.", "Please lower the tax."] },
+  tax: { sign: 19, mood: -2, title: "Lower taxes", lines: ["The tax takes half of my rice!", "I work only for the tax man.", "Please lower the tax.", "First the tax, then dinner. If anything is left.", "My purse is so light that it floats."] },
+  raise: { sign: 16, mood: -4, title: "The tax went up", lines: ["They raised the tax again!", "More tax? For what, please?", "If this goes on, we will move away!", "My neighbour already packs his things.", "Down with the tax!"] },
   dirt: { sign: 16, mood: -2, title: "Clean air", item: "tree.cedar", lines: ["The smoke makes my eyes burn.", "My washing turns black.", "Workshops should not stand so close."] },
   hurt: { sign: 22, mood: -3, title: "Repairs", lines: ["The roof is broken!", "The rain comes in.", "Who helps us to rebuild?"] },
   storm: { sign: 22, mood: -2, title: "Safety in bad times", lines: ["Run!", "What is going on up there?", "I am scared..."] },
@@ -123,7 +127,9 @@ export function feelingsOf(t: Town, l: Lot): Feeling[] {
   if ((life.trash.get(l.id) ?? 0) > 45) bad.push("trash");
   if (t.crowdAt(l.id) > 0.15) bad.push("crowd");
   if (t.dirt[at] * (cover.clean[at] ? 0.15 : 1) > 3) bad.push("dirt");
-  if (city.tax > 14) bad.push("tax");
+  // Some bear more than others.
+  if (stingOf(t) >= 2) bad.unshift("raise");
+  else if (city.tax > 11 + (l.id % 5)) bad.push("tax");
   // Small houses ask for simple things first.
   const asks = new Set(t.asks(Zone.Home, Math.max(1, l.tier)));
   for (const q of NEEDS_SAID) if (q !== "water" && !cover[q][at] && (asks.has(q) || (city.rank >= 1 && l.tier > 1))) bad.push(q);
@@ -153,6 +159,8 @@ export interface Mood {
   faces: [number, number, number, number, number];
   wishes: { id: Feeling; n: number; at: number }[];
   joys: { id: Feeling; n: number }[];
+  /** Things that the town has too few of. */
+  lacks: Lack[];
   /** A few voices from the street. */
   said: { name: string; id: Feeling; line: number; at: number; key: string; variant: number }[];
 }
@@ -175,8 +183,8 @@ export function moodOf(t: Town): Mood {
   }
   // The same few people for ten days, so that the list can be read.
   const turn = Math.floor(t.city.day / 10);
-  const names = t.city.place === "home" ? NAMES : [...MAGIC_NAMES, ...NAMES];
-  const looks = t.city.place === "moon" ? ["people.elf", "people.dwarf", "people.mage", "people.beast"] : ["people.lady", "people.farmer", "people.samurai", "people.child", "people.monk"];
+  const names = namesOf(realmOf(t.city.place));
+  const looks = facesOf(realmOf(t.city.place));
   const said: Mood["said"] = homes.length
     ? [0, 1, 2].map((i) => {
         const l = homes[(turn * 7 + i * 13) % homes.length];
@@ -185,5 +193,5 @@ export function moodOf(t: Town): Mood {
         return { name: names[(l.id + i) % names.length], id, line: (turn + i) % VOICES[id].lines.length, at: t.tileOf(t.objects.get(l.id)!), key: looks[(l.id + i) % looks.length], variant: 0 };
       })
     : [];
-  return { faces, wishes: [...wishes].map(([id, w]) => ({ id, ...w })).sort((a, b) => b.n * -VOICES[b.id].mood - a.n * -VOICES[a.id].mood), joys: [...joys].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n), said };
+  return { faces, lacks: lacking(t).slice(0, 12), wishes: [...wishes].map(([id, w]) => ({ id, ...w })).sort((a, b) => b.n * -VOICES[b.id].mood - a.n * -VOICES[a.id].mood), joys: [...joys].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n), said };
 }

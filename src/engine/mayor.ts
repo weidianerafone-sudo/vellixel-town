@@ -1,3 +1,4 @@
+import { unrestView } from "../city/unrest";
 import { woesOf } from "../city/woes";
 import { annalsView, nameSign, NAME_LENGTH, paste } from "../city/annals";
 import { circleView, invite } from "../city/circle";
@@ -53,6 +54,8 @@ export class Mayor {
 
   private mood: { day: number; is: Mood } | null = null;
   /** Asking everybody takes a while, so it is not done every day. */
+  /** What the town has too few of, for the talk on the street. */
+  lacks = () => this.moods().lacks;
   private moods(): Mood {
     const { day } = this.town.city;
     if (!this.mood || day < this.mood.day || day - this.mood.day > 3 || !this.stale) this.mood = { day, is: moodOf(this.town) };
@@ -169,7 +172,7 @@ export class Mayor {
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, power: town.flow.power, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
-      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), woes: woesOf(town), market: marketView(town), circle: circleView(town), annals: annalsView(town), abyss: abyssView(town, barred(town, city.place === "deep" ? "home" : "deep")), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
+      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), woes: woesOf(town), unrest: unrestView(town), market: marketView(town), circle: circleView(town), annals: annalsView(town), abyss: abyssView(town, barred(town, city.place === "deep" ? "home" : "deep")), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
     };
   }
 

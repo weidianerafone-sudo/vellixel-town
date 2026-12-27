@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { GUIDE } from "../../city/guide";
+import type { Cause } from "../../city/unrest";
 import type { EventKind } from "../../city/state";
 import { cityItem } from "../../city/rules";
 import { TRADERS } from "../../city/market";
@@ -10,6 +11,7 @@ import { useOptions } from "../../state/options";
 import { useIsland, type TownView } from "../../state/store";
 import Icon, { type IconName } from "../Icon";
 import { showTab, useTab } from "./BuildMenu";
+import { Thumb } from "../Inventory";
 import Face from "./Faces";
 import Fox from "./Fox";
 import Pointer from "./Pointer";
@@ -42,12 +44,18 @@ const TEXT: Partial<Record<EventKind, [text: string, act: string]>> = {
   storm: ["Mana storm: mills and the gate stand still for {d} days.", ""],
   dragon: ["A wild dragon circles over the great houses.", "Give it gold"],
   lord: ["Great guests come in {d} days: {b} of {m} beds are ready.", ""],
+  protest: ["The people stand in the square and call for you.", "Listen to them"],
   leak: ["Mana leaks, and things float in the air.", "Seal it"],
 };
+/** What stands on the signs of the crowd. */
+export const PLACARD: Record<Cause, string> = {
+  tax: "Protest in the square: \"Lower the tax!\"", rice: "Protest in the square: \"We want rice!\"", water: "Protest in the square: \"We want water!\"", work: "Protest in the square: \"We want work!\"",
+  trash: "Protest in the square: \"Clean our streets!\"", crowd: "Protest in the square: \"Better roads!\"", gloom: "Protest in the square: \"Look after us!\"",
+};
 const MENDED: EventKind[] = ["typhoon", "quake", "flood", "meteor"];
-const SIGN: Partial<Record<EventKind, IconName>> = { fire: "fire", festival: "note", typhoon: "storm", quake: "storm", flood: "storm", storm: "storm", meteor: "storm", rift: "gate", leak: "gate", dragon: "fire", lord: "people" };
+const SIGN: Partial<Record<EventKind, IconName>> = { fire: "fire", festival: "note", typhoon: "storm", quake: "storm", flood: "storm", storm: "storm", meteor: "storm", rift: "gate", protest: "people", leak: "gate", dragon: "fire", lord: "people" };
 
-const showMe = (item?: string, open?: "money" | "gate") => {
+const showMe = (item?: string, open?: "money" | "gate" | "mood") => {
   const { set } = useIsland.getState();
   if (item) {
     showTab(item);
@@ -102,7 +110,7 @@ function Guide({ step: n }: { step: number }) {
 /** The guide for new players, then the one thing that the town needs most, and whatever is happening. */
 export default function Advice({ town }: { town: TownView }) {
   const { set, send } = useIsland.getState();
-  const help = (item?: string, open?: "money" | "gate", at?: number) => {
+  const help = (item?: string, open?: "money" | "gate" | "mood", at?: number) => {
     if (item) {
       showTab(item);
       set({ panel: "inventory", item, erasing: false, selected: null });
@@ -120,7 +128,7 @@ export default function Advice({ town }: { town: TownView }) {
     <div className={t.news} data-news="">
       {!guided && tips && (
         <div className={t.line} role="status">
-          <span className={t.kon}><Fox size={36} /></span>
+          <span className={t.kon}>{advice.face ? <i className={t.who}><Thumb id={advice.face} /></i> : <Fox size={36} />}</span>
           <span>{tr(advice.text, advice.with)}</span>
           {(advice.item || advice.open || advice.at !== undefined) && (
             <button type="button" className={t.go} onClick={() => help(advice.item, advice.open, advice.at)}>{advice.item ? tr("Build") : tr("Look")}</button>
@@ -158,7 +166,7 @@ export default function Advice({ town }: { town: TownView }) {
         return (
           <div key={e.kind} className={`${t.line} ${e.kind === "festival" || e.kind === "visitor" || (lord && !beds) ? "" : t.alarm}`} role="status">
             <Icon name={SIGN[e.kind] ?? "sun"} size={16} />
-            <span>{tr(text, { n: e.lots, d: e.way || e.days, f: e.fields ?? 0, b: town.beds, m: e.need ?? 0 })}</span>
+            <span>{tr(e.kind === "protest" && town.unrest.causes[0] ? PLACARD[town.unrest.causes[0].id] : text, { n: e.lots, d: e.way || e.days, f: e.fields ?? 0, b: town.beds, m: e.need ?? 0 })}</span>
             {beds && <button type="button" className={t.go} onClick={() => help(`craft.${realmOf(town.place)}.inn`)}>{tr("Build an inn")}</button>}
             {act && !e.handled && <button type="button" className={t.go} disabled={!town.sandbox && town.money < e.price} onClick={() => send({ do: "fix", what: e.kind })}>{tr(act)}{!town.sandbox && ` (${tr("{n} mon", { n: e.price })})`}</button>}
             {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}

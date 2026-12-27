@@ -6,6 +6,7 @@ import { newHeaven, unpackHeaven, type Heaven } from "./heaven";
 import type { World } from "../world/types";
 import { COUNTRIES, EXPORTS, KINS, MOST_REP, newGate, ORDERS, STOCK, WARES, WAYS, type Gate, type Good, type Land as Place, type Sister, type Way } from "./realm";
 import { unpackEras } from "./eras";
+import { newUnrest, unpackUnrest, type Unrest } from "./unrest";
 import { newFavours, unpackFavours, type Favours } from "./favours";
 import { newLife, packLife, unpackLife, type Life, type LifeData } from "./life";
 import { newTale, packTale, unpackTale, type Tale, type TaleData } from "./story";
@@ -61,7 +62,7 @@ export interface Report extends Books {
   wares?: number;
 }
 
-export type EventKind = "fire" | "harvest" | "typhoon" | "festival" | "quake" | "sick" | "flood" | "meteor" | "visitor" | "thief" | "rift" | "storm" | "dragon" | "leak" | "lord";
+export type EventKind = "fire" | "harvest" | "typhoon" | "festival" | "quake" | "sick" | "flood" | "meteor" | "visitor" | "thief" | "rift" | "storm" | "dragon" | "leak" | "lord" | "protest";
 export interface Happening {
   kind: EventKind;
   /** Day on which it is over. */
@@ -133,6 +134,7 @@ export interface City {
   tale: Tale;
   life: Life;
   favours: Favours;
+  unrest: Unrest;
   /** Day on which each age after Edo began. */
   eras: number[];
   /** Keepsakes that were won. */
@@ -152,7 +154,7 @@ export interface City {
 
 export const newCity = (size: number, seed: number): City => ({
   money: START_MONEY, day: 0, tax: TAX.start, shopTax: TAX.start, workTax: TAX.start, loans: [], decrees: new Set(), names: new Map(), rank: 0, seed: seed >>> 0, zones: new Uint8Array(size * size), lots: new Map(), grades: new Map(), closed: new Set(),
-  rice: 60, events: [], disasters: true, calm: 14, feast: -12, lord: -12, shame: 0, guide: 0, reports: [], won: false, quests: new Set(), sandbox: false, place: "home", sisters: [], links: {}, gate: newGate(), tale: newTale(), heaven: newHeaven(), market: newMarket(), circle: [], annals: newAnnals(), abyss: newAbyss(), life: newLife(), favours: newFavours(), eras: [], keeps: new Set(), finds: new Set(),
+  rice: 60, events: [], disasters: true, calm: 14, feast: -12, lord: -12, shame: 0, guide: 0, reports: [], won: false, quests: new Set(), sandbox: false, place: "home", sisters: [], links: {}, gate: newGate(), tale: newTale(), heaven: newHeaven(), market: newMarket(), circle: [], annals: newAnnals(), abyss: newAbyss(), life: newLife(), favours: newFavours(), unrest: newUnrest(), eras: [], keeps: new Set(), finds: new Set(),
 });
 
 /** The town as plain JSON. Objects are named by their place in the list of the island. */
@@ -186,6 +188,7 @@ export interface CityData {
   life?: LifeData;
   /** Side quests, whose homes are named by their place in the list too. */
   favours?: Favours;
+  unrest?: Unrest;
   eras?: number[];
   finds?: string[];
   keeps?: string[];
@@ -221,7 +224,7 @@ export function packCity(world: World, c: City): CityData {
     version: 1, day, lord: c.lord, tax, rank, seed, disasters, calm, feast, shame, guide, won, quests: [...c.quests], taxes: [c.shopTax, c.workTax], loans: c.loans.map((l) => [l.id, l.left]), decrees: [...c.decrees],
     names: [...c.names].filter(([id]) => place.has(id)).map(([id, n]) => [place.get(id)!, n]), kept: [...c.lots.values()].filter((l) => l.keep && place.has(l.id)).map((l) => place.get(l.id)!),
     sandbox: c.sandbox, place: c.place, sisters: c.sisters.map((s) => ({ ...s, net: tenth(s.net) })), links: structuredClone(c.links) as Record<string, Way[]>, gate: structuredClone(c.gate), tale: packTale(c.tale),
-    life: packLife(c.life, place), eras: [...c.eras], finds: [...c.finds], keeps: [...c.keeps], market: packMarket(c.market), circle: [...c.circle], annals: structuredClone(c.annals), heaven: structuredClone(c.heaven), abyss: { ...structuredClone(c.abyss), pearls: tenth(c.abyss.pearls) }, favours: { ...structuredClone(c.favours), list: c.favours.list.filter((f) => place.has(f.lot)).map((f) => ({ ...f, lot: place.get(f.lot)! })) },
+    life: packLife(c.life, place), eras: [...c.eras], finds: [...c.finds], keeps: [...c.keeps], market: packMarket(c.market), circle: [...c.circle], unrest: structuredClone(c.unrest), annals: structuredClone(c.annals), heaven: structuredClone(c.heaven), abyss: { ...structuredClone(c.abyss), pearls: tenth(c.abyss.pearls) }, favours: { ...structuredClone(c.favours), list: c.favours.list.filter((f) => place.has(f.lot)).map((f) => ({ ...f, lot: place.get(f.lot)! })) },
     money: tenth(c.money), rice: tenth(c.rice), zones,
     lots: [...c.lots.values()].filter((l) => place.has(l.id)).flatMap((l) => [place.get(l.id)!, l.zone, l.tier, tenth(l.pop), tenth(l.happy), l.age, l.empty, l.burn, l.hurt]),
     ...(c.grades.size ? { grades: [...c.grades].filter(([id]) => place.has(id)).map(([id, g]): [number, number] => [place.get(id)!, g]) } : {}),
@@ -231,7 +234,7 @@ export function packCity(world: World, c: City): CityData {
   };
 }
 
-const KINDS: EventKind[] = ["fire", "harvest", "typhoon", "festival", "quake", "sick", "flood", "meteor", "visitor", "thief", "rift", "storm", "dragon", "leak", "lord"];
+const KINDS: EventKind[] = ["fire", "harvest", "typhoon", "festival", "quake", "sick", "flood", "meteor", "visitor", "thief", "rift", "storm", "dragon", "leak", "lord", "protest"];
 const REPORT: (keyof Report)[] = ["month", "money", "pop", "homes", "shops", "works", "services", "roads", "fields", "office"];
 /** Not in the books of older towns. */
 const LATER: (keyof Report)[] = ["farms", "trade", "loans", "decrees", "gate", "region", "happy", "rice", "wares"];
@@ -292,6 +295,7 @@ export function unpackCity(data: unknown, size: number, places: (number | undefi
   }
   if (d.tale !== undefined) c.tale = unpackTale(d.tale ?? {}, num);
   c.life = unpackLife(d.life, places, num);
+  c.unrest = unpackUnrest(d.unrest, num, [c.tax, c.shopTax, c.workTax]);
   c.favours = unpackFavours(d.favours, places, num, size * size);
   Object.assign(c, unpackEras(d.eras, d.finds, num));
   c.heaven = unpackHeaven(d.heaven, num, size * size);
