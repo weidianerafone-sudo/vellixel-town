@@ -1,12 +1,13 @@
 import { fbm, hash, vnoise } from "../art/noise";
 import { FIRE, MARK, R } from "../art/palette";
+import { seafloor } from "./seafloor";
 import { Mat } from "./types";
 
 const [ROSE, GOLD, , MANA] = MARK;
 const WHITE = R.plaster[3];
 
 /** Point of an uneven net of stones that is nearest, and how close the joint to the next stone is. */
-function stones(cu: number, cv: number, salt: number): [joint: number, id: number, du: number, dv: number] {
+export function stones(cu: number, cv: number, salt: number): [joint: number, id: number, du: number, dv: number] {
   let [near, next, id, du, dv] = [9, 9, 0, 0, 0];
   for (let b = -1; b <= 1; b++)
     for (let a = -1; a <= 1; a++) {
@@ -24,6 +25,7 @@ function stones(cu: number, cv: number, salt: number): [joint: number, id: numbe
  * `same` tells if the tile beside this one is made of the same stuff, and `turf` is the grass that would grow here.
  */
 export function enchanted(m: Mat, u: number, v: number, x: number, y: number, th: number, same: (a: number, b: number) => boolean, turf: () => number): number {
+  if (m >= Mat.Nacre) return seafloor(m, u, v, x, y, th, same);
   const [i, j] = [Math.floor(u), Math.floor(v)];
   const [fu, fv] = [u - i, v - j];
   /** How far it is to an edge where something else begins. */

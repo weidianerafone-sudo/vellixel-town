@@ -1,12 +1,13 @@
 import { Mat } from "../world/types";
 import { defOf, type Aged, type SkySeat, type SpriteKey } from "./registry";
+import { SEAFOLK } from "./sprites/seafolk";
 import { FOLK } from "./sprites/skyfolk";
 
 export const CATEGORIES = ["Paths", "Terrain", "Nature", "Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Shrines", "Decor", "Garden", "Lights", "People", "Vehicles", "Animals"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-/** The three parts of the inventory. All hold the same kinds of things, and equally many of them. */
-export const REALMS = ["Japanese", "Magic", "Cloud"] as const;
+/** The four parts of the inventory. All hold the same kinds of things, and equally many of them. */
+export const REALMS = ["Japanese", "Magic", "Cloud", "Abyss"] as const;
 export type Realm = (typeof REALMS)[number];
 /** What a kind is called outside Japan, where it differs. */
 const MAGIC_NAME: Partial<Record<Category, string>> = { Shrines: "Wonders" };
@@ -30,6 +31,7 @@ const stock = (realm: Realm) => (category: Category, ...keys: SpriteKey[]): Item
 const things = stock("Japanese");
 const wonders = stock("Magic");
 const clouds = stock("Cloud");
+const sea = stock("Abyss");
 const EACH = [1, 2, 3, 4] as const;
 /** The same kinds of building in all four later ages, or in all four corners of the magic world. */
 const ages = (...of: Aged[]): SpriteKey[] => of.flatMap((k) => EACH.map((a): SpriteKey => `ages.${a}.${k}`));
@@ -37,6 +39,8 @@ const corners = (...of: Aged[]): SpriteKey[] => EACH.flatMap((a) => of.map((k): 
 
 /** The same kinds of building in all four provinces above the clouds. */
 const provinces = (...of: Exclude<Aged | SkySeat | "orchard", "rowhouse" | "academy" | "furnace">[]): SpriteKey[] => of.flatMap((k) => EACH.map((a): SpriteKey => `cloud.${a}.${k}`));
+/** The same kinds of building in all four districts on the floor of the sea. */
+const districts = (...of: Parameters<typeof provinces>): SpriteKey[] => of.flatMap((k) => EACH.map((a): SpriteKey => `deep.${a}.${k}`));
 
 const ON_WATER: SpriteKey[] = ["nature.lotus", "decor.boat", "decor.ship", "light.floating", "animal.duck", "animal.koi", "nature.manalily", "light.waterorb", "animal.manafish", "nature.cloudlotus", "light.waterstar", "animal.snowswan"];
 const ANYWHERE: SpriteKey[] = ["building.seatorii", "building.jetty", "building.watermill", "building.harbor", "building.fishery", "building.landing", "decor.bridge", "decor.plankbridge", "nature.rock", "nature.boulder", "nature.reeds", "decor.crystalbridge", "decor.rootbridge", "nature.geode", "nature.floatrock", "people.craft11", "people.craft21", "people.craft31", "people.craft41", "people.craft12", "people.craft22", "people.craft32", "people.craft42", "animal.skywhale", "animal.seahorse",
@@ -159,6 +163,41 @@ export const ITEMS: Item[] = [
   ...clouds("People", ...(Object.keys(FOLK) as (keyof typeof FOLK)[]).map((k): SpriteKey => `people.${k}`)),
   ...clouds("Vehicles", "people.skycoach1", "people.skyship1", "people.skywing1", "people.skycoach2", "people.skyship2", "people.skywing2", "people.skycoach3", "people.skyship3", "people.skywing3", "people.skycoach4", "people.skyship4", "people.skywing4", "people.swanboat", "people.comet", "people.paperbird", "people.cloudtram"),
   ...clouds("Animals", "animal.cloudpuppy", "animal.sunlion", "animal.stardeer", "animal.thundergoat", "animal.rainbowparrot", "animal.skydragon", "animal.skyjelly", "animal.cloudmanta", "animal.sunbutterfly", "animal.starturtle", "animal.cloudelephant", "animal.suncrane", "animal.raiju", "animal.snowswan", "animal.dreamtapir", "animal.cloudpanda", "animal.skykoi", "animal.rainbowhorse"),
+  paint("ground.nacre", "Mother-of-pearl path", "Paths", Mat.Nacre, "Abyss"),
+  paint("ground.tidal", "Tidal tiles", "Paths", Mat.Tidal, "Abyss"),
+  paint("ground.kelpway", "Kelp mat path", "Paths", Mat.Kelpway, "Abyss"),
+  paint("ground.girder", "Steel deck", "Paths", Mat.Girder, "Abyss"),
+  paint("ground.porthole", "Porthole deck", "Paths", Mat.Porthole, "Abyss"),
+  paint("ground.basalt", "Basalt columns", "Paths", Mat.Basalt, "Abyss"),
+  paint("ground.ventway", "Glowing basalt", "Paths", Mat.Ventway, "Abyss"),
+  paint("ground.pearled", "Pearl tiles", "Paths", Mat.Pearled, "Abyss"),
+  paint("ground.barnacle", "Barnacle stones", "Paths", Mat.Barnacle, "Abyss"),
+  paint("ground.wreck", "Shipwreck planks", "Paths", Mat.Wreck, "Abyss"),
+  paint("ground.current", "Current lane", "Paths", Mat.Current, "Abyss"),
+  paint("ground.bonewalk", "Whalebone walk", "Paths", Mat.Bonewalk, "Abyss"),
+  paint("ground.abyssal", "Deep light tiles", "Paths", Mat.Abyssal, "Abyss"),
+  paint("ground.seabed", "Sea bed", "Terrain", Mat.Seabed, "Abyss"),
+  paint("ground.reefbed", "Coral reef", "Terrain", Mat.Reefbed, "Abyss"),
+  paint("ground.meadow", "Seagrass meadow", "Terrain", Mat.Meadow, "Abyss"),
+  paint("ground.ooze", "Deep ooze", "Terrain", Mat.Ooze, "Abyss"),
+  paint("ground.vents", "Vent field", "Terrain", Mat.Vents, "Abyss"),
+  paint("ground.brine", "Brine lake", "Terrain", Mat.Brine, "Abyss"),
+  paint("ground.kelpbed", "Kelp bed", "Terrain", Mat.Kelpbed, "Abyss"),
+  paint("ground.glowbed", "Glowing algae field", "Terrain", Mat.Glowbed, "Abyss"),
+  ...sea("Nature", "tree.kelptree", "tree.fancoral", "tree.tubesponge", "tree.brainbloom", "tree.jellytree", "tree.pearltree", "tree.blacksmoker", "tree.tubeworms", "nature.anemone", "nature.starfish", "nature.urchin", "nature.seagrass", "nature.glowalgae", "nature.seapen", "nature.bubbleweed", "nature.oyster", "nature.seacucumber", "nature.reefrock", "nature.lavastone", "nature.saltcrystal", "nature.sealotus", "nature.airspring"),
+  ...sea("Homes", ...districts("hut", "house", "cottage", "townhouse", "villa", "compound"), "deep.2.rowhouse"),
+  ...sea("Shops", ...districts("market", "ramen", "teahouse", "store", "cafe")),
+  ...sea("Work", ...districts("rack", "workshop", "storehouse", "mill", "loom"), "deep.1.furnace", "deep.2.furnace", "deep.3.furnace"),
+  ...sea("Farms", ...districts("plot", "farm", "estate", "orchard", "windmill"), "building.fishpen"),
+  ...sea("Public", ...districts("school", "clinic", "hospital", "watchhouse", "magistrate", "firetower"), "deep.2.academy", "deep.3.academy"),
+  ...sea("Leisure", ...districts("bathhouse", "theatre", "station", "carousel", "arena", "palace", "bell")),
+  ...sea("Shrines", ...districts("temple", "pagoda", "gate", "altar", "statue"), "building.whalefall"),
+  ...sea("Decor", "decor.clambench", "decor.anchor", "decor.divebell", "decor.divehelmet", "decor.amphora", "decor.sunkenchest", "decor.figurehead", "decor.shipwheel", "decor.subsign", "decor.periscope", "decor.airtank", "decor.gauge", "decor.ballast", "decor.fishnet", "decor.shellmosaic", "decor.fishbowl", "decor.jellydrum", "decor.bottlepost", "decor.shellcart", "decor.driftweed"),
+  ...sea("Garden", "decor.coralfence", "decor.ribfence", "decor.pipefence", "decor.pearlfence", "decor.bulkhead", "decor.glassbridge", "decor.whalebridge", "building.shellpavilion", "decor.tidepool", "decor.whalefountain", "decor.coralarch", "decor.bubblecurtain", "decor.kelptopiary", "decor.netswing", "decor.seabed1", "decor.seabed2", "decor.seabed3", "decor.seabed4"),
+  ...sea("Lights", "light.seapost1", "light.seabowl1", "light.seafloat1", "light.seapost2", "light.seabowl2", "light.seafloat2", "light.seapost3", "light.seabowl3", "light.seafloat3", "light.seapost4", "light.seabowl4", "light.seafloat4", "light.angler", "light.plankton", "light.buoy", "light.pearlstring", "light.searchlight", "light.glowtunnel"),
+  ...sea("People", ...(Object.keys(SEAFOLK) as (keyof typeof SEAFOLK)[]).map((k): SpriteKey => `people.${k}`)),
+  ...sea("Vehicles", "people.seacoach1", "people.seasled1", "people.seacoach2", "people.seasled2", "people.seacoach3", "people.seasled3", "people.seacoach4", "people.seasled4", "people.bathysphere", "people.commutersub", "people.rov", "people.subshuttle", "people.cargosub", "people.crabwalker", "people.jellycab", "people.turtleferry"),
+  ...sea("Animals", "animal.dolphin", "animal.shark", "animal.octopus", "animal.crab", "animal.seaturtle", "animal.mantaray", "animal.narwhal", "animal.clownfish", "animal.lanternfish", "animal.lobster", "animal.seaotter", "animal.seal", "animal.penguin", "animal.electriceel", "animal.nautilus", "animal.pufferfish", "animal.seadragon", "animal.bluewhale"),
 ];
 
 const byId = new Map(ITEMS.map((i) => [i.id, i]));

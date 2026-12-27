@@ -16,7 +16,7 @@ const { sin, cos, PI, hypot, abs, sqrt, max, floor, round } = Math;
 
 // Hats and hair
 
-const PUFFS = rows(`
+export const PUFFS = rows(`
   ...ww.www..
   .wwwwwwwww.
   wwwwwwwwwww
@@ -25,7 +25,7 @@ const PUFFS = rows(`
   .......www.
   ........w..
 `);
-const CIRCLET = rows(`
+export const CIRCLET = rows(`
   .g..g..g..
   .gg.g.gg..
   .ggrgrggg.
@@ -35,7 +35,7 @@ const CIRCLET = rows(`
   ......hhhh
   ......hhh.
 `);
-const WINGED = rows(`
+export const WINGED = rows(`
   .......w...
   .....www...
   ..gggwww...
@@ -45,7 +45,7 @@ const WINGED = rows(`
   .......ggg.
   .......gg..
 `);
-const HORNS = rows(`
+export const HORNS = rows(`
   .y.....y..
   .yy...yy..
   .hyhhhyhh.
@@ -54,7 +54,7 @@ const HORNS = rows(`
   h.....hhhh
   ......hhh.
 `);
-const POINTED = rows(`
+export const POINTED = rows(`
   .......kk..
   .....kkk...
   ....kkgk...
@@ -65,7 +65,7 @@ const POINTED = rows(`
   ......hhh.
   ......hh..
 `);
-const BRIM = rows(`
+export const BRIM = rows(`
   ....yyyy....
   ...yyyyyy...
   ..rrrrrrrr..
@@ -74,7 +74,7 @@ const BRIM = rows(`
   .......hhh..
   .......hh...
 `);
-const TOQUE = rows(`
+export const TOQUE = rows(`
   ..wwwwwww.
   .wwwwwwwww
   .wwwwwwwww
@@ -83,7 +83,7 @@ const TOQUE = rows(`
   ......hhh.
   ......hh..
 `);
-const CAP = rows(`
+export const CAP = rows(`
   ...kkkkk..
   ..kkkgkkk.
   .kkkkkkkkk
@@ -91,7 +91,7 @@ const CAP = rows(`
   ......hhh.
   ......hh..
 `);
-const CRESCENT = rows(`
+export const CRESCENT = rows(`
   ...gg.....
   ..gg...hhh
   ..ggg.ghhh
@@ -102,7 +102,7 @@ const CRESCENT = rows(`
   ......hhhh
   .....hhhh.
 `);
-const SUN = rows(`
+export const SUN = rows(`
   ....z..z..z....
   .z..........z..
   ....zzzzzzz....
@@ -118,14 +118,14 @@ const SUN = rows(`
 
 // What they hold
 
-const HORN = rows(`
+export const HORN = rows(`
   gg......
   .ggg....
   .gggggg.
   .ggg..gg
   gg......
 `);
-const BRUSH = rows(`
+export const BRUSH = rows(`
   .z...
   zyz..
   .xx..
@@ -139,7 +139,7 @@ const BRUSH = rows(`
   ....n
   .....
 `);
-const RIBBONS = rows(`
+export const RIBBONS = rows(`
   zz......................yy
   .zzz..................yyy.
   ...zzz..............yyy...
@@ -149,7 +149,7 @@ const RIBBONS = rows(`
   ....zzz............yyy....
   ......zz..........yy......
 `);
-const SCROLL = rows(`
+export const SCROLL = rows(`
   nnnnnnn
   .wwwww.
   .wzwzw.
@@ -158,7 +158,7 @@ const SCROLL = rows(`
   .wwwww.
   nnnnnnn
 `);
-const ROD = rows(`
+export const ROD = rows(`
   .nnnn.......
   .m...nn.....
   .m.....n....
@@ -169,7 +169,7 @@ const ROD = rows(`
   zyz.........
   .z..........
 `);
-const DRUM = rows(`
+export const DRUM = rows(`
   .rrrrr.
   rwwwwwr
   rwzzwwr
@@ -177,7 +177,7 @@ const DRUM = rows(`
   rwwwwwr
   .rrrrr.
 `);
-const PARASOL = rows(`
+export const PARASOL = rows(`
   .......z.......
   ....zzzyyyy....
   ..zzzzzyyyyyy..
@@ -191,7 +191,7 @@ const PARASOL = rows(`
   .......n.......
   .......n.......
 `);
-const CROOK = rows(`
+export const CROOK = rows(`
   .nnn.
   n...n
   n...n
@@ -208,7 +208,7 @@ const CROOK = rows(`
   ...n.
   ...n.
 `);
-const CAN = rows(`
+export const CAN = rows(`
   .....nnn.
   z...n...n
   .nn.jjjjn
@@ -216,18 +216,18 @@ const CAN = rows(`
   ....jjjj.
   z...jjjj.
 `);
-const TRAY = rows(`
+export const TRAY = rows(`
   .ww..ww...
   wwwwwwww..
   nnnnnnnnnn
 `);
-const LANCE = rows(`
+export const LANCE = rows(`
   .v.
   vvv
   .v.
   ${".n.\n  ".repeat(22)}.n.
 `);
-const HARP = rows(`
+export const HARP = rows(`
   ggg......
   g.zggg...
   g.z.z.gg.
@@ -237,7 +237,7 @@ const HARP = rows(`
   .gg.zg...
   ..ggg....
 `);
-const BALLOON = rows(`
+export const BALLOON = rows(`
   .zzz.
   zwzzz
   zzzzz
@@ -251,14 +251,14 @@ const BALLOON = rows(`
   ..m..
   ..m..
 `);
-const REEL = rows(`
+export const REEL = rows(`
   ggggg
   .zzz.
   .yyy.
   .zzz.
   ggggg
 `);
-const FAN = rows(`
+export const FAN = rows(`
   ..zz.zz..
   .zzwzwzz.
   zzwzzzwzz
@@ -267,14 +267,14 @@ const FAN = rows(`
   ....n....
   ....n....
 `);
-const BAG = rows(`
+export const BAG = rows(`
   j.....
   .j....
   ..jjjj
   ..jggj
   ..jjjj
 `);
-const BOW = rows(`
+export const BOW = rows(`
   .nn...
   nm....
   n.m...
@@ -285,14 +285,14 @@ const BOW = rows(`
   nm....
   .nn...
 `);
-const LAMP = rows(`
+export const LAMP = rows(`
   .nnnnn.
   .n.....
   zzz....
   yyy....
   zzz....
 `);
-const BOLT = rows(`
+export const BOLT = rows(`
   .....z.
   ....zy.
   ...zy..
@@ -302,7 +302,7 @@ const BOLT = rows(`
   ..zy...
   ..n....
 `);
-const KITE = rows(`
+export const KITE = rows(`
   .....z......
   ....zzy.....
   ...zzzyy....
@@ -321,7 +321,7 @@ const KITE = rows(`
   .........m..
   ..........m.
 `);
-const CAPE = rows(`
+export const CAPE = rows(`
   ...qqqqqq..
   ..qqqqqqqq.
   ..qqqqqqqqq
@@ -332,18 +332,18 @@ const CAPE = rows(`
 `);
 
 /** Hair of the sky people: gold, blue, rose, silver, brown and black. */
-const HAIR: Ink[] = [[R.lamp, 1], [R.water, 3], [R.lacquer, 3], [R.plaster, 2], [R.wood, 2], [R.tile, 1]];
-const DRESS: (readonly number[])[] = [R.lacquer, R.water, R.lamp, R.foliage, R.tile, R.stone];
+export const HAIR: Ink[] = [[R.lamp, 1], [R.water, 3], [R.lacquer, 3], [R.plaster, 2], [R.wood, 2], [R.tile, 1]];
+export const DRESS: (readonly number[])[] = [R.lacquer, R.water, R.lamp, R.foliage, R.tile, R.stone];
 
 /** Somebody from above the clouds, in one of three outfits. */
-const folk = (key: string, o: { legs: Rows[]; hair: Held; torso?: Rows; front?: Held; back?: Held; dress?: [number, number][]; low?: readonly number[]; inks?: Inks }): Make => (v, mirror) => {
+export const folk = (key: string, o: { legs: Rows[]; hair: Held; torso?: Rows; front?: Held; back?: Held; dress?: [number, number][]; low?: readonly number[]; inks?: Inks }): Make => (v, mirror) => {
   const [ramp, s] = (o.dress ?? [[0, 2], [1, 2], [3, 2]])[v % (o.dress?.length ?? 3)];
   return figure(`people.${key}`, person({
     legs: o.legs, hair: o.hair, torso: o.torso, front: o.front, back: o.back,
     inks: { ...cloth(DRESS[ramp], s), ...trousers(o.low ?? R.plaster, 2), o: GOLD, h: HAIR[(v * 2 + key.length) % 6], g: GOLD, w: WHITE, n: [R.wood, 1], z: MANA, y: WHITE, x: GOLD, m: R.stone[3], ...o.inks },
   }), mirror);
 };
-const TEND: [number, number][] = [[2, 2], [0, 3], [1, 3]];
+export const TEND: [number, number][] = [[2, 2], [0, 3], [1, 3]];
 export const FOLK = {
   herald: ["Dawn herald", folk("herald", { legs: GOWN, hair: [HALO, 0, -4], back: [WINGS, 5, -15], front: [HORN, -7, -11], dress: [[0, 2], [2, 2], [1, 2]] })],
   sunpriest: ["Sun priest", folk("sunpriest", { legs: GOWN, hair: [BOB, 0, 0], back: [SUN, -1, -24], dress: [[2, 2], [0, 1], [2, 3]], inks: { z: FIRE[1], y: GOLD } })],
@@ -461,7 +461,7 @@ export const cloudtram: Make = (v, mirror) => draw("people.cloudtram", [1, 1], 4
 
 // Animals
 
-const pick = (v: number, ...of: Ink[]) => of[v % of.length];
+export const pick = (v: number, ...of: Ink[]) => of[v % of.length];
 export const puppy: Make = (v, mirror) => beast("animal.cloudpuppy", [`
   ...bbbbb.........
   .ddbbbbbdd.....bb

@@ -11,15 +11,15 @@ import { cap, crystal, crown as leaves, GEMS, GOLD, MANA, ROSE } from "./moon";
 
 const { sin, cos, PI, hypot, abs, sqrt, max, min, floor, round } = Math;
 type Lamps = [number, number, number, number][];
-type Turned = (v: number, mirror: boolean) => Sprite;
-type More = { frames?: number; fps?: number; room?: number; size?: [number, number]; lamps?: Lamps };
-const thing = (key: string, height: number, fn: (p: Pen, f: number, v: number) => void, { size = [1, 1], lamps = [], ...more }: More = {}): Turned =>
+export type Turned = (v: number, mirror: boolean) => Sprite;
+export type More = { frames?: number; fps?: number; room?: number; size?: [number, number]; lamps?: Lamps };
+export const thing = (key: string, height: number, fn: (p: Pen, f: number, v: number) => void, { size = [1, 1], lamps = [], ...more }: More = {}): Turned =>
   (v, mirror) => draw(key, size, height, mirror, lamps, (p, f) => fn(p, f, v), more);
-const SWAY = { frames: 4, fps: 3 };
+export const SWAY = { frames: 4, fps: 3 };
 const bobOf = (f: number) => [0, 1, 2, 1][f % 4];
-const same = (c: number): Ramp => [c, c, WHITE];
+export const same = (c: number): Ramp => [c, c, WHITE];
 /** A star of five pixels, or nine. */
-const star = (p: Pen, x: number, y: number, z: number, c: number, big = false) => {
+export const star = (p: Pen, x: number, y: number, z: number, c: number, big = false) => {
   const [sx, sy] = p.at(x, y, z);
   for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (abs(a) + abs(b) <= (big ? 2 : 1)) p.c.set(sx + a, sy + b, a || b ? c : WHITE);
   if (big) for (const [a, b] of [[0, -3], [3, 0], [-3, 0]]) p.c.set(sx + a, sy + b, c);
@@ -96,9 +96,9 @@ export const dawnCherry = thing("tree.dawncherry", 66, (p, f, v) => {
 
 // Flowers and stones
 
-const spots = (n: number, v: number): [number, number][] => Array.from({ length: n }, (_, i) => [-8 + ((i * 7 + v) % 17), -8 + ((i * 11 + v * 3) % 17)]);
+export const spots = (n: number, v: number): [number, number][] => Array.from({ length: n }, (_, i) => [-8 + ((i * 7 + v) % 17), -8 + ((i * 11 + v * 3) % 17)]);
 /** A tuft of stems with something on top of each. */
-const tuft = (key: string, height: number, n: number, tall: number, top: (p: Pen, x: number, y: number, z: number, i: number, v: number, f: number) => void, more: More = {}, stem: (v: number) => number = () => R.foliage[3]) =>
+export const tuft = (key: string, height: number, n: number, tall: number, top: (p: Pen, x: number, y: number, z: number, i: number, v: number, f: number) => void, more: More = {}, stem: (v: number) => number = () => R.foliage[3]) =>
   thing(key, height, (p, f, v) => {
     for (const [i, [x, y]] of spots(n, v).sort((a, b) => a[0] + a[1] - b[0] - b[1]).entries()) {
       const h = round(tall * (0.6 + hash(i, v, 5) * 0.4));
@@ -300,7 +300,7 @@ export const candyCart = thing("decor.candycart", 42, (p, _f, v) => {
 
 // Gardens
 
-const rail = (key: string, fn: (p: Pen, v: number) => void) => thing(key, 30, (p, _f, v) => fn(p, v), { room: 6 });
+export const rail = (key: string, fn: (p: Pen, v: number) => void) => thing(key, 30, (p, _f, v) => fn(p, v), { room: 6 });
 export const cloudFence = rail("decor.cloudfence", (p, v) => { for (const x of [-6, 0, 6]) puff(p, ([2, 1, 4] as const)[v % 3], x, 0, 0, x ? 4 : 5); });
 export const goldFence = rail("decor.goldfence", (p, v) => {
   for (const x of [-7, -3, 1, 5]) (p.post(x, 0, 0, 13, [GILT, R.plaster, R.water][v % 3], 2), p.dot(x, 0, 15, GOLD), p.dot(x + 0.5, 0, 14, WHITE));

@@ -190,7 +190,7 @@ export const float = (key: string, poses: Rows[], inks: Inks, up: number): Make 
   const at = (r: Rows, d: number) => lay([r, 24 - (r[0].length >> 1), 48 - r.length - up + d]);
   return figure(key, { idle: [at(poses[0], 0), at(poses[1 % poses.length], -1), at(poses[0], -2), at(poses[1 % poses.length], -1)], walk: [at(poses[0], 0), at(poses[1 % poses.length], -1)], inks: { ...EYES, ...inks } }, mirror, { fps: 2.4 });
 };
-const WHALE = (tail: string[]) => rows(`
+export const WHALE = (tail: string[]) => rows(`
   ..........zz..............
   .........z..z.........${tail[0]}
   ....bbbbbbbbbb........${tail[1]}

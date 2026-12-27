@@ -6,6 +6,9 @@ import * as kd from "./sprites/kingdoms";
 import * as hv from "./sprites/heavens";
 import * as sf from "./sprites/skyfolk";
 import * as sg from "./sprites/skygarden";
+import * as dp from "./sprites/depths";
+import * as oc from "./sprites/seafolk";
+import * as og from "./sprites/seagarden";
 import * as mk from "./sprites/marks";
 import * as pl from "./sprites/plenty";
 import * as now from "./sprites/now";
@@ -146,6 +149,125 @@ const skies = Object.fromEntries(
   ]).filter(([key]) => !UNBUILT.includes(key as (typeof UNBUILT)[number])),
 ) as Record<Exclude<`cloud.${hv.Sky}.${Aged | SkySeat | "orchard"}`, (typeof UNBUILT)[number]>, SpriteDef>;
 
+/** The districts on the floor of the sea. They keep the plots and the trades of the provinces above. */
+export const DISTRICTS = ["Reef", "Glass", "Trench", "Vent"] as const;
+const SEA_NAMES: Partial<Record<Aged | SkySeat, string>> = { station: "sub station", firetower: "pump tower", windmill: "tide mill", furnace: "vent furnace", loom: "sea silk house", carousel: "seahorse ride" };
+type NotSunk = (typeof UNBUILT)[number] extends `cloud.${infer K}` ? K : never;
+const depths = Object.fromEntries(
+  Object.entries(skies).map(([key, { variants, size }]) => {
+    const [, at, base] = key.split(".");
+    const k = Number(at) as dp.Deep;
+    const plot: [number, number] = [size[0], size[1]];
+    const [role, tier] = base in AGED ? AGED[base as Aged] : ([base === "orchard" ? "farm" : "civic", 4] as const);
+    const make: Make = role === "civic" ? (v, m) => dp.seat(k, base as e.Civic, plot, v, m) : role === "farm" ? (v, m) => dp.field(k, tier, plot, v, m) : (v, m) => dp.hall(k, role, tier, plot, v, m);
+    const name = SEA_NAMES[base as Aged] ?? (base === "orchard" ? "coral orchard" : base in AGED ? SKY_NAMES[base as Aged] : SEATS[base as SkySeat][0]);
+    return [`deep.${at}.${base}`, def(`${DISTRICTS[k - 1]} ${name}`, variants, 2, plot, make)];
+  }),
+) as Record<`deep.${Exclude<`${dp.Deep}.${Aged | SkySeat | "orchard"}`, NotSunk>}`, SpriteDef>;
+
+const DEEPS = [1, 2, 3, 4] as const;
+/** Everything smaller that belongs to the floor of the sea. */
+const sunken = {
+  "tree.kelptree": turns("Kelp tree", 3, og.kelpTree),
+  "tree.fancoral": turns("Fan coral", 3, og.fanTree),
+  "tree.tubesponge": turns("Tube sponge", 3, og.tubeTree),
+  "tree.brainbloom": turns("Brain bloom", 3, og.brainTree),
+  "tree.jellytree": turns("Jelly tree", 3, og.jellyTree),
+  "tree.pearltree": turns("Pearl tree", 3, og.pearlTree),
+  "tree.blacksmoker": turns("Black smoker", 3, og.ventTree),
+  "tree.tubeworms": turns("Tube worms", 3, og.wormTree),
+  "nature.anemone": turns("Anemone", 3, og.anemone),
+  "nature.starfish": turns("Starfish", 3, og.starfish),
+  "nature.urchin": turns("Sea urchin", 3, og.urchin),
+  "nature.seagrass": turns("Seagrass", 3, og.seagrass),
+  "nature.glowalgae": turns("Glowing algae", 3, og.glowalgae),
+  "nature.seapen": turns("Sea pens", 3, og.seapen),
+  "nature.bubbleweed": turns("Bubble weed", 3, og.bubbleweed),
+  "nature.oyster": turns("Oyster", 3, og.oyster),
+  "nature.seacucumber": turns("Sea cucumber", 3, og.cucumber),
+  "nature.reefrock": turns("Reef rock", 3, og.reefRock),
+  "nature.lavastone": turns("Lava stone", 3, og.lavastone),
+  "nature.saltcrystal": turns("Salt crystal", 3, og.saltcrystal),
+  "nature.sealotus": turns("Sea lotus", 3, og.sealotus),
+  "nature.airspring": turns("Air spring", 3, og.seaSpring),
+  "decor.clambench": def("Clam bench", 3, 2, [2, 1], og.clamBench),
+  "decor.anchor": turns("Anchor", 3, og.anchorStone),
+  "decor.divebell": turns("Diving bell", 3, og.diveBell),
+  "decor.divehelmet": turns("Diving helmet", 3, og.helmetStand),
+  "decor.amphora": turns("Amphora", 3, og.amphora),
+  "decor.sunkenchest": turns("Sunken chest", 3, og.treasure),
+  "decor.figurehead": turns("Figurehead", 3, og.figurehead),
+  "decor.shipwheel": turns("Ship's wheel", 3, og.shipwheel),
+  "decor.subsign": turns("Submarine sign", 3, og.subSign),
+  "decor.periscope": turns("Periscope", 3, og.periscope),
+  "decor.airtank": turns("Air tank", 3, og.airTank),
+  "decor.gauge": turns("Pressure gauge", 3, og.pressureGauge),
+  "decor.ballast": turns("Ballast pump", 3, og.pump),
+  "decor.fishnet": turns("Fishing net stand", 3, og.gliderNet),
+  "decor.shellmosaic": turns("Shell mosaic", 3, og.mosaic),
+  "decor.fishbowl": turns("Fish bowl", 3, og.fishBowl),
+  "decor.jellydrum": turns("Jellyfish drum", 3, og.drumJelly),
+  "decor.bottlepost": turns("Bottle post", 3, og.messagePost),
+  "decor.shellcart": def("Shell cart", 3, 2, [2, 1], og.shellCart),
+  "decor.driftweed": turns("Drifting weed", 3, og.driftweed),
+  "decor.coralfence": turns("Coral fence", 3, og.coralFence),
+  "decor.ribfence": turns("Whalebone fence", 3, og.ribFence),
+  "decor.pipefence": turns("Pipe fence", 3, og.pipeFence),
+  "decor.pearlfence": turns("Pearl fence", 3, og.pearlFence),
+  "decor.bulkhead": turns("Bulkhead", 3, og.bulkhead),
+  "decor.glassbridge": def("Glass bridge", 3, 2, [5, 2], og.glassBridge),
+  "decor.whalebridge": def("Whalebone bridge", 3, 2, [4, 1], og.whaleBridge),
+  "building.shellpavilion": def("Shell pavilion", 3, 2, [2, 2], og.shellPavilion),
+  "decor.tidepool": def("Tide pool", 3, 2, [3, 3], og.tidePool),
+  "decor.whalefountain": def("Whale fountain", 3, 2, [2, 2], og.seaFountain),
+  "decor.coralarch": def("Coral arch", 3, 2, [2, 1], og.coralArch),
+  "decor.bubblecurtain": def("Bubble curtain", 3, 2, [2, 2], og.bubbleCurtain),
+  "decor.kelptopiary": turns("Clipped kelp", 3, og.kelpTopiary),
+  "decor.netswing": def("Net swing", 3, 2, [2, 1], og.netSwing),
+  "building.fishpen": def("Fish pen", 3, 2, [3, 3], og.fishPen),
+  "building.whalefall": def("Whale fall", 3, 2, [3, 3], og.whaleFall),
+  "light.angler": turns("Angler lamp", 3, og.angler),
+  "light.plankton": turns("Cloud of plankton", 3, og.plankton),
+  "light.buoy": turns("Light buoy", 3, og.buoy),
+  "light.pearlstring": def("String of pearl lights", 3, 2, [4, 1], og.lampString),
+  "light.searchlight": turns("Searchlight", 3, og.searchlight),
+  "light.glowtunnel": def("Glowing tunnel", 3, 2, [3, 1], og.glowTunnel),
+  "animal.dolphin": turns("Dolphin", 3, oc.dolphin),
+  "animal.shark": turns("Shark", 3, oc.shark),
+  "animal.octopus": turns("Octopus", 3, oc.octopus),
+  "animal.crab": turns("Giant crab", 3, oc.crab),
+  "animal.seaturtle": turns("Sea turtle", 3, oc.seaturtle),
+  "animal.mantaray": turns("Manta ray", 3, oc.mantaRay),
+  "animal.narwhal": turns("Narwhal", 3, oc.narwhal),
+  "animal.clownfish": turns("Clownfish", 3, oc.clown),
+  "animal.lanternfish": turns("Lanternfish", 3, oc.lantern),
+  "animal.lobster": turns("Lobster", 3, oc.lobster),
+  "animal.seaotter": turns("Sea otter", 3, oc.otter),
+  "animal.seal": turns("Seal", 3, oc.seal),
+  "animal.penguin": turns("Penguin", 3, oc.penguin),
+  "animal.electriceel": turns("Electric eel", 3, oc.eel),
+  "animal.nautilus": turns("Nautilus", 3, oc.nautilus),
+  "animal.pufferfish": turns("Pufferfish", 3, oc.pufferfish),
+  "animal.seadragon": turns("Sea dragon", 3, oc.seadragon),
+  "animal.bluewhale": turns("Blue whale", 3, oc.bluewhale),
+  "people.bathysphere": turns("Bathysphere", 4, oc.sub("bathysphere", "bell")),
+  "people.commutersub": turns("Commuter submarine", 4, oc.sub("commutersub", "bus")),
+  "people.rov": turns("Research robot", 4, oc.sub("rov", "rov")),
+  "people.subshuttle": turns("Submarine shuttle", 4, oc.sub("subshuttle", "dart")),
+  "people.cargosub": turns("Cargo submarine", 4, oc.sub("cargosub", "cargo")),
+  "people.crabwalker": turns("Crab walker", 3, oc.crabwalker),
+  "people.jellycab": turns("Jellyfish cab", 3, oc.jellycab),
+  "people.turtleferry": turns("Turtle ferry", 3, oc.turtleferry),
+} as const satisfies Record<string, SpriteDef>;
+const LAMP_NAMES = { post: "lamp post", bowl: "lamp bowl", float: "floating lamp" } as const;
+const POD_NAMES = { coach: "coach", sled: "sled", jet: "jet" } as const;
+const sealights = Object.fromEntries(DEEPS.flatMap((k) => [
+  ...(["post", "bowl", "float"] as const).map((of) => [`light.sea${of}${k}`, turns(`${DISTRICTS[k - 1]} ${LAMP_NAMES[of]}`, 3, og.seaLamp(k, of))]),
+  ...(["coach", "sled"] as const).map((of) => [`people.sea${of}${k}`, turns(`${DISTRICTS[k - 1]} ${POD_NAMES[of]}`, 4, oc.pod(k, of))]),
+  [`decor.seabed${k}`, def(`${DISTRICTS[k - 1]} garden bed`, 3, 2, [2, 2], og.seaBed(k))],
+])) as Record<`light.sea${"post" | "bowl" | "float"}${dp.Deep}` | `people.sea${"coach" | "sled"}${dp.Deep}` | `decor.seabed${dp.Deep}`, SpriteDef>;
+const seafolk = Object.fromEntries(Object.entries(oc.SEAFOLK).map(([k, [label, make]]) => [`people.${k}`, turns(label, 3, make)])) as Record<`people.${keyof typeof oc.SEAFOLK}`, SpriteDef>;
+
 /** Everything smaller that belongs to the land above the clouds. */
 const aloft = {
   "tree.cloudtree": turns("Cloud tree", 3, sg.cloudTree),
@@ -283,6 +405,10 @@ export const SPRITES = {
   ...skies,
   ...aloft,
   ...skyfolk,
+  ...depths,
+  ...sunken,
+  ...sealights,
+  ...seafolk,
   "decor.vending": turns("Vending machine", 3, pl.vending),
   "decor.phonebox": turns("Phone box", 2, pl.phonebox),
   "decor.fountain": def("Fountain", 2, 2, [2, 2], pl.fountain),
