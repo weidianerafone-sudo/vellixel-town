@@ -200,6 +200,8 @@ export interface IslandState {
   clouds: number;
   /** Freezes wind, water, clouds and petals. The camera still moves. */
   still: boolean;
+  /** The same while the days are paused. The button for motion can lift it. */
+  hush: boolean;
   /** Debug overlay with the draw order. */
   showDepth: boolean;
   /** Tile the camera starts on. */
@@ -288,6 +290,7 @@ export const useIsland = create<IslandState>((set) => ({
   wind: 0.6,
   clouds: 0.42,
   still: false,
+  hush: false,
   showDepth: false,
   focus: [93, 79],
   panel: null,
@@ -329,14 +332,20 @@ export const useIsland = create<IslandState>((set) => ({
 
 /** Stops or starts everything that moves by itself: people, trees, water and clouds. The calendar has its own button. */
 export function toggleMotion(): void {
-  const { still, set, say } = useIsland.getState();
-  set({ still: !still });
-  say(tr(still ? "Motion is on" : "Motion is off. The days still go on."));
+  const s = useIsland.getState();
+  const off = frozen(s);
+  s.set({ still: !off, hush: false });
+  s.say(tr(off ? "Motion is on" : s.speed ? "Motion is off. The days still go on." : "Motion is off"));
 }
 
+/** True while nothing moves by itself, because of the button for motion or because the days are paused. */
+export const frozen = (s: { still: boolean; hush: boolean }) => s.still || s.hush;
+
 let before: Speed = 1;
-useIsland.subscribe((s) => {
+useIsland.subscribe((s, was) => {
   if (s.speed) before = s.speed;
+  // Paused days stop everything else with them.
+  if (!s.speed !== !was.speed) s.set({ hush: !s.speed });
 });
 /** Stops the days, or lets them go on as fast as before. */
 export function togglePause(): void {

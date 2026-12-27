@@ -1,14 +1,32 @@
+import type { MouseEvent } from "react";
 import { GUIDE } from "../../city/guide";
 import { tr } from "../../i18n";
-import { useIsland, type Panel, type TownView } from "../../state/store";
+import { frozen, toggleMotion, useIsland, type Panel, type TownView } from "../../state/store";
 import Icon, { type IconName } from "../Icon";
 import { Sign } from "./Folk";
 import t from "./town.module.css";
 
+/** Stops and starts people, animals, water and clouds, whatever the days do. */
+function Motion() {
+  const off = useIsland(frozen);
+  const press = (e: MouseEvent<HTMLButtonElement>) => {
+    toggleMotion();
+    // After a click the space bar should pause the days again and not press this button.
+    if (e.detail) e.currentTarget.blur();
+  };
+  return (
+    <button type="button" className={t.motion} data-still={off || undefined} aria-pressed={!off} aria-label={tr("Motion")} title={`${tr(off ? "Turn motion on" : "Turn motion off")} (P)`} onClick={press}>
+      <Icon name="walk" /><span>{tr(off ? "Still" : "Moving")}</span>
+    </button>
+  );
+}
+
 /** Buttons at the left edge: how the people feel, and what there is to do for them. */
-export default function Side({ town, open }: { town: TownView; open: (p: Panel) => void }) {
+export default function Side({ town, open }: { town: TownView | null; open: (p: Panel) => void }) {
   const panel = useIsland((s) => s.panel);
-  if (town.guide >= 0 && town.guide < GUIDE.length) return null;
+  // Free building has nobody to look after, and the guide shows one thing at a time.
+  const guided = !!town && town.guide >= 0 && town.guide < GUIDE.length;
+  if (!town || guided) return <nav className={t.side} data-guided={guided || undefined} aria-label={tr("Motion")}><Motion /></nav>;
   const { tale, favours, quests, mood } = town;
   const worst = mood.wishes.filter((w) => w.n >= town.pop * 0.25).length;
   const list: { id: Panel; name: string; icon: IconName | number; badge: number | string; hot?: boolean }[] = [
@@ -29,6 +47,7 @@ export default function Side({ town, open }: { town: TownView; open: (p: Panel) 
           {!!b.badge && <i data-hot={b.hot || undefined}>{b.badge}</i>}
         </button>
       ))}
+      <Motion />
     </nav>
   );
 }

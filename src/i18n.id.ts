@@ -2613,4 +2613,6 @@ export const ID: Record<string, string> = {
   "The online storage does not answer. Check the internet and try again. Your island is safe on this device.": "Penyimpanan online tidak menjawab. Periksa internet lalu coba lagi. Pulaumu aman di perangkat ini.",
   "No island has this code. Check the letters and digits.": "Tidak ada pulau dengan kode ini. Periksa huruf dan angkanya.",
   "A code has 10 letters and digits, such as KQ7MX-3HTRW.": "Kode terdiri dari 10 huruf dan angka, misalnya KQ7MX-3HTRW.",
+  "Motion is off": "Gerakan mati",
+  "People, water, trees and clouds. Pausing the days stops them too.": "Orang, air, pohon, dan awan. Menjeda hari juga menghentikannya.",
 };

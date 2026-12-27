@@ -108,8 +108,10 @@ await page.keyboard.press("Space");
 check("and stops again", (await state("speed")) === 0);
 check("the calendar shows that it is paused, without a frame", (await page.locator("[data-paused]").count()) === 1 && (await page.locator("[class*=frozen]").count()) === 0);
 
-// People walk about, also in a hamlet and while the days stand still.
+// Paused days stop the people too, and the button for motion still starts them on its own.
 await page.keyboard.press("Escape");
+// Slow days, so that the first houses are still to come further down.
+await set({ speed: 1 });
 const people = () => page.evaluate(() => [...window.vellixel.game.passers.values()].filter((a) => a.node.visible).map((a) => [a.node.x, a.node.y]));
 await page.waitForFunction(() => [...window.vellixel.game.passers.values()].filter((a) => a.node.visible).length >= 4, null, { timeout: 40000 }).catch(() => {});
 const p0 = await people();
@@ -120,7 +122,16 @@ const moved = async () => {
   return (await page.evaluate(() => window.vellixel.game.crowd.all.reduce((n, p) => n + p.run, 0))) !== a;
 };
 check("and they walk", await moved());
-await shot("people");
+await page.keyboard.press("Space");
+check("they stand still while the days are paused", (await state("speed")) === 0 && !(await moved()));
+await shot("paused");
+await press(page.getByRole("button", { name: "Gerakan", exact: true }));
+check("motion can be turned on while the days are paused", (await moved()) && (await state("speed")) === 0);
+await page.keyboard.press("Space");
+check("they walk when the days go on", await moved());
+await page.keyboard.press("Space");
+check("and pausing again stops them", !(await moved()));
+await press(page.getByRole("button", { name: "Gerakan", exact: true }));
 await press(page.getByRole("button", { name: "Gerakan", exact: true }));
 await page.waitForTimeout(200);
 check("a button stops all motion", !(await moved()) && (await state("still")));

@@ -1,6 +1,6 @@
 import { SEASONS, TIMES } from "../art/palette";
 import { tr } from "../i18n";
-import { useIsland, type Weather } from "../state/store";
+import { frozen, useIsland, type Weather } from "../state/store";
 import css from "./hud.module.css";
 import PanelHead from "./PanelHead";
 
@@ -30,7 +30,7 @@ function Choices<T extends string>(p: { label: string; options: readonly T[]; va
 export default function SkyPanel() {
   const hour = useIsland((s) => Math.round(s.hour * 12) / 12);
   const flow = useIsland((s) => s.flow);
-  const still = useIsland((s) => s.still);
+  const still = useIsland(frozen);
   const weather = useIsland((s) => s.weather);
   const now = useIsland((s) => s.now);
   const season = useIsland((s) => s.season);
@@ -53,7 +53,7 @@ export default function SkyPanel() {
               {tr(title(t))}
             </button>
           ))}
-          <button type="button" aria-pressed={flow && !still} onClick={() => set(flow && !still ? { flow: false } : { flow: true, still: false })}>
+          <button type="button" aria-pressed={flow && !still} onClick={() => set(flow && !still ? { flow: false } : { flow: true, still: false, hush: false })}>
             {tr("Let time pass")}
           </button>
         </div>

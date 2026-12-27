@@ -124,7 +124,7 @@ function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void
 }
 
 export default function Hud() {
-  const { panel, erasing, canUndo, canRedo, count, zoom, widest, still, mode, town, selected, zoning, promoted, dawn, scene, welcome, curtain, set, send } = useIsland();
+  const { panel, erasing, canUndo, canRedo, count, zoom, widest, mode, town, selected, zoning, promoted, dawn, scene, welcome, curtain, set, send } = useIsland();
   const { ui: size, map, counter } = useOptions();
   const ui = roomy() ? size : Math.min(1, size);
   const [starting, setStarting] = useState(false);
@@ -162,7 +162,8 @@ export default function Hud() {
   const askNew = () => setStarting(true);
   return (
     <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected ? "" : undefined}>
-      {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && <Side town={city} open={open} />}</> : time ? <FreeBar time={time} open={() => open("eras")} /> : null}
+      {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}</> : time ? <FreeBar time={time} open={() => open("eras")} /> : null}
+      {!curtain && !welcome && <Side town={city || null} open={open} />}
       <div className={css.stack}>
         <Hint askClear={askClear} askFlat={askFlat} />
         {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} chapter={city.tale.at} era={city.era.now} sun={city.heaven.pieces === 4} /> : <Inventory />)}
@@ -210,7 +211,6 @@ export default function Hud() {
           ) : (
             <>
               <Tool icon="sun" label="Time, weather and season" opens="sky" on={panel === "sky"} act={() => open("sky")} />
-              <Tool icon={still ? "play" : "pause"} label="Pause motion" className={css.extra} keys="P" on={still} act={toggleMotion} />
               <Tool icon="note" label="Sound" className={css.extra} opens="sound" on={panel === "sound"} act={() => open("sound")} />
               <Tool icon="camera" label="Take a photo" className={css.camera} act={() => send({ do: "photo" })} />
             </>
@@ -220,7 +220,6 @@ export default function Hud() {
         </nav>
       </div>
       <div className={`${css.zoom} ${city ? css.under : ""}`} role="group" aria-label={tr("Zoom")}>
-        {city && <button type="button" className={t.motion} data-still={still || undefined} aria-pressed={!still} aria-label={tr("Motion")} title={`${tr(still ? "Turn motion on" : "Turn motion off")} (P)`} onClick={toggleMotion}><Icon name="walk" />{tr(still ? "Still" : "Moving")}</button>}
         <button type="button" aria-label={tr("Zoom in")} title={`${tr("Zoom in")} (+)`} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => send({ do: "zoom", by: 1 })}><Icon name="plus" size={16} /></button>
         <output aria-label={tr("Zoom")}>{zoom <= widest ? tr("All") : `${Number(zoom.toFixed(2))}x`}</output>
         <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= widest} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>

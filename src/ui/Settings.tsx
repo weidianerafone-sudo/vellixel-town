@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { CHANNELS, setChannel, useSound } from "../audio/sound";
 import { setLang, tr, useLang } from "../i18n";
 import { NORMAL, RANGE, roomy, setOptions, useOptions, type Options } from "../state/options";
-import { firstZoom, toggleMotion, useIsland } from "../state/store";
+import { firstZoom, frozen, toggleMotion, useIsland } from "../state/store";
 import css from "./hud.module.css";
 import { InstallButton } from "./Install";
 import PanelHead from "./PanelHead";
@@ -83,11 +83,11 @@ function General() {
 }
 
 function Picture() {
-  const still = useIsland((s) => s.still);
+  const still = useIsland(frozen);
   const { set } = useIsland.getState();
   return (
     <>
-      <Switch label="Motion" about="People, water, trees and clouds. The days go on either way." on={!still} act={toggleMotion} />
+      <Switch label="Motion" about="People, water, trees and clouds. Pausing the days stops them too." on={!still} act={toggleMotion} />
       <Pick id="people" label="People on the streets" options={[[0, tr("Nobody")], [0.5, tr("Few")], [1, tr("Normal")], [2, tr("Crowds")]]} />
       <Flip id="shake" label="Shaking" about="The picture shakes in an earthquake." />
       <Flip id="petals" label="Falling petals and leaves" />

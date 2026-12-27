@@ -17,7 +17,7 @@ import { Town, type Spot } from "../city/town";
 import { number, tr } from "../i18n";
 import { readPrefs, writePrefs } from "../state/prefs";
 import { useOptions } from "../state/options";
-import { firstZoom, useIsland, type Command, type IslandState } from "../state/store";
+import { firstZoom, frozen, useIsland, type Command, type IslandState } from "../state/store";
 import { CHUNK, worldSize } from "../world/chunk";
 import { shiftOf } from "../world/generate";
 import { applyEdit, isEmpty, tilesUnder, type Edit } from "../world/edit";
@@ -111,7 +111,7 @@ interface Chunk {
 /** Trees that lose their leaves. */
 const BARE: SpriteKey[] = ["tree.sakura", "tree.maple", "tree.ginkgo"];
 
-/** How fast people walk at each speed of the calendar. They go about their business while the days stand still. */
+/** How fast people walk at each speed of the calendar. While the days are paused they only walk when the player turns motion on. */
 const STRIDE = [1, 1, 1.35, 1.8];
 /** Seconds in which one season turns into the next. */
 const TURN = 2.8;
@@ -730,7 +730,7 @@ export class Game implements Stage {
       return s.set({ revision: s.revision + 1, cue: { kind: "ground", at: performance.now() } });
     }
     this.version++;
-    const seen = useIsland.getState().ready && !useIsland.getState().still;
+    const seen = useIsland.getState().ready && !frozen(useIsland.getState());
     const lifted = new Set(e.tiles.filter(([, , l0, , l1]) => l0 !== l1).map(([k]) => k));
     for (const o of e.remove) {
       const a = this.actors.get(o.id);
@@ -951,7 +951,7 @@ export class Game implements Stage {
     const { voices } = useOptions.getState();
     const busy = s.curtain || s.welcome || s.scene || !voices || this.each > 1;
     if (busy) talk.clear();
-    else if (!s.still && (this.chatAt -= dt) < 0) {
+    else if (!frozen(s) && (this.chatAt -= dt) < 0) {
       this.chatAt = 0.5 + Math.random() * 0.9;
       const small = size.w < 760;
       const close = s.zoom >= 1.5;
@@ -1018,12 +1018,12 @@ export class Game implements Stage {
       this.root.addChildAt(this.ground.node, map ? this.root.getChildIndex(this.marks) : this.root.getChildIndex(this.shadows));
     }
     this.ground.update(this.world, town, this.version, map || s.item?.startsWith("zone.") === true || useOptions.getState().zones, now.layer, this.terrain);
-    this.walk(s.still ? 0 : dt * STRIDE[s.speed], town, s);
+    this.walk(frozen(s) ? 0 : dt * STRIDE[s.speed], town, s);
     this.teach(town, s);
     this.burn(town);
-    const calm = s.still || map || this.each > 1;
-    this.spectacle.update(s.still ? 0 : dt, this.time, town, this.terrain, this.cam, (id) => this.actors.get(id), calm);
-    this.hover(town, s.still);
+    const calm = frozen(s) || map || this.each > 1;
+    this.spectacle.update(frozen(s) ? 0 : dt, this.time, town, this.terrain, this.cam, (id) => this.actors.get(id), calm);
+    this.hover(town, frozen(s));
     if (town.city.day !== this.filledAt || town.restyled) {
       this.filledAt = town.city.day;
       this.follow(roadsOf(town.city), town.restyled);
@@ -1670,7 +1670,7 @@ export class Game implements Stage {
     this.notes.quiet = !notes;
     this.sky.update(dt, useIsland.getState());
     const s = useIsland.getState();
-    const live = s.still ? 0 : dt;
+    const live = frozen(s) ? 0 : dt;
     this.time += live;
     const { cam } = this;
     cam.glide(dt);

@@ -1,6 +1,6 @@
 import { hash } from "../art/noise";
 import { NORMAL, useOptions } from "../state/options";
-import type { IslandState, Weather } from "../state/store";
+import { frozen, type IslandState, type Weather } from "../state/store";
 
 /** Seconds that a day takes while the clock runs. */
 const DAY = 480;
@@ -47,6 +47,6 @@ export class Sky {
       if (Math.abs(goal[k] - this[k]) < 0.004) this[k] = goal[k];
     }
     this.white = this.snow > 0.5;
-    if (s.flow && !s.still) s.set({ hour: (s.hour + (dt * 24) / DAY) % 24 });
+    if (s.flow && !frozen(s)) s.set({ hour: (s.hour + (dt * 24) / DAY) % 24 });
   }
 }

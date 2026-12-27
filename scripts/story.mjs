@@ -102,8 +102,12 @@ await set({ panel: null });
 await page.waitForTimeout(400);
 const money = await view("town.money");
 await press(page.locator("[data-tale] [data-listen]"));
-for (let i = 0; i < 5; i++) await press(page.locator("[data-next]"));
-await page.waitForTimeout(300);
+// Each line writes itself first: a press before its end only finishes it.
+for (let i = 0; i < 2; i++) {
+  await page.waitForTimeout(2500);
+  await press(page.locator("[data-next]"));
+}
+await page.waitForTimeout(2500);
 await fits("gift", "dialog[data-scene]");
 await hear();
 check("the chapter pays", (await view("town.money")) === money + 400, [money, await view("town.money")]);

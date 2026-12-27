@@ -155,17 +155,7 @@
 .fair { background: #fdb04e; }
 .poor { background: #ee7440; }
 
-.motion.motion {
-  flex-direction: column;
-  gap: 2px;
-  min-width: 48px;
-  min-height: 56px;
-  padding: 4px;
-  margin-bottom: 4px;
-  background: var(--hover);
-}
-
-.motion.motion[data-still] {
+.side > .motion[data-still] {
   background: #ffe193;
   color: #232241;
 }
@@ -777,7 +767,8 @@
     min-height: 48px;
   }
 
-  .side > button > span {
+  .side > button > span,
+  .side[data-guided] {
     display: none;
   }
 
@@ -1294,7 +1285,32 @@
   }
 }
 
-/* A phone on its side is not high enough for one column of seven. */
+/* The window of a small laptop: the column ends above the little map. */
+@media (min-height: 521px) and (max-height: 720px) and (min-width: 761px) {
+  .side > button {
+    min-height: 50px;
+    gap: 0;
+    padding: 2px;
+  }
+
+  .side > button > :first-child {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@media (min-height: 521px) and (max-height: 610px) and (min-width: 761px) {
+  .side > button {
+    width: 48px;
+    min-height: 44px;
+  }
+
+  .side > button > span {
+    display: none;
+  }
+}
+
+/* A phone on its side is not high enough for one column of eight. */
 @media (max-height: 520px) {
   .side {
     grid-template-columns: repeat(2, auto);
