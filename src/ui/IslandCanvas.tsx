@@ -74,6 +74,7 @@ export default function IslandCanvas() {
   const error = useIsland((s) => s.error);
   const ready = useIsland((s) => s.ready);
   const curtain = useIsland((s) => s.curtain);
+  const spinning = useIsland((s) => s.spinning);
   const lang = useLang((s) => s.lang);
   const { light, colour } = useOptions();
   const [begun, setBegun] = useState(false);
@@ -140,15 +141,15 @@ export default function IslandCanvas() {
   }, []);
 
   return (
-    <div style={{ position: "fixed", inset: 0 }}>
+    <div style={{ position: "fixed", inset: 0, background: "#1a3357" }}>
       <div
         ref={host}
         role="img"
         aria-label={tr("Pixel-art Japanese island. Drag or use the arrow keys to look around, scroll or press plus and minus to zoom.")}
-        style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#1a3357", filter: light === 1 && colour === 1 ? undefined : `brightness(${light}) saturate(${colour})` }}
+        style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#1a3357", opacity: spinning ? 0 : 1, transition: "opacity .16s", filter: light === 1 && colour === 1 ? undefined : `brightness(${light}) saturate(${colour})` }}
       />
       {!shot && !error && begun && <Hud key={lang} />}
-      {begun && !ready && !curtain && !error && <p role="status" className={css.loading}>{tr("Drawing the island")}</p>}
+      {begun && !ready && !curtain && !spinning && !error && <p role="status" className={css.loading}>{tr("Drawing the island")}</p>}
       {error && (
         <div role="alert" className={css.failure}>
           <p>{tr(error)}</p>

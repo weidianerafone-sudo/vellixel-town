@@ -164,6 +164,8 @@ export interface World {
   place?: Beyond;
   /** Collection, festivals and beasts, which belong to the player. */
   joy?: Joy;
+  /** Quarter turns that the player gave the island, 0 to 3. Its data lie the way it is seen. */
+  turn?: number;
   /** The other towns of the player, packed, by the country they stand in. */
   others?: Record<string, string>;
 }

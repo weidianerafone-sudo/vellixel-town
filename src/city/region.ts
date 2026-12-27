@@ -3,6 +3,7 @@ import { HEART, makeCountry, type Abroad } from "../world/country";
 import { claimed, nextId, tilesUnder } from "../world/edit";
 import { shiftOf } from "../world/generate";
 import { pack, unpack } from "../world/save";
+import { spunFrom } from "../world/spin";
 import { BEYOND, Mat, placeOf, type Beyond, type Placed, type World } from "../world/types";
 import { carry } from "../joy/joy";
 import { countryOf, WAYS, type Land as Place, type Way } from "./realm";
@@ -14,9 +15,9 @@ import { Town } from "./town";
 
 /** Where the eye goes first in a town. */
 export const heartOf = (world: World): [number, number] => {
-  if (placeOf(world) !== "home") return HEART;
+  if (placeOf(world) !== "home") return spunFrom(world, HEART);
   const [sx, sy] = shiftOf(world.size);
-  return [121 + sx, 140 + sy];
+  return spunFrom(world, [121 + sx, 140 + sy]);
 };
 
 /** What belongs to the player and not to one town. */

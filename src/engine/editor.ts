@@ -1,10 +1,11 @@
 import { isPlant, itemOf, type Item } from "../art/catalog";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
-import type { Spot } from "../city/town";
+import type { Spot, Town } from "../city/town";
 import { tr } from "../i18n";
 import { useOptions } from "../state/options";
 import { useIsland, type Draft, type IslandState } from "../state/store";
 import { brushTiles, canPlace, invert, isEmpty, nextId, shapeGround, snap, tilesUnder, type Edit } from "../world/edit";
+import { spinEdit } from "../world/spin";
 import { isWay, Mat, type Placed, type World } from "../world/types";
 import { lay } from "../world/quarter";
 import type { Point } from "./camera";
@@ -42,6 +43,12 @@ export interface Stage {
   chat(p: Point): boolean;
 }
 
+/** By how many quarters the island turned, and where a world pixel of before lies now. */
+export interface Turned {
+  times: number;
+  at: (p: Point) => Point;
+}
+
 /** What the engine needs from the hand that builds, in a town or on a free island. */
 export interface Hand extends Tool {
   destroy(): void;
@@ -56,6 +63,8 @@ export interface Hand extends Tool {
   /** World pixel beside which the size of a drag is told. */
   tip?(): Point | null;
   removePicked(): void;
+  /** The island turned a quarter under the hand, and everything in it turns along. */
+  spun(how: Turned, town: Town | null): void;
   clear(what: "mine" | "all"): void;
   step(back: boolean): void;
 }
@@ -139,6 +148,23 @@ export class Editor implements Hand {
     this.ids = nextId(this.stage.world);
     useIsland.getState().set({ item: null, selected: null, erasing: false, carrying: false });
     this.report();
+  }
+
+  spun({ at, times }: Turned): void {
+    const n = this.stage.world.size;
+    for (let i = 0; i < times; i++) {
+      this.past = this.past.map((e) => spinEdit(n, e));
+      this.future = this.future.map((e) => spinEdit(n, e));
+      this.layout.spun();
+    }
+    this.stroke = null;
+    this.moving = false;
+    this.hold = null;
+    this.at = this.at && at(this.at);
+    this.end = this.end && at(this.end);
+    const key = this.key(useIsland.getState());
+    if (key && defOf(key).facings > 1 && times % 2) this.facing = 1 - this.facing;
+    this.refresh();
   }
 
   /** Nothing waits any more. */

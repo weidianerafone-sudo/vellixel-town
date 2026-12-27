@@ -123,6 +123,9 @@ export interface TownView {
 export type Command =
   | { do: "confirm"; again?: boolean }
   | { do: "undo" | "redo" | "discard" | "turn" | "remove" | "photo" | "shrine" }
+  /** Turns the whole island, a quarter at a time. */
+  | { do: "spin"; back?: boolean }
+  | { do: "clear-view" }
   | { do: "zoom"; by: 1 | -1 }
   | { do: "clear"; what: "mine" | "all" }
   | { do: "flatten"; what: Plain }
@@ -256,6 +259,10 @@ export interface IslandState {
   hush: boolean;
   /** A game of skill is being played over the island, which rests so that nothing stutters. */
   steady: boolean;
+  /** Whatever hides the ground is drawn so that the ground shows through. */
+  clear: boolean;
+  /** The island turns, and its picture is away for a moment. */
+  spinning: boolean;
   /** Debug overlay with the draw order. */
   showDepth: boolean;
   /** Tile the camera starts on. */
@@ -357,6 +364,8 @@ export const useIsland = create<IslandState>((set) => ({
   still: false,
   hush: false,
   steady: false,
+  clear: false,
+  spinning: false,
   showDepth: false,
   focus: [93, 79],
   panel: null,

@@ -217,6 +217,8 @@ export class Controls {
     else if (key === "-") s.send({ do: "zoom", by: -1 });
     else if (key === "enter" && s.draft && !(e.target as HTMLElement).closest?.("button")) s.send({ do: "confirm", again: e.shiftKey });
     else if (key === "r") s.send({ do: "turn" });
+    else if (key === "q") s.send({ do: "spin", back: e.shiftKey });
+    else if (key === "v") s.send({ do: "clear-view" });
     else if (key === "delete" || key === "backspace") s.send({ do: "remove" });
     else if (key === "[") s.set({ brush: Math.max(1, s.brush - 1) });
     else if (key === "]") s.set({ brush: Math.min(MAX_BRUSH, s.brush + 1) });

@@ -19,6 +19,8 @@ export interface Snapshot {
   /** A free island behind the magic gate. */
   place?: Beyond;
   joy?: JoyData;
+  /** Quarter turns since it was made. Everything above is told the way it lies now. */
+  turn?: number;
   /** The days of a free island. Not in older ones. */
   time?: TimeData;
   /** The town, when there is one. */
@@ -37,7 +39,7 @@ export function pack(world: World): Snapshot {
   const keys = [...new Set(world.objects.map((o) => o.key))];
   const index = new Map(keys.map((k, i) => [k, i]));
   const objects = world.objects.flatMap((o) => [index.get(o.key)!, o.variant, o.facing, Math.round(o.x * 100), Math.round(o.y * 100), o.mine ? 1 : 0]);
-  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.place ? { place: world.place } : {}), ...(world.joy ? { joy: packJoy(world.joy) } : {}), ...(world.city ? { city: packCity(world, world.city) } : world.time ? { time: packTime(world) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
+  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.turn ? { turn: world.turn } : {}), ...(world.place ? { place: world.place } : {}), ...(world.joy ? { joy: packJoy(world.joy) } : {}), ...(world.city ? { city: packCity(world, world.city) } : world.time ? { time: packTime(world) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
 }
 
 const whole = (v: unknown, below: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < below;
@@ -80,5 +82,5 @@ export function unpack(data: unknown): World {
   }
   const others: Record<string, string> = {};
   for (const [id, text] of Object.entries(s.others ?? {})) if (typeof text === "string") others[id] = text;
-  return { size, mat, level, taken: claimed(size, list), objects: list, ...(s.place && BEYOND.includes(s.place) && !s.city ? { place: s.place } : {}), ...(s.joy ? { joy: unpackJoy(s.joy, size * size) } : {}), ...(s.city ? { city: unpackCity(s.city, size, places) } : { time: unpackTime(s.time, list, places) }), ...(Object.keys(others).length ? { others } : {}) };
+  return { size, mat, level, taken: claimed(size, list), objects: list, ...(whole(s.turn, 4) && s.turn ? { turn: s.turn } : {}), ...(s.place && BEYOND.includes(s.place) && !s.city ? { place: s.place } : {}), ...(s.joy ? { joy: unpackJoy(s.joy, size * size) } : {}), ...(s.city ? { city: unpackCity(s.city, size, places) } : { time: unpackTime(s.time, list, places) }), ...(Object.keys(others).length ? { others } : {}) };
 }

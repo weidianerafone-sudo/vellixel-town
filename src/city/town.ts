@@ -4,6 +4,7 @@ import { defOf, footprintOf, type SpriteKey } from "../art/registry";
 import { isPlant, itemOf } from "../art/catalog";
 import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edit, type TileChange } from "../world/edit";
 import { shiftOf } from "../world/generate";
+import { spunFrom } from "../world/spin";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { boost, gradeOf, reachOf, shareOf, upkeepAt } from "./upgrades";
 import { capOfKey, charm, cityItem, CROSSING, DAYS, LEAST, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
@@ -248,6 +249,17 @@ export class Town {
     this.survey();
     this.travel();
     this.census(0);
+  }
+
+  /** The island was turned: this is still the same town, and numbers of buildings are never used twice. */
+  inherit(was: Town): void {
+    this.ids = Math.max(this.ids, was.ids);
+    this.luck = was.luck;
+    Object.assign(this.seen, was.seen);
+    this.roadsBuilt = was.roadsBuilt;
+    this.sitting = was.sitting;
+    this.news.push(...was.news);
+    for (const z of was.eager) this.eager.add(z);
   }
 
   /** Levels of each zone in this country. */
@@ -2110,7 +2122,7 @@ export class Town {
     let best: { score: number; tiles: number[] } | null = null;
     // The guide only runs on the home island.
     const [sx, sy] = shiftOf(n);
-    const [cx, cy] = [122 + sx, 135 + sy];
+    const [cx, cy] = spunFrom(this.world, [122 + sx, 135 + sy]).map(Math.floor);
     // A zone may lie along a road in either direction.
     for (const [a, b] of w === d || w === 1 ? [[w, d]] : [[w, d], [d, w]])
       for (let y = cy - 22; y < cy + 16; y++)

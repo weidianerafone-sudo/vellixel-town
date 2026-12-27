@@ -139,6 +139,8 @@ export default function Hud() {
   const ui = roomy() ? size : Math.min(1, size);
   const [starting, setStarting] = useState(false);
   const time = useIsland((s) => s.time);
+  const clear = useIsland((s) => s.clear);
+  const spinning = useIsland((s) => s.spinning);
   const person = useIsland((s) => s.person);
   const city = mode === "city" && town;
   const [question, setQuestion] = useState<Question | null>(null);
@@ -240,10 +242,12 @@ export default function Hud() {
           <Tool icon="island" label="Island menu" opens="island" on={panel === "island"} act={() => open("island")} />
         </nav>
       </div>
-      <div className={`${css.zoom} ${city ? css.under : ""}`} role="group" aria-label={tr("Zoom")}>
+      <div className={`${css.zoom} ${city ? css.under : ""}`} role="group" aria-label={tr("View")}>
         <button type="button" aria-label={tr("Zoom in")} title={`${tr("Zoom in")} (+)`} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => send({ do: "zoom", by: 1 })}><Icon name="plus" size={16} /></button>
         <output aria-label={tr("Zoom")}>{zoom <= widest ? tr("All") : `${Number(zoom.toFixed(2))}x`}</output>
         <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= widest} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>
+        <button type="button" data-spin="" aria-label={tr("Turn the island")} title={`${tr("Turn the island")} (Q)`} disabled={spinning} onClick={() => send({ do: "spin" })}><Icon name="spin" size={24} /></button>
+        <button type="button" data-clear="" aria-label={tr("Look through buildings")} title={`${tr("Look through buildings")} (V)`} aria-pressed={clear} onClick={() => send({ do: "clear-view" })}><Icon name="eye" size={24} /></button>
       </div>
       <DraftBar />
       <SizeTip />

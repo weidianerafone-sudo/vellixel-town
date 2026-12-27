@@ -21,6 +21,7 @@ import { useOptions } from "../state/options";
 import { firstZoom, frozen, useIsland, type Command, type IslandState } from "../state/store";
 import { CHUNK, worldSize } from "../world/chunk";
 import { shiftOf } from "../world/generate";
+import { spinPoint, spinWorld, spunFrom } from "../world/spin";
 import { applyEdit, isEmpty, tilesUnder, type Edit } from "../world/edit";
 import { plainEdit, type Plain } from "../world/plain";
 import { levelUnder, pickTile, standing, toScreen, toTile, type Standing } from "../world/place";
@@ -31,7 +32,7 @@ import { AtlasBuilder, dataTexture } from "./atlas";
 import { Camera, type Point } from "./camera";
 import { chunkKey, ChunkPool, type Baked } from "./chunkPool";
 import { Controls } from "./controls";
-import { DepthOrder, touches, type Rect } from "./depth";
+import { DepthOrder, order, touches, type Box, type Rect } from "./depth";
 import type { DepthOverlay } from "./depthOverlay";
 import { dirtyRects, subtract } from "./dirty";
 import { snapshot } from "./album";
@@ -40,7 +41,7 @@ import { Crowd, FACES, type Passer } from "./crowd";
 import { Fair } from "./fair";
 import { Parade, trackLook, tracksOf, type Extra } from "./parade";
 import { worldRealm } from "../joy/joy";
-import { Editor, type Hand, type Stage } from "./editor";
+import { Editor, type Hand, type Stage, type Turned } from "./editor";
 import { CLOUD_H, CLOUD_W, FinalPass } from "./finalPass";
 import { GroundMarks } from "./groundMarks";
 import { Calendar } from "./calendar";
@@ -67,6 +68,8 @@ interface Actor {
   art: Art;
   /** Art for the season, or in red. Equal to `art` otherwise. */
   worn: Art;
+  /** Drawn so that the ground behind it shows. */
+  faint?: boolean;
   node: PixiSprite;
   shadow?: PixiSprite;
   glows: PixiSprite[];
@@ -370,7 +373,7 @@ export class Game implements Stage {
   private spotOf(world: World): [number, number] {
     const { focus } = useIsland.getState();
     const [sx, sy] = shiftOf(world.size);
-    return [focus[0] + sx, focus[1] + sy];
+    return spunFrom(world, [focus[0] + sx, focus[1] + sy]);
   }
 
   /** The system can take the graphics away: when its memory is full, or while the game waits in the background of a phone. */
@@ -439,7 +442,7 @@ export class Game implements Stage {
   }
 
   /** Puts a whole island on screen in place of the last one. */
-  private show(world: World, anew = true): void {
+  private show(world: World, anew = true, turned?: Turned): void {
     for (const c of [...this.chunks.keys()]) this.dropChunk(c);
     for (const t of this.thumbs.values()) {
       t.node.destroy();
@@ -465,7 +468,7 @@ export class Game implements Stage {
     this.art.load(world.objects.flatMap((o) => [o, this.wear(o), ...(this.walkers.all.has(o.id) ? [{ ...o, facing: 1 - o.facing }] : [])]));
     for (const o of world.objects) this.addActor(o);
     this.sort();
-    if (anew) this.settle();
+    if (anew) this.settle(turned);
     else {
       this.version++;
       this.preview(null);
@@ -475,9 +478,10 @@ export class Game implements Stage {
   }
 
   /** Hands the island to the rules of the town, or to free building. */
-  private settle(): void {
+  private settle(turned?: Turned): void {
     const { world } = this;
-    this.editor?.destroy();
+    const [hand, before] = [turned ? this.editor : null, this.mayor?.town];
+    if (!hand) this.editor?.destroy();
     this.mayor?.destroy();
     this.mayor = null;
     this.calendar?.destroy();
@@ -502,23 +506,23 @@ export class Game implements Stage {
     set({ mode: world.city ? "city" : "free", realm: placeOf(world), ...(world.city ? {} : { town: null, layer: null, quote: null, promoted: null, scene: null }) });
     if (world.city) {
       const town = new Town(world, (e) => this.commit(e));
-      const mayor = new Mayor(town, (k) => this.goTo(k), () => this.payday(town), (art) => this.snap(art), () => this.centre());
-      this.mayor = mayor;
-      const builder = new Builder(this, town, () => mayor.touch());
-      this.editor = builder;
+      if (hand && before) town.inherit(before);
+      this.mayor = new Mayor(town, (k) => this.goTo(k), () => this.payday(town), (art) => this.snap(art), () => this.centre());
+      this.editor = hand ?? new Builder(this, town, () => this.mayor?.touch());
       this.art.load([0, 1].flatMap((facing) => FACES.flatMap(([key, count]) => Array.from({ length: count }, (_, variant): ArtId => ({ key, variant: variant % defOf(key).variants, facing })))));
-      set({ town: mayor.view(), speed: 1 });
+      set({ town: this.mayor.view(), ...(hand ? {} : { speed: 1 as const }) });
     } else {
-      this.editor = new Editor(this);
+      this.editor = hand ?? new Editor(this);
       this.calendar = new Calendar(world);
-      set({ speed: 1 });
+      if (!hand) set({ speed: 1 });
     }
     this.fair = new Fair(world, this.mayor?.town ?? null, this.parade, (text, o) => {
       const a = this.actors.get(o.id);
       if (a && this.inView(a) && this.cam.scale > 0.8) this.notes.add(text, "gain", a.x, a.y - a.lift - 14);
     });
     this.spectacle.open(this.mayor?.town ?? null);
-    this.editor.reset();
+    if (hand && turned) hand.spun(turned, this.mayor?.town ?? null);
+    else this.editor.reset();
   }
 
   /** Box around all land, in world pixels. */
@@ -673,7 +677,7 @@ export class Game implements Stage {
   /** Sets textures and position for the season and the ground an object stands on. */
   private dress(a: Actor): void {
     const id = this.wear(a.o, a.winter);
-    a.worn = this.art.get({ ...id, red: a.red });
+    a.worn = this.art.get({ ...id, red: a.red, faint: !a.red && a.faint });
     a.gone = a.winter && a.o.key === "nature.flowers" && !a.o.mine;
     a.stand = standing(this.world, a.o);
     const { lift, at } = a.stand;
@@ -1464,6 +1468,40 @@ export class Game implements Stage {
 
   outline(tiles: number[], ok: boolean): void {
     this.lay(this.marks, tiles, ok ? 0 : 1);
+    this.focus = this.aimAt(tiles);
+  }
+
+  /** What the hand is about to build on, as ground and as pixels. */
+  private focus: { box: Box; rect: Rect } | null = null;
+  private aimAt(tiles: number[]): Game["focus"] {
+    if (!tiles.length) return null;
+    const { world, terrain } = this;
+    const n = world.size;
+    const box = { x0: n, y0: n, x1: 0, y1: 0 };
+    let [top, low] = [Infinity, -Infinity];
+    for (const k of tiles) {
+      const [x, y] = [k % n, Math.floor(k / n)];
+      [box.x0, box.y0, box.x1, box.y1] = [Math.min(box.x0, x), Math.min(box.y0, y), Math.max(box.x1, x + 1), Math.max(box.y1, y + 1)];
+      const py = toScreen(x, y, terrain).y - world.level[k] * LEVEL_H;
+      [top, low] = [Math.min(top, py), Math.max(low, py + 16)];
+    }
+    const [x0, x1] = [toScreen(box.x0, box.y1, terrain).x, toScreen(box.x1, box.y0, terrain).x];
+    return { box, rect: { x: x0, y: top, w: x1 - x0, h: low - top } };
+  }
+
+  /** True for what stands between the eye and the ground that counts: before the place in hand, or everywhere when the player asked to look through. */
+  private inTheWay(a: Actor, s: IslandState): boolean {
+    if (a.walker || a.red) return false;
+    const { h } = a.art.reach;
+    const { x0, y0, x1, y1 } = a.stand.box;
+    // What is no higher than the ground it stands on hides nothing.
+    if (h - (x1 - x0 + y1 - y0) * 8 < 14) return false;
+    if (s.clear) return true;
+    const { focus } = this;
+    if (!focus || !s.item || !useOptions.getState().through) return false;
+    const { reach } = a.art;
+    const { box, rect } = focus;
+    return order(a.stand.box, box) === 1 && touches({ x: a.x + reach.x, y: a.y + reach.y - a.stand.lift, w: reach.w, h: reach.h }, rect);
   }
 
   private lay(into: Container, tiles: number[], frame: number): void {
@@ -1769,6 +1807,10 @@ export class Game implements Stage {
         return editor.discard();
       case "remove":
         return editor.removePicked();
+      case "clear-view":
+        return useIsland.getState().set({ clear: !s.clear });
+      case "spin":
+        return this.spin(c.back ? 3 : 1);
       case "clear":
         return editor.clear(c.what);
       case "flatten":
@@ -1809,6 +1851,50 @@ export class Game implements Stage {
         useIsland.getState().set({ curtain: true, opening: true, drawn: 1, voyage: c.to });
         setTimeout(() => !this.dead && this.depart(c.to), 260);
     }
+  }
+
+  /** Turns the island by quarters. What is in the middle of the screen stays there. */
+  private spin(quarters: number): void {
+    const { spinning, opening, voyage, set } = useIsland.getState();
+    if (spinning || opening || voyage || this.controls?.busy) return;
+    set({ spinning: true });
+    const back = performance.now() + 1400;
+    // The picture goes away first, because the new one takes a moment to draw.
+    setTimeout(() => {
+      if (this.dead) return;
+      const from = performance.now();
+      this.quarter(quarters);
+      this.spinMs = performance.now() - from;
+      const look = () => {
+        if (this.dead) return;
+        if (useIsland.getState().ready || performance.now() > back) set({ spinning: false });
+        else setTimeout(look, 40);
+      };
+      setTimeout(look, 60);
+    }, 170);
+  }
+
+  /** How long the last turn took, for the tests. */
+  spinMs = 0;
+  private quarter(times: number): void {
+    const { cam, world, terrain } = this;
+    const was = { ...world };
+    const n = world.size;
+    const at = (p: Point): Point => {
+      const t = pickTile(was, p.x, p.y, terrain);
+      let [x, y] = [t.x, t.y];
+      for (let i = 0; i < times; i++) [x, y] = spinPoint(n, x, y);
+      const q = toScreen(x, y, terrain);
+      const k = Math.max(0, Math.min(n - 1, Math.floor(y))) * n + Math.max(0, Math.min(n - 1, Math.floor(x)));
+      return { x: q.x, y: q.y - world.level[k] * LEVEL_H };
+    };
+    const eye = { x: cam.x, y: cam.y };
+    for (let i = 0; i < times; i++) spinWorld(world);
+    this.glide = null;
+    this.show(world, true, { at, times });
+    Object.assign(cam, at(eye));
+    const s = useIsland.getState();
+    s.set({ revision: s.revision + 1 });
   }
 
   /** Level ground from coast to coast. In a town it cannot be undone, because people build on it at once. */
@@ -2032,7 +2118,16 @@ export class Game implements Stage {
     }
   }
 
+  /** All see-through pictures at once, because each load makes a page of its own. */
+  private wasClear = false;
+  private thinOut(s: IslandState): void {
+    if (s.clear === this.wasClear) return;
+    this.wasClear = s.clear;
+    if (s.clear) this.art.load(this.nearby().filter((a) => this.inTheWay(a, s)).map((a) => ({ ...this.wear(a.o, a.winter), faint: true })));
+  }
+
   private draw(): void {
+    this.thinOut(useIsland.getState());
     const { left, top, w, h, scale } = this.cam;
     const { time, sky, each } = this;
     const s = useIsland.getState();
@@ -2048,6 +2143,13 @@ export class Game implements Stage {
       // From very far, small things are less than a pixel.
       const seen = !a.gone && !this.parade.adopted.has(a.o.id) && !(each > 2 && a.art.reach.h < 15) && x < left + w && x + e.w > left && y < top + h && y + e.h > top;
       a.node.visible = seen;
+      if (seen) {
+        const faint = this.inTheWay(a, s);
+        if (faint !== !!a.faint) {
+          a.faint = faint;
+          this.dress(a);
+        }
+      }
       if (a.shadow) a.shadow.visible = seen;
       for (const g of a.glows) g.visible = seen;
       if (this.works.busy(a.o.id) && this.works.dress(a, this.workDt)) continue;

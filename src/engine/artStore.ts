@@ -35,9 +35,11 @@ export interface ArtId {
   grade?: number;
   /** Every other pixel left out, for things that are only planned. */
   thin?: boolean;
+  /** One pixel in four, to look through what stands in the way. */
+  faint?: boolean;
 }
 
-const name = (a: ArtId) => `${a.key}/${a.variant}/${a.facing}${a.red ? "/red" : ""}${a.thin ? "/thin" : ""}${a.grade ? `/up${a.grade}` : ""}`;
+const name = (a: ArtId) => `${a.key}/${a.variant}/${a.facing}${a.red ? "/red" : ""}${a.thin ? "/thin" : ""}${a.faint ? "/faint" : ""}${a.grade ? `/up${a.grade}` : ""}`;
 
 function reddened(c: PixelCanvas): PixelCanvas {
   const out = new PixelCanvas(c.w, c.h, c.ox, c.oy);
@@ -48,6 +50,19 @@ function reddened(c: PixelCanvas): PixelCanvas {
 function thinned(c: PixelCanvas): PixelCanvas {
   const out = new PixelCanvas(c.w, c.h, c.ox, c.oy);
   for (let i = 0; i < c.px.length; i++) if ((i + Math.floor(i / c.w)) & 1) out.px[i] = c.px[i];
+  return out;
+}
+
+/** Its outline and a haze inside, so that one still sees what stands there. */
+function fainted(c: PixelCanvas): PixelCanvas {
+  const out = new PixelCanvas(c.w, c.h, c.ox, c.oy);
+  const bare = (x: number, y: number) => x < 0 || y < 0 || x >= c.w || y >= c.h || !c.px[y * c.w + x];
+  for (let y = 0; y < c.h; y++)
+    for (let x = 0; x < c.w; x++) {
+      const i = y * c.w + x;
+      const haze = !(y & 1) && !((x + (y >> 1)) & 1);
+      if (c.px[i] && (haze || bare(x - 1, y) || bare(x + 1, y) || bare(x, y - 1) || bare(x, y + 1))) out.px[i] = c.px[i];
+    }
   return out;
 }
 
@@ -83,7 +98,7 @@ export class ArtStore {
       const reach = reachOf(sprite);
       const art: Art = { sprite, frames: [], glows: [], reach, extent: extentOf(sprite, reach) };
       this.known.set(name(id), art);
-      const frames = sprite.frames.map((f) => atlas.solid(id.red ? reddened(f) : id.thin ? thinned(f) : f));
+      const frames = sprite.frames.map((f) => atlas.solid(id.red ? reddened(f) : id.thin ? thinned(f) : id.faint ? fainted(f) : f));
       const shadow = sprite.shadow && atlas.shadow(sprite.shadow);
       const glows = (sprite.glows ?? []).map((g) => atlas.glow(g.r));
       finish.push((slice) => {

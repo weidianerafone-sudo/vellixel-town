@@ -11,9 +11,10 @@ import { tr } from "../i18n";
 import { useOptions } from "../state/options";
 import { useIsland, type IslandState } from "../state/store";
 import { snap, tilesUnder } from "../world/edit";
+import { spinDeal, spinTile } from "../world/spin";
 import type { Placed } from "../world/types";
 import type { Point } from "./camera";
-import { canTurn, near, showDraft, type Hand, type Stage } from "./editor";
+import { canTurn, near, showDraft, type Hand, type Stage, type Turned } from "./editor";
 import { Layout } from "./layout";
 import type { Reach } from "./reachMap";
 
@@ -81,6 +82,25 @@ export class Builder implements Hand {
     this.settle();
     useIsland.getState().set({ item: null, selected: null, erasing: false, carrying: false, quote: null });
     this.report();
+  }
+
+  spun({ at, times }: Turned, town: Town | null): void {
+    const { stage } = this;
+    const n = stage.world.size;
+    if (town) this.town = town;
+    for (let i = 0; i < times; i++) {
+      this.past = this.past.map((d) => spinDeal(n, d));
+      this.future = this.future.map((d) => spinDeal(n, d));
+      this.strokes = this.strokes.map((q) => ({ ...q, tiles: q.tiles.map((k) => spinTile(n, k)), ...(q.box ? { box: [n - 1 - q.box[1], q.box[0], n - 1 - q.box[3], q.box[2]] as [number, number, number, number] } : {}) }));
+      this.layout.spun();
+    }
+    this.strokes = this.strokes.map((q) => ({ ...q, end: at(q.end) }));
+    this.from = this.to = this.hold = null;
+    this.at = this.at && at(this.at);
+    const key = this.key(useIsland.getState());
+    if (key && defOf(key).facings > 1 && times % 2) this.facing = 1 - this.facing;
+    if (this.carried) this.carried = stage.world.objects.find((o) => o.id === this.carried!.id) ?? null;
+    this.refresh();
   }
 
   /** Nothing waits any more. */

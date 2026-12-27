@@ -114,7 +114,7 @@ function Sounds() {
 }
 
 const KEYS: [keys: string, does: string][] = [
-  ["B", "Build menu"], ["O", "Settings"], ["E", "Eraser"], ["R", "Turn"], ["Enter", "Build what waits"], ["P", "Motion"], ["1 2 3", "Speed"], ["+ -", "Zoom"], ["Ctrl+Z  Ctrl+Y", "Undo and redo"], ["Esc", "Put away or close"],
+  ["B", "Build menu"], ["O", "Settings"], ["E", "Eraser"], ["R", "Turn"], ["Q", "Turn the island"], ["V", "Look through buildings"], ["Enter", "Build what waits"], ["P", "Motion"], ["1 2 3", "Speed"], ["+ -", "Zoom"], ["Ctrl+Z  Ctrl+Y", "Undo and redo"], ["Esc", "Put away or close"],
 ];
 
 function Steering() {
@@ -123,6 +123,7 @@ function Steering() {
       <Slide id="pan" label="Speed of the arrow keys" about="Also for the edge of the window." />
       <Slide id="wheel" label="Speed of the mouse wheel" />
       <Flip id="flip" label="Turn the wheel around" about="Scrolling down then zooms in." />
+      <Flip id="through" label="Look through what stands in the way" about="Buildings before the place in hand turn see-through by themselves." />
       <Flip id="rim" label="Move at the edge of the window" about="Push the mouse against the edge to look further. For the mouse only." />
       <div className={css.field}>
         <h3>{tr("Keys")}</h3>

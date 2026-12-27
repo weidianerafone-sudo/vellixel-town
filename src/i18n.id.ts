@@ -4236,4 +4236,9 @@ export const ID: Record<string, string> = {
   "Courts and stars": "Istana dan bintang",
   "Depth and pearls": "Kedalaman dan mutiara",
   "Unlocked": "Terbuka",
+  "Turn the island": "Putar pulau",
+  "Look through buildings": "Tembus pandang",
+  "View": "Tampilan",
+  "Look through what stands in the way": "Tembus pandang otomatis",
+  "Buildings before the place in hand turn see-through by themselves.": "Bangunan yang menutupi tempat pilihanmu menjadi tembus pandang sendiri.",
 };

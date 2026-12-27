@@ -50,6 +50,18 @@ export class Layout {
     this.corner = cornerOf(this.quarter, this.stage.world.size, this.corner[0] + was.w / 2, this.corner[1] + was.d / 2);
   }
 
+  /** The island turned a quarter under it. */
+  spun(): void {
+    const plan = planOf(useIsland.getState().item);
+    const was = this.quarter;
+    if (!plan || !was) return;
+    this.grip = null;
+    this.turned = (this.turned + 1) % 4;
+    this.quarter = quarterOf(plan, this.town, this.turned);
+    this.look = quarterOf(plan, false, this.turned);
+    this.corner = [this.stage.world.size - this.corner[1] - was.d, this.corner[0]];
+  }
+
   /** Takes hold of it when the pointer is on it. */
   press(p: Point): boolean {
     const q = this.quarter;
