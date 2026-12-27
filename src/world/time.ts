@@ -54,7 +54,7 @@ export function stageOf(t: Time, o: Pick<Placed, "x" | "y" | "born">): number {
 
 /** Houses of the magic world and of the clouds, which know no ages. They are done up instead. */
 const HOUSE = /^(building|cloud|kingdom)\./;
-const FIXED = /^building\.(moongate|rocket|dragonpad|dump|graveyard|landing|konstatue|storystone|heroes|worldbell)|bridge|gate$/;
+const FIXED = /^building\.(moongate|rocket|subdock|dragonpad|dump|graveyard|landing|konstatue|storystone|heroes|worldbell)|bridge|gate$/;
 
 /** How a thing on a free island looks today, or null when it looks as it was placed. */
 export function lookNow(w: World, o: Pick<Placed, "key" | "variant" | "x" | "y" | "born">): { key: SpriteKey; variant: number; grade?: number } | null {

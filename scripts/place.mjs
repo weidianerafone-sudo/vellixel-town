@@ -31,7 +31,7 @@ const ground = () => page.evaluate(() => window.vellixel.game.world.mat.reduce((
 for (const mode of ["free", "city"]) {
   const free = mode === "free";
   const tag = free ? "free" : "town";
-  await page.evaluate((mode) => window.vellixel.state.getState().send({ do: "open", island: null, mode, flat: true }), mode);
+  await page.evaluate((mode) => window.vellixel.state.getState().send({ do: "open", island: null, mode, terrain: "plain" }), mode);
   await page.waitForFunction((m) => { const s = window.vellixel.state.getState(); return s.mode === m && s.ready && !s.opening && !s.curtain; }, mode, { timeout: 60000 });
   await set({ welcome: false });
   await wait(800);

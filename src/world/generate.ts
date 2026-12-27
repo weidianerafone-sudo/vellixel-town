@@ -1,6 +1,7 @@
 import { fbm, hash } from "../art/noise";
 import { footprintOf, type SpriteKey } from "../art/registry";
 import { claimed } from "./edit";
+import { MORE_LAKES, MORE_RIVERS, RELIEF, type Relief, type Terrain } from "./terrain";
 import { removeSpecks, smooth, soften } from "./terraces";
 import { Mat, type Placed, type World } from "./types";
 
@@ -69,6 +70,8 @@ const LARGE_RIVERS: River[] = [
   { line: curve([[54, 2], [58, 12], [51, 28], ...VALLEY, [70, 182], [82, 206], [70, 232], [84, 262], [78, 300], [84, 332]]), wide: [2.2, 1.7, 4.6] },
   { line: curve([[203, -14], [212, 6], [204, 34], [226, 66], [214, 98], [232, 128], [218, 160], [226, 192], [208, 224], [216, 262], [204, 300]]), wide: [2, 2.6, 4.8] },
 ];
+const riversOf = (r: Relief): River[] =>
+  r.rivers === "none" ? [] : r.rivers === "one" ? LARGE_RIVERS.slice(0, 1) : r.rivers === "two" ? LARGE_RIVERS : [...LARGE_RIVERS, ...MORE_RIVERS.map((p): River => ({ line: curve(p), wide: [1.6, 2.2, 4.4] }))];
 const LAKES: [x: number, y: number, rx: number, ry: number][] = [[8, 182, 17, 11], [150, 236, 15, 10], [262, 96, 12, 9], [20, 62, 10, 7], [170, 36, 11, 7]];
 const WALK: Point[] = [[91, 77], [91, 88], [97, 98], [97, 112], [101, 126], [99, 140], [106, 152], [108, 184]];
 const PATH = curve(WALK);
@@ -86,7 +89,8 @@ const HAMLET = { x0: 107, y0: 133, x1: 137, y1: 148, level: 1 };
 const PADDIES = { x0: 104, y0: 106, x1: 136, y1: 131, level: 1 };
 const POND: [number, number, number, number] = [111, 82, 6.5, 4.6];
 
-export function makeIsland(size = SIZE): World {
+export function makeIsland(size = SIZE, terrain: Terrain = "classic"): World {
+  const relief = RELIEF[terrain];
   const large = size > OLD_SIZE;
   const [sx, sy] = shiftOf(size);
   const n = size * size;
@@ -121,7 +125,7 @@ export function makeIsland(size = SIZE): World {
   const shapeLarge = (k: number, x: number, y: number, i: number, j: number) => {
     const wx = i + (fbm(x * 0.017, y * 0.017, 11) - 0.5) * 58;
     const wy = j + (fbm(x * 0.017, y * 0.017, 13) - 0.5) * 58;
-    let d = (Math.abs((wx - 192) / 184) ** 3.2 + Math.abs((wy - 192) / 184) ** 3.2) ** (1 / 3.2) + (fbm(x * 0.045, y * 0.045, 21) - 0.5) * 0.13;
+    let d = (relief.coast?.(wx, wy) ?? (Math.abs((wx - 192) / 184) ** 3.2 + Math.abs((wy - 192) / 184) ** 3.2) ** (1 / 3.2)) + (fbm(x * 0.045, y * 0.045, 21) - 0.5) * 0.13;
     for (const [bx, by, rx, ry] of [[372, 262, 46, 24], [20, 300, 34, 40], [262, 376, 40, 26], [14, 120, 26, 34]]) d += Math.max(0, 1 - Math.hypot((i - bx) / rx, (j - by) / ry)) * 0.3;
     const main = d;
     for (const [ix, iy, ir] of [[364, 342, 9], [30, 352, 10], [370, 40, 8], [362, 262, 6], [16, 296, 6]]) d = Math.min(d, (Math.hypot(i - ix, j - iy) / ir) * 0.95 + (fbm(x * 0.2, y * 0.2, 23) - 0.5) * 0.5);
@@ -129,10 +133,10 @@ export function makeIsland(size = SIZE): World {
     const beach = d < main - 0.05 && main > 0.98 ? 0.36 : 0.018 + Math.max(0, fbm(x * 0.03, y * 0.03, 25) - 0.35) * 0.14 + Math.max(0, front - 0.5) * 0.04;
     mat[k] = d > 0.95 ? Mat.Water : d > 0.95 - beach ? Mat.Sand : Mat.Grass;
     const home = Math.hypot(x - 122, y - 138);
-    const ridge = Math.max(0, 0.37 - front + (fbm(x * 0.02, y * 0.02, 27) - 0.5) * 0.16) * 21;
-    const hills = Math.max(0, fbm(x * 0.021, y * 0.021, 29) - 0.6) * 24 * Math.min(1, Math.max(0, home - 46) / 24);
+    const ridge = Math.max(0, 0.37 - front + (fbm(x * 0.02, y * 0.02, 27) - 0.5) * 0.16) * 21 * relief.ridge;
+    const hills = Math.max(0, fbm(x * 0.021, y * 0.021, 29) - 0.6) * 24 * Math.min(1, Math.max(0, home - 46) / 24) * relief.hills;
     const shrine = Math.max(0, 1 - Math.hypot(x - 96, y - 78) / 36) * 4.4;
-    height[k] = Math.min(1.3 + Math.max(ridge, shrine) + hills, (0.93 - d) * 30);
+    height[k] = relief.flat ? 0 : Math.min(1.3 + Math.max(ridge, shrine) + hills, (0.93 - d) * 30);
   };
   each(large ? shapeLarge : shape);
 
@@ -152,15 +156,15 @@ export function makeIsland(size = SIZE): World {
 
   each((k) => {
     if (mat[k] !== Mat.Grass || near(k, 2, (m) => mat[m] !== Mat.Grass)) fixed[k] = 1;
-    else level[k] = Math.max(0, Math.min(MAX_LEVEL, Math.floor(height[k])));
+    else level[k] = Math.max(0, Math.min(relief.most, Math.floor(height[k])));
   });
-  smooth(level, fixed, size, MAX_LEVEL);
+  smooth(level, fixed, size, relief.most);
 
   // Flat ground for the places people built on.
   each((k, x, y) => {
     if (fixed[k] || x < 60 || x > 145 || y < 55 || y > 152) return;
     const pad = (l: number) => {
-      level[k] = l;
+      level[k] = relief.flat ? 0 : l;
       fixed[k] = 1;
     };
     if (Math.hypot(x - 93, (y - 75) * 1.05) < 13 || Math.hypot((x - POND[0]) / 11, (y - POND[1]) / 9) < 1) pad(3);
@@ -169,8 +173,8 @@ export function makeIsland(size = SIZE): World {
   });
 
   // Rivers only ever run downhill.
-  for (const { line, wide } of large ? LARGE_RIVERS : SMALL_RIVERS) {
-  let flow = MAX_LEVEL;
+  for (const { line, wide } of large ? riversOf(relief) : SMALL_RIVERS) {
+  let flow = relief.most;
   const steps = large ? line.length * 7 : 400;
   for (let s = 0; s <= steps; s++) {
     const f = (s / steps) * (line.length - 1);
@@ -199,7 +203,8 @@ export function makeIsland(size = SIZE): World {
   }
   // Lakes lie flat: the ground around them is brought to one height first.
   if (large)
-    for (const [lx, ly, rx, ry] of LAKES) {
+    for (const [lx, ly, rx, ry] of relief.lakes === "none" ? [] : relief.lakes === "many" ? [...LAKES, ...MORE_LAKES] : LAKES) {
+      if (mat[at(lx, ly)] !== Mat.Grass) continue;
       const l = level[at(lx, ly)];
       each((k, x, y) => {
         const e = Math.hypot((x - lx) / rx, (y - ly) / ry) + (fbm(x * 0.12, y * 0.12, 43) - 0.5) * 0.6;
@@ -238,14 +243,20 @@ export function makeIsland(size = SIZE): World {
     });
   }
 
-  soften(level, fixed, size, MAX_LEVEL);
+  soften(level, fixed, size, relief.most);
   removeSpecks(level, size, 16);
+  // Dunes: sand wherever no water, field, path or home is near. Green stays around the water.
+  if (relief.sand)
+    each((k, x, y) => {
+      if (mat[k] !== Mat.Grass || (x > 84 && x < 142 && y > 66 && y < 156)) return;
+      if (fbm(x * 0.03, y * 0.03, 83) > 0.36 && !near(k, 4, (m) => mat[m] === Mat.Fresh)) mat[k] = Mat.Sand;
+    });
 
-  const objects = plant(size, mat, level, taken).map((o) => ({ ...o, x: o.x + sx, y: o.y + sy }));
+  const objects = plant(size, mat, level, taken, relief).map((o) => ({ ...o, x: o.x + sx, y: o.y + sy }));
   return { size, mat, level, taken: claimed(size, objects), objects };
 }
 
-function plant(size: number, mat: Uint8Array, level: Uint8Array, taken: Uint8Array): Placed[] {
+function plant(size: number, mat: Uint8Array, level: Uint8Array, taken: Uint8Array, relief: Relief): Placed[] {
   const out: Placed[] = [];
   const [sx, sy] = shiftOf(size);
   const large = size > OLD_SIZE;
@@ -301,8 +312,8 @@ function plant(size: number, mat: Uint8Array, level: Uint8Array, taken: Uint8Arr
       const open = x > HAMLET.x0 - 2 && x < HAMLET.x1 + 5 && y > HAMLET.y0 && y < HAMLET.y1 + 4;
       // The old land keeps its woods. Beyond it there are more meadows.
       const old = !large || (x > 50 && x < 150 && y > 40 && y < 170);
-      const thin = old ? 1 : 0.42;
-      const wood = open ? 0 : fbm(x * 0.055, y * 0.055, 71, 3) - (old ? 0 : 0.035);
+      const thin = (old ? 1 : 0.42) * relief.thick;
+      const wood = open ? 0 : fbm(x * 0.055, y * 0.055, 71, 3) - (old ? 0 : 0.035) + relief.wood;
       const v = Math.floor(h(4) * 4);
       const p = h(5);
       const shrineD = Math.hypot(x - 92, y - 76);

@@ -1,0 +1,651 @@
+import { COSTUMED, defOf, footprintOf, MOVERS, type SpriteKey } from "../art/registry";
+import { LEVEL_H } from "../art/iso";
+import type { Age } from "../city/eras";
+import { MOUNT_STATS, type Realm } from "../joy/goods";
+import { joyOf, riding } from "../joy/joy";
+import type { Glitter, Revel } from "../joy/revels";
+import { tilesUnder } from "../world/edit";
+import { standing } from "../world/place";
+import { isWay, isWet, Mat, type Placed, type World } from "../world/types";
+import { folkOf, type Passer } from "./crowd";
+import { along } from "./way";
+
+/**
+ * What moves through the streets besides the residents of a town: trains on the tracks above, vehicles of every age and world,
+ * riders, the guests and stalls of a festival, the yearly beast, and on free islands all the people too.
+ * It only reads the island. Nothing in here is part of a save.
+ */
+
+type Box = { x0: number; y0: number; x1: number; y1: number };
+export interface Extra extends Passer {
+  /** Place in tiles, and height in pixels. */
+  spot: [x: number, y: number, lift: number];
+  box?: Box;
+  /** Flies in front of everything. */
+  air?: boolean;
+  /** Frame that shows, where that is not the walk. */
+  frame?: number;
+  /** Train that somebody placed: its object on the island. */
+  owner?: number;
+  /** Tile of a gift. */
+  gift?: number;
+  life?: number;
+  drift?: [x: number, y: number, up: number];
+  /** Seconds that a guest stays at the stalls. */
+  stay?: number;
+}
+export interface Scene {
+  realm: Realm;
+  age: Age;
+  hour: number;
+  /** 0 for nobody, 1 for the usual crowd. */
+  amount: number;
+  revel: Revel | null;
+  /** A town brings its own residents. */
+  town: boolean;
+  near: (k: number) => boolean;
+}
+interface Train { cars: Extra[]; type: number; w: Realm; trail: number[]; next: number; t: number; wait: number; stopped: number; stuck: number; owner?: number }
+interface Net { tiles: Set<number>; stations: number[]; w: Realm }
+
+const TILE = 18;
+/** Height of the track above the ground. */
+export const LIFT = 27;
+const SPEED = [1.9, 2.7, 3.3, 5];
+const CARS = [3, 3, 4, 5];
+const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+const blank = { t: 0, i: 0, run: 0, yard: false, path: [] as number[] };
+
+const fleet = (w: Realm, ...of: string[]) => of.map((k) => `people.fleet${w}${k}` as SpriteKey);
+/** Vehicles that belong to a time or a world, with their speed. */
+const JAPAN: Record<Age, SpriteKey[]> = {
+  0: [...fleet(1, "oxcart", "norimono"), "people.palanquin", "people.rickshaw", "people.packhorse", "people.rider"],
+  1: [...fleet(1, "bicycle", "oxcart"), "people.rickshaw", "people.ride1"],
+  2: [...fleet(1, "bicycle", "trike", "scooter", "taxi"), "people.ride2"],
+  3: [...fleet(1, "scooter", "taxi", "decker", "bicycle"), "people.ride3"],
+  4: [...fleet(1, "pod", "taxi", "decker"), "people.ride4"],
+};
+const BEYOND: Record<2 | 3 | 4, SpriteKey[]> = {
+  2: MOVERS.filter((k) => k.startsWith("people.fleet2")), 3: MOVERS.filter((k) => k.startsWith("people.fleet3")), 4: MOVERS.filter((k) => k.startsWith("people.fleet4")),
+};
+const paceOf = (key: SpriteKey) => (/oxcart|norimono|palanquin|snail|treant|whalebus|skychair|gondola/.test(key) ? 11 : /rickshaw|packhorse|frog|balloon|capsule/.test(key) ? 16 : /ride[1-4]|taxi|decker|pod|scooter|thunder|broom/.test(key) ? 32 : 23);
+export const vehiclesOf = (realm: Realm, age: Age) => (realm === 1 ? JAPAN[age] : BEYOND[realm]);
+
+const STATION = /^transit\.([1-4])\.station$/;
+/** Tiles under the track of a station, which runs along the back of its platform. */
+const rowOf = (world: World, o: Placed) => {
+  const [w, d] = footprintOf(o.key, o.facing);
+  return tilesUnder(world, o).filter((_, i) => (w > d ? i < w : i % w === 0));
+};
+/** All tiles that a track above the ground runs over. */
+export function tracksOf(world: World): Set<number> {
+  const out = new Set<number>();
+  for (const o of world.objects) if (o.key.startsWith("rail.") || STATION.test(o.key)) for (const k of o.key.startsWith("rail.") ? tilesUnder(world, o) : rowOf(world, o)) out.add(k);
+  return out;
+}
+/** Which design of the track joins its neighbours, and whether it stands on a pillar. */
+export function trackLook(world: World, tracks: Set<number>, o: { x: number; y: number }): number {
+  const n = world.size;
+  const [x, y] = [Math.floor(o.x), Math.floor(o.y)];
+  const k = y * n + x;
+  const mask = [-1, 1, -n, n].reduce((m, d, i) => m + (tracks.has(k + d) && Math.abs(world.level[k + d] - world.level[k]) <= 1 ? 1 << i : 0), 0);
+  // Fewer pillars where people walk.
+  return mask + ((x + y) % (isWay(world.mat[k]) ? 3 : 2) === 0 || !mask ? 16 : 0);
+}
+
+export class Parade {
+  readonly all: Extra[] = [];
+  private world!: World;
+  private version = -1;
+  private trains: Train[] = [];
+  private nets: Net[] = [];
+  /** Road tiles at the feet of buildings, and those at stations. */
+  private doors: number[] = [];
+  private halls: number[] = [];
+  private full = new Uint8Array(0);
+  private back = new Int32Array(0);
+  private seen = new Int32Array(0);
+  private stamp = 0;
+  /** Middle of the festival, and how far every road tile is from it. */
+  private hub = -1;
+  private far = new Int32Array(0);
+  private feast = "";
+  private stalls: Extra[] = [];
+  private since = 0;
+  private sparkle = 0;
+  /** Trains on the island that run instead of standing still. */
+  readonly adopted = new Set<number>();
+
+  use(world: World): void {
+    this.world = world;
+    this.clear();
+  }
+  clear(): void {
+    this.all.length = 0;
+    this.trains = [];
+    this.nets = [];
+    this.stalls = [];
+    this.adopted.clear();
+    this.feast = "";
+    this.version = -1;
+  }
+
+  get square(): number {
+    return this.hub;
+  }
+
+  step(dt: number, version: number, s: Scene): void {
+    if (version !== this.version) this.learn(version);
+    this.party(s.revel, s.realm);
+    this.rails(dt, s);
+    this.streets(dt, s);
+    this.air(dt, s);
+    this.presents();
+    this.beast(s.realm);
+  }
+
+  /** Reads roads, doors and tracks after the island changed. */
+  private learn(version: number): void {
+    this.version = version;
+    const { world } = this;
+    const n = world.size;
+    if (this.full.length !== n * n) {
+      this.full = new Uint8Array(n * n);
+      this.back = new Int32Array(n * n);
+      this.seen = new Int32Array(n * n);
+      this.far = new Int32Array(n * n);
+      this.stamp = 0;
+    } else this.full.fill(0);
+    const doors = new Set<number>();
+    const halls = new Set<number>();
+    const track = new Map<number, Realm>();
+    const stops: number[] = [];
+    const placed: Placed[] = [];
+    for (const o of world.objects) {
+      if (/^(people|animal)\./.test(o.key)) {
+        if (/^people\.sky\d\d$/.test(o.key)) placed.push(o);
+        continue;
+      }
+      const under = tilesUnder(world, o);
+      const rail = /^rail\.([1-4])$/.exec(o.key);
+      if (rail) {
+        for (const k of under) track.set(k, Number(rail[1]) as Realm);
+        for (const k of under) this.full[k] = 1;
+        continue;
+      }
+      for (const k of under) this.full[k] = 1;
+      const [w, d] = footprintOf(o.key, o.facing);
+      const station = STATION.exec(o.key);
+      if (station) {
+        // The track runs along the back of the platform.
+        const row = rowOf(world, o);
+        for (const k of row) track.set(k, Number(station[1]) as Realm);
+        stops.push(row[row.length >> 1]);
+      }
+      if (w * d < 4 || !/^(building|ages|kingdom|cloud|deep|renew|zoo|waterpark|ranch|fishing|dining|transit)\./.test(o.key)) continue;
+      const first = under[0];
+      if (first === undefined) continue;
+      for (let i = 0; i < w; i++) for (const k of [first + i - n, first + i + d * n]) if (isWay(world.mat[k])) (station ? halls : doors).add(k);
+      for (let j = 0; j < d; j++) for (const k of [first + j * n - 1, first + j * n + w]) if (isWay(world.mat[k])) (station ? halls : doors).add(k);
+    }
+    this.doors = [...doors];
+    this.halls = [...halls];
+    this.link(track, stops);
+    this.plant(placed);
+    // Whoever walks on a road that is gone leaves.
+    for (let q = this.all.length - 1; q >= 0; q--) {
+      const p = this.all[q];
+      if (p.path.length && p.gait === "walk" && !p.path.every((k) => isWay(world.mat[k]))) this.all.splice(q, 1);
+    }
+    this.feast = "";
+  }
+
+  private link(track: Map<number, Realm>, stops: number[]): void {
+    const { size: n, level } = this.world;
+    const left = new Set(track.keys());
+    this.nets = [];
+    for (const from of track.keys()) {
+      if (!left.delete(from)) continue;
+      const tiles = new Set([from]);
+      for (const k of tiles) for (const d of [1, -1, n, -n]) if (track.has(k + d) && Math.abs(level[k + d] - level[k]) <= 1 && left.delete(k + d)) tiles.add(k + d);
+      this.nets.push({ tiles, stations: stops.filter((k) => tiles.has(k)), w: track.get(from)! });
+    }
+  }
+
+  // Trains
+
+  private plant(placed: Placed[]): void {
+    const n = this.world.size;
+    this.adopted.clear();
+    const keep: Train[] = [];
+    const wants: { net: Net; owner?: number; type: number; w: Realm; at: number; variant: number }[] = [];
+    for (const o of placed) {
+      const at = Math.floor(o.y) * n + Math.floor(o.x);
+      const net = this.nets.find((q) => q.tiles.has(at));
+      if (net) wants.push({ net, owner: o.id, w: Number(o.key[10]) as Realm, type: Number(o.key[11]), at, variant: o.variant });
+    }
+    for (const net of this.nets) if (net.stations.length && net.tiles.size >= 6) for (let q = 0; q < Math.min(3, 1 + Math.floor(net.tiles.size / 45)); q++) wants.push({ net, w: net.w, type: -1, at: net.stations[q % net.stations.length], variant: q });
+    const old = [...this.trains];
+    for (const w of wants.slice(0, 14)) {
+      const i = old.findIndex((t) => t.owner === w.owner && t.w === w.w && t.trail.every((k) => w.net.tiles.has(k)) && w.net.tiles.has(t.next));
+      if (i >= 0) keep.push(...old.splice(i, 1));
+      else keep.push({ cars: [], type: w.type, w: w.w, trail: [w.at], next: this.onward(w.net, w.at, null), t: 0, wait: keep.length * 1.5, stopped: 0, stuck: 0, owner: w.owner });
+      if (w.owner !== undefined) this.adopted.add(w.owner);
+    }
+    const gone = new Set(old.flatMap((t) => t.cars));
+    for (let q = this.all.length - 1; q >= 0; q--) if (gone.has(this.all[q])) this.all.splice(q, 1);
+    this.trains = keep.filter((t) => t.next >= 0);
+  }
+
+  /** The next tile: straight on where that is possible. -1 at the end of the line. */
+  private onward(net: Net, at: number, from: number | null): number {
+    const n = this.world.size;
+    const open = [1, n, -1, -n].map((d) => at + d).filter((k) => k !== from && net.tiles.has(k) && Math.abs(this.world.level[k] - this.world.level[at]) <= 1);
+    if (!open.length) return -1;
+    const straight = from === null ? undefined : open.find((k) => k - at === at - from);
+    return straight !== undefined && (open.length === 1 || Math.random() < 0.6) ? straight : any(open);
+  }
+
+  private rails(dt: number, s: Scene): void {
+    const n = this.world.size;
+    const { level } = this.world;
+    const busy = new Map<number, Train>();
+    for (const t of this.trains) for (const k of t.trail) busy.set(k, t);
+    for (const t of this.trains) {
+      const net = this.nets.find((q) => q.tiles.has(t.trail[0]));
+      if (!net) continue;
+      const type = t.type >= 0 ? t.type : t.w === 1 ? [0, 0, 1, 2, 3][s.age] : net.tiles.size < 16 ? 0 : net.tiles.size < 30 ? 1 : net.tiles.size < 60 ? 2 : 3;
+      const cars = Math.max(1, Math.min(CARS[type], Math.floor(net.tiles.size / 4)));
+      const key = `people.sky${t.w}${type}` as SpriteKey;
+      while (t.cars.length > cars) this.all.splice(this.all.indexOf(t.cars.pop()!), 1);
+      while (t.cars.length < cars) {
+        const paint = t.cars[0] ? Math.floor(t.cars[0].variant / 3) : Math.floor(Math.random() * (defOf(key).variants / 3));
+        const c: Extra = { ...blank, key, variant: paint * 3, pace: 20, gait: "tram", facing: 0, spot: [0, 0, 0], owner: t.owner };
+        t.cars.push(c);
+        this.all.push(c);
+      }
+      const long = (cars - 1) * 2 + 2;
+      if (dt) {
+        if (t.wait > 0) t.wait -= dt;
+        else {
+          const other = busy.get(t.next);
+          if (other && other !== t && t.t === 0) {
+            if ((t.stuck += dt) > 2.5) this.turnBack(t, net);
+          } else {
+            t.stuck = 0;
+            t.t += dt * SPEED[type];
+          }
+        }
+        while (t.t >= 1) {
+          t.t -= 1;
+          t.trail.unshift(t.next);
+          if (t.trail.length > long) t.trail.length = long;
+          t.stopped++;
+          const next = this.onward(net, t.trail[0], t.trail[1] ?? null);
+          if (next < 0) {
+            this.turnBack(t, net);
+            break;
+          }
+          t.next = next;
+          if (net.stations.includes(t.trail[0]) && t.stopped > 5) {
+            [t.wait, t.stopped, t.t] = [2.2, 0, 0];
+            this.alight(s);
+            break;
+          }
+        }
+      }
+      t.cars.forEach((c, i) => {
+        c.key = key;
+        const back = i * 2 - t.t;
+        const at = (q: number) => (q < 0 ? t.next : t.trail[Math.min(q, t.trail.length - 1)]);
+        const q = Math.ceil(back);
+        // Between tile q behind the head and the one in front of it.
+        const [a, b, u] = back <= 0 ? [at(0), at(-1), -back] : [at(q), at(q - 1), q - back];
+        const d = b - a || (at(0) - (t.trail[1] ?? at(0)) || t.next - at(0));
+        const [x, y] = a === b ? [(a % n) + 0.5, Math.floor(a / n) + 0.5] : along(n, q + 1 < t.trail.length || back <= 0 ? (back <= 0 ? t.trail[1] ?? null : at(q + 1)) : null, a, b, back <= 0 ? null : q - 2 >= -1 ? at(q - 2) : null, u, 0);
+        c.spot = [x, y, Math.round((level[a] + (level[b] - level[a]) * u) * LEVEL_H) + LIFT];
+        const ahead = d > 0;
+        const part = cars === 1 ? (ahead ? 1 : 2) : i === 0 ? (ahead ? 1 : 2) : i === cars - 1 ? (ahead ? 2 : 1) : 0;
+        c.facing = Math.abs(d) === 1 ? 0 : 1;
+        c.variant = (Math.floor(c.variant / 3) * 3 + part) % defOf(key).variants;
+        c.run += dt * 20;
+      });
+    }
+  }
+
+  private turnBack(t: Train, net: Net): void {
+    const [a, b] = [t.trail[t.trail.length - 1], t.trail[t.trail.length - 2]];
+    t.trail.reverse();
+    t.next = this.onward(net, a, b ?? null);
+    if (t.next < 0) t.next = b ?? a;
+    [t.t, t.wait, t.stuck] = [0, 1.2, 0];
+  }
+
+  /** Some passengers leave the train and walk into town. */
+  private alight(s: Scene): void {
+    if (!this.halls.length || !s.amount) return;
+    for (let q = 0; q < 2; q++) {
+      const path = this.route(any(this.halls), any(this.doors) ?? -1);
+      if (path && s.near(path[0])) this.all.push(this.walker(this.guest(s), path));
+    }
+  }
+
+  // Streets
+
+  /** Shortest way along the roads, or null. */
+  private route(from: number, to: number): number[] | null {
+    if (from === undefined || to === undefined || from < 0 || to < 0 || from === to) return null;
+    const { size: n, mat, level } = this.world;
+    const mark = ++this.stamp;
+    const queue = [from];
+    this.seen[from] = mark;
+    this.back[from] = -1;
+    for (let q = 0; q < queue.length && q < 7000; q++) {
+      const k = queue[q];
+      if (k === to) {
+        const path: number[] = [];
+        for (let m = k; m >= 0; m = this.back[m]) path.push(m);
+        return path.length > 2 ? path.reverse() : null;
+      }
+      for (const d of [1, -1, n, -n]) {
+        const m = k + d;
+        if (this.seen[m] === mark || !isWay(mat[m]) || mat[m] === Mat.Rail || Math.abs(level[m] - level[k]) > 1) continue;
+        this.seen[m] = mark;
+        this.back[m] = k;
+        queue.push(m);
+      }
+    }
+    return null;
+  }
+
+  private guest(s: Scene): [SpriteKey, number, number] {
+    if (s.revel && Math.random() < s.revel.dress) {
+      const key = any(COSTUMED);
+      return [key, defOf(key).variants, 11];
+    }
+    return folkOf(s.realm, s.age);
+  }
+
+  private walker([key, variants, pace]: [SpriteKey, number, number], path: number[]): Extra {
+    const v = variants || defOf(key).variants;
+    const p: Extra = { ...blank, key, gait: "walk", variant: Math.floor(Math.random() * v), pace: pace * (0.9 + Math.random() * 0.25), path, facing: 0, spot: [0, 0, 0] };
+    this.look(p);
+    return p;
+  }
+
+  private look(p: Extra): void {
+    const n = this.world.size;
+    const d = p.path[p.i + 1] - p.path[p.i];
+    if (!d) return;
+    if (/^people\.ride[1-4]/.test(p.key)) {
+      p.facing = Math.abs(d) === 1 ? 0 : 1;
+      p.variant = (p.variant % 4) + (d < 0 ? 4 : 0);
+    } else if (/^people\.(fleet|craft|seacoach|seasled)/.test(p.key)) p.facing = Math.abs(d) === 1 ? 0 : 1;
+    else p.facing = d === 1 || d === -n ? 1 : 0;
+  }
+
+  private streets(dt: number, s: Scene): void {
+    const n = this.world.size;
+    const { level, mat } = this.world;
+    const riders = riding(joyOf(this.world), s.realm);
+    let [walkers, wheels, guests] = [0, 0, 0];
+    for (const p of this.all) {
+      if (p.stay !== undefined) guests++;
+      else if (p.gait === "walk") walkers++;
+      else if (p.gait === "caravan") wheels++;
+    }
+    const wake = s.hour > 6 && s.hour < 21 ? 1 : 0.5;
+    const { doors } = this;
+    const want = {
+      walkers: s.town ? 0 : Math.min(90, doors.length * 0.7) * wake * s.amount,
+      wheels: Math.min(s.town ? 26 : 34, doors.length * 0.16) * s.amount * (0.6 + wake * 0.4),
+      guests: s.revel && this.hub >= 0 ? Math.min(64, 14 + doors.length * 0.4) * s.amount : 0,
+    };
+    if (doors.length > 1 && s.amount) {
+      if (guests < want.guests && Math.random() < 0.5) this.invite(s);
+      else if (wheels < want.wheels && Math.random() < 0.25) {
+        const key = any(vehiclesOf(s.realm, s.age));
+        const path = this.trip(s);
+        if (path) {
+          // Vehicles show their front, so they rather come towards the viewer.
+          const up = path.reduce((c, k, i) => c + (i ? Math.sign(k - path[i - 1]) : 0), 0) < 0;
+          const p = this.walker([key, defOf(key).variants, paceOf(key)], up && !/ride[1-4]/.test(key) ? path.reverse() : path);
+          p.gait = "caravan";
+          this.all.push(p);
+        }
+      } else if (walkers < want.walkers && Math.random() < 0.4) {
+        const path = this.trip(s, true);
+        if (path) this.all.push(this.walker(this.guest(s), path));
+      }
+      for (const [, key] of riders) {
+        if (this.all.some((p) => p.key === key && p.gait === "errand")) continue;
+        const path = this.trip(s);
+        if (path) this.all.push({ ...this.walker([key, defOf(key).variants, 10 + MOUNT_STATS[key][0] * 5], path), gait: "errand" });
+      }
+    }
+    for (let q = this.all.length - 1; q >= 0; q--) {
+      const p = this.all[q];
+      if (p.gait !== "walk" && p.gait !== "caravan" && p.gait !== "errand") continue;
+      if (p.gait === "errand" && !riders.some(([, key]) => key === p.key)) {
+        this.all.splice(q, 1);
+        continue;
+      }
+      if (p.stay !== undefined && p.i >= p.path.length - 1) {
+        // Stands at the stalls for a while, and then goes home.
+        p.stay -= dt;
+        p.frame = Math.floor(p.run / 12) % 2;
+        p.run += dt * 6;
+        if (p.stay > 0 && s.revel) continue;
+        this.all[q] = { ...p, path: [...p.path].reverse(), i: 0, t: 0, stay: undefined, frame: undefined };
+        this.look(this.all[q]);
+        continue;
+      }
+      p.run += p.pace * dt;
+      p.t += (p.pace * dt) / TILE;
+      while (p.t >= 1 && p.i < p.path.length - 1) {
+        p.t -= 1;
+        p.i++;
+        if (p.i < p.path.length - 1) this.look(p);
+      }
+      if (p.i >= p.path.length - 1) {
+        p.t = 0;
+        if (p.stay !== undefined) continue;
+        this.all.splice(q, 1);
+        continue;
+      }
+      const [a, b] = [p.path[p.i], p.path[p.i + 1]];
+      if (!isWay(mat[a]) || !isWay(mat[b])) {
+        if (p.stay === undefined || !this.free(b)) this.all.splice(q, 1);
+        else p.spot = [(a % n) + 0.5, Math.floor(a / n) + 0.5, level[a] * LEVEL_H];
+        continue;
+      }
+      const [x, y] = along(n, p.path[p.i - 1] ?? null, a, b, p.path[p.i + 2] ?? null, p.t, p.gait === "walk" ? 0.28 : 0.14);
+      p.spot = [x, y, Math.round((level[a] + (level[b] - level[a]) * p.t) * LEVEL_H)];
+    }
+  }
+
+  private free = (k: number) => !this.full[k] && !isWet(this.world.mat[k]);
+
+  /** A way through the part of the island that is on screen. Some lead to a station. */
+  private trip(s: Scene, foot = false): number[] | null {
+    const { doors, halls } = this;
+    let from = any(doors);
+    for (let q = 0; q < 8 && !s.near(from); q++) from = any(doors);
+    const n = this.world.size;
+    let to = foot && halls.length && Math.random() < 0.25 ? any(halls) : any(doors);
+    for (let q = 0; q < 6 && (Math.abs((to % n) - (from % n)) + Math.abs(Math.floor(to / n) - Math.floor(from / n)) > 46 || to === from); q++) to = any(doors);
+    return this.route(from, to);
+  }
+
+  // Festivals
+
+  private party(revel: Revel | null, realm: Realm): void {
+    const now = revel ? `${revel.id}` : "none";
+    if (now === this.feast) return;
+    this.feast = now;
+    const old = new Set(this.stalls);
+    for (let q = this.all.length - 1; q >= 0; q--) if (old.has(this.all[q]) || (!revel && this.all[q].air)) this.all.splice(q, 1);
+    this.stalls = [];
+    this.hub = revel ? this.middle() : -1;
+    if (!revel || this.hub < 0) return;
+    const { world } = this;
+    const n = world.size;
+    // How far each road tile is from the middle.
+    this.far.fill(-1);
+    const queue = [this.hub];
+    this.far[this.hub] = 0;
+    for (let q = 0; q < queue.length && q < 14000; q++)
+      for (const d of [1, -1, n, -n]) {
+        const [k, m] = [queue[q], queue[q] + d];
+        if (this.far[m] >= 0 || !isWay(world.mat[m]) || Math.abs(world.level[m] - world.level[k]) > 1) continue;
+        this.far[m] = this.far[k] + 1;
+        queue.push(m);
+      }
+    const used = new Set<number>();
+    const [hx, hy] = [this.hub % n, Math.floor(this.hub / n)];
+    const spots: [d: number, x: number, y: number][] = [];
+    for (let y = hy - 13; y <= hy + 13; y++) for (let x = hx - 13; x <= hx + 13; x++) if (x > 6 && y > 6 && x < n - 6 && y < n - 6) spots.push([Math.hypot(x - hx, y - hy), x, y]);
+    spots.sort((a, b) => a[0] - b[0]);
+    const put = (key: SpriteKey, wet = false) => {
+      for (const [, x, y] of spots)
+        for (const facing of [0, 1]) {
+          const [w, d] = footprintOf(key, facing);
+          const o = { key, variant: Math.floor(Math.random() * 97) % defOf(key).variants, facing, x: w * d > 1 ? x + w : x + 0.5, y: w * d > 1 ? y + d : y + 0.5 };
+          const tiles = tilesUnder(world, o);
+          const level = world.level[tiles[0]];
+          if (!tiles.length || tiles.some((k) => used.has(k) || this.full[k] || isWay(world.mat[k]) || isWet(world.mat[k]) !== wet || world.mat[k] === Mat.Paddy || world.level[k] !== level)) continue;
+          // One side touches a road, where the guests stand.
+          if (!wet && !tiles.some((k) => [1, -1, n, -n].some((q) => isWay(world.mat[k + q])))) continue;
+          for (const k of tiles) used.add(k);
+          this.stalls.push({ ...blank, ...o, pace: 0, gait: "stall", spot: [o.x, o.y, level * LEVEL_H], box: standing(world, o).box });
+          return;
+        }
+    };
+    for (const id of revel.stalls) put(`festival.${realm}.${id}` as SpriteKey);
+    if (revel.boats) for (let q = 0; q < 4; q++) put(`fishing.${realm}.boat` as SpriteKey, true);
+    this.all.push(...this.stalls);
+  }
+
+  /** The road tile with the most doors around it. */
+  private middle(): number {
+    const n = this.world.size;
+    let [best, most] = [-1, 0];
+    const step = Math.max(1, Math.floor(this.doors.length / 160));
+    for (let q = 0; q < this.doors.length; q += step) {
+      const k = this.doors[q];
+      const [x, y] = [k % n, Math.floor(k / n)];
+      let c = 0;
+      for (const m of this.doors) if (Math.abs((m % n) - x) < 9 && Math.abs(Math.floor(m / n) - y) < 9) c++;
+      if (c > most) [best, most] = [k, c];
+    }
+    return best;
+  }
+
+  private invite(s: Scene): void {
+    const n = this.world.size;
+    let from = any(this.doors);
+    for (let q = 0; q < 8 && (this.far[from] < 4 || this.far[from] > 70); q++) from = any(this.doors);
+    if (this.far[from] < 2) return;
+    const path = [from];
+    const stop = 1 + Math.floor(Math.random() * 7);
+    for (let k = from; this.far[k] > stop; path.push(k)) {
+      const next = [1, -1, n, -n].map((d) => k + d).filter((m) => this.far[m] === this.far[k] - 1);
+      if (!next.length) return;
+      k = any(next);
+    }
+    if (path.length < 3) return;
+    this.all.push({ ...this.walker(this.guest(s), path), stay: 7 + Math.random() * 16 });
+  }
+
+  private air(dt: number, s: Scene): void {
+    for (let q = this.all.length - 1; q >= 0; q--) {
+      const p = this.all[q];
+      if (!p.air) continue;
+      p.life = (p.life ?? 0) - dt;
+      if (p.life <= 0) {
+        this.all.splice(q, 1);
+        continue;
+      }
+      const [x, y, up] = p.drift!;
+      p.spot = [p.spot[0] + x * dt, p.spot[1] + y * dt, p.spot[2] + up * dt];
+      p.run += dt;
+      p.frame = p.key === "fx.burst" ? Math.min(7, Math.floor((1.1 - p.life) * 7.3)) : Math.floor(p.run * 4);
+    }
+    if (!s.revel || this.hub < 0 || !dt || !s.amount) return;
+    this.sparkle -= dt;
+    if (this.sparkle > 0) return;
+    const n = this.world.size;
+    const near = () => [(this.hub % n) + (Math.random() - 0.5) * 20, Math.floor(this.hub / n) + (Math.random() - 0.5) * 20] as [number, number];
+    const base = this.world.level[this.hub] * LEVEL_H;
+    const fly = (key: SpriteKey, variant: number, life: number, up: number, lift: number, wind = 0.25) => {
+      const [x, y] = near();
+      this.all.push({ ...blank, key, variant, pace: 0, gait: "air", facing: 0, spot: [x, y, base + lift], air: true, life, drift: [wind * (0.5 + Math.random()), -wind * (0.5 + Math.random()) * 0.6, up] });
+    };
+    const g: Glitter = s.revel.glitter;
+    this.sparkle = g === "fireworks" ? 0.35 : g === "lanterns" ? 0.45 : 0.12;
+    if (g === "fireworks") fly("fx.burst", Math.floor(Math.random() * 5), 1.08, -4, 85 + Math.random() * 70, 0);
+    else if (g === "lanterns") fly("fx.skylantern", s.realm - 1, 15, 9 + Math.random() * 5, 12, 0.35);
+    else if (g === "petals") fly("fx.bits", 0, 6, -11, 70, 0.7);
+    else if (g === "confetti") fly("fx.bits", 1 + Math.floor(Math.random() * 3), 5, -15, 75, 0.3);
+    else if (g === "mana") fly("fx.bits", 4, 5, 13, 4, 0.1);
+    else if (g === "stars") fly("fx.bits", 5, 4, -22, 95, 0.9);
+    else fly("fx.bits", 6, 6, 14, 4, 0.15);
+  }
+
+  // Gifts and beasts
+
+  private presents(): void {
+    const n = this.world.size;
+    const gifts = joyOf(this.world).gifts;
+    for (let q = this.all.length - 1; q >= 0; q--) if (this.all[q].gift !== undefined && !gifts.some(([k]) => k === this.all[q].gift)) this.all.splice(q, 1);
+    for (const [k] of gifts) {
+      let p = this.all.find((e) => e.gift === k);
+      if (!p) {
+        p = { ...blank, key: "fx.gift", variant: k % 4, pace: 0, gait: "gift", facing: 0, spot: [0, 0, 0], gift: k };
+        this.all.push(p);
+      }
+      p.spot = [(k % n) + 0.5, Math.floor(k / n) + 0.5, this.world.level[k] * LEVEL_H];
+    }
+  }
+  /** Tiles where a gift may lie: on roads around the festival. */
+  giftSpot(): number {
+    if (this.hub < 0) return -1;
+    const n = this.world.size;
+    for (let q = 0; q < 30; q++) {
+      const k = this.hub + Math.floor(Math.random() * 25 - 12) + n * Math.floor(Math.random() * 25 - 12);
+      if (this.far[k] >= 0 && this.far[k] < 26) return k;
+    }
+    return this.hub;
+  }
+
+  private beast(realm: Realm): void {
+    const { hunt } = joyOf(this.world);
+    const i = this.all.findIndex((p) => p.gait === "foe");
+    if (!hunt || hunt.realm !== realm) {
+      if (i >= 0) this.all.splice(i, 1);
+      return;
+    }
+    if (i >= 0) return;
+    const { world } = this;
+    const n = world.size;
+    const from = this.doors.length ? this.middle() : (n >> 1) * n + (n >> 1);
+    const [hx, hy] = [from % n, Math.floor(from / n)];
+    // It waits at the edge of the houses, where there is room for it.
+    for (let r = 9; r < 60; r += 2)
+      for (let q = 0; q < 16; q++) {
+        const a = (q / 16) * Math.PI * 2 + r;
+        const [x, y] = [Math.round(hx + Math.cos(a) * r), Math.round(hy + Math.sin(a) * r)];
+        const o = { key: `foe.${realm}` as SpriteKey, variant: hunt.great ? 1 : 0, facing: 0, x, y };
+        if (x < 10 || y < 10 || x > n - 10 || y > n - 10) continue;
+        const tiles = tilesUnder(world, o);
+        const level = world.level[tiles[0]];
+        if (tiles.length < 9 || tiles.some((k) => this.full[k] || isWay(world.mat[k]) || isWet(world.mat[k]) || world.level[k] !== level)) continue;
+        this.all.push({ ...blank, ...o, pace: 0, gait: "foe", spot: [x, y, level * LEVEL_H], box: standing(world, o).box });
+        return;
+      }
+  }
+  get beastAt(): [number, number] | null {
+    const p = this.all.find((q) => q.gait === "foe");
+    return p ? [p.spot[0] - 1.5, p.spot[1] - 1.5] : null;
+  }
+}

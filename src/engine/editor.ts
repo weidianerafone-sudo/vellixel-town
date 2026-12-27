@@ -77,7 +77,7 @@ export const canTurn = (key: SpriteKey) => defOf(key).facings * defOf(key).varia
 const HISTORY = 200;
 const GATE: SpriteKey = "building.moongate";
 /** What leads to another world, and the panel that asks for the way. */
-const WAY: Partial<Record<SpriteKey, "gate" | "heaven">> = { [GATE]: "gate", "building.rocket": "heaven" };
+const WAY: Partial<Record<SpriteKey, "gate" | "heaven" | "abyss">> = { [GATE]: "gate", "building.rocket": "heaven", "building.subdock": "abyss" };
 const none = (): Edit => ({ tiles: [], add: [], remove: [] });
 const isPaved = (m: number) => isWay(m) || m === Mat.Step || m === Mat.Moss || m === Mat.Paddy || m >= Mat.Crystal;
 
@@ -244,7 +244,7 @@ export class Editor implements Hand {
       this.hold = { x: this.at.x - p.x, y: this.at.y - p.y };
       return true;
     }
-    if (s.erasing || this.ground(s)) {
+    if (s.erasing || this.ground(s) || key?.startsWith("rail.")) {
       const t = this.stage.tileAt(p);
       const { world } = this.stage;
       const k = Math.floor(t.y) * world.size + Math.floor(t.x);
@@ -293,8 +293,19 @@ export class Editor implements Hand {
       for (const o of objects) for (const k of tilesUnder(world, o)) if (s.brush === 1) stroke.done.add(k);
     } else {
       const tool = this.ground(s);
-      if (!tool) return;
       const t = stage.tileAt(p);
+      const key = this.key(s);
+      if (key?.startsWith("rail.")) {
+        // Tracks are drawn in one go, like a road.
+        const spot = { key, variant: 0, facing: 0, x: Math.floor(t.x) + 0.5, y: Math.floor(t.y) + 0.5 };
+        const verdict = canPlace(world, spot);
+        if (!verdict.ok) return;
+        edit = { tiles: [], add: [{ ...spot, id: this.ids++ }], remove: verdict.clears };
+        stage.commit(edit);
+        stroke.edit = merge(stroke.edit, edit);
+        return this.report();
+      }
+      if (!tool) return;
       const tiles = brushTiles(world, t.x, t.y, s.brush).filter((k) => !stroke.done.has(k));
       for (const k of tiles) stroke.done.add(k);
       edit = shapeGround(world, tool, tiles, stroke.flat);
@@ -327,7 +338,7 @@ export class Editor implements Hand {
     } else if (this.moving) {
       const o = this.picked();
       this.moving = false;
-      // A click that hardly moved is no drag: it leaves the thing where it is, and opens a gate or a rocket.
+      // A click that hardly moved is no drag: it leaves the thing where it is, and opens a gate, a rocket or a submarine.
       if (Math.hypot(p.x - this.grip.x, p.y - this.grip.y) < 5) {
         const way = o && WAY[o.key];
         if (way) useIsland.getState().set({ panel: way, selected: null });
@@ -435,6 +446,7 @@ export class Editor implements Hand {
       return false;
     }
     this.do({ tiles: [], add: [{ ...spot, id: this.ids++ }], remove: verdict.clears });
+    if (key === "building.subdock") s.say(tr("The submarine is ready. Click it to dive to the sea floor."));
     if (key === "building.rocket") s.say(tr("The rocket is ready. Click it to fly above the clouds."));
     if (key === GATE) s.say(tr("The gate is open. Click it to step through."));
     if (isPlant(key)) this.variant = Math.floor(Math.random() * defOf(key).variants);

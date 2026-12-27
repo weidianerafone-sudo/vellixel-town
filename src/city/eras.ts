@@ -1,3 +1,4 @@
+import { districtOf, inDome } from "./abyss";
 import { boon, courtOf, inCloud } from "./heaven";
 import { isElsewhere } from "./realm";
 import { RENEWED, type Renewed } from "../art/sprites/renew";
@@ -83,7 +84,7 @@ export const EPOCHS: [Epoch, Epoch, Epoch, Epoch, Epoch] = [
 export const ageOf = (c: City): Age => (isElsewhere(c.place) ? 0 : (c.eras.length as Age));
 
 /** How the roads are paved: by the age, or in the way of the clouds. */
-export const roadsOf = (c: City): number => (c.place === "sky" ? 5 : ageOf(c));
+export const roadsOf = (c: City): number => (c.place === "sky" ? 5 : c.place === "deep" ? 6 : ageOf(c));
 
 /** Days in an age before the next can begin. */
 const LEAST = 4 * DAYS;
@@ -132,6 +133,11 @@ export function renewedLook(o: Pick<Placed, "key" | "variant" | "x" | "y">, age:
 
 /** How an object looks in the age of the town, or null when it looks as it always did. */
 export function lookOf(c: City, o: Pick<Placed, "key" | "variant" | "x" | "y"> & { id?: number }): { key: SpriteKey; variant: number } | null {
+  if (c.place === "deep") {
+    const kind = LOOKS.get(o.key);
+    const key = kind && inDome(districtOf(c.abyss, mix(o.x, o.y, 11)), kind);
+    return key ? { key, variant: (o.variant * 5 + Math.floor(mix(o.x, o.y, 5) * 60)) % defOf(key).variants } : null;
+  }
   if (c.place !== "sky") return changes(o.key) ? renewedLook(o, dressAge(c, o)) : null;
   const kind = LOOKS.get(o.key);
   const lamp = o.key === "light.post" || o.key === "light.street";

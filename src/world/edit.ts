@@ -97,11 +97,12 @@ export function canPlace(world: World, o: Spot, ignore?: number): Verdict {
   const footing = footingOf(o.key);
   if (footing === "land" && tiles.some((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs dry land" };
   if (footing === "water" && tiles.some((k) => !isWet(world.mat[k]))) return { ok: false, why: "Needs water" };
+  if (footing === "track" && !world.objects.some((q) => (q.key.startsWith("rail.") || /^transit\.\d\.station$/.test(q.key)) && tilesUnder(world, q).includes(tiles[0]))) return { ok: false, why: "Trains stand on elevated tracks" };
   const { box } = standing(world, o);
   const clears: Placed[] = [];
   for (const q of world.objects) {
     if (q.id === ignore || Math.abs(q.x - o.x) > 9 || Math.abs(q.y - o.y) > 9) continue;
-    if (!overlap(box, standing(world, q).box)) continue;
+    if (!overlap(box, standing(world, q).box) || (footing === "track" && !q.key.startsWith("people."))) continue;
     if (isPlant(q.key) && !isPlant(o.key)) clears.push(q);
     else return { ok: false, why: "Something is already here" };
   }
@@ -150,7 +151,7 @@ export function shapeGround(world: World, tool: GroundTool, tiles: number[], fla
     if (!under.some((k) => changed.has(k))) continue;
     const footing = footingOf(o.key);
     const l = next(under[0])[1];
-    const fits = under.every((k) => next(k)[1] === l && (footing === "any" || isWet(next(k)[0]) === (footing === "water")));
+    const fits = under.every((k) => next(k)[1] === l && (footing === "any" || footing === "track" || isWet(next(k)[0]) === (footing === "water")));
     // Plants give way to paving and paddies; everything else keeps its ground as it was.
     const buried = isPlant(o.key) && under.some((k) => changed.has(k) && next(k)[0] !== mat[k] && ![Mat.Grass, Mat.Moss, Mat.Sand].includes(next(k)[0]));
     if (fits && !buried) continue;

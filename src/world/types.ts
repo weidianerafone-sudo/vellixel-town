@@ -1,3 +1,4 @@
+import type { Joy } from "../joy/joy";
 import type { Time } from "./time";
 import type { SpriteKey } from "../art/registry";
 import type { City } from "../city/state";
@@ -112,11 +113,11 @@ export enum Mat {
 }
 export const MAT_COUNT = 86;
 
-/** What a road looks like in each age after Edo, and last above the clouds. */
-export const REPAVED: Partial<Record<Mat, [Mat, Mat, Mat, Mat, Mat]>> = {
-  [Mat.Path]: [Mat.Path, Mat.Path, Mat.Paver, Mat.Paver, Mat.Shell],
-  [Mat.Flag]: [Mat.Setts, Mat.Asphalt, Mat.Asphalt, Mat.Glide, Mat.Glide],
-  [Mat.Grand]: [Mat.Setts, Mat.Avenue, Mat.Avenue, Mat.Glide, Mat.Rainbow],
+/** What a road looks like in each age after Edo, then above the clouds and on the sea floor. */
+export const REPAVED: Partial<Record<Mat, [Mat, Mat, Mat, Mat, Mat, Mat]>> = {
+  [Mat.Path]: [Mat.Path, Mat.Path, Mat.Paver, Mat.Paver, Mat.Shell, Mat.Nacre],
+  [Mat.Flag]: [Mat.Setts, Mat.Asphalt, Mat.Asphalt, Mat.Glide, Mat.Glide, Mat.Porthole],
+  [Mat.Grand]: [Mat.Setts, Mat.Avenue, Mat.Avenue, Mat.Glide, Mat.Rainbow, Mat.Pearled],
 };
 export const seenAs = (m: Mat, age: number | undefined): Mat => (age ? (REPAVED[m]?.[age - 1] ?? m) : m);
 
@@ -142,6 +143,10 @@ export interface Placed {
   born?: number;
 }
 
+/** Worlds of their own, which free building reaches too. */
+export type Beyond = "moon" | "sky" | "deep";
+export const BEYOND: Beyond[] = ["moon", "sky", "deep"];
+
 export interface World {
   size: number;
   mat: Uint8Array;
@@ -156,7 +161,9 @@ export interface World {
   /** The calendar of an island without a town. */
   time?: Time;
   /** Set on the free island behind the magic gate. A town knows its own country. */
-  place?: "moon" | "sky";
+  place?: Beyond;
+  /** Collection, festivals and beasts, which belong to the player. */
+  joy?: Joy;
   /** The other towns of the player, packed, by the country they stand in. */
   others?: Record<string, string>;
 }

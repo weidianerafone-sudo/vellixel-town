@@ -1,6 +1,7 @@
 import type { ToWorker } from "../world/bake.worker";
 import { CHUNK, type BakeResult } from "../world/chunk";
 import type { Edit } from "../world/edit";
+import type { Terrain } from "../world/terrain";
 import type { World } from "../world/types";
 import type { Rect } from "./depth";
 
@@ -46,10 +47,10 @@ export class ChunkPool {
   }
 
   /** Grows the island from scratch. */
-  make(): Promise<World> {
+  make(terrain: Terrain = "classic"): Promise<World> {
     return new Promise((r) => {
       this.made.push(r);
-      this.send(this.all[0], { make: true });
+      this.send(this.all[0], { make: terrain });
     });
   }
 

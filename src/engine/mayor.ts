@@ -7,6 +7,7 @@ import { COUNTRIES, isElsewhere, MANA_USE, type Land } from "../city/realm";
 import { barred, link, regionOf } from "../city/region";
 import { accept, favourView, thank } from "../city/favours";
 import { advance, eraView, lookOf } from "../city/eras";
+import { abyssView, dive, LAYERS, PARTS, PEARL, seal, sealPrice, sellPearls, strengthen, warm } from "../city/abyss";
 import { grant, heavenView, kindle } from "../city/heaven";
 import { duty, lifeView, stateOf } from "../city/life";
 import { moodOf, type Mood } from "../city/voices";
@@ -14,7 +15,7 @@ import { begin, check, fight, finish, taleView } from "../city/story";
 import type { Town } from "../city/town";
 import { upgrade, upgradeOf, upgradesOf } from "../city/upgrades";
 import { zoneOfBuilding } from "../city/zones";
-import { tr } from "../i18n";
+import { number, tr } from "../i18n";
 import { SUNRISE, useIsland, type Command, type LotView, type TownView, type Weather } from "../state/store";
 
 const SEASON: Season[] = ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"];
@@ -68,7 +69,7 @@ export class Mayor {
     const { town } = this;
     const s = useIsland.getState();
     // The town waits while the page asks something.
-    const goal = s.welcome || s.promoted !== null || s.dawn !== null || s.scene ? 0 : PACES[s.speed] / DAY_SECONDS;
+    const goal = s.welcome || s.promoted !== null || s.dawn !== null || s.scene || s.panel === "hunt" ? 0 : PACES[s.speed] / DAY_SECONDS;
     // Pausing is immediate, going faster takes a moment.
     this.pace = goal < this.pace ? goal : this.pace + (goal - this.pace) * Math.min(1, dt * 3);
     this.since += dt * this.pace;
@@ -148,7 +149,7 @@ export class Mayor {
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, power: town.flow.power, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
-      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
+      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), abyss: abyssView(town, barred(town, city.place === "deep" ? "home" : "deep")), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
     };
   }
 
@@ -157,7 +158,7 @@ export class Mayor {
     const { town } = this;
     const { city } = town;
     const s = useIsland.getState();
-    const answer = (why: string | null) => why && s.say(tr(why));
+    const answer = (why: string | null, done?: string) => (why ? s.say(tr(why)) : done && s.say(done));
     switch (c.do) {
       case "tax":
         town.setTax(c.to, c.zone);
@@ -172,6 +173,25 @@ export class Mayor {
       case "grant":
         answer(grant(town, c.court));
         break;
+      case "dive":
+        answer(dive(town, c.depth));
+        break;
+      case "strengthen":
+        answer(strengthen(town, c.part), tr("{part} is stronger now.", { part: tr(PARTS[c.part].name) }));
+        break;
+      case "warm":
+        warm(town, c.heat);
+        break;
+      case "seal": {
+        const price = sealPrice(town.city.abyss);
+        answer(seal(town), tr("The wall is tight again. It cost {n} mon.", { n: number(price) }));
+        break;
+      }
+      case "pearls": {
+        const n = Math.floor(town.city.abyss.pearls);
+        answer(sellPearls(town), tr("Sold for {n} mon.", { n: number(n * PEARL) }));
+        break;
+      }
       case "kindle":
         answer(kindle(town, c.sign));
         break;

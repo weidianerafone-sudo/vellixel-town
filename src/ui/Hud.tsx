@@ -1,3 +1,6 @@
+import Hunt from "./Hunt";
+import Joy from "./Joy";
+import { AbyssPanel, FreeSub } from "./town/Abyss";
 import { useEffect, useState, type CSSProperties } from "react";
 import { itemOf } from "../art/catalog";
 import { planOf } from "../world/plans";
@@ -113,7 +116,7 @@ function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void
   else if (item && "ground" in item) bar = <><span>{tr("Drag to use {name}", { name: item.label })}</span><Brush />{!draft && end(tr("Put it back"), () => set({ item: null }))}</>;
   else if (item) bar = <><span>{tr(draft ? "{name}: drag to move it, then press the green tick" : "Click to place {name}", { name: item.label })}</span>{!draft && <>{turn}{end(tr("Put it back"), () => set({ item: null }))}</>}</>;
   else if (selected)
-    bar = <><span>{tr("{name}: drag to move", { name: selected.label })}</span>{selected.way && <button type="button" className={css.main} onClick={() => set({ panel: selected.way!, selected: null })}><Icon name={selected.way === "gate" ? "gate" : "rocket"} size={16} /> {tr(selected.way === "gate" ? "Enter the gate" : "Board the rocket")}</button>}{turn}<button type="button" onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>{end(tr("Let go"), () => set({ selected: null }))}</>;
+    bar = <><span>{tr("{name}: drag to move", { name: selected.label })}</span>{selected.way && <button type="button" className={css.main} onClick={() => set({ panel: selected.way!, selected: null })}><Icon name={selected.way === "gate" ? "gate" : selected.way === "abyss" ? "sub" : "rocket"} size={16} /> {tr(selected.way === "gate" ? "Enter the gate" : selected.way === "abyss" ? "Board the submarine" : "Board the rocket")}</button>}{turn}<button type="button" onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>{end(tr("Let go"), () => set({ selected: null }))}</>;
   else if (panel === "inventory") bar = <span>{tr("Drag a card onto the island, or click something there to move it")}</span>;
   return (
     <>
@@ -182,6 +185,10 @@ export default function Hud() {
         {city && panel === "mood" && <Feelings town={city} />}
         {city && panel === "heaven" && <Heaven town={city} />}
         {!city && panel === "heaven" && <FreeRocket />}
+        {city && panel === "abyss" && <AbyssPanel town={city} />}
+        {!city && panel === "abyss" && <FreeSub />}
+        {panel === "joy" && <Joy town={city || null} />}
+        {panel === "hunt" && <Hunt />}
         {!city && panel === "worlds" && <Worlds />}
         {city && panel === "eras" && <Eras town={city} />}
         {city && panel === "services" && <Services town={city} />}

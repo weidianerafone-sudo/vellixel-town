@@ -1,6 +1,7 @@
 import { isHouse, ITEMS, itemOf, type Item } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
 import { Mat } from "../world/types";
+import type { Realm } from "../joy/goods";
 import type { Land as Place } from "./realm";
 
 /** All numbers of the town in one place. `npm run sim` plays them for years; change them there first. */
@@ -129,6 +130,7 @@ export const SERVICES: Partial<Record<SpriteKey, Service>> = {
   "building.radiotower": { need: "pride", range: 0, price: 24000, upkeep: 190, rank: 4 },
   "building.wheel": { need: "fun", range: 34, price: 32000, upkeep: 240, rank: 4 },
   "building.rocket": { need: "pride", range: 0, price: 70000, upkeep: 400, rank: 5 },
+  "building.subdock": { need: "pride", range: 0, price: 55000, upkeep: 360, rank: 5 },
   // Traffic.
   "building.cornerpost": { need: "post", range: 8, price: 150, upkeep: 8, rank: 1 },
   "building.mound": { need: "post", range: 4, price: 350, upkeep: 4, rank: 1 },
@@ -154,6 +156,16 @@ export const SERVICES: Partial<Record<SpriteKey, Service>> = {
   "building.guild": { need: "guild", range: 0, price: 2800, upkeep: 80, rank: 3 },
   "building.pylon": { need: "ward", range: 18, price: 3500, upkeep: 30, rank: 4 },
 };
+// What every world has in a dress of its own: fun for the people around it, guests, and goods.
+for (const { id } of ITEMS) {
+  const m = /^(zoo|waterpark|ranch|fishing|dining|transit)\.[1-4]\.(\w+)$/.exec(id);
+  if (!m) continue;
+  const [w, d] = defOf(id as SpriteKey).size;
+  const size = w * d;
+  if (m[1] === "transit") {
+    if (m[2] === "station") SERVICES[id as SpriteKey] = { need: "ride", range: 13, price: 2600, upkeep: 60, rank: 2, share: 45 };
+  } else if (size >= 4) SERVICES[id as SpriteKey] = { need: "fun", range: 7 + w + d, price: 130 * size, upkeep: 5 + size * 3, rank: size > 9 ? 3 : size > 4 ? 2 : 1 };
+}
 
 /** What trade brings in a month: a share for each worker of a kind, up to a limit, for each building. */
 export const TRADE: Partial<Record<SpriteKey, { of: "shop" | "work"; each: number; most: number }>> = {
@@ -162,6 +174,8 @@ export const TRADE: Partial<Record<SpriteKey, { of: "shop" | "work"; each: numbe
 };
 /** Visitors who come to see a landmark spend this much for each resident in a month. */
 export const VISITS: Partial<Record<SpriteKey, number>> = { "building.observatory": 0.05, "building.goldhall": 0.11, "building.expo": 0.06, "building.radiotower": 0.09, "building.wheel": 0.07, "building.rocket": 0.1, "decor.buddha": 0.03 };
+VISITS["building.subdock"] = 0.08;
+for (const { id } of ITEMS) if (/^(zoo|waterpark|ranch|fishing|dining)\./.test(id) && SERVICES[id as SpriteKey]) VISITS[id as SpriteKey] = 0.0028 * defOf(id as SpriteKey).size[0] * defOf(id as SpriteKey).size[1];
 /** Meals in a month from each farm worker, and from each hut of fishers. */
 export const FARM_FOOD = 12;
 export const FISH_FOOD = 70;
@@ -262,8 +276,8 @@ export const WORKERS = 0.5;
 export const SHOP_SHARE = 0.2;
 export const WORK_SHARE = 0.31;
 
-export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Cloud decor" | "Story" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
-export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Trade", "Magic", "Magic decor", "Cloud decor", "Story", "Fields", "Nature", "Decor", "Lights", "Animals"];
+export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Cloud decor" | "Undersea decor" | "Attractions" | "Restaurants" | "Festival" | "Story" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
+export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Attractions", "Restaurants", "Festival", "Trade", "Magic", "Magic decor", "Cloud decor", "Undersea decor", "Story", "Fields", "Nature", "Decor", "Lights", "Animals"];
 
 export interface CityItem {
   id: string;
@@ -281,11 +295,15 @@ export interface CityItem {
   era?: number;
   /** Needs the four pieces of the sun. */
   sun?: boolean;
+  /** Only built in this world. */
+  realm?: Realm;
+  /** Wins against the yearly beast of that world. */
+  wins?: number;
 }
 
 const ground = (id: string, tab: CityTab, price: number, rank: number, label?: string, about?: string): CityItem => ({ id, label: label ?? itemOf(id)!.label, tab, price, rank, each: true, about });
 const SERVICE_ORDER: SpriteKey[] = ["decor.well", "building.watermill", "decor.hokora", "building.shrine", "building.temple", "building.pagoda", "building.bell", "building.firetower", "decor.trashbin", "building.dump", "building.wasteyard", "building.bathhouse", "building.watchhouse", "building.magistrate", "building.clinic", "building.hospital", "building.school", "building.academy", "building.graveyard", "building.funeral"];
-const LEISURE: SpriteKey[] = ["building.gazebo", "building.hotspring", "building.park", "building.sumo", "building.theatre", "building.observatory", "building.goldhall", "building.expo", "building.radiotower", "building.wheel", "building.rocket"];
+const LEISURE: SpriteKey[] = ["building.gazebo", "building.hotspring", "building.park", "building.sumo", "building.theatre", "building.observatory", "building.goldhall", "building.expo", "building.radiotower", "building.wheel", "building.subdock", "building.rocket"];
 const TRADES: SpriteKey[] = ["building.granary", "building.fishery", "building.relay", "building.harbor", "building.windmill", "building.kiln", "building.castle"];
 const TRAFFIC: SpriteKey[] = ["building.cornerpost", "building.mound", "building.tollgate", "building.kago", "building.landing", "building.station", "building.warpstone"];
 const MAGIC: SpriteKey[] = ["building.moongate", "building.caravanserai", "building.moonmarket", "building.tavern", "building.grove", "building.lodge", "building.magetower", "building.guild", "decor.conduit", "building.manaworks", "building.pylon", "building.dragonpad"];
@@ -293,9 +311,9 @@ const MAGIC: SpriteKey[] = ["building.moongate", "building.caravanserai", "build
 /** Things that only make a place nicer: price for each, and the rank that opens it. */
 const priceOf = (i: Item & { id: SpriteKey }): [number, number] => {
   const [w, d] = defOf(i.id).size;
-  if (i.realm !== "Japanese" && i.category !== "Animals") return [(/^(building|cloud)\./.test(i.id) ? 120 : i.category === "Nature" ? 14 : i.category === "Lights" ? 60 : 45) * w * d, i.realm === "Cloud" ? 4 : 3];
+  if (i.realm !== "Japanese" && i.category !== "Animals") return [(/^(building|cloud)\./.test(i.id) ? 120 : i.category === "Nature" ? 14 : i.category === "Lights" ? 60 : 45) * w * d, i.realm === "Cloud" || i.realm === "Abyss" ? 4 : 3];
   if (i.category === "Nature") return i.id.startsWith("tree.") ? [20, 0] : [8 * w * d, 0];
-  if (i.category === "Animals") return i.realm === "Cloud" ? [60, 4] : [40, 1];
+  if (i.category === "Animals") return i.realm === "Cloud" || i.realm === "Abyss" ? [60, 4] : [40, 1];
   if (i.id === "light.mana") return [90, 3];
   if (i.category === "Lights") return [45 * w * d, i.id === "light.street" || i.id === "light.string" ? 2 : 0];
   if (i.id === "decor.buddha") return [6000, 4];
@@ -306,18 +324,35 @@ const priceOf = (i: Item & { id: SpriteKey }): [number, number] => {
   return [28 * w * d, i.category === "Garden" ? 0 : w * d > 1 ? 1 : 0];
 };
 
+/** Wins that open the trophy, the statue and the monument of a beast. */
+export const TROPHY: Record<string, number> = { trophy: 1, statue: 2, monument: 4 };
 /** Monuments of the main story, in the order of its chapters. */
 export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "building.storystone", "building.elfharp", "building.runeanvil", "building.heroes", "building.manaprism", "building.worldbell"];
 
+/** Zoos, water parks, ranches, piers, restaurants, festival stalls, tracks and trophies: every world has its own. */
+const OUTING = /^(zoo|waterpark|ranch|fishing|dining|festival|transit|trophy|rail)\.([1-4])/;
+const outings: CityItem[] = ITEMS.flatMap((i): CityItem[] => {
+  const m = OUTING.exec(i.id);
+  if (!m || "ground" in i) return [];
+  const [w, d] = defOf(i.id).size;
+  const [kind, realm] = [m[1], Number(m[2]) as Realm];
+  const base = { id: i.id, label: i.label, realm };
+  if (kind === "trophy") return [{ ...base, tab: "Story", price: 0, rank: 0, wins: TROPHY[i.id.split(".")[2]] ?? 1, about: "Everybody around it is proud" }];
+  if (kind === "rail") return [{ ...base, tab: "Traffic", price: 70, rank: 2, about: "High above the streets. Trains run once a station joins it" }];
+  const s = SERVICES[i.id];
+  const about = s?.need === "ride" ? "Trains above the streets take the crowds off the roads" : s ? "Fun for a district, guests, and goods for your collection" : undefined;
+  return [{ ...base, tab: kind === "transit" ? "Traffic" : kind === "dining" ? "Restaurants" : kind === "festival" ? "Festival" : "Attractions", price: s?.price ?? 45 * w * d, rank: s?.rank ?? 1, about }];
+});
+
 const extras: CityItem[] = ITEMS.flatMap((i) => {
-  if ("ground" in i || SERVICES[i.id] || isHouse(i.category) || i.category === "People" || i.category === "Vehicles" || i.id.startsWith("ages.") || i.id === "decor.rack" || i.id === "decor.rift" || i.id === "building.sunaltar" || PRIZES.includes(i.id)) return [];
-  const tab: CityTab = i.realm === "Cloud" ? "Cloud decor" : i.realm === "Magic" && i.id !== "animal.wyvern" && i.id !== "animal.wisp" ? "Magic decor" : i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
+  if ("ground" in i || SERVICES[i.id] || isHouse(i.category) || i.category === "People" || i.category === "Vehicles" || i.id.startsWith("ages.") || i.id === "decor.rack" || i.id === "decor.rift" || i.id === "building.sunaltar" || PRIZES.includes(i.id) || OUTING.test(i.id) || i.id === "building.subdock") return [];
+  const tab: CityTab = i.realm === "Abyss" ? "Undersea decor" : i.realm === "Cloud" ? "Cloud decor" : i.realm === "Magic" && i.id !== "animal.wyvern" && i.id !== "animal.wisp" ? "Magic decor" : i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
   const [price, rank] = priceOf(i as Item & { id: SpriteKey });
   return [{ id: i.id, label: i.label, tab, price, rank }];
 });
 
 /** Landmarks that only a later age can build. */
-const ERA_OF: Partial<Record<SpriteKey, number>> = { "building.expo": 1, "building.radiotower": 2, "building.wheel": 3, "building.rocket": 4 };
+const ERA_OF: Partial<Record<SpriteKey, number>> = { "building.expo": 1, "building.radiotower": 2, "building.wheel": 3, "building.subdock": 2, "building.rocket": 4 };
 
 const ABOUT: Partial<Record<SpriteKey, string>> = {
   "decor.well": "Water nearby", "building.watermill": "Water far around, beside water", "decor.hokora": "A place to pray", "building.shrine": "Prayer for a district", "building.temple": "Prayer for a large district",
@@ -325,7 +360,7 @@ const ABOUT: Partial<Record<SpriteKey, string>> = {
   "building.firetower": "Sees fires from far away", "building.wasteyard": "Carts the dirt away", "decor.trashbin": "For the rubbish of 7 tiles around", "building.dump": "Three carts empty the bins into it", "building.graveyard": "A last rest for 60 people", "building.funeral": "Leads families to the graveyard", "building.bathhouse": "Keeps a district clean", "building.watchhouse": "Keeps thieves away", "building.magistrate": "Law for a whole district",
   "building.clinic": "Heals the sick nearby", "building.hospital": "Heals a whole district", "building.school": "Children learn to read", "building.academy": "Learning for a whole district",
   "building.park": "Pond, bridge and trees", "building.sumo": "Wrestlers draw a crowd", "building.theatre": "Plays for a whole town", "building.observatory": "Visitors come to see the stars", "building.goldhall": "Visitors come from everywhere",
-  "building.expo": "All the wonders of steam under one roof", "building.radiotower": "The whole region listens to your town", "building.wheel": "Fun for a whole town, with a view", "building.rocket": "Leads above the clouds",
+  "building.expo": "All the wonders of steam under one roof", "building.radiotower": "The whole region listens to your town", "building.wheel": "Fun for a whole town, with a view", "building.rocket": "Leads above the clouds", "building.subdock": "Submarines dive to the domes on the sea floor",
   "building.fishery": "Fish for 70 people, beside water", "building.relay": "Travellers bring money to shops", "building.harbor": "Ships sell what workshops make, beside water",
   "building.windmill": "30 power without smoke", "building.kiln": "90 power, but it smokes",
   "building.cornerpost": "Crossings nearby pass twice as many", "building.mound": "A roundabout with its ring of road", "building.tollgate": "Earns from everyone on the road beside it",
@@ -358,6 +393,7 @@ export const CITY_ITEMS: CityItem[] = [
   ground("ground.water", "Fields", 12, 1),
   ground("ground.grass", "Fields", 4, 0),
   ground("ground.moss", "Fields", 5, 1),
+  ...outings,
   ...extras,
 ];
 
@@ -373,6 +409,6 @@ export function charm(key: SpriteKey): number {
   if (key.startsWith("nature.")) return 0.35;
   if (key.startsWith("animal.")) return 0.8;
   const i = byId.get(key);
-  if (i?.chapter) return 10;
-  return i && (i.tab === "Decor" || i.tab === "Magic decor" || i.tab === "Cloud decor" || i.tab === "Lights") ? Math.min(12, 1 + i.price / 80) : 0;
+  if (i?.chapter || i?.wins) return 10;
+  return i && (i.tab === "Decor" || i.tab === "Magic decor" || i.tab === "Cloud decor" || i.tab === "Undersea decor" || i.tab === "Festival" || i.tab === "Lights") ? Math.min(12, 1 + i.price / 80) : 0;
 }

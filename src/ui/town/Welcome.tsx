@@ -7,13 +7,14 @@ import css from "../hud.module.css";
 import Icon from "../Icon";
 import { InstallButton } from "../Install";
 import { EnterCode } from "../Linked";
+import { TERRAINS, type Terrain } from "../../world/terrain";
 import t from "./town.module.css";
 
 /** The first question: a town with money and rules, or free building. */
 export default function Welcome({ close }: { close?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
-  const [flat, setFlat] = useState(false);
+  const [terrain, setTerrain] = useState<Terrain>("classic");
   const [busy, setBusy] = useState(false);
   const { list, problem } = useSaves();
   const { lang } = useLang();
@@ -35,13 +36,25 @@ export default function Welcome({ close }: { close?: () => void }) {
     <dialog ref={ref} className={`${css.ask} ${t.welcome}`} aria-labelledby="welcome-title" onCancel={(e) => !close && e.preventDefault()} onClose={() => close?.()}>
       <div>
         <h2 id="welcome-title"><Icon name="logo" />Vellixel Town</h2>
-        <button type="button" className={t.choice} autoFocus disabled={busy} onClick={() => void begin(() => startOver("city", flat))}>
+        <fieldset className={t.lands}>
+          <legend>{tr("Shape of the island")}</legend>
+          <div>
+            {TERRAINS.map((q) => (
+              <label key={q.id} title={tr(q.about)}>
+                <input type="radio" name="terrain" value={q.id} checked={terrain === q.id} onChange={() => setTerrain(q.id)} />
+                <img src={`/terrain/${q.id}.png`} alt="" width={96} height={52} loading="lazy" />
+                <span>{tr(q.name)}</span>
+              </label>
+            ))}
+          </div>
+          <p>{tr(TERRAINS.find((q) => q.id === terrain)!.about)}</p>
+        </fieldset>
+        <button type="button" className={t.choice} autoFocus disabled={busy} onClick={() => void begin(() => startOver("city", terrain))}>
           <Icon name="home" /><span><b>{tr("New town")}</b><small>{tr("Grow a hamlet into a castle town, with money, needs and seasons.")}</small></span>
         </button>
-        <button type="button" className={t.choice} disabled={busy} onClick={() => void begin(() => startOver("free", flat))}>
+        <button type="button" className={t.choice} disabled={busy} onClick={() => void begin(() => startOver("free", terrain))}>
           <Icon name="box" /><span><b>{tr("Build freely")}</b><small>{tr("The whole island and every item, without money or rules.")}</small></span>
         </button>
-        <label className={t.flat}><input type="checkbox" checked={flat} onChange={(e) => setFlat(e.target.checked)} /><Icon name="plain" size={16} />{tr("Start on flat ground, without trees, rocks and hills")}</label>
         {!close && (list ?? []).slice(0, 3).map((s) => (
           <button key={s.id} type="button" disabled={busy} onClick={() => void begin(() => openSave(s))}>{tr("Open {name}", { name: s.name })}</button>
         ))}

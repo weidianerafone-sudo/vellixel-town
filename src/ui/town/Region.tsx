@@ -13,14 +13,15 @@ const SPOTS: Record<Land, { x: number; y: number; rows: string[] }> = {
   valley: { x: 35, y: 20, rows: ["  gggggg", " ghhhhhhgg", "gghllhhhhg", " ghhhllhhg", " gghhhhhgg", "   gggll"] },
   snow: { x: 33, y: 2, rows: ["   ww  ww", "  wwwwwwwww", " wwwsswwwwww", "wwwwwwwsswww", "  ccwwwwwcc", "    cccc"] },
   moon: { x: 3, y: 1, rows: ["    pp", "  ppaapp", " paavvaap", " pavvvvap", " paavvaap", "  ppaapp", "    pp"] },
+  deep: { x: 22, y: 23, rows: ["   tttt", " tttuutt", "ttuukuutt", " tttuuttt", "   tttt"] },
   sky: { x: 17, y: 1, rows: ["    www", " wwwkkwww", "wwkkakkkww", " wwwkkwwww", "   wwww"] },
 };
-const INK: Record<string, string> = { h: "#98a640", g: "#4f8148", l: "#f6c78f", w: "#fbf0d8", s: "#aab5be", c: "#7b86a2", p: "#7444a6", a: "#4a9296", v: "#cdeeb0", k: "#eba8bd" };
+const INK: Record<string, string> = { h: "#98a640", g: "#4f8148", l: "#f6c78f", w: "#fbf0d8", s: "#aab5be", c: "#7b86a2", p: "#7444a6", a: "#4a9296", v: "#cdeeb0", k: "#eba8bd", t: "#2b6577", u: "#68a795" };
 const middle = (id: Land): [number, number] => {
   const { x, y, rows } = SPOTS[id];
   return [x + Math.max(...rows.map((r) => r.length)) / 2, y + rows.length / 2];
 };
-const LINE: Record<string, [string, string]> = { sea: ["#a6d4b2", "1 1"], road: ["#f6c78f", "none"], rail: ["#cf4035", "2 1"], gate: ["#e0a6ec", "1 2"], rocket: ["#fbf0d8", "0.6 1.6"] };
+const LINE: Record<string, [string, string]> = { sea: ["#a6d4b2", "1 1"], road: ["#f6c78f", "none"], rail: ["#cf4035", "2 1"], gate: ["#e0a6ec", "1 2"], rocket: ["#fbf0d8", "0.6 1.6"], sub: ["#fdb04e", "0.8 1.2"] };
 
 /** All towns of the player on one map, with the ways between them. */
 export default function Region({ town }: { town: TownView }) {

@@ -9,6 +9,11 @@ import * as sg from "./sprites/skygarden";
 import * as dp from "./sprites/depths";
 import * as oc from "./sprites/seafolk";
 import * as og from "./sprites/seagarden";
+import * as fe from "./sprites/feast";
+import * as fo from "./sprites/foes";
+import * as le from "./sprites/leisure";
+import * as tr from "./sprites/transit";
+import { WORLDS, type World } from "./sprites/worlds";
 import * as mk from "./sprites/marks";
 import * as pl from "./sprites/plenty";
 import * as now from "./sprites/now";
@@ -28,7 +33,7 @@ import * as k from "./sprites/folk";
 import * as n from "./sprites/plants";
 import * as w from "./sprites/spells";
 import * as y from "./sprites/tale";
-import { flowers, petal, rock, tuft } from "./sprites/small";
+import { flowers, petal, rock, tuft, bits, burst, gift, skyLantern } from "./sprites/small";
 import { sakura } from "./sprites/sakura";
 import { shrine } from "./sprites/shrine";
 import * as t from "./sprites/traffic";
@@ -397,7 +402,35 @@ const street = Object.fromEntries(AGES.flatMap((a) => [
   [`people.rail${a}`, turns(RAILS[a - 1], 6, (v, m) => now.railcar(a, v, m))],
 ])) as Record<`ages.${e.Age}.lamp` | `people.ride${e.Age}` | `people.rail${e.Age}`, SpriteDef>;
 
+// What every world has in a dress of its own: zoos, water parks, ranches, the shore, restaurants, festivals and trains.
+const FAMILIES = { zoo: le.zooOf, waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf } as const;
+export type FamilyName = keyof typeof FAMILIES;
+/** How a thing is called in each world. */
+const DRESS: Record<World, string> = { 1: "", 2: "Enchanted ", 3: "Sky ", 4: "Undersea " };
+const called = (w: World, name: string) => { const full = DRESS[w] + name; return full[0].toUpperCase() + full.slice(1); };
+const outings = Object.fromEntries((Object.keys(FAMILIES) as FamilyName[]).flatMap((of) => WORLDS.flatMap((w) =>
+  Object.entries(FAMILIES[of](w)).map(([id, it]) => [
+    `${of}.${w}.${id}`,
+    def(id.startsWith("pen") ? it.name : of === "trophy" ? `${fo.FOE_NAMES[w]}: ${it.name}` : called(w, it.name), 4, 2, [it.size[0], it.size[1]], le.build(of, w, id, it)),
+  ]),
+))) as Record<`${FamilyName}.${World}.${string}`, SpriteDef>;
+const movers = Object.fromEntries(WORLDS.flatMap((w) => [
+  [`rail.${w}`, def(called(w, "elevated track"), 32, 1, [1, 1], tr.track(w))],
+  [`foe.${w}`, def(fo.FOE_NAMES[w], 2, 2, [3, 3], fo.foe(w))],
+  ...([0, 1, 2, 3] as const).map((t) => [`people.sky${w}${t}`, turns(tr.TRAINS[w][t], 6, tr.car(w, t))]),
+  ...Object.entries(tr.fleet[w]).map(([id, [name, make]]) => [`people.fleet${w}${id}`, turns(name, 4, make)]),
+  ...Object.entries(tr.MOUNTS[w]).map(([id, [name, make]]) => [`people.mount${w}${id}`, turns(name, 3, make)]),
+])) as Record<`rail.${World}` | `foe.${World}` | `people.sky${World}${0 | 1 | 2 | 3}` | `people.fleet${World}${string}` | `people.mount${World}${string}`, SpriteDef>;
+const costumed = Object.fromEntries(Object.entries(fo.COSPLAY).map(([k, [label, make]]) => [`people.cos${k}`, turns(label, 3, make)])) as Record<`people.cos${keyof typeof fo.COSPLAY}`, SpriteDef>;
+/** The things of one family in one world. */
+export const familyOf = (of: FamilyName, w: World) => Object.keys(FAMILIES[of](w)).map((id): `${FamilyName}.${World}.${string}` => `${of}.${w}.${id}`);
+export const COSTUMED = Object.keys(costumed) as (keyof typeof costumed)[];
+export const MOVERS = Object.keys(movers) as (keyof typeof movers)[];
+
 export const SPRITES = {
+  ...outings,
+  ...movers,
+  ...costumed,
   ...aged,
   ...renewed,
   ...street,
@@ -466,6 +499,7 @@ export const SPRITES = {
   "building.expo": def("Exhibition palace", 2, 2, [5, 4], mk.expo),
   "building.radiotower": def("Radio tower", 2, 2, [4, 4], mk.radiotower),
   "building.wheel": def("Ferris wheel", 2, 2, [5, 3], mk.wheel),
+  "building.subdock": def("Submarine dock", 2, 2, [4, 4], tr.subdock),
   "building.rocket": def("Rocket base", 2, 2, [5, 5], mk.rocket),
   "people.gent": turns("Gentleman", 3, now.gent),
   "people.dame": turns("Lady with parasol", 4, now.dame),
@@ -816,6 +850,10 @@ export const SPRITES = {
   "animal.manafish": turns("Mana fish", 3, k.manafish),
   "ground.tuft": small("Grass tuft", 6, (v) => tuft(v)),
   "fx.petal": small("Petal", 1, () => petal()),
+  "fx.burst": small("Firework", 5, burst),
+  "fx.skylantern": small("Sky lantern", 4, skyLantern),
+  "fx.bits": small("Festival confetti", 7, bits),
+  "fx.gift": small("Gift", 4, gift),
   "fx.bubble": small("Bubble", 23, (v) => c.bubble(v)),
   "fx.saucer": small("Hollow ship", 1, m.saucer),
   "fx.star": small("Falling star", 1, () => m.star()),
@@ -824,10 +862,11 @@ export const SPRITES = {
   "fx.fire": small("Fire", 1, d.blaze),
 } satisfies Record<string, SpriteDef>;
 
-export type SpriteKey = keyof typeof SPRITES;
+/** Families are built from lists, so their keys are patterns. */
+export type SpriteKey = keyof typeof SPRITES | keyof typeof outings | keyof typeof movers;
 
 export const isSpriteKey = (k: unknown): k is SpriteKey => typeof k === "string" && Object.hasOwn(SPRITES, k);
-export const defOf = (key: SpriteKey): SpriteDef => SPRITES[key];
+export const defOf = (key: SpriteKey): SpriteDef => (SPRITES as Record<string, SpriteDef>)[key];
 
 export function footprintOf(key: SpriteKey, facing: number): [number, number] {
   const [w, d] = defOf(key).size;

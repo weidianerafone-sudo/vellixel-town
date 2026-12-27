@@ -3,7 +3,8 @@ import { packCity, unpackCity, type CityData } from "../city/state";
 import { claimed } from "./edit";
 import { OLD_SIZE, SIZE } from "./generate";
 import { packTime, unpackTime, type TimeData } from "./time";
-import { MAT_COUNT, MAX_LEVEL, type Placed, type World } from "./types";
+import { packJoy, unpackJoy, type JoyData } from "../joy/joy";
+import { BEYOND, MAT_COUNT, MAX_LEVEL, type Beyond, type Placed, type World } from "./types";
 
 /** Island as plain JSON. Positions are in hundredths of a tile. */
 export interface Snapshot {
@@ -16,7 +17,8 @@ export interface Snapshot {
   /** Six numbers for each object: key, variant, facing, x, y, 1 when the player placed it. */
   objects: number[];
   /** A free island behind the magic gate. */
-  place?: "moon" | "sky";
+  place?: Beyond;
+  joy?: JoyData;
   /** The days of a free island. Not in older ones. */
   time?: TimeData;
   /** The town, when there is one. */
@@ -35,7 +37,7 @@ export function pack(world: World): Snapshot {
   const keys = [...new Set(world.objects.map((o) => o.key))];
   const index = new Map(keys.map((k, i) => [k, i]));
   const objects = world.objects.flatMap((o) => [index.get(o.key)!, o.variant, o.facing, Math.round(o.x * 100), Math.round(o.y * 100), o.mine ? 1 : 0]);
-  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.place ? { place: world.place } : {}), ...(world.city ? { city: packCity(world, world.city) } : world.time ? { time: packTime(world) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
+  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.place ? { place: world.place } : {}), ...(world.joy ? { joy: packJoy(world.joy) } : {}), ...(world.city ? { city: packCity(world, world.city) } : world.time ? { time: packTime(world) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
 }
 
 const whole = (v: unknown, below: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < below;
@@ -78,5 +80,5 @@ export function unpack(data: unknown): World {
   }
   const others: Record<string, string> = {};
   for (const [id, text] of Object.entries(s.others ?? {})) if (typeof text === "string") others[id] = text;
-  return { size, mat, level, taken: claimed(size, list), objects: list, ...((s.place === "moon" || s.place === "sky") && !s.city ? { place: s.place } : {}), ...(s.city ? { city: unpackCity(s.city, size, places) } : { time: unpackTime(s.time, list, places) }), ...(Object.keys(others).length ? { others } : {}) };
+  return { size, mat, level, taken: claimed(size, list), objects: list, ...(s.place && BEYOND.includes(s.place) && !s.city ? { place: s.place } : {}), ...(s.joy ? { joy: unpackJoy(s.joy, size * size) } : {}), ...(s.city ? { city: unpackCity(s.city, size, places) } : { time: unpackTime(s.time, list, places) }), ...(Object.keys(others).length ? { others } : {}) };
 }

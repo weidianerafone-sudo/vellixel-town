@@ -100,7 +100,7 @@ export default function Inventory() {
   const land = useIsland((s) => s.realm);
   if (land !== lastLand) [lastLand, lastRealm] = [land, null];
   const [, redraw] = useState(0);
-  const realm: Realm = lastRealm ?? (land === "sky" ? "Cloud" : land === "moon" ? "Magic" : "Japanese");
+  const realm: Realm = lastRealm ?? (land === "deep" ? "Abyss" : land === "sky" ? "Cloud" : land === "moon" ? "Magic" : "Japanese");
   const pick = (r: Realm) => {
     lastRealm = r;
     redraw((n) => n + 1);

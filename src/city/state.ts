@@ -1,3 +1,4 @@
+import { newAbyss, unpackAbyss, type Abyss } from "./abyss";
 import { newHeaven, unpackHeaven, type Heaven } from "./heaven";
 import type { World } from "../world/types";
 import { COUNTRIES, EXPORTS, KINS, MOST_REP, newGate, ORDERS, STOCK, WARES, WAYS, type Gate, type Good, type Land as Place, type Sister, type Way } from "./realm";
@@ -125,11 +126,13 @@ export interface City {
   finds: Set<string>;
   /** Star dust and the courts above the clouds. */
   heaven: Heaven;
+  /** The town on the floor of the sea. */
+  abyss: Abyss;
 }
 
 export const newCity = (size: number, seed: number): City => ({
   money: START_MONEY, day: 0, tax: TAX.start, shopTax: TAX.start, workTax: TAX.start, loans: [], decrees: new Set(), names: new Map(), rank: 0, seed: seed >>> 0, zones: new Uint8Array(size * size), lots: new Map(), grades: new Map(), closed: new Set(),
-  rice: 60, events: [], disasters: true, calm: 14, feast: -12, shame: 0, guide: 0, reports: [], won: false, quests: new Set(), sandbox: false, place: "home", sisters: [], links: {}, gate: newGate(), tale: newTale(), heaven: newHeaven(), life: newLife(), favours: newFavours(), eras: [], finds: new Set(),
+  rice: 60, events: [], disasters: true, calm: 14, feast: -12, shame: 0, guide: 0, reports: [], won: false, quests: new Set(), sandbox: false, place: "home", sisters: [], links: {}, gate: newGate(), tale: newTale(), heaven: newHeaven(), abyss: newAbyss(), life: newLife(), favours: newFavours(), eras: [], finds: new Set(),
 });
 
 /** The town as plain JSON. Objects are named by their place in the list of the island. */
@@ -165,6 +168,7 @@ export interface CityData {
   eras?: number[];
   finds?: string[];
   heaven?: Heaven;
+  abyss?: Abyss;
   /** Not in towns from before there were missions. */
   quests?: string[];
   /** Runs of equal zones. */
@@ -192,7 +196,7 @@ export function packCity(world: World, c: City): CityData {
     version: 1, day, tax, rank, seed, disasters, calm, feast, shame, guide, won, quests: [...c.quests], taxes: [c.shopTax, c.workTax], loans: c.loans.map((l) => [l.id, l.left]), decrees: [...c.decrees],
     names: [...c.names].filter(([id]) => place.has(id)).map(([id, n]) => [place.get(id)!, n]), kept: [...c.lots.values()].filter((l) => l.keep && place.has(l.id)).map((l) => place.get(l.id)!),
     sandbox: c.sandbox, place: c.place, sisters: c.sisters.map((s) => ({ ...s, net: tenth(s.net) })), links: structuredClone(c.links) as Record<string, Way[]>, gate: structuredClone(c.gate), tale: packTale(c.tale),
-    life: packLife(c.life, place), eras: [...c.eras], finds: [...c.finds], heaven: structuredClone(c.heaven), favours: { ...structuredClone(c.favours), list: c.favours.list.filter((f) => place.has(f.lot)).map((f) => ({ ...f, lot: place.get(f.lot)! })) },
+    life: packLife(c.life, place), eras: [...c.eras], finds: [...c.finds], heaven: structuredClone(c.heaven), abyss: { ...structuredClone(c.abyss), pearls: tenth(c.abyss.pearls) }, favours: { ...structuredClone(c.favours), list: c.favours.list.filter((f) => place.has(f.lot)).map((f) => ({ ...f, lot: place.get(f.lot)! })) },
     money: tenth(c.money), rice: tenth(c.rice), zones,
     lots: [...c.lots.values()].filter((l) => place.has(l.id)).flatMap((l) => [place.get(l.id)!, l.zone, l.tier, tenth(l.pop), tenth(l.happy), l.age, l.empty, l.burn, l.hurt]),
     ...(c.grades.size ? { grades: [...c.grades].filter(([id]) => place.has(id)).map(([id, g]): [number, number] => [place.get(id)!, g]) } : {}),
@@ -264,6 +268,7 @@ export function unpackCity(data: unknown, size: number, places: (number | undefi
   c.favours = unpackFavours(d.favours, places, num, size * size);
   Object.assign(c, unpackEras(d.eras, d.finds, num));
   c.heaven = unpackHeaven(d.heaven, num, size * size);
+  c.abyss = unpackAbyss(d.abyss, num, size * size);
   c.disasters = d.disasters !== false;
   c.won = d.won === true;
   const zones = list<number>(d.zones, size * size * 2);

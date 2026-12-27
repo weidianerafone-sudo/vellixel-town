@@ -21,12 +21,38 @@ function Motion() {
   );
 }
 
+/** Festivals and the collection, and the beast while it is here. */
+function Fairground({ open }: { open: (p: Panel) => void }) {
+  const panel = useIsland((s) => s.panel);
+  const fresh = useIsland((s) => s.joy?.fresh ?? 0);
+  const party = useIsland((s) => !!s.joy?.revel);
+  const beast = useIsland((s) => !!s.joy?.hunt);
+  const { set } = useIsland.getState();
+  return (
+    <>
+      <button type="button" data-opens="joy" aria-pressed={panel === "joy"} aria-label={tr("Festivals and collection")} title={tr("Festivals and collection")} onClick={() => open("joy")}>
+        <Icon name="gift" />
+        <span>{tr("Festival")}</span>
+        {(fresh > 0 || party) && <i data-hot={party || undefined}>{party ? "!" : fresh}</i>}
+      </button>
+      {beast && (
+        <button type="button" data-opens="hunt" aria-label={tr("The yearly beast is here!")} title={tr("The yearly beast is here!")} onClick={() => set({ panel: "hunt", selected: null })}>
+          <Icon name="beast" />
+          <span>{tr("Beast")}</span>
+          <i data-hot="">!</i>
+        </button>
+      )}
+    </>
+  );
+}
+
 /** Buttons at the left edge: how the people feel, and what there is to do for them. */
 export default function Side({ town, open }: { town: TownView | null; open: (p: Panel) => void }) {
   const panel = useIsland((s) => s.panel);
   // Free building has nobody to look after, and the guide shows one thing at a time.
   const guided = !!town && town.guide >= 0 && town.guide < GUIDE.length;
-  if (!town || guided) return <nav className={t.side} data-guided={guided || undefined} aria-label={tr("Motion")}><Motion /></nav>;
+  if (guided) return <nav className={t.side} data-guided aria-label={tr("Motion")}><Motion /></nav>;
+  if (!town) return <nav className={t.side} aria-label={tr("Festivals and collection")}><Fairground open={open} /><Motion /></nav>;
   const { tale, favours, quests, mood } = town;
   const worst = mood.wishes.filter((w) => w.n >= town.pop * 0.25).length;
   const list: { id: Panel; name: string; icon: IconName | number; badge: number | string; hot?: boolean }[] = [
@@ -37,6 +63,7 @@ export default function Side({ town, open }: { town: TownView | null; open: (p: 
     { id: "services", name: "Services", icon: "upgrade", badge: 0 },
     { id: "eras", name: "Ages", icon: "clock", badge: town.era.why || town.place === "moon" ? 0 : "!", hot: true },
     { id: "heaven", name: "Clouds", icon: "rocket", badge: town.heaven.here ? town.heaven.courts.filter((c) => c.ask && c.ask.have >= c.ask.need).length : !town.heaven.known && !town.heaven.why ? "!" : 0, hot: true },
+    ...(town.abyss.known || !town.abyss.why ? [{ id: "abyss" as Panel, name: "Dome", icon: "sub" as IconName, badge: town.abyss.here ? town.abyss.breaches.length : !town.abyss.known ? "!" : 0, hot: true }] : []),
   ];
   return (
     <nav className={t.side} aria-label={tr("People and quests")}>
@@ -47,6 +74,7 @@ export default function Side({ town, open }: { town: TownView | null; open: (p: 
           {!!b.badge && <i data-hot={b.hot || undefined}>{b.badge}</i>}
         </button>
       ))}
+      <Fairground open={open} />
       <Motion />
     </nav>
   );

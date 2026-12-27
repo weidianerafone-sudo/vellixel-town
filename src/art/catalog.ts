@@ -1,9 +1,9 @@
 import { Mat } from "../world/types";
-import { defOf, type Aged, type SkySeat, type SpriteKey } from "./registry";
+import { COSTUMED, defOf, familyOf, MOVERS, type FamilyName, type Aged, type SkySeat, type SpriteKey } from "./registry";
 import { SEAFOLK } from "./sprites/seafolk";
 import { FOLK } from "./sprites/skyfolk";
 
-export const CATEGORIES = ["Paths", "Terrain", "Nature", "Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Shrines", "Decor", "Garden", "Lights", "People", "Vehicles", "Animals"] as const;
+export const CATEGORIES = ["Paths", "Terrain", "Nature", "Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Zoo", "Waterpark", "Ranch", "Fishing", "Dining", "Festival", "Transit", "Shrines", "Decor", "Garden", "Lights", "People", "Vehicles", "Animals"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 /** The four parts of the inventory. All hold the same kinds of things, and equally many of them. */
@@ -14,20 +14,20 @@ const MAGIC_NAME: Partial<Record<Category, string>> = { Shrines: "Wonders" };
 export const nameOf = (c: Category, realm: Realm): string => (realm !== "Japanese" && MAGIC_NAME[c]) || c;
 
 /** Where an item may stand. */
-export type Footing = "land" | "water" | "any";
+export type Footing = "land" | "water" | "any" | "track";
 
 export type GroundTool = { op: "raise" | "lower" | "flatten" | "water" } | { op: "paint"; mat: Mat };
 
 export type Item =
   | { id: string; label: string; category: Category; realm: Realm | null; ground: GroundTool }
-  | { id: SpriteKey; label: string; category: Category; realm: Realm; footing: Footing };
+  | { id: SpriteKey; label: string; category: Category; realm: Realm | null; footing: Footing };
 
 /** Buildings of the inventory. */
-export const isHouse = (c: Category) => ["Homes", "Shops", "Work", "Farms", "Public", "Leisure"].includes(c);
+export const isHouse = (c: Category) => ["Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Zoo", "Waterpark", "Ranch", "Fishing", "Dining"].includes(c);
 
 const paint = (id: string, label: string, category: Category, mat: Mat, realm: Realm = "Japanese"): Item => ({ id, label, category, realm, ground: { op: "paint", mat } });
 const shape = (op: "raise" | "lower" | "flatten" | "water", label: string): Item => ({ id: `ground.${op}`, label, category: "Terrain", realm: null, ground: { op } });
-const stock = (realm: Realm) => (category: Category, ...keys: SpriteKey[]): Item[] => keys.map((id) => ({ id, label: defOf(id).label, category, realm, footing: footingOf(id) }));
+const stock = (realm: Realm | null) => (category: Category, ...keys: SpriteKey[]): Item[] => keys.map((id) => ({ id, label: defOf(id).label, category, realm, footing: footingOf(id) }));
 const things = stock("Japanese");
 const wonders = stock("Magic");
 const clouds = stock("Cloud");
@@ -47,6 +47,9 @@ const ANYWHERE: SpriteKey[] = ["building.seatorii", "building.jetty", "building.
   "people.skyship1", "people.skyship2", "people.skyship3", "people.skyship4", "people.skywing1", "people.skywing2", "people.skywing3", "people.skywing4", "people.swanboat", "people.comet", "people.paperbird", "nature.cloudrock", "nature.skyislet", "decor.bowbridge", "decor.cloudbridge", "animal.rainbowparrot", "animal.skydragon", "animal.skyjelly", "animal.cloudmanta", "animal.sunbutterfly", "animal.skykoi"];
 
 export function footingOf(key: SpriteKey): Footing {
+  if (key.startsWith("people.sky") && /\d\d$/.test(key)) return "track";
+  if (/^rail\.|^transit\.\d\.station|^fishing\.\d\.(pier|deck|boathouse|lighthouse)/.test(key)) return "any";
+  if (/^fishing\.\d\.(boat|raft)$/.test(key)) return "water";
   return ON_WATER.includes(key) ? "water" : ANYWHERE.includes(key) ? "any" : "land";
 }
 
@@ -180,7 +183,7 @@ export const ITEMS: Item[] = [
   paint("ground.reefbed", "Coral reef", "Terrain", Mat.Reefbed, "Abyss"),
   paint("ground.meadow", "Seagrass meadow", "Terrain", Mat.Meadow, "Abyss"),
   paint("ground.ooze", "Deep ooze", "Terrain", Mat.Ooze, "Abyss"),
-  paint("ground.vents", "Vent field", "Terrain", Mat.Vents, "Abyss"),
+  paint("ground.vents", "Field of vents", "Terrain", Mat.Vents, "Abyss"),
   paint("ground.brine", "Brine lake", "Terrain", Mat.Brine, "Abyss"),
   paint("ground.kelpbed", "Kelp bed", "Terrain", Mat.Kelpbed, "Abyss"),
   paint("ground.glowbed", "Glowing algae field", "Terrain", Mat.Glowbed, "Abyss"),
@@ -198,6 +201,28 @@ export const ITEMS: Item[] = [
   ...sea("People", ...(Object.keys(SEAFOLK) as (keyof typeof SEAFOLK)[]).map((k): SpriteKey => `people.${k}`)),
   ...sea("Vehicles", "people.seacoach1", "people.seasled1", "people.seacoach2", "people.seasled2", "people.seacoach3", "people.seasled3", "people.seacoach4", "people.seasled4", "people.bathysphere", "people.commutersub", "people.rov", "people.subshuttle", "people.cargosub", "people.crabwalker", "people.jellycab", "people.turtleferry"),
   ...sea("Animals", "animal.dolphin", "animal.shark", "animal.octopus", "animal.crab", "animal.seaturtle", "animal.mantaray", "animal.narwhal", "animal.clownfish", "animal.lanternfish", "animal.lobster", "animal.seaotter", "animal.seal", "animal.penguin", "animal.electriceel", "animal.nautilus", "animal.pufferfish", "animal.seadragon", "animal.bluewhale"),
+  // What every world has in a dress of its own.
+  ...REALMS.flatMap((realm, i) => {
+    const w = (i + 1) as 1 | 2 | 3 | 4;
+    const own = stock(realm);
+    const of = (name: FamilyName) => familyOf(name, w);
+    const moving = (kind: string) => MOVERS.filter((k) => k.startsWith(`people.${kind}${w}`));
+    return [
+      ...own("Zoo", ...of("zoo")),
+      ...own("Waterpark", ...of("waterpark")),
+      ...own("Ranch", ...of("ranch"), ...moving("mount")),
+      ...own("Fishing", ...of("fishing")),
+      ...own("Dining", ...of("dining")),
+      ...own("Festival", ...of("festival")),
+      ...own("Transit", `rail.${w}`, ...of("transit"), ...moving("sky")),
+      ...own("Shrines", ...of("trophy")),
+      ...own("Vehicles", ...moving("fleet")),
+    ];
+  }),
+  // Costumes know no borders.
+  ...stock(null)("People", ...COSTUMED),
+  // So is the way down to the sea floor.
+  ...stock(null)("Transit", "building.subdock"),
 ];
 
 const byId = new Map(ITEMS.map((i) => [i.id, i]));

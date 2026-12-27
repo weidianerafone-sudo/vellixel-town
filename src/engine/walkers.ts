@@ -1,4 +1,5 @@
-import type { SpriteKey } from "../art/registry";
+import { COSTUMED, MOVERS, type SpriteKey } from "../art/registry";
+import { SEAFOLK } from "../art/sprites/seafolk";
 import { tilesUnder } from "../world/edit";
 import { isWet, type Placed, type World } from "../world/types";
 import { along } from "./way";
@@ -15,6 +16,11 @@ const PACE: Partial<Record<SpriteKey, number>> = {
   "people.herald": 10, "people.sunpriest": 7, "people.painter": 10, "people.ribbondancer": 13, "people.stargazer": 7, "people.starfisher": 9, "people.drummer": 10, "people.raincaller": 8, "people.shepherd": 9, "people.waterer": 9, "people.baker": 10, "people.skyguard": 9, "people.skyqueen": 7, "people.skyking": 8, "people.harpist": 8, "people.cloudchild": 17, "people.weaver": 8, "people.skypost": 16, "people.windmonk": 9, "people.archer": 13, "people.moonmaiden": 7, "people.stormknight": 10, "people.cloudspirit": 8, "people.kiteflyer": 14, "people.frostling": 12, "people.emberkin": 13, "people.mermaid": 8, "people.angel": 9, "people.starkeeper": 8, "people.moonrabbit": 14, "people.cloudsailor": 11, "people.puppet": 9, "people.gent": 9, "people.dame": 8, "people.clerk": 12, "people.office": 11, "people.youth": 14, "people.nova": 12, "people.robot": 8,
   "animal.cloudpuppy": 17, "animal.sunlion": 10, "animal.stardeer": 13, "animal.thundergoat": 12, "animal.rainbowparrot": 14, "animal.skydragon": 15, "animal.skyjelly": 5, "animal.cloudmanta": 9, "animal.sunbutterfly": 9, "animal.starturtle": 3, "animal.cloudelephant": 7, "animal.suncrane": 7, "animal.raiju": 19, "animal.snowswan": 7, "animal.dreamtapir": 8, "animal.cloudpanda": 8, "animal.skykoi": 9, "animal.rainbowhorse": 18, "animal.boar": 12, "animal.bear": 9, "animal.squirrel": 18, "animal.frog": 9, "animal.crow": 10, "animal.skywhale": 7, "animal.seahorse": 7, "animal.salamander": 9, "animal.snowbear": 9, "animal.cloudsheep": 8,
 };
+/** Those of the sea floor, costumes, and everything that is ridden or driven. */
+for (const k of Object.keys(SEAFOLK)) PACE[`people.${k}` as SpriteKey] = 9;
+for (const k of COSTUMED) PACE[k] = 10;
+for (const k of MOVERS) if (/^people\.(fleet|mount)/.test(k)) PACE[k] = k.includes("mount") ? 15 : 18;
+for (const [k, v] of Object.entries({ dolphin: 16, shark: 13, octopus: 8, crab: 9, seaturtle: 7, mantaray: 11, narwhal: 11, clownfish: 12, lanternfish: 8, lobster: 7, seaotter: 12, seal: 9, penguin: 11, electriceel: 12, nautilus: 6, pufferfish: 7, seadragon: 13, bluewhale: 6 })) PACE[`animal.${k}` as SpriteKey] = v;
 /** Length of one tile on screen. */
 const TILE = 18;
 /** Tiles that somebody strays from home at most. */

@@ -38,7 +38,7 @@ export const SPARK: Record<Sky, number> = { 1: ROSE, 2: MANA, 3: GOLD, 4: MANA }
 export const puff = (p: Pen, k: Sky, x: number, y: number, z: number, r: number) => orb(p, x, y, z, r, FLUFF[k], 2.7);
 
 /** Everything rests on a bank of cloud. */
-function bank(p: Pen, k: Sky, w: number, d: number, seed: number): void {
+export function bank(p: Pen, k: Sky, w: number, d: number, seed: number): void {
   const r = min(w, d) * 0.3;
   for (const [x, y] of [[w * 0.25, d * 0.25], [w * 0.75, d * 0.25], [w * 0.25, d * 0.75], [w * 0.5, d * 0.5]]) p.turn(x, y, 0, 3, () => r, FLUFF[k], 2.4);
   const n = max(3, round((w + d) / 11));
@@ -85,7 +85,7 @@ function wall(k: Sky, f: Face, u: number, wide: number, z: number, h: number, fl
 }
 
 /** Walls of a province over a rectangle. Returns where they end. */
-function walls(p: Pen, k: Sky, x0: number, y0: number, x1: number, y1: number, z0: number, h: number, floors = 1): number {
+export function walls(p: Pen, k: Sky, x0: number, y0: number, x1: number, y1: number, z0: number, h: number, floors = 1): number {
   [x0, y0, x1, y1, z0, h] = [x0, y0, x1, y1, z0, h].map(round);
   p.box(x0, y0, z0, x1, y1, z0 + h, k === 3 ? R.tile : k === 4 ? SLATE : R.plaster, 3, (f, a, z) => {
     if (f === "top") return k === 1 ? R.sand[3] : k === 2 ? R.tile[4] : k === 3 ? R.tile[1] : R.stone[2];
@@ -95,7 +95,7 @@ function walls(p: Pen, k: Sky, x0: number, y0: number, x1: number, y1: number, z
   return z0 + h;
 }
 /** Round walls. */
-function drum(p: Pen, k: Sky, x: number, y: number, z0: number, r: number, h: number, floors = 1): number {
+export function drum(p: Pen, k: Sky, x: number, y: number, z0: number, r: number, h: number, floors = 1): number {
   const each = h / floors;
   p.turn(x, y, round(z0), round(z0 + h), (t) => (k === 4 ? r * (1.12 - t * 0.16) : r), k === 1 ? PEACH : MAIN[k], k === 3 ? 2.2 : 2.9, (t, f) => {
     const [z, q] = [t * h, (t * h) % each];

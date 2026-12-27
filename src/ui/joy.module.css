@@ -1,0 +1,377 @@
+/* Collection, festivals, mounts and medals. */
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+
+.goods,
+.meals,
+.revels,
+.riders,
+.medals,
+.parts {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.goods {
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+}
+
+.goods button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 74px;
+  padding: 6px 4px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.goods button[data-none] svg {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+
+.goods button[data-none] {
+  color: #d4c5b2;
+}
+
+.count {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  color: #ffe193;
+}
+
+.realm {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 7px;
+  height: 7px;
+  background: #fdb04e;
+}
+
+.realm[data-realm="2"] {
+  background: #b06fd4;
+}
+
+.realm[data-realm="3"] {
+  background: #94b8e0;
+}
+
+.realm[data-realm="4"] {
+  background: #3f8486;
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  align-items: start;
+  margin: 0 0 8px;
+  padding: 8px;
+  background: #0004;
+}
+
+.detail p {
+  margin: 0;
+}
+
+.detail > div {
+  grid-column: 2;
+}
+
+.recipe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 4px 0;
+}
+
+.recipe span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.recipe [data-short] {
+  color: #ee8499;
+}
+
+.revels li,
+.riders li,
+.medals li,
+.parts li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 6px 8px;
+  background: #0003;
+}
+
+.revels li[data-on] {
+  background: #cf403555;
+  box-shadow: inset 0 0 0 2px #fdb04e;
+}
+
+.revels small,
+.riders small,
+.medals small,
+.parts small {
+  display: block;
+  color: #d4c5b2;
+}
+
+.face {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+}
+
+.face canvas {
+  max-width: 44px;
+  max-height: 44px;
+  object-fit: contain;
+}
+
+.steeds {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.steeds button {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 2px;
+  overflow: hidden;
+}
+
+.steeds canvas {
+  max-width: 46px;
+  max-height: 46px;
+}
+
+.medals li {
+  grid-template-columns: auto 1fr auto;
+}
+
+.medals li:not([data-done]) .disc {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+}
+
+.stats b {
+  color: #ffe193;
+}
+
+.beast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px;
+  background: #95243b88;
+}
+
+/* Depth of the domes. */
+.layers {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+
+.layers button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  padding: 8px;
+  text-align: left;
+}
+
+.layers button:nth-child(1) {
+  background: #3a7a9e;
+}
+
+.layers button:nth-child(2) {
+  background: #21417c;
+}
+
+.layers button:nth-child(3) {
+  background: #101a45;
+}
+
+.layers button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px #ffe193;
+}
+
+.layers small {
+  grid-column: 1 / -1;
+}
+
+.gauge {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  margin: 0 0 8px;
+}
+
+.gauge > i {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 12px;
+  background: #0006;
+}
+
+.gauge > i > b {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #3f8486;
+}
+
+.gauge[data-bad] > i > b {
+  background: #cf4035;
+}
+
+/* The game against the yearly beast. */
+.hunt {
+  width: min(460px, calc(100vw - 20px));
+  text-align: center;
+}
+
+.arena {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  margin: 6px 0;
+  padding: 10px 0 0;
+  overflow: hidden;
+  background: #171c4f;
+}
+
+.arena[data-realm="1"] {
+  background: linear-gradient(#2f3a6b 0 60%, #447040 60%);
+}
+
+.arena[data-realm="2"] {
+  background: linear-gradient(#241a45 0 60%, #2f566f 60%);
+}
+
+.arena[data-realm="3"] {
+  background: linear-gradient(#5a7ab0 0 60%, #c8e0f3 60%);
+}
+
+.arena[data-realm="4"] {
+  background: linear-gradient(#101a45 0 60%, #1f4a66 60%);
+}
+
+.monster {
+  height: 150px;
+  display: grid;
+  place-items: end center;
+}
+
+.monster canvas {
+  max-width: 92%;
+  image-rendering: pixelated;
+}
+
+.monster[data-hit] {
+  animation: hit 0.28s steps(4);
+}
+
+.monster[data-strike] {
+  animation: strike 0.34s steps(4);
+}
+
+@keyframes hit {
+  0% { transform: translateX(0); filter: brightness(2.2); }
+  30% { transform: translateX(10px); }
+  60% { transform: translateX(-8px); }
+}
+
+@keyframes strike {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(18px) scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .monster[data-hit],
+  .monster[data-strike] {
+    animation: none;
+  }
+}
+
+.meter {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.bars {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.hp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.hp i {
+  width: 14px;
+  height: 10px;
+  background: #0007;
+}
+
+.hp i[data-on] {
+  background: #cf4035;
+}
+
+.hearts {
+  color: #ee8499;
+  letter-spacing: 2px;
+}
+
+.word {
+  min-height: 1.4em;
+  margin: 4px 0;
+  color: #ffe193;
+}
+
+.hud .strike,
+.strike {
+  width: 100%;
+  min-height: 60px;
+  font-size: 20px;
+  touch-action: manipulation;
+}

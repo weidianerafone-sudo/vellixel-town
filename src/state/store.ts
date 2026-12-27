@@ -1,3 +1,4 @@
+import type { Terrain } from "../world/terrain";
 import { create } from "zustand";
 import { tr } from "../i18n";
 import type { Season } from "../art/palette";
@@ -10,6 +11,9 @@ import type { Stop } from "../city/region";
 import type { Ending, Move, TaleView } from "../city/story";
 import type { FavourView } from "../city/favours";
 import type { Age, EraView } from "../city/eras";
+import type { AbyssView, Depth, Part } from "../city/abyss";
+import type { Rider } from "../joy/goods";
+import type { JoyView } from "../engine/fair";
 import type { Court, HeavenView, Sign } from "../city/heaven";
 import type { LifeView } from "../city/life";
 import type { Mood } from "../city/voices";
@@ -24,7 +28,7 @@ export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
 /** Stands in for the number of an age when the sun returns above the clouds. */
 export const SUNRISE = 99;
 
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds" | "plans";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds" | "plans" | "abyss" | "joy" | "hunt";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -89,6 +93,7 @@ export interface TownView {
   mood: Mood;
   era: EraView;
   heaven: HeavenView;
+  abyss: AbyssView;
   favours: { list: FavourView[]; helped: number; title?: string };
   /** The gate has been built, or this is the world behind it. */
   magic: boolean;
@@ -101,7 +106,7 @@ export type Command =
   | { do: "zoom"; by: 1 | -1 }
   | { do: "clear"; what: "mine" | "all" }
   | { do: "flatten"; what: Plain }
-  | { do: "open"; island: Snapshot | null; mode?: Mode; flat?: boolean; /** The same island from another device: the view stays where it is. */ stay?: boolean; then?: (error?: string) => void }
+  | { do: "open"; island: Snapshot | null; mode?: Mode; terrain?: Terrain; /** The same island from another device: the view stays where it is. */ stay?: boolean; then?: (error?: string) => void }
   | { do: "tax"; to: number; zone?: Zone }
   | { do: "advance" }
   | { do: "borrow" | "repay"; id: number }
@@ -127,6 +132,16 @@ export type Command =
   | { do: "disasters" | "aging" | "seasons"; on: boolean }
   | { do: "era"; to: number }
   | { do: "look"; at: number }
+  | { do: "sell"; good: string; n: number }
+  | { do: "cook" | "serve"; good: string }
+  | { do: "mount"; rider: Rider; key: SpriteKey | null }
+  | { do: "revel"; id: string }
+  | { do: "wake" | "seen" | "seal" | "pearls" }
+  | { do: "settle"; won: boolean; clean: boolean }
+  | { do: "pluck"; at: number }
+  | { do: "dive"; depth: Depth }
+  | { do: "strengthen"; part: Part }
+  | { do: "warm"; heat: number }
   | { do: "goto"; x: number; y: number };
 
 /** The calendar of an island for free building. */
@@ -215,7 +230,7 @@ export interface IslandState {
   erasing: boolean;
   brush: number;
   /** Object picked on the island, with what the hint bar says about it. */
-  selected: { id: number; label: string; way?: "gate" | "heaven" } | null;
+  selected: { id: number; label: string; way?: "gate" | "heaven" | "abyss" } | null;
   /** Looks at the zone of the picked building instead of its card, at a level that it may not have yet. */
   zoning: { grade: number | null } | null;
   /** Why the last action did nothing, or what it did. */
@@ -237,6 +252,8 @@ export interface IslandState {
   /** Asks what to play. Shown when no island is kept yet. */
   welcome: boolean;
   town: TownView | null;
+  /** Collection, festivals and the yearly beast. */
+  joy: JoyView | null;
   /** The days of an island without a town. */
   time: TimeView | null;
   speed: Speed;
@@ -314,6 +331,7 @@ export const useIsland = create<IslandState>((set) => ({
   realm: "home",
   welcome: false,
   town: null,
+  joy: null,
   time: null,
   speed: 1,
   layer: null,

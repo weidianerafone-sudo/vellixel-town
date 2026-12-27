@@ -1,7 +1,7 @@
 import { hash } from "../noise";
 import { FIRE, PAPER_LIT, R } from "../palette";
 import type { Pen } from "../piece";
-import { BASALT, bubbles, CORAL, coral, crown, dome, drum, type Deep, GLASS, INK, kelp, MAIN, PEARL, SPARK, STEEL, TRIM, tunnel } from "./depths";
+import { BASALT, bubbles, CORAL, coral, crown, dome, type Deep, GLASS, INK, kelp, MAIN, PEARL, SPARK, STEEL, TRIM, tunnel } from "./depths";
 import { orb, sparks } from "./glade";
 import { GILT, WHITE } from "./heavens";
 import type { Ramp } from "./homes";

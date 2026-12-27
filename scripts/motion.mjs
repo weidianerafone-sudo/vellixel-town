@@ -79,7 +79,7 @@ ok("undo brings all of it back", f.high === before.high && f.all === before.all 
 // A new town on flat ground.
 await press("Menu pulau");
 await page.getByRole("button", { name: "Mulai baru" }).click();
-await page.getByRole("checkbox", { name: /tanah datar/ }).check();
+await page.getByRole("radio", { name: "Datar polos" }).check({ force: true });
 if (shots) await page.screenshot({ path: `${shots}/welcome-${size}.png` });
 await page.getByRole("button", { name: /^Kota baru/ }).click();
 await page.waitForFunction(() => window.vellixel.game.mayor, null, { timeout: 30000 });

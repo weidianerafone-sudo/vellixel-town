@@ -1,7 +1,8 @@
 import type { SpriteKey } from "../art/registry";
 import { settled, type Court } from "../city/heaven";
 import { KINS, type Kin } from "../city/realm";
-import { ageOf } from "../city/eras";
+import { ageOf, type Age } from "../city/eras";
+import { SEAFOLK } from "../art/sprites/seafolk";
 import type { Errand } from "../city/life";
 import type { Town } from "../city/town";
 import { LEVEL_H } from "../art/iso";
@@ -36,6 +37,11 @@ const RAILS = { 1: ["people.rail1", 3, 24], 2: ["people.rail2", 3, 30], 3: ["peo
 /** Folk of the clouds, and those who come with each court. */
 const CLOUDS: [key: SpriteKey, variants: number, pace: number][] = [["people.angel", 3, 11], ["people.cloudsailor", 3, 13], ["people.moonrabbit", 3, 15], ["people.starkeeper", 3, 10], ["people.angel", 3, 12]];
 const COURTIERS: Record<Court, [key: SpriteKey, variants: number, pace: number]> = { 1: ["people.frostling", 3, 12], 2: ["people.emberkin", 3, 14], 3: ["people.mermaid", 3, 10], 4: ["people.puppet", 3, 11] };
+/** Folk of the domes on the sea floor. */
+const DIVERS: [key: SpriteKey, variants: number, pace: number][] = (Object.keys(SEAFOLK) as (keyof typeof SEAFOLK)[]).filter((k) => k !== "seaking" && k !== "seaqueen").map((k) => [`people.${k}`, 2, 11]);
+/** Somebody who fits the world and its age. */
+export const folkOf = (realm: 1 | 2 | 3 | 4, age: Age): [SpriteKey, number, number] =>
+  realm === 2 ? PEOPLE[any(KINS)] : realm === 3 ? (Math.random() < 0.6 ? any(CLOUDS) : COURTIERS[any([1, 2, 3, 4] as const)]) : realm === 4 ? any(DIVERS) : age && Math.random() < KEEN[age] ? any(LATER[age]) : any(KINDS);
 /** Lies along its way. Most designs count twice: towards the viewer and away. */
 const rolls = (key: SpriteKey) => /^people\.(tram|ride|rail|craft)/.test(key);
 const PUPIL: [key: SpriteKey, variants: number, pace: number] = ["people.pupil", 4, 16];
@@ -48,7 +54,7 @@ const LANE = 0.2;
 export const MOST = 150;
 
 /** On foot, looking over a plot, in a caravan, on rails, or something that came out of a rift. */
-type Gait = "walk" | "plan" | "caravan" | "tram" | "haunt" | "errand" | "pet";
+type Gait = "walk" | "plan" | "caravan" | "tram" | "haunt" | "errand" | "pet" | "stall" | "air" | "gift" | "foe";
 
 export interface Passer {
   key: SpriteKey;
@@ -271,6 +277,7 @@ export class Crowd {
   /** One of the townsfolk, from this world or the other. */
   private who(town: Town): [SpriteKey, number, number] {
     if (town.city.place === "moon" && Math.random() < 0.75) return PEOPLE[any(KINS)];
+    if (town.city.place === "deep") return any(DIVERS);
     if (town.city.place === "sky" && Math.random() < 0.85) return Math.random() < 0.5 ? any(CLOUDS) : COURTIERS[any(settled(town.city.heaven))];
     let dice = Math.random();
     for (const q of KINS) if ((dice -= town.kinShare(q)) < 0) return PEOPLE[q];

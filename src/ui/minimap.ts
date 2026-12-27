@@ -39,7 +39,7 @@ export function minimap(world: World): string {
     const slot = dot(o.key);
     if (slot) slots[Math.floor(((o.x + o.y) / (2 * n)) * H) * W + Math.floor(((o.x - o.y) / n + 1) * (W / 2))] = slot;
   }
-  const lut = buildLut({ hour: 12, season: ((p) => (p === "moon" || p === "sky" ? p : "spring" as const))(placeOf(world)), tick: 0, snow: false, gloom: 0 });
+  const lut = buildLut({ hour: 12, season: ((p) => (p === "moon" || p === "sky" || p === "deep" ? p : "spring" as const))(placeOf(world)), tick: 0, snow: false, gloom: 0 });
   const img = new ImageData(W, H);
   slots.forEach((slot, p) => slot && img.data.set([lut[slot * 4], lut[slot * 4 + 1], lut[slot * 4 + 2], 255], p * 4));
   const c = document.createElement("canvas");

@@ -98,3 +98,67 @@ export function petal(): Sprite {
   });
   return { key: "fx.petal", footprint: [1, 1], frames };
 }
+
+/** A light that burst in the sky: it opens, hangs, and falls apart. */
+export function burst(variant: number): Sprite {
+  const hues = [[R.lamp[2], R.lamp[1], R.lacquer[3]], [R.sakura[5], R.sakura[4], R.sakura[2]], [R.water[5], R.water[4], R.water[2]], [R.lamp[2], R.foliage[4], R.foliage[2]], [R.plaster[3], R.lamp[2], R.sakura[3]]][variant % 5];
+  const frames = Array.from({ length: 8 }, (_, f) => {
+    const c = new PixelCanvas(75, 75, 37, 37);
+    const r = [4, 12, 20, 26, 30, 32, 33, 33][f];
+    if (!f) c.set(37 - 37, 37 - 37, R.plaster[3]);
+    for (let ring = 0; ring < 3; ring++) {
+      const many = [22, 14, 7][ring];
+      for (let i = 0; i < many; i++) {
+        const a = (i / many) * Math.PI * 2 + ring * 0.4 + variant;
+        const far = r * [1, 0.66, 0.33][ring] * (0.92 + hash(i, ring, 7) * 0.12);
+        if (f > 4 && hash(i, ring, f) < (f - 4) * 0.27) continue;
+        const [x, y] = [37 + Math.cos(a) * far, 37 + Math.sin(a) * far * 0.94 + (f > 3 ? (f - 3) ** 1.6 * 0.7 : 0)];
+        c.set(Math.round(x) - 37, Math.round(y) - 37, hues[f > 5 ? 2 : (ring + (f > 2 ? 1 : 0)) % 3]);
+        // A tail points back to the middle.
+        if (f > 0 && f < 6) c.set(Math.round(x - Math.cos(a) * 2) - 37, Math.round(y - Math.sin(a) * 2) - 37, hues[2]);
+      }
+    }
+    return c;
+  });
+  return { key: "fx.burst", footprint: [1, 1], frames };
+}
+
+/** Paper lantern, wisp light, sun lamp or jellyfish that floats up into the night. */
+export function skyLantern(variant: number): Sprite {
+  const [glow, warm, rim] = [[R.lamp[2], R.lamp[1], R.lacquer[2]], [R.water[5], R.sakura[4], R.tile[1]], [R.plaster[3], R.lamp[2], R.sakura[3]], [R.water[5], R.sakura[4], R.water[2]]][variant % 4];
+  const rows = variant % 4 === 3 ? ["..rrr..", ".rgggr.", "rgggggr", "rwgggwr", ".w.w.w.", ".w...w.", "...w..."] : [".rrrrr.", "rgggggr", "rgggggr", "rwgggwr", ".rwgwr.", ".rwwwr.", "..www.."];
+  const frames = [0, 1].map((f) => {
+    const c = new PixelCanvas(7, 9, 3, 8);
+    rows.forEach((row, y) => [...row].forEach((ch, x) => ch !== "." && c.set(x - 3, y + (y > 3 && f && variant % 4 === 3 ? 1 : 0) - 8, ch === "g" ? glow : ch === "w" ? warm : rim)));
+    return c;
+  });
+  return { key: "fx.skylantern", footprint: [1, 1], frames };
+}
+
+/** What drifts through the air at a festival: petals, paper in three colours, mana, falling stars, bubbles. */
+export function bits(variant: number): Sprite {
+  const inks: Record<string, number>[] = [
+    { a: R.sakura[5], b: R.sakura[3] }, { a: R.lacquer[3], b: R.lacquer[2] }, { a: R.lamp[2], b: R.lamp[1] }, { a: R.water[5], b: R.water[3] },
+    { a: R.water[5], b: R.sakura[4] }, { a: R.plaster[3], b: R.lamp[2] }, { a: R.plaster[3], b: R.water[4] },
+  ];
+  const shapes = variant < 4 ? [["ab.", ".b."], ["aab", "..."], ["a..", "ab."], [".a.", ".b."]] : variant === 4 ? [[".a.", "aba", ".a."], [".b.", "bab", ".b."]] : variant === 5 ? [["....b", "...b.", "aab..", "aa..."], ["....b", "..bb.", "aab..", ".a..."]] : [[".bb.", "ba.b", "b..b", ".bb."], [".bb.", "b.ab", "b..b", ".bb."]];
+  const frames = shapes.map((rows) => {
+    const c = new PixelCanvas(5, 4);
+    rows.forEach((row, y) => [...row].forEach((ch, x) => ch !== "." && c.set(x, y, inks[variant % 7][ch])));
+    return c;
+  });
+  return { key: "fx.bits", footprint: [1, 1], frames };
+}
+
+/** Parcel with a ribbon that somebody left on the road. */
+export function gift(variant: number): Sprite {
+  const [a, b, d] = [[R.lacquer[3], R.lacquer[2], R.lamp[2]], [R.water[4], R.water[3], R.plaster[3]], [R.sakura[4], R.sakura[2], R.plaster[3]], [R.foliage[4], R.foliage[3], R.lamp[2]]][variant % 4];
+  const rows = ["..y.y...", "...y....", ".aayaab.", "aaayaabb", "yyyyyyyy", "aaayaabb", "aaayaabb", ".aayaab."];
+  const frames = [0, 1, 2, 1].map((lift, f) => {
+    const c = new PixelCanvas(14, 16, 7, 14);
+    rows.forEach((row, y) => [...row].forEach((ch, x) => ch !== "." && c.set(x + 3 - 7, y + 7 - lift - 14, ch === "y" ? d : ch === "a" ? a : b)));
+    for (const [x, y] of [[1, 6], [12, 4], [6, 1], [11, 12]]) if ((x + y + f) % 3 === 0) for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) c.set(x + i - 7, y + j - 14, R.lamp[2]);
+    return c;
+  });
+  return { key: "fx.gift", footprint: [1, 1], frames };
+}

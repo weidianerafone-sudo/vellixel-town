@@ -7,7 +7,7 @@ import { defOf, type SpriteKey } from "../art/registry";
 import { Zone } from "../city/rules";
 import type { Land } from "../city/realm";
 import { crossFree, heartOf, travel } from "../city/region";
-import { lookOf, roadsOf } from "../city/eras";
+import { ageOf, lookOf, roadsOf, type Age } from "../city/eras";
 import { fillOf, MAGIC_NAMES, NAMES } from "../city/life";
 import { feel, IDLE, ON_DUTY, VOICES } from "../city/voices";
 import { itemOf } from "../art/catalog";
@@ -24,7 +24,7 @@ import { applyEdit, isEmpty, tilesUnder, type Edit } from "../world/edit";
 import { plainEdit, type Plain } from "../world/plain";
 import { levelUnder, pickTile, standing, toScreen, toTile, type Standing } from "../world/place";
 import { pack, unpack, type Snapshot } from "../world/save";
-import { Mat, placeOf, seenAs, type Placed, type World } from "../world/types";
+import { Mat, placeOf, seenAs, type Beyond, type Placed, type World } from "../world/types";
 import { ArtStore, type Art, type ArtId } from "./artStore";
 import { AtlasBuilder, dataTexture } from "./atlas";
 import { Camera, type Point } from "./camera";
@@ -35,6 +35,9 @@ import type { DepthOverlay } from "./depthOverlay";
 import { dirtyRects, subtract } from "./dirty";
 import { Builder } from "./builder";
 import { Crowd, FACES, type Passer } from "./crowd";
+import { Fair } from "./fair";
+import { Parade, trackLook, tracksOf, type Extra } from "./parade";
+import { worldRealm } from "../joy/joy";
 import { Editor, type Hand, type Stage } from "./editor";
 import { CLOUD_H, CLOUD_W, FinalPass } from "./finalPass";
 import { GroundMarks } from "./groundMarks";
@@ -111,6 +114,10 @@ interface Chunk {
 /** Trees that lose their leaves. */
 const BARE: SpriteKey[] = ["tree.sakura", "tree.maple", "tree.ginkgo"];
 
+/** Whoever has nothing to say. */
+const QUIET = new Set<Passer["gait"]>(["tram", "caravan", "stall", "air", "gift"]);
+/** Heard at festivals. */
+const CHEERS = ["What a festival!", "Have you tried the food stalls?", "Look, over there!", "I want to stay all night!", "This is the best day of the year!"];
 /** How fast people walk at each speed of the calendar. While the days are paused they only walk when the player turns motion on. */
 const STRIDE = [1, 1, 1.35, 1.8];
 /** Seconds in which one season turns into the next. */
@@ -247,6 +254,13 @@ export class Game implements Stage {
   private mapped = false;
   private ground = new GroundMarks();
   private crowd = new Crowd();
+  private parade = new Parade();
+  private fair: Fair | null = null;
+  private marching = new Set<Passer>();
+  /** Tracks above the streets, by tile. */
+  private roofs = new Map<number, Actor>();
+  private tracks = new Set<number>();
+  private roofsAt = -1;
   /** Buildings that started to go up since the last frame. */
   private begun: Placed[] = [];
   private spectacle = new Spectacle(this.art, this.objects, this.shadows, (x, y) => this.works.cloud(x, y, 1e6));
@@ -458,6 +472,10 @@ export class Game implements Stage {
     this.calendar?.destroy();
     this.calendar = null;
     this.crowd.clear();
+    this.fair?.destroy();
+    this.fair = null;
+    this.parade.use(world);
+    this.marching.clear();
     this.talk.clear();
     this.filledAt = -1;
     this.begun = [];
@@ -484,6 +502,10 @@ export class Game implements Stage {
       this.calendar = new Calendar(world);
       set({ speed: 1 });
     }
+    this.fair = new Fair(world, this.mayor?.town ?? null, this.parade, (text, o) => {
+      const a = this.actors.get(o.id);
+      if (a && this.inView(a) && this.cam.scale > 0.8) this.notes.add(text, "gain", a.x, a.y - a.lift - 14);
+    });
     this.spectacle.open(this.mayor?.town ?? null);
     this.editor.reset();
   }
@@ -544,15 +566,16 @@ export class Game implements Stage {
   /** Art that an object has in the age of its town. */
   private lookFor(o: Omit<Placed, "id">): ArtId {
     const { city } = this.world;
+    if (o.key.startsWith("rail.")) return { key: o.key, variant: trackLook(this.world, this.tracks, o), facing: o.facing };
     const later: { key: SpriteKey; variant: number; grade?: number } | null = city ? lookOf(city, o as Placed) : lookNow(this.world, o);
     const grade = city ? city.grades.get((o as Placed).id) : later?.grade;
     return { ...(later ?? { key: o.key, variant: o.variant }), facing: o.facing, ...(grade ? { grade } : {}) };
   }
 
   /** Other worlds have one look all year. */
-  private elsewhere(): "moon" | "sky" | null {
+  private elsewhere(): Beyond | null {
     const place = placeOf(this.world);
-    return place === "moon" || place === "sky" ? place : null;
+    return place === "moon" || place === "sky" || place === "deep" ? place : null;
   }
 
   /** Buildings take on the looks of a new age one after another, and all roads at once. */
@@ -584,7 +607,7 @@ export class Game implements Stage {
       else b.node.zIndex = this.sorted.rank[b.index];
       this.list.push(b);
       // A few at a time stand in scaffolding, the others are done overnight.
-      if (shown < 6 && this.inView(b) && !useIsland.getState().still) {
+      if (shown < 6 && !a.o.key.startsWith("rail.") && this.inView(b) && !useIsland.getState().still) {
         shown++;
         this.works.begin(b);
       }
@@ -926,8 +949,15 @@ export class Game implements Stage {
     const { talk, mayor } = this;
     if ("gait" in who) {
       const a = this.passers.get(who);
-      if (!a || !mayor) return;
+      if (!a) return;
       const head = this.headOf(a.node, () => this.passers.get(who) !== a);
+      if (!mayor || this.marching.has(who)) {
+        const wild = who.gait === "foe";
+        const { sign, lines } = any(IDLE[this.world.place ? "magic" : "people"]);
+        const fest = this.fair?.revel();
+        const line = fest && Math.random() < 0.6 ? any(CHEERS) : lines.length ? any(lines) : undefined;
+        return talk.say(who, head, wild ? 16 : fest ? 14 : sign, wild ? -1 : 1, aloud && !wild && who.gait !== "caravan" ? line : undefined);
+      }
       const { town } = mayor;
       if (who.gait === "errand" || who.gait === "pet" || who.gait === "haunt") {
         const [sign, text] = who.gait === "pet" ? [13, undefined] : who.gait === "haunt" ? [16, undefined] : (ON_DUTY[who.key] ?? [14, undefined]);
@@ -960,7 +990,7 @@ export class Game implements Stage {
       const close = s.zoom >= 1.5;
       const inside = (n: PixiSprite) => n.visible && n.x > this.cam.left + 12 && n.x < this.cam.left + this.cam.w - 24 && n.y > this.cam.top + this.cam.h * 0.2 && n.y < this.cam.top + this.cam.h * 0.85;
       const crowd: (Passer | Actor)[] = [];
-      for (const [p, a] of this.passers) if (inside(a.node) && p.site === undefined && p.gait !== "tram" && p.gait !== "caravan" && !talk.busy(p)) crowd.push(p);
+      for (const [p, a] of this.passers) if (inside(a.node) && p.site === undefined && !QUIET.has(p.gait) && !talk.busy(p)) crowd.push(p);
       for (const a of this.list) if (/^(people|animal)\./.test(a.o.key) && inside(a.node) && !talk.busy(a)) crowd.push(a);
       if (crowd.length) {
         const aloud = close && talk.words < (small ? 1 : 3) && Math.random() < 0.6;
@@ -983,6 +1013,24 @@ export class Game implements Stage {
       if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0]].some(([dx, dy]) => f.get(Math.floor(x) + dx, Math.floor(y) + dy))) [best, top] = [w, a.node.zIndex];
     }
     const o = this.objectAt(p);
+    if (best?.gait === "gift") {
+      useIsland.getState().send({ do: "pluck", at: (best as Extra).gift! });
+      return true;
+    }
+    if (best?.gait === "foe") {
+      useIsland.getState().set({ panel: "hunt", selected: null });
+      return true;
+    }
+    if (best?.gait === "stall") {
+      useIsland.getState().set({ panel: "joy", selected: null });
+      return true;
+    }
+    const mine = (best as Extra | null)?.owner;
+    if (mine !== undefined && this.actors.has(mine)) {
+      const own = this.actors.get(mine)!.o;
+      useIsland.getState().set({ selected: { id: own.id, label: defOf(own.key).label }, panel: null });
+      return true;
+    }
     if (best && !(o && this.actors.get(o.id)!.node.zIndex > top)) {
       this.speak(best, true);
       return true;
@@ -1004,6 +1052,9 @@ export class Game implements Stage {
         calendar.stale = false;
         this.follow(this.world.time!.age, true);
       }
+      if (s.ready && !s.curtain) this.fair?.tick();
+      if (this.roofsAt !== this.version) this.cover();
+      this.march(frozen(s) ? 0 : dt * STRIDE[s.speed], s);
       return;
     }
     const { town } = mayor;
@@ -1021,7 +1072,10 @@ export class Game implements Stage {
       this.root.addChildAt(this.ground.node, map ? this.root.getChildIndex(this.marks) : this.root.getChildIndex(this.shadows));
     }
     this.ground.update(this.world, town, this.version, map || s.item?.startsWith("zone.") === true || useOptions.getState().zones, now.layer, this.terrain);
+    if (this.roofsAt !== this.version) this.cover();
     this.walk(frozen(s) ? 0 : dt * STRIDE[s.speed], town, s);
+    if (s.ready && !s.curtain) this.fair?.tick();
+    this.march(frozen(s) ? 0 : dt * STRIDE[s.speed], s);
     this.teach(town, s);
     this.burn(town);
     const calm = frozen(s) || map || this.each > 1;
@@ -1067,39 +1121,91 @@ export class Game implements Stage {
     // With motion off they stand where they are, but they are there.
     crowd.step(dt, town, s.hour, near, (id) => this.works.busy(id), useOptions.getState().people);
     const out = new Set(crowd.all);
-    for (const p of passers.keys()) if (!out.has(p)) this.dropPasser(p);
-    crowd.all.forEach((p, i) => {
-      let a = passers.get(p);
-      const fresh = !a;
-      if (!a) {
-        a = { node: new PixiSprite(Texture.EMPTY), shadow: new PixiSprite(Texture.EMPTY), z: 0 };
-        this.objects.addChild(a.node);
-        this.shadows.addChild(a.shadow);
-        passers.set(p, a);
-      }
-      const [tx, ty, lift] = crowd.at(p, town);
-      const q = toScreen(tx, ty, this.terrain);
-      const y = q.y - lift;
-      const seen = q.x > cam.left - 20 && q.x < cam.left + cam.w + 20 && y > cam.top - 10 && y < cam.top + cam.h + 40;
-      a.node.visible = a.shadow.visible = seen;
-      if (!seen) return;
-      const art = this.art.get({ key: p.key, variant: p.variant, facing: p.facing });
-      const { sprite, reach, frames } = art;
-      const idle = sprite.idle ?? 0;
-      const f = frames[p.site !== undefined ? Math.floor(p.run / 5) % idle : dt && idle < frames.length ? idle + (Math.floor(p.run / 4) % (frames.length - idle)) : 0];
-      if (a.node.texture !== f) a.node.texture = f;
-      a.node.position.set(q.x - sprite.frames[0].ox, y - sprite.frames[0].oy);
-      if (sprite.shadow && art.shadow) {
-        a.shadow.texture = art.shadow;
-        a.shadow.position.set(q.x - sprite.shadow.ox, y - sprite.shadow.oy);
-      }
-      // Finding the place in the order is the dear part, so people take turns.
-      if (fresh || !a.z || (this.frame + i) % 4 === 0) {
-        const box = { x0: tx - 0.25, y0: ty - 0.25, x1: tx + 0.25, y1: ty + 0.25 };
-        a.z = this.sorted.fit({ box, rect: { x: q.x + reach.x, y: y + reach.y, w: reach.w, h: reach.h } }, (k) => this.strays.has(k)) + (tx + ty) * 0.0002;
-        a.node.zIndex = a.z;
-      }
+    for (const p of passers.keys()) if (!out.has(p) && !this.marching.has(p)) this.dropPasser(p);
+    crowd.all.forEach((p, i) => this.stand(p, crowd.at(p, town), dt, i));
+  }
+
+  /** Trains, vehicles, festivals and beasts, and on a free island everybody else. */
+  private march(dt: number, s: IslandState): void {
+    const { parade, cam, world } = this;
+    const n = world.size;
+    const age = (world.city ? ageOf(world.city) : placeOf(world) === "home" ? (world.time?.age ?? 0) : 0) as Age;
+    parade.step(dt, this.version, {
+      realm: worldRealm(world), age, hour: s.hour, amount: useOptions.getState().people, revel: this.fair?.revel() ?? null, town: !!world.city,
+      near: (k) => {
+        const p = toScreen(k % n, Math.floor(k / n), this.terrain);
+        return Math.abs(p.x - cam.x) < cam.w * 0.65 && Math.abs(p.y - cam.y) < cam.h * 0.65;
+      },
     });
+    const out = new Set<Passer>(parade.all);
+    for (const p of this.marching) if (!out.has(p)) this.dropPasser(p);
+    this.marching = out;
+    parade.all.forEach((p, i) => this.stand(p, p.spot, dt, i, p));
+  }
+
+  /** Puts somebody of the streets on screen. */
+  private stand(p: Passer, [tx, ty, lift]: [number, number, number], dt: number, i: number, e?: Extra): void {
+    const { cam, passers } = this;
+    let a = passers.get(p);
+    const fresh = !a;
+    if (!a) {
+      a = { node: new PixiSprite(Texture.EMPTY), shadow: new PixiSprite(Texture.EMPTY), z: 0 };
+      this.objects.addChild(a.node);
+      this.shadows.addChild(a.shadow);
+      passers.set(p, a);
+    }
+    const q = toScreen(tx, ty, this.terrain);
+    const y = q.y - lift;
+    const wide = e?.box ? 90 : 34;
+    const seen = q.x > cam.left - wide && q.x < cam.left + cam.w + wide && y > cam.top - 10 && y < cam.top + cam.h + (e?.box ? 160 : 60);
+    a.node.visible = a.shadow.visible = seen;
+    if (!seen) return;
+    const art = this.art.get({ key: p.key, variant: p.variant, facing: p.facing });
+    const { sprite, reach, frames } = art;
+    const idle = sprite.idle ?? 0;
+    const still = p.gait === "stall" || p.gait === "foe" || p.gait === "gift";
+    const at = e?.frame !== undefined ? e.frame % frames.length : still ? Math.floor(this.time * 4) % frames.length : p.site !== undefined ? Math.floor(p.run / 5) % idle : dt && idle < frames.length ? idle + (Math.floor(p.run / 4) % (frames.length - idle)) : 0;
+    const f = frames[at];
+    if (a.node.texture !== f) a.node.texture = f;
+    a.node.position.set(Math.round(q.x) - sprite.frames[0].ox, Math.round(y) - sprite.frames[0].oy);
+    if (sprite.shadow && art.shadow) {
+      a.shadow.texture = art.shadow;
+      a.shadow.position.set(q.x - sprite.shadow.ox, y + (e && p.gait === "tram" ? lift - this.footAt(tx, ty) : 0) - sprite.shadow.oy);
+    }
+    if (e?.air) {
+      a.node.zIndex = 5e6;
+      return;
+    }
+    // Finding the place in the order is the dear part, so people take turns.
+    if (fresh || !a.z || (!still && (this.frame + i) % 4 === 0) || (still && (this.frame + i) % 90 === 0)) {
+      // A train lies above the track that is in front of its middle too.
+      const train = e && p.gait === "tram";
+      const [bx, by] = train ? [tx + (p.facing ? 0.3 : 1.1), ty + (p.facing ? 1.1 : 0.3)] : [tx, ty];
+      const box = e?.box ?? { x0: bx - 0.25, y0: by - 0.25, x1: bx + 0.25, y1: by + 0.25 };
+      // Whoever walks below a track is behind it.
+      const roof = train || e?.box ? undefined : this.roofs.get(Math.floor(ty) * this.world.size + Math.floor(tx));
+      a.z = this.sorted.fit({ box, rect: { x: q.x + reach.x, y: y + reach.y, w: reach.w, h: reach.h } }, (k) => this.strays.has(k) || k === roof?.index) + (tx + ty) * 0.0002;
+      a.node.zIndex = a.z;
+    }
+  }
+
+  /** Joins tracks to their neighbours, and notes where they run above the streets. */
+  private cover(): void {
+    this.roofsAt = this.version;
+    const n = this.world.size;
+    const before = this.tracks.size;
+    this.tracks = tracksOf(this.world);
+    if (before || this.tracks.size)
+      for (const a of this.list) if (a.o.key.startsWith("rail.") && this.lookFor(a.o).variant !== a.look.variant) {
+        this.follow(this.world.age ?? 0, true);
+        break;
+      }
+    this.roofs.clear();
+    for (const a of this.list) if (a.o.key.startsWith("rail.")) this.roofs.set(Math.floor(a.o.y) * n + Math.floor(a.o.x), a);
+  }
+
+  private footAt(tx: number, ty: number): number {
+    return this.world.level[Math.floor(ty) * this.world.size + Math.floor(tx)] * LEVEL_H;
   }
 
   /** At the end of a month, some of the taxes show where they come from. */
@@ -1553,7 +1659,7 @@ export class Game implements Stage {
         this.glide = { x: c.x, y: c.y };
         return;
       case "shrine": {
-        const o = this.world.objects.find((q) => q.key === (this.world.place === "sky" ? "building.rocket" : this.world.place ? "building.moongate" : "building.shrine"));
+        const o = this.world.objects.find((q) => q.key === (this.world.place === "sky" ? "building.rocket" : this.world.place === "deep" ? "building.subdock" : this.world.place ? "building.moongate" : "building.shrine"));
         const p = toScreen(...((o ? [o.x - 2, o.y - 1.5] : this.spotOf(this.world)) as [number, number]), this.terrain);
         this.glide = { x: p.x, y: p.y - 3 * LEVEL_H };
         return;
@@ -1609,9 +1715,9 @@ export class Game implements Stage {
         c.then?.(e instanceof Error ? e.message : "This island could not be opened.");
       }
     else
-      void this.pool.make().then((w) => {
+      void this.pool.make(c.terrain).then((w) => {
         if (this.dead) return;
-        if (c.flat) applyEdit(w, plainEdit(w, c.mode === "city" ? "water" : "bare"));
+        if (c.terrain === "plain") applyEdit(w, plainEdit(w, c.mode === "city" ? "water" : "bare"));
         if (c.mode === "city") {
           foundTown(w, Math.floor(Math.random() * 0xffffffff));
         }
@@ -1665,7 +1771,7 @@ export class Game implements Stage {
     const { inbox, set } = useIsland.getState();
     if (inbox.length) {
       set({ inbox: [] });
-      for (const c of inbox) if (!this.mayor?.run(c) && !this.calendar?.run(c)) this.run(c);
+      for (const c of inbox) if (!this.fair?.run(c) && !this.mayor?.run(c) && !this.calendar?.run(c)) this.run(c);
     }
     this.frame++;
     const { rate, notes } = useOptions.getState();
@@ -1740,7 +1846,7 @@ export class Game implements Stage {
       const e = a.worn.extent;
       const [x, y] = [a.x + e.x, a.y + e.y - a.stand.lift];
       // From very far, small things are less than a pixel.
-      const seen = !a.gone && !(each > 2 && a.art.reach.h < 15) && x < left + w && x + e.w > left && y < top + h && y + e.h > top;
+      const seen = !a.gone && !this.parade.adopted.has(a.o.id) && !(each > 2 && a.art.reach.h < 15) && x < left + w && x + e.w > left && y < top + h && y + e.h > top;
       a.node.visible = seen;
       if (a.shadow) a.shadow.visible = seen;
       for (const g of a.glows) g.visible = seen;

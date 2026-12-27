@@ -30,7 +30,7 @@ export class Calendar {
     const s = useIsland.getState();
     const t = this.world.time!;
     const elsewhere = placeOf(this.world) !== "home";
-    const goal = s.welcome ? 0 : PACES[s.speed] / DAY_SECONDS;
+    const goal = s.welcome || s.panel === "hunt" ? 0 : PACES[s.speed] / DAY_SECONDS;
     this.pace = goal < this.pace ? goal : this.pace + (goal - this.pace) * Math.min(1, dt * 3);
     this.since += dt * this.pace;
     if (this.since < 1 && this.month >= 0) return;

@@ -4,7 +4,7 @@ import type { Town } from "./town";
 /** Everything about the gate to the magic world: trade, mana, the folk who come through, and what follows them. */
 
 /** Kinds of country a town can stand in. */
-export type Land = "home" | "bay" | "snow" | "valley" | "moon" | "sky";
+export type Land = "home" | "bay" | "snow" | "valley" | "moon" | "sky" | "deep";
 
 export interface Country {
   id: Land;
@@ -16,9 +16,9 @@ export interface Country {
   /** Ways that can lead there. */
   ways: Way[];
 }
-export type Way = "road" | "sea" | "rail" | "gate" | "rocket";
+export type Way = "road" | "sea" | "rail" | "gate" | "rocket" | "sub";
 /** Worlds that ages and seasons do not reach. */
-export const isElsewhere = (place: Land) => place === "moon" || place === "sky";
+export const isElsewhere = (place: Land) => place === "moon" || place === "sky" || place === "deep";
 
 export const COUNTRIES: Country[] = [
   { id: "home", name: "Home island", about: "Where it all began", price: 0, rank: 0, ways: [] },
@@ -27,6 +27,7 @@ export const COUNTRIES: Country[] = [
   { id: "snow", name: "Snow Country", about: "High terraces and hot springs. Visitors spend twice as much", price: 14000, rank: 4, ways: ["road", "rail"] },
   { id: "moon", name: "Magic World", about: "Beyond the gate: elves, dwarfs, crystals and dragons", price: 5000, rank: 3, ways: ["gate"] },
   { id: "sky", name: "Cloud Kingdom", about: "Above the clouds: falling stars, four proud courts and a broken sun", price: 12000, rank: 5, ways: ["rocket"] },
+  { id: "deep", name: "Abyssal Dome", about: "On the floor of the sea: glass domes, trenches full of treasure, and pressure on every wall", price: 14000, rank: 5, ways: ["sub"] },
 ];
 export const countryOf = (id: Land) => COUNTRIES.find((c) => c.id === id)!;
 
@@ -37,6 +38,7 @@ export const WAYS: Record<Way, { name: string; price: number; share: number; ran
   rail: { name: "Tram line", price: 12000, share: 0.18, rank: 4 },
   gate: { name: "Magic gate", price: 0, share: 0.15, rank: 3 },
   rocket: { name: "Rocket line", price: 0, share: 0.2, rank: 5 },
+  sub: { name: "Submarine line", price: 0, share: 0.2, rank: 5 },
 };
 
 /** A town of the player that is not on screen. */

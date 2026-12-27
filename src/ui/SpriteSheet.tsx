@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import type { Sprite } from "../art/canvas";
 import { bayer, fbm } from "../art/noise";
 import { buildLut, lampsOn, LUT_W, R, SEASONS, TIMES as HOURS, type Season } from "../art/palette";
-import { getSprite, SPRITES, type SpriteDef, type SpriteKey } from "../art/registry";
+import { defOf, getSprite, SPRITES, type SpriteDef, type SpriteKey } from "../art/registry";
 
 type TimeOfDay = keyof typeof HOURS;
 const TIMES: TimeOfDay[] = ["noon", "dusk", "night"];
@@ -67,7 +67,7 @@ export default function SpriteSheet() {
     <main style={{ background: "#262b33", color: "#f0ead8", font: "13px/1.4 system-ui", padding: 16 }}>
       <h1 style={{ fontSize: 20 }}>Sprites at 4x</h1>
       {keys.map((key) => {
-        const def = SPRITES[key] as SpriteDef;
+        const def = defOf(key) as SpriteDef;
         const first = getSprite(key);
         return (
           <section key={key} id={key}>

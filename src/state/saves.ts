@@ -1,3 +1,4 @@
+import type { Terrain } from "../world/terrain";
 import { create } from "zustand";
 import { minimap } from "../ui/minimap";
 import { unpack, type Snapshot } from "../world/save";
@@ -243,12 +244,12 @@ export const copySave = (save: Save) =>
   });
 
 /** Shows another island. An open save is brought up to date first, and changes that are in no save become one. */
-async function swap(island: Snapshot | null, current: string | null, mode?: Mode, flat = false): Promise<string> {
+async function swap(island: Snapshot | null, current: string | null, mode?: Mode, terrain?: Terrain): Promise<string> {
   let kept = "";
   await write();
   const now = useIsland.getState().pack?.();
   if (!useSaves.getState().current && useSaves.getState().unsaved && now) kept = " " + tr("Your last island was in no save, so it is now \"{name}\".", { name: (await add(tr("Unsaved island"), now)).name });
-  await new Promise<void>((done, fail) => useIsland.getState().send({ do: "open", island, mode, flat, then: (error) => (error ? fail(new Error(error)) : done()) }));
+  await new Promise<void>((done, fail) => useIsland.getState().send({ do: "open", island, mode, terrain, then: (error) => (error ? fail(new Error(error)) : done()) }));
   useSaves.setState({ unsaved: false, current });
   await write();
   return kept;
@@ -262,9 +263,9 @@ export const openSave = (save: Save) =>
   });
 
 /** A new island. A town gets a save of its own at once. */
-export const startOver = (mode: Mode = "free", flat = false) =>
+export const startOver = (mode: Mode = "free", terrain: Terrain = "classic") =>
   job(async () => {
-    const kept = await swap(null, null, mode, flat);
+    const kept = await swap(null, null, mode, terrain);
     const island = useIsland.getState().pack?.();
     if (mode === "free" || !island) return tr("A new island.") + kept;
     const save = await add(tr("Town"), island, true);

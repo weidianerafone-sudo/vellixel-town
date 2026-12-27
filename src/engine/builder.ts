@@ -262,6 +262,12 @@ export class Builder implements Hand {
       this.hold = { x: this.at.x - p.x, y: this.at.y - p.y };
       return true;
     }
+    if (key?.startsWith("rail.")) {
+      this.laying = true;
+      this.at = p;
+      this.track(p);
+      return true;
+    }
     if (!this.drags(s)) return false;
     this.from = this.tile(p);
     this.at = p;
@@ -269,14 +275,32 @@ export class Builder implements Hand {
     return true;
   }
 
+  /** Tracks are drawn in one go, like a road. */
+  private laying = false;
+  private track(p: Point): void {
+    const key = this.key(useIsland.getState());
+    if (!key) return;
+    const offer = this.town.offerThing(this.spot(key, p));
+    if (offer.ok) this.take(offer);
+  }
+
   drag(p: Point): void {
     if (this.layout.drag(p)) return this.refresh();
+    if (this.laying && this.at) {
+      const last = this.at;
+      const steps = Math.min(64, Math.ceil(Math.max(Math.abs(p.x - last.x) / 12, Math.abs(p.y - last.y) / 6)));
+      for (let i = 1; i <= steps; i++) this.track({ x: last.x + ((p.x - last.x) * i) / steps, y: last.y + ((p.y - last.y) * i) / steps });
+    }
     this.at = this.hold ? { x: p.x + this.hold.x, y: p.y + this.hold.y } : p;
     this.refresh();
   }
 
   release(p: Point): void {
     if (this.layout.release()) return;
+    if (this.laying) {
+      this.laying = false;
+      return;
+    }
     if (this.hold) {
       this.drag(p);
       this.hold = null;

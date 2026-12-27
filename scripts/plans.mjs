@@ -67,7 +67,7 @@ const settle = async () => {
 
 if (part !== "town") {
 // A free island.
-await page.evaluate(() => new Promise((then) => window.vellixel.state.getState().send({ do: "open", island: null, mode: "free", flat: true, then })));
+await page.evaluate(() => new Promise((then) => window.vellixel.state.getState().send({ do: "open", island: null, mode: "free", terrain: "plain", then })));
 await opened(page);
 await set({ welcome: false, panel: null, still: false });
 await page.waitForTimeout(500);

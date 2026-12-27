@@ -1,16 +1,17 @@
 import { bakeRegion, tilesChanged } from "./chunk";
 import { applyEdit, type Edit } from "./edit";
 import { makeIsland } from "./generate";
+import type { Terrain } from "./terrain";
 import type { World } from "./types";
 
-export type ToWorker = { make: true } | { world: World } | { edit: Edit } | { age: number } | { job: number; x: number; y: number; w: number; h: number };
+export type ToWorker = { make: Terrain } | { world: World } | { edit: Edit } | { age: number } | { job: number; x: number; y: number; w: number; h: number };
 
 let world: World | undefined;
 
 self.onmessage = (e: MessageEvent<ToWorker>) => {
   const m = e.data;
   if ("make" in m) {
-    self.postMessage({ world: makeIsland() });
+    self.postMessage({ world: makeIsland(undefined, m.make) });
     return;
   }
   if ("world" in m) {

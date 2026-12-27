@@ -6,6 +6,8 @@ import { shiftOf } from "../world/generate";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { boost, gradeOf, reachOf, shareOf, upkeepAt } from "./upgrades";
 import { capOfKey, charm, cityItem, CROSSING, DAYS, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
+import { guestsOf, moodOf, worldRealm } from "../joy/joy";
+import { press, seaMood } from "./abyss";
 import { altarBarred, ALTAR, boon, shine } from "./heaven";
 import { craftOf, ponder, roomOf, upkeepOf } from "./eras";
 import { daily, fixPriceOf, monthly, settleEvent, unleash } from "./affairs";
@@ -767,6 +769,8 @@ export class Town {
   /** Why the town may not have a thing yet. */
   private barred(card: CityItem | undefined): string | null {
     if (!card) return "Not here";
+    if (card.realm && card.realm !== worldRealm(this.world)) return "It only stands in its own world";
+    if (card.wins && !this.city.sandbox && (this.world.joy?.wins[card.realm!] ?? 0) < card.wins) return "Win against the yearly beast first";
     if (!this.allows(card.rank)) return "Still locked";
     if (card.chapter && !this.city.sandbox && this.city.tale.at < card.chapter) return "The main story brings this";
     if (card.era && !this.city.sandbox && this.city.eras.length < card.era) return "A later age brings this";
@@ -825,11 +829,12 @@ export class Town {
       const why = this.city.place === "sky" ? altarBarred(this.city) : "Only above the clouds";
       if (why || this.count(ALTAR)) return { ok: false, why: why ?? "One altar is enough" };
     }
+    if (spot.key === "building.subdock" && this.count("building.subdock")) return { ok: false, why: "One submarine dock is enough" };
     if (spot.key === "building.rocket" && this.count("building.rocket")) return { ok: false, why: "One rocket base is enough" };
     const verdict = canPlace(this.world, spot);
     if (!verdict.ok) return verdict;
     const under = tilesUnder(this.world, spot as Placed);
-    if (under.some((k) => isRoad(this.world.mat[k])) && !["decor.lantern", "building.torii", "building.smalltorii", "light.string"].includes(spot.key)) return { ok: false, why: "The road has to stay free" };
+    if (under.some((k) => isRoad(this.world.mat[k])) && !["decor.lantern", "building.torii", "building.smalltorii", "light.string"].includes(spot.key) && !spot.key.startsWith("rail.")) return { ok: false, why: "The road has to stay free" };
     if (BESIDE_WATER.includes(spot.key) && !this.wetNear(under)) return { ok: false, why: "Needs to stand beside water" };
     if (spot.key === "building.castle" && this.count("building.castle")) return { ok: false, why: "The town has its castle" };
     if (spot.key === "building.moongate" && this.count("building.moongate")) return { ok: false, why: "One gate is enough" };
@@ -1069,6 +1074,7 @@ export class Town {
     live(this);
     tendFavours(this);
     shine(this);
+    press(this);
     city.events = city.events.filter((e) => {
       if (e.until > city.day) return true;
       if (e.kind === "harvest") this.news.push({ kind: "good", text: "The fields give a full harvest again." });
@@ -1314,7 +1320,7 @@ export class Town {
     if (city.shame > city.day) h -= 9;
     if (l.hurt) h -= 12;
     h -= gloom(this, l);
-    h += boon(city, "lantern");
+    h += boon(city, "lantern") + seaMood(city, this.pop) + moodOf(this.world, city.day);
     return clamp(h, 0, 100);
   }
 
@@ -1700,6 +1706,8 @@ export class Town {
       b.trade += (VISITS[o.key] ?? 0) * boost(grade) * this.pop * (city.place === "snow" ? 2 : 1);
       if (o.key === "building.moonmarket") b.trade += Math.min(400, KINS.reduce((c, q) => c + city.gate.kin[q], 0) * 1.6 + this.staff.shop * 0.2) * boost(grade);
     }
+    // Festivals, good meals and fast couriers bring guests, who spend money.
+    b.trade += (this.pop * 0.22 * guestsOf(this.world, city.day)) / 100;
     for (const [k, more] of this.tolls) if (k >= 0) b.trade += Math.min(TOLL.most, this.load[k] * TOLL.each) * more;
     b.gate = tradeOf(this).net;
     for (const q of city.sisters) {

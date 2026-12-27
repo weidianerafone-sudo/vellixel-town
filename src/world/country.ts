@@ -91,10 +91,24 @@ const SHAPES: Record<Abroad, Shape> = {
     river: [[112, 50], [122, 68], [118, 84], [138, 100], [150, 116], [164, 128]],
     trees: [["tree.star", 0.52, 0.045], ["tree.spirit", 0.5, 0.07], ["tree.maple", 0.47, 0.03], ["nature.puffball", 0.42, 0.02]],
   },
+  deep: {
+    // A broad plateau of the sea floor, broken by trenches that nobody has measured.
+    land: (x, y) => {
+      let d = blob(x, y, 98, 98, 74, 571, 0.3);
+      for (const [a, b, r] of [[24, 40, 14], [22, 156, 15], [170, 166, 16], [172, 34, 14]]) d = Math.min(d, blob(x, y, a, b, r, 581 + a, 0.5));
+      const crack = Math.abs(fbm(x * 0.018, y * 0.018, 577) - 0.5) + Math.max(0, 24 - Math.hypot(x - 100, y - 100)) * 0.02;
+      return Math.max(d, 1.12 - crack * 9);
+    },
+    height: (x, y) => 1.4 + Math.max(0, fbm(x * 0.028, y * 0.028, 591) - 0.5) * 16 * Math.min(1, Math.max(0, Math.hypot(x - 100, y - 100) - 18) / 16),
+    most: 4,
+    beach: 0.12,
+    lakes: [],
+    trees: [["tree.kelptree", 0.52, 0.12], ["tree.fancoral", 0.48, 0.05], ["tree.jellytree", 0.46, 0.03]],
+  },
 };
 
 /** Stars and crystals that shine in groups, in the worlds where such things grow. */
-const GROVES: Partial<Record<Abroad, [a: SpriteKey, b: SpriteKey]>> = { moon: ["nature.crystal", "nature.glowcap"], sky: ["nature.starbloom", "nature.crystal"] };
+const GROVES: Partial<Record<Abroad, [a: SpriteKey, b: SpriteKey]>> = { moon: ["nature.crystal", "nature.glowcap"], sky: ["nature.starbloom", "nature.crystal"], deep: ["nature.crystal", "nature.crystal"] };
 
 export function makeCountry(place: Abroad): World {
   const s = SHAPES[place];

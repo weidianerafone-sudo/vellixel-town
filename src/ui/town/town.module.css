@@ -656,7 +656,7 @@
 }
 
 .welcome {
-  width: min(480px, calc(calc(100vw / var(--ui, 1)) - 24px));
+  width: min(620px, calc(calc(100vw / var(--ui, 1)) - 24px));
 }
 
 .welcome h2 {
@@ -1229,18 +1229,80 @@
   background: none;
 }
 
-.flat {
-  display: flex;
-  align-items: center;
+/* Pictures of the kinds of island. */
+.lands {
+  display: grid;
   gap: 8px;
-  min-height: 40px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lands legend {
+  padding: 0 0 8px;
+}
+
+.lands > div {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.lands label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 8px 2px;
+  box-shadow: inset 0 0 0 2px var(--line);
+  text-align: center;
   cursor: pointer;
 }
 
-.flat input {
-  width: 20px;
-  height: 20px;
-  accent-color: #ffe193;
+.lands label:has(:checked) {
+  background: #ffe19326;
+  box-shadow: inset 0 0 0 2px #ffe193;
+}
+
+.lands label:has(:focus-visible) {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.lands input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.lands img {
+  width: 96px;
+  height: 52px;
+  max-width: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.lands p {
+  min-height: 2.6em;
+  margin: 0;
+  color: var(--soft);
+}
+
+@media (max-width: 760px) {
+  .lands > div {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .lands label {
+    flex: none;
+    width: 112px;
+  }
 }
 
 /* One row for each world of free building. */

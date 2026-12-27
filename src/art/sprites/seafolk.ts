@@ -8,12 +8,12 @@ import { draw, type Ramp } from "./homes";
 import { GOLD, MANA, ROSE } from "./moon";
 import { ARMOUR, BOB, BUN, GOWN, HAKAMA, LEGS, TOPKNOT } from "./people";
 import { beast, float, HOOD, SHORT_LEGS, STAFF, TAIL } from "./plenty";
-import { BAG, BOW, BRIM, CAN, CAP, CIRCLET, CAPE, CROOK, DRUM, folk, HARP, HORN, HORNS, LAMP, LANCE, pick, PUFFS, REEL, RIBBONS, ROD, SCROLL, TRAY } from "./skyfolk";
+import { BAG, BOW, BRIM, CAN, CAP, CIRCLET, CAPE, CROOK, DRUM, folk, HARP, HORN, HORNS, LAMP, LANCE, pick, PUFFS, REEL, RIBBONS, SCROLL, TRAY } from "./skyfolk";
 
 /** Who lives on the floor of the sea, what carries them, and the animals of the deep. */
 
 type Make = (variant: number, mirror: boolean) => Sprite;
-const { sin, cos, PI, hypot, abs, sqrt, max, floor, round } = Math;
+const { sin, cos, PI, hypot, abs, sqrt, max, floor } = Math;
 
 const HELMET = rows(`
   ...ggggg...

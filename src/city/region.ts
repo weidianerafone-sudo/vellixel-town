@@ -3,7 +3,8 @@ import { HEART, makeCountry, type Abroad } from "../world/country";
 import { claimed, nextId, tilesUnder } from "../world/edit";
 import { shiftOf } from "../world/generate";
 import { pack, unpack } from "../world/save";
-import { Mat, placeOf, type Placed, type World } from "../world/types";
+import { BEYOND, Mat, placeOf, type Beyond, type Placed, type World } from "../world/types";
+import { carry } from "../joy/joy";
 import { countryOf, WAYS, type Land as Place, type Way } from "./realm";
 import { RANKS, tiersOf, Zone } from "./rules";
 import { newCity, type City } from "./state";
@@ -19,7 +20,7 @@ export const heartOf = (world: World): [number, number] => {
 };
 
 /** What belongs to the player and not to one town. */
-const SHARED = ["money", "day", "rank", "loans", "decrees", "feast", "calm", "shame", "guide", "won", "quests", "sandbox", "sisters", "links", "gate", "tale", "disasters", "reports", "eras", "finds", "heaven"] as const satisfies readonly (keyof City)[];
+const SHARED = ["money", "day", "rank", "loans", "decrees", "feast", "calm", "shame", "guide", "won", "quests", "sandbox", "sisters", "links", "gate", "tale", "disasters", "reports", "eras", "finds", "heaven", "abyss"] as const satisfies readonly (keyof City)[];
 
 const FIRST: [zone: Zone.Home | Zone.Shop | Zone.Work, x: number, y: number][] = [
   [Zone.Home, 93, 99], [Zone.Home, 96, 99], [Zone.Home, 99, 99], [Zone.Shop, 104, 99], [Zone.Work, 107, 99],
@@ -59,6 +60,12 @@ export function settleCountry(world: World, place: Abroad, seed: number): City {
     put("building.rocket", 0, 102 + w, 104 + d);
     put("decor.hokora", 0, 98.5, 105.5);
   }
+  if (place === "deep") {
+    // The submarine that brought everybody waits at its dock.
+    const [w, d] = footprintOf("building.subdock", 0);
+    put("building.subdock", 0, 102 + w, 104 + d);
+    put("decor.hokora", 0, 98.5, 105.5);
+  }
   world.taken = claimed(n, world.objects);
   world.city = city;
   return city;
@@ -72,6 +79,10 @@ export function barred(t: Town, to: Place): string | null {
     const why = rocketBarred(t, to);
     if (why || t.city.sisters.some((s) => s.id === to)) return why;
   }
+  if (to === "deep" || t.city.place === "deep") {
+    const why = subBarred(t, to);
+    if (why || t.city.sisters.some((s) => s.id === to)) return why;
+  }
   if (t.city.sisters.some((s) => s.id === to)) return to === "moon" || t.city.place === "moon" ? gateBarred(t) : null;
   if (!t.allows(c.rank)) return `Opens at ${RANKS[c.rank].name}`;
   if (t.city.place === "moon") return "Go home first";
@@ -83,6 +94,9 @@ const gateBarred = (t: Town) => (t.city.place === "moon" || t.open("building.moo
 
 /** Rockets only fly between the home island and the clouds. */
 const rocketBarred = (t: Town, to: Place) => (t.city.place === "sky" ? (to === "home" ? null : "Go home first") : t.city.place !== "home" ? "Go home first" : t.open("building.rocket") ? null : "Build a rocket base first");
+
+/** Submarines dive from the home island only, and come up there again. */
+const subBarred = (t: Town, to: Place) => (t.city.place === "deep" ? (to === "home" ? null : "Go home first") : t.city.place !== "home" ? "Go home first" : t.open("building.subdock") ? null : "Build a submarine dock first");
 
 /** What a town earns by itself in a month, for as long as nobody looks after it. */
 export function ownNet(t: Town): number {
@@ -105,26 +119,33 @@ export function travel(t: Town, to: Place, seed: number): World {
   }
   const there = next.city!;
   city.sisters = [...city.sisters.filter((s) => s.id !== to && s.id !== city.place), { id: city.place, name: nameOf(city), pop: Math.round(t.pop), happy: Math.round(t.happy), net: ownNet(t) }];
-  if (!city.links[to] && to !== "home") city.links[to] = to === "moon" ? ["gate"] : to === "sky" ? ["rocket"] : [];
+  if (!city.links[to] && to !== "home") city.links[to] = to === "moon" ? ["gate"] : to === "sky" ? ["rocket"] : to === "deep" ? ["sub"] : [];
   others[city.place] = JSON.stringify(pack({ ...world, others: undefined }));
   delete others[to];
   Object.assign(there, Object.fromEntries(SHARED.map((k) => [k, city[k]])));
   there.guide = -1;
   // Stars go out while nobody is there to see them.
   there.heaven = { ...city.heaven, stars: [] };
+  // Teams left behind had time enough to seal every wall.
+  there.abyss = { ...city.abyss, breaches: [] };
   // Time went on here while nobody was looking: what was happening is long over.
   if (known) there.events = there.events.filter((e) => e.kind === "rift");
   next.others = others;
+  next.joy = carry(world.joy);
   return next;
 }
 
+const isBeyond = (p: Place): p is Beyond => (BEYOND as Place[]).includes(p);
+
 /** Folk who live around the gate of a free island, with the tile they stand on. */
-const FOLK: Record<"moon" | "sky", [key: SpriteKey, variant: number, x: number, y: number][]> = {
+const FOLK: Record<Beyond, [key: SpriteKey, variant: number, x: number, y: number][]> = {
   moon: [  ["people.elf", 0, 95, 101], ["people.elf", 3, 101, 103], ["people.dwarf", 0, 105, 101], ["people.mage", 1, 98, 101], ["people.beast", 0, 108, 102], ["people.beast", 2, 94, 100], ["animal.wisp", 0, 102, 97], ["animal.wisp", 1, 91, 103]],
+  deep: [["people.diver", 0, 95, 101], ["people.bubblehead", 1, 101, 103], ["people.captain", 0, 105, 101], ["people.pearldiver", 0, 98, 101], ["people.finchild", 0, 108, 102], ["people.merman", 1, 94, 100], ["animal.clownfish", 0, 102, 97], ["animal.seaturtle", 0, 91, 104], ["animal.nautilus", 0, 107, 97], ["animal.octopus", 0, 90, 97]],
   sky: [["people.angel", 0, 95, 101], ["people.angel", 2, 101, 103], ["people.starkeeper", 0, 105, 101], ["people.cloudsailor", 1, 98, 101], ["people.moonrabbit", 0, 108, 102], ["people.moonrabbit", 2, 94, 100], ["animal.cloudsheep", 0, 101, 96], ["animal.skywhale", 1, 90, 103]],
 };
-/** What the first houses of a free island in the clouds look like. */
+/** What the first houses of a free island look like in the clouds and on the sea floor. */
 const IN_SKY: Partial<Record<SpriteKey, SpriteKey>> = { "building.hut": "kingdom.4.hut", "building.rowhouse": "kingdom.4.rowhouse", "building.market": "kingdom.4.market", "decor.rack": "kingdom.4.rack" };
+const IN_DEEP: Partial<Record<SpriteKey, SpriteKey>> = { "building.hut": "deep.1.hut", "building.rowhouse": "deep.2.rowhouse", "building.market": "deep.1.market", "decor.rack": "deep.1.rack" };
 
 /** Steps through the gate of a free island: to the magic world, or back. Both islands stay as they were left. Throws when the other one cannot be read. */
 export function crossFree(world: World, to: Place): World {
@@ -132,7 +153,7 @@ export function crossFree(world: World, to: Place): World {
   const others = { ...world.others };
   let next: World;
   if (others[to]) next = unpack(JSON.parse(others[to]));
-  else if (to !== "moon" && to !== "sky") throw new Error("There is no island behind this gate.");
+  else if (!isBeyond(to)) throw new Error("There is no island behind this gate.");
   else {
     // The same hamlet that a town starts with, but without its rules.
     next = makeCountry(to);
@@ -140,6 +161,10 @@ export function crossFree(world: World, to: Place): World {
     delete next.city;
     next.place = to;
     if (to === "sky") for (const o of next.objects) if (IN_SKY[o.key]) o.key = IN_SKY[o.key]!;
+    if (to === "deep") {
+      for (const o of next.objects) if (IN_DEEP[o.key]) o.key = IN_DEEP[o.key]!;
+      next.mat.forEach((m, k) => m === Mat.Path && (next.mat[k] = Mat.Nacre));
+    }
     if (to === "sky") next.mat.forEach((m, k) => m === Mat.Path && (next.mat[k] = Mat.Shell));
     let id = nextId(next);
     for (const [key, variant, x, y] of FOLK[to]) next.objects.push({ id: id++, key, variant, facing: 0, x: x + 0.5, y: y + 0.5 });
@@ -148,6 +173,7 @@ export function crossFree(world: World, to: Place): World {
   others[here] = JSON.stringify(pack({ ...world, others: undefined }));
   delete others[to];
   next.others = others;
+  next.joy = carry(world.joy);
   return next;
 }
 
@@ -173,7 +199,7 @@ export function regionOf(t: Town, places: Place[]): Stop[] {
     return {
       id, here, links, why: here ? null : barred(t, id),
       town: here ? { pop: t.pop, happy: t.happy, net: ownNet(t) } : sister && { pop: sister.pop, happy: sister.happy, net: sister.net },
-      offers: here || sister ? countryOf(id).ways.filter((w) => w !== "gate" && w !== "rocket" && !links.includes(w)).map((way) => ({ way, price: WAYS[way].price, why: linkBarred(t, id, way) })) : [],
+      offers: here || sister ? countryOf(id).ways.filter((w) => w !== "gate" && w !== "rocket" && w !== "sub" && !links.includes(w)).map((way) => ({ way, price: WAYS[way].price, why: linkBarred(t, id, way) })) : [],
     };
   });
 }
@@ -188,7 +214,7 @@ function linkBarred(t: Town, to: Place, way: Way): string | null {
 export function link(t: Town, to: Place, way: Way): string | null {
   const c = countryOf(to);
   const links = t.city.links[to] ?? [];
-  if (!c.ways.includes(way) || links.includes(way) || way === "gate" || way === "rocket") return "Not here";
+  if (!c.ways.includes(way) || links.includes(way) || way === "gate" || way === "rocket" || way === "sub") return "Not here";
   const why = linkBarred(t, to, way);
   if (why) return why;
   t.pay(WAYS[way].price);
