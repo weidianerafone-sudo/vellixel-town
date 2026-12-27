@@ -71,6 +71,9 @@ const ART = {
   /** An island on a turning arrow, and an eye. */
   spin: ["     wwwww      ", "   wwwwwwww w   ", "  www    wwww   ", " www      www   ", " ww      wwww   ", "       hh       ", "     hhhhhh     ", "   hhhhhhhhhh   ", " hhhhhhhhhhhhhh ", " tthhhhhhhhhhtt ", "   tthhhhhhtt ww", "   wwwtthhtt  ww", "   www  tt   www", "   wwwww   wwww ", "   w  wwwwwwww  ", "        wwww    "],
   eye: ["", "", "", "     wwwwww     ", "   wwwwwwwwww   ", "  wwwffaaffwww  ", " wwwffaaaaffwww ", "wwwwfaaddaafwwww", "wwwwfaaddaafwwww", " wwwffaaaaffwww ", "  wwwffaaffwww  ", "   wwwwwwwwww   ", "     wwwwww     "],
+  /** A target with an arrow, and a drop of water. */
+  aim: ["", "    rrrrrr   tt ", "  rrrrrrrrr ttt ", "  rrwwwwwwttt   ", " rrwwwwwwttwrr  ", " rwwwrrrttwwwr  ", " rwwrrrttrrwwr  ", " rwwrrwtrrrwwr  ", " rwwrrwwrrrwwr  ", " rwwrrrrrrwwwr  ", " rrwwrrrrwwwrr  ", "  rrwwwwwwwrr   ", "  rrrrrrrrrrr   ", "    rrrrrrr     "],
+  drop: ["", "       ff       ", "       ff       ", "      ffww      ", "      ffww      ", "     ffwwww     ", "    fffwwwww    ", "    ffwwwwww    ", "   ffwwwwwwww   ", "   ffwwwwwwww   ", "   ffwwwwwwww   ", "   fffwwwwwww   ", "    ffwwwwww    ", "     wwwwww     "],
   lamp: ["", "     llllll     ", "    llllllll    ", "   llllllllll   ", "   llwwllllll   ", "   llwllllyyl   ", "   llllllyyyl   ", "    lllllyyl    ", "     llllll     ", "      yyyy      ", "      ssss      ", "      ssss      ", "       ss       "],
 } satisfies Record<string, string[]>;
 

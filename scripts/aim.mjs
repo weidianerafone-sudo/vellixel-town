@@ -1,0 +1,92 @@
+// The right side: the goal of the moment, the camera and the jump to trouble: node scripts/aim.mjs <laptop|phone|small|side> [shots folder]   (BASE=url, FILES=folder with big.json)
+import { launch, open, opened, problems } from "./_lib.mjs";
+const [size = "laptop", shots] = process.argv.slice(2);
+const touch = size !== "laptop";
+const browser = await launch();
+let bad = 0;
+const check = (name, ok, extra = "") => (ok || bad++, console.log(ok ? "ok  " : "FAIL", `${size}: ${name}`, ok ? "" : JSON.stringify(extra)));
+const page = await open(browser, size, "&test");
+const shot = (n) => shots && page.screenshot({ path: `${shots}/aim-${size}-${n}.png` });
+const press = (l) => (touch ? l.tap() : l.click());
+const wait = (ms = 400) => page.waitForTimeout(ms);
+const set = (o) => page.evaluate((o) => window.vellixel.state.getState().set(o), o);
+/** Things of the right side that lie on one another or leave the screen. */
+const clash = () => page.evaluate(() => {
+  const box = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility()).map((e) => [q, e.getBoundingClientRect()]);
+  const all = [...box("[data-aim]"), ...box("[data-jump]"), ...box("[data-photo]"), ...box("[data-spin]"), ...box("[data-clear]"), ...box("header"), ...box("[data-foot]"), ...box("[data-news] > div"), ...box("nav:not([data-foot]) > [data-opens]")];
+  const out = all.filter(([, r]) => r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).map(([q]) => `${q} is off the screen`);
+  all.forEach(([p, a], i) => all.slice(i + 1).forEach(([q, b]) => { if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.push(`${p} x ${q}`); }));
+  return [...new Set(out)];
+});
+await page.locator('input[type="file"]').first().setInputFiles(`${process.env.FILES ?? "/tmp"}/big.json`);
+await page.waitForFunction(() => window.vellixel.state.getState().town?.pop > 100, null, { timeout: 40000 });
+await opened(page);
+await page.evaluate(() => { window.vellixel.game.world.city.guide = -1; });
+await set({ panel: null, welcome: false, speed: 0 });
+await wait(800);
+const plate = page.locator("[data-aim]");
+check("the plate begins as it should", (await plate.getAttribute("data-aim")) === (touch ? "shut" : "open"));
+check("nothing lies on anything", !(await clash()).length, await clash());
+await shot("start");
+if (touch) await press(plate);
+const goal = await plate.innerText();
+check("it names a goal and how far it is", /\d[\d.,]*\/[\d.,]+/.test(goal), goal);
+check("nothing lies on the open plate", !(await clash()).length, await clash());
+await shot("open");
+await press(page.locator('[data-aim="open"] button').first());
+check("it folds up", (await plate.getAttribute("data-aim")) === "shut");
+if (!touch) await press(plate);
+await set({ item: "zone.home" });
+await wait();
+check("it folds up while something is painted", (await plate.getAttribute("data-aim")) === "shut");
+await set({ item: null });
+await wait();
+if (touch) await press(plate);
+await press(page.locator("[data-aim-go]"));
+await wait();
+check("its button does something", (await page.evaluate(() => window.vellixel.state.getState().panel)) || (await page.locator('[data-aim="open"]').innerText()) !== goal);
+if (touch) await page.locator('[data-aim="open"] button[aria-expanded]').tap({ timeout: 4000 }).catch(() => {});
+await set({ panel: null, item: null });
+await wait();
+// Trouble: rubbish, then no water, then nothing.
+const trouble = (kind) => page.evaluate((kind) => {
+  const { town } = window.vellixel.game.mayor;
+  const { city } = town;
+  town.fresh();
+  const homes = [...city.lots.values()].filter((l) => l.zone === 1 && town.objects.has(l.id));
+  city.life.trash.clear();
+  for (const l of city.lots.values()) l.burn = 0;
+  town.cover.water.fill(1);
+  if (kind === "trash") city.life.trash.set(homes[3].id, 90);
+  if (kind === "water") town.cover.water[town.tileOf(town.objects.get(homes[5].id))] = 0;
+  if (kind === "fire") homes[7].burn = 3;
+  window.vellixel.state.getState().set({ town: window.vellixel.game.mayor.view() });
+  const o = town.objects.get(homes[{ trash: 3, water: 5, fire: 7 }[kind] ?? 0].id);
+  return [o.x, o.y];
+}, kind);
+await trouble("none");
+await wait();
+check("without trouble there is no button", !(await page.locator("[data-jump]").count()));
+for (const kind of ["trash", "water", "fire"]) {
+  const [x, y] = await trouble(kind);
+  await wait();
+  const jump = page.locator(`[data-jump="${kind}"]`);
+  check(`${kind}: the button is there`, (await jump.count()) === 1);
+  if (kind === "trash") check("nothing lies on the new button", !(await clash()).length, await clash());
+  await press(jump);
+  await wait(1800);
+  if (touch && kind === "fire") await shot("fire");
+  const off = await page.evaluate(([x, y]) => { const { game } = window.vellixel; const m = game.tileAt({ x: game.cam.x, y: game.cam.y }); return Math.hypot(m.x - x, m.y - y); }, [x, y]);
+  check(`${kind}: the view goes there`, off < 8, off);
+  if (kind === "water") await shot("jump");
+}
+await trouble("none");
+if (touch) await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async (d) => void (window.shared = d.files[0].size); });
+const file = touch ? null : page.waitForEvent("download", { timeout: 20000 });
+await press(page.locator("[data-photo]"));
+if (touch) { await wait(2500); check("the photo goes to the apps of the phone", (await page.evaluate(() => window.shared)) > 10000); }
+else check("the photo is saved", (await file).suggestedFilename() === "vellixel-town.png");
+check("no errors", !problems.length, problems);
+await browser.close();
+console.log(bad ? `${bad} failed` : "all good");
+process.exit(bad ? 1 : 0);

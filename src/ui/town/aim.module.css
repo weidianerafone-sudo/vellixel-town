@@ -1,0 +1,131 @@
+/* A wish plate of wood that hangs from the bar at the top: paper, a roof and two cords. Nothing like the column at the left. */
+.plate.plate {
+  --wood: #9d6246;
+  position: absolute;
+  z-index: 1;
+  right: max(16px, env(safe-area-inset-right));
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--bar, 52px) + 8px);
+  display: grid;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 224px;
+  padding: 12px 12px 8px;
+  border-top: 8px solid var(--wood);
+  background: #fbf0d8;
+  color: #373b60;
+  clip-path: polygon(0 0, 100% 0, 100% 8px, calc(100% - 4px) 8px, calc(100% - 4px) calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) calc(100% - 4px), calc(100% - 12px) calc(100% - 4px), calc(100% - 12px) 100%, 12px 100%, 12px calc(100% - 4px), 8px calc(100% - 4px), 8px calc(100% - 8px), 4px calc(100% - 8px), 4px 8px, 0 8px);
+  pointer-events: auto;
+}
+
+.plate b {
+  font-weight: 400;
+  color: #95243b;
+}
+
+.plate .head {
+  justify-content: flex-start;
+  margin: -8px -4px -4px;
+  padding: 0 4px;
+  min-height: 44px;
+}
+
+.head > span {
+  flex: 1;
+  text-align: left;
+}
+
+.plate .head svg:last-child {
+  filter: brightness(0.35);
+}
+
+.plate button:hover {
+  background: #ecdcbc;
+}
+
+.count,
+.also {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.count span:last-child {
+  white-space: nowrap;
+}
+
+.also {
+  justify-content: flex-start;
+  color: #66597a;
+}
+
+.also[data-ok] {
+  color: #35683a;
+}
+
+.track {
+  display: block;
+  height: 12px;
+  border: 2px solid #373b60;
+  background: #d4c5b2;
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  background: #4f8148;
+  transition: width 0.4s steps(8);
+}
+
+.plate[data-ready] .track i {
+  background: #fdb04e;
+}
+
+.plate .act {
+  min-height: 44px;
+  background: #95243b;
+  color: #fbf0d8;
+}
+
+.plate .act:hover {
+  background: #cf4035;
+}
+
+/* The small plate: an icon with its bar. */
+.small.small {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 52px;
+  min-height: 52px;
+  padding: 4px 8px 8px;
+}
+
+.small .track {
+  width: 100%;
+  box-sizing: border-box;
+  height: 8px;
+}
+
+@media (max-width: 760px) {
+  .plate.plate {
+    right: max(8px, env(safe-area-inset-right));
+    top: calc(max(8px, env(safe-area-inset-top)) + var(--bar, 100px) + 4px);
+  }
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  :global([data-open]) .plate {
+    display: none;
+  }
+}
+
+@media (max-height: 520px) {
+  .also {
+    display: none;
+  }
+
+  .plate:not(.small) {
+    gap: 4px;
+  }
+}

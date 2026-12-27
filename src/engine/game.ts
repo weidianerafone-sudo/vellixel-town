@@ -1998,13 +1998,20 @@ export class Game implements Stage {
     this.app.canvas.toBlob!((blob) => {
       const s = useIsland.getState();
       if (!blob) return s.say(tr("The photo could not be taken."));
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "vellixel-town.png";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      s.say(tr("Photo saved to your downloads."));
-    }, "image/png");
+      const file = new File([blob], "vellixel-town.png", { type: "image/png" });
+      // A phone offers its own list of apps to send the picture to.
+      if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) return void navigator.share({ files: [file] }).catch((e: Error) => e.name !== "AbortError" && this.keepPhoto(file));
+      this.keepPhoto(file);
+    });
+  }
+
+  private keepPhoto(file: File): void {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    useIsland.getState().say(tr("Photo saved to your downloads."));
   }
 
   /** Part of the usual crowd that this device can carry. The number of residents has nothing to do with it. */

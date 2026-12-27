@@ -7,6 +7,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { itemOf } from "../art/catalog";
 import { planOf } from "../world/plans";
 import { cityItem } from "../city/rules";
+import { GUIDE } from "../city/guide";
 import { tr } from "../i18n";
 import { roomy, useOptions } from "../state/options";
 import { MAX_BRUSH, SUNRISE, toggleMotion, useIsland, ZOOMS, type Panel } from "../state/store";
@@ -24,6 +25,7 @@ import Plans from "./Plans";
 import SkyPanel from "./SkyPanel";
 import SoundPanel from "./SoundPanel";
 import Advice from "./town/Advice";
+import Aim, { Jump } from "./town/Aim";
 import BuildMenu, { Price } from "./town/BuildMenu";
 import MiniMap from "./MiniMap";
 import Layers from "./town/Layers";
@@ -149,6 +151,7 @@ export default function Hud() {
     if (city && panel === p) set({ panel: null });
     else set({ panel: panel === p ? null : p, erasing: false, ...(city ? { selected: null, item: null } : {}) });
   };
+  const guided = !!city && city.guide >= 0 && city.guide < GUIDE.length;
   const askClear = () =>
     setQuestion({
       title: tr("Delete all"),
@@ -175,7 +178,7 @@ export default function Hud() {
   const askNew = () => setStarting(true);
   return (
     <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected || person ? "" : undefined}>
-      {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}</> : time ? <FreeBar time={time} open={() => open("eras")} /> : null}
+      {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && !guided && <Aim town={city} />}</> : time ? <FreeBar time={time} open={() => open("eras")} /> : null}
       {!curtain && !welcome && <Side town={city || null} open={open} />}
       <div className={css.stack}>
         <Hint askClear={askClear} askFlat={askFlat} />
@@ -243,11 +246,17 @@ export default function Hud() {
         </nav>
       </div>
       <div className={`${css.zoom} ${city ? css.under : ""}`} role="group" aria-label={tr("View")}>
-        <button type="button" aria-label={tr("Zoom in")} title={`${tr("Zoom in")} (+)`} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => send({ do: "zoom", by: 1 })}><Icon name="plus" size={16} /></button>
-        <output aria-label={tr("Zoom")}>{zoom <= widest ? tr("All") : `${Number(zoom.toFixed(2))}x`}</output>
-        <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= widest} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>
-        <button type="button" data-spin="" aria-label={tr("Turn the island")} title={`${tr("Turn the island")} (Q)`} disabled={spinning} onClick={() => send({ do: "spin" })}><Icon name="spin" size={24} /></button>
-        <button type="button" data-clear="" aria-label={tr("Look through buildings")} title={`${tr("Look through buildings")} (V)`} aria-pressed={clear} onClick={() => send({ do: "clear-view" })}><Icon name="eye" size={24} /></button>
+        <div className={css.rounds}>
+          {city && !guided && <Jump town={city} />}
+          {city && <button type="button" className={css.round} data-photo="" aria-label={tr("Take a photo")} title={tr("Take a photo")} onClick={() => send({ do: "photo" })}><Icon name="camera" size={24} /></button>}
+          <button type="button" className={css.round} data-spin="" aria-label={tr("Turn the island")} title={`${tr("Turn the island")} (Q)`} disabled={spinning} onClick={() => send({ do: "spin" })}><Icon name="spin" size={24} /></button>
+          <button type="button" className={css.round} data-clear="" aria-label={tr("Look through buildings")} title={`${tr("Look through buildings")} (V)`} aria-pressed={clear} onClick={() => send({ do: "clear-view" })}><Icon name="eye" size={24} /></button>
+        </div>
+        <div className={css.lens}>
+          <button type="button" aria-label={tr("Zoom in")} title={`${tr("Zoom in")} (+)`} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => send({ do: "zoom", by: 1 })}><Icon name="plus" size={16} /></button>
+          <output aria-label={tr("Zoom")}>{zoom <= widest ? tr("All") : `${Number(zoom.toFixed(2))}x`}</output>
+          <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= widest} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>
+        </div>
       </div>
       <DraftBar />
       <SizeTip />

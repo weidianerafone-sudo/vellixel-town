@@ -242,6 +242,19 @@
   pointer-events: none;
 }
 
+/* The plate with the goal hangs beside the news. */
+@media (min-width: 761px) and (max-width: 1240px) and (min-height: 521px) {
+  :global([data-mode]):has(> [data-aim="open"]) .news {
+    right: 256px;
+  }
+}
+
+@media (max-height: 520px) {
+  :global([data-mode]):has(> [data-aim="open"]) .news > :not(.pointer) {
+    display: none;
+  }
+}
+
 .line {
   display: flex;
   align-items: center;
@@ -774,6 +787,15 @@
   .news {
     left: 64px;
     right: 8px;
+  }
+
+  :global([data-mode]):has(> [data-aim]) .news {
+    right: 68px;
+  }
+
+  /* Whoever opens the plate wants to read it. */
+  :global([data-mode]):has(> [data-aim="open"]) .news > :not(.pointer) {
+    display: none;
   }
 
   /* Kon needs the room, and the column is not there yet. */

@@ -82,7 +82,7 @@ check("undo still works after a turn", (await count()) === before && (await page
 await set({ item: "building.clinic", zoom: 1.5 });
 await wait();
 const v = page.viewportSize();
-await (touch ? page.touchscreen.tap(v.width / 2, v.height * (size === "side" ? 0.72 : 0.5)) : page.mouse.move(v.width / 2, v.height / 2).then(() => page.mouse.click(v.width / 2, v.height / 2)));
+await (touch ? page.touchscreen.tap(v.width / 2, v.height * (size === "side" ? 0.6 : 0.5)) : page.mouse.move(v.width / 2, v.height / 2).then(() => page.mouse.click(v.width / 2, v.height / 2)));
 await wait(700);
 const waits = await page.evaluate(() => !!window.vellixel.state.getState().draft);
 const pin = () => page.evaluate(() => { const { game } = window.vellixel; const s = game.editor.spot("building.clinic", game.editor.at); return game.world.objects.map((o) => [Math.hypot(o.x - s.x+ 2, o.y - s.y+ 2), o.id]).sort((p, q) => p[0] - q[0]).slice(0, 8).map((q) => q[1]); });
