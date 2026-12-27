@@ -1061,3 +1061,9 @@
     max-height: min(640px, calc(calc(100dvh / var(--ui, 1)) - 290px));
   }
 }
+
+@media (max-width: 760px), (max-height: 520px) {
+  .hud:has([data-plans]:not([data-away])) .zoom {
+    display: none;
+  }
+}

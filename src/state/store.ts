@@ -14,6 +14,7 @@ import type { Court, HeavenView, Sign } from "../city/heaven";
 import type { LifeView } from "../city/life";
 import type { Mood } from "../city/voices";
 import type { Decree, Need, Zone } from "../city/rules";
+import type { ZoneFacts } from "../city/zones";
 import type { Upgrade } from "../city/upgrades";
 import type { Plain } from "../world/plain";
 import type { Snapshot } from "../world/save";
@@ -23,7 +24,7 @@ export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
 /** Stands in for the number of an age when the sun returns above the clouds. */
 export const SUNRISE = 99;
 
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds" | "plans";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -152,6 +153,7 @@ export interface LotView {
   service: { shut: boolean; mana?: boolean } | null;
   /** What another step would bring, for what can grow. */
   upgrade: Upgrade | null;
+  zone: ZoneFacts | null;
   /** What it does for the town, or how the people in it are. */
   duty: { text: string; with?: Record<string, string | number>; bad?: boolean }[];
   /** Name that the player gave it. */
@@ -212,6 +214,8 @@ export interface IslandState {
   brush: number;
   /** Object picked on the island, with what the hint bar says about it. */
   selected: { id: number; label: string; way?: "gate" | "heaven" } | null;
+  /** Looks at the zone of the picked building instead of its card, at a level that it may not have yet. */
+  zoning: { grade: number | null } | null;
   /** Why the last action did nothing, or what it did. */
   notice: { text: string; at: number } | null;
   canUndo: boolean;
@@ -290,6 +294,7 @@ export const useIsland = create<IslandState>((set) => ({
   erasing: false,
   brush: 1,
   selected: null,
+  zoning: null,
   notice: null,
   canUndo: false,
   canRedo: false,
@@ -315,7 +320,8 @@ export const useIsland = create<IslandState>((set) => ({
   inbox: [],
   send: (c) => set((s) => ({ inbox: [...s.inbox, c] })),
   say: (text) => set({ notice: { text, at: Date.now() } }),
-  set: (patch) => set(patch),
+  // Whoever picks something else is done with looking at a zone.
+  set: (patch) => set("selected" in patch && !("zoning" in patch) ? { ...patch, zoning: null } : patch),
 }));
 
 /** Stops or starts everything that moves by itself: people, trees, water and clouds. The calendar has its own button. */

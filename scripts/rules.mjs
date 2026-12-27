@@ -702,3 +702,35 @@ test("the land above the clouds: the way there, stars, wishes, the sun and const
   assert.equal(saved.place, "sky");
   assert.equal(crossFree(saved, "home").place, undefined);
 });
+
+test("every ready-made quarter fits, any way round, on a free island and in a town", async () => {
+  const { PLANS } = await import("../src/world/plans.ts");
+  const { cityItem } = await import(src("city/rules"));
+  const { cornerOf, lay, quarterOf } = await import("../src/world/quarter.ts");
+  const { canPlace, applyEdit } = await import("../src/world/edit.ts");
+  const n = 48;
+  for (const p of PLANS)
+    for (const town of p.free ? [false] : [false, true])
+      for (let turn = 0; turn < 4; turn++) {
+        const q = quarterOf(p, town, turn);
+        const world = { size: n, mat: new Uint8Array(n * n).fill(Mat.Grass), level: new Uint8Array(n * n).fill(1), taken: new Uint8Array(n * n), objects: [] };
+        const laid = lay(world, q, ...cornerOf(q, n, 24, 24));
+        assert.equal(laid.why, null);
+        applyEdit(world, { ...laid.edit, add: [] });
+        laid.edit.add.forEach((o, id) => {
+          const v = canPlace(world, o);
+          assert.ok(v.ok && !v.clears.length, `${p.id} ${turn} ${o.key} ${v.why}`);
+          if (town) assert.ok(cityItem(o.key), `${p.id} ${o.key} is not for towns`);
+          applyEdit(world, { tiles: [], remove: [], add: [{ ...o, id }] });
+        });
+      }
+  // Nothing goes over a building or into the sea, and nothing changes by asking.
+  const q = quarterOf(PLANS[0], false);
+  const world = { size: n, mat: new Uint8Array(n * n).fill(Mat.Water), level: new Uint8Array(n * n), taken: new Uint8Array(n * n), objects: [] };
+  assert.equal(lay(world, q, 10, 10).why, "Needs dry land");
+  world.mat.fill(Mat.Grass);
+  world.objects.push({ id: 1, key: "building.hut", variant: 0, facing: 0, x: 14, y: 14, mine: true });
+  const busy = lay(world, q, 10, 10);
+  assert.equal(busy.why, "Something is already here");
+  assert.equal(busy.bad.length, 4);
+});

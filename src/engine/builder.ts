@@ -3,9 +3,9 @@ import { gather } from "../city/heaven";
 import { isPlant, itemOf } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
 import { cityItem, PLOT, SERVICES, Zone, ZONE_NAME, zoneOf, type Land } from "../city/rules";
-import { isMana, MANA_LINK } from "../city/realm";
-import { gradeOf, reachOf } from "../city/upgrades";
+import { gradeOf } from "../city/upgrades";
 import { costOf, type Deal, type Offer, type Spot, type Town } from "../city/town";
+import { peersOf, tintOf, zoneSize } from "../city/zones";
 import { tr } from "../i18n";
 import { useOptions } from "../state/options";
 import { useIsland, type IslandState } from "../state/store";
@@ -13,6 +13,8 @@ import { snap, tilesUnder } from "../world/edit";
 import type { Placed } from "../world/types";
 import type { Point } from "./camera";
 import { canTurn, near, showDraft, type Hand, type Stage } from "./editor";
+import { Layout } from "./layout";
+import type { Reach } from "./reachMap";
 
 const HISTORY = 200;
 /** Longest side of one drag, in tiles. */
@@ -35,18 +37,24 @@ export class Builder implements Hand {
   private hold: Point | null = null;
   /** Roads and zones that wait for the green tick, drag by drag. */
   private strokes: { tiles: number[]; flat: number; end: Point }[] = [];
+  /** A whole quarter in hand. */
+  private layout: Layout;
   private stop: () => void;
 
   constructor(private stage: Stage, private town: Town, private changed: () => void) {
+    this.layout = new Layout(stage, true);
     this.stop = useIsland.subscribe((s, was) => {
-      if (s.item !== was.item) this.settle();
+      if (s.item !== was.item) {
+        this.settle();
+        this.layout.take(s.item);
+      }
       if (s.item !== was.item && s.item) {
         const key = this.key(s);
         this.variant = key && isPlant(key) ? Math.floor(Math.random() * defOf(key).variants) : 0;
         if (key && defOf(key).facings === 1) this.facing = 0;
         this.from = null;
       }
-      if (s.item !== was.item || s.erasing !== was.erasing || s.selected !== was.selected) this.refresh();
+      if (s.item !== was.item || s.erasing !== was.erasing || s.selected !== was.selected || s.zoning !== was.zoning || s.layer !== was.layer || (s.selected && s.town !== was.town)) this.refresh();
     });
   }
 
@@ -74,6 +82,7 @@ export class Builder implements Hand {
   }
 
   pin(): Point | null {
+    if (this.layout.held) return this.layout.pin();
     const key = this.key(useIsland.getState());
     if (this.pinned && this.at && key) return this.stage.frontOf(this.spot(key, this.at));
     return this.from ? null : (this.strokes[this.strokes.length - 1]?.end ?? null);
@@ -182,17 +191,17 @@ export class Builder implements Hand {
     const { stage, at, town } = this;
     const { world } = stage;
     const key = this.key(s);
+    if (this.layout.held) {
+      const o = town.offerQuarter(this.layout.held, ...this.layout.place);
+      const poor = o.ok && !town.affords(o.cost);
+      stage.redden([]);
+      stage.reach(null);
+      showDraft({ ok: o.ok && !poor, why: !o.ok ? o.why : poor ? "Not enough money" : null, cost: o.ok ? o.cost : null, turns: true, again: true });
+      return this.layout.show(o.laid);
+    }
     let quote: IslandState["quote"] = null;
     let spots: Spot[] = [];
     const picked = s.selected ? world.objects.find((o) => o.id === s.selected!.id) : undefined;
-    const range = (k: SpriteKey, o: Omit<Placed, "id"> & { id?: number }) => {
-      const r = reachOf(k, o.id === undefined ? 0 : gradeOf(town.city, o.id)) || (isMana(k) ? MANA_LINK : 0);
-      if (!r) return null;
-      const tiles = tilesUnder(world, o);
-      const n = world.size;
-      const [w, d] = [tiles[tiles.length - 1] % n - (tiles[0] % n) + 1, Math.floor(tiles[tiles.length - 1] / n) - Math.floor(tiles[0] / n) + 1];
-      return tiles.length ? { at: tiles[0] + Math.floor(d / 2) * n + Math.floor(w / 2), range: r } : null;
-    };
     if (at && key && !s.erasing) {
       const spot = this.spot(key, at);
       const o = town.offerThing(spot);
@@ -201,11 +210,11 @@ export class Builder implements Hand {
       if (this.pinned) showDraft({ ok: o.ok && !poor, why: !o.ok ? o.why : poor ? "Not enough money" : null, cost: o.ok ? o.cost : null, turns: canTurn(key), again: true });
       stage.preview({ spot, ok: o.ok && !poor });
       stage.outline(tilesUnder(world, spot), o.ok && !poor);
-      stage.reach(range(key, spot));
+      stage.reach(this.zone(spot));
     } else {
       stage.preview(null);
       const plan = at || this.strokes.length ? this.offer(at, s) : null;
-      stage.reach(picked ? range(picked.key, picked) : null);
+      stage.reach(picked && !s.layer ? this.zone(picked, s.zoning) : null);
       stage.redden(plan && s.erasing ? plan.objects.map((o) => o.id) : []);
       if (plan) {
         const { offer, tiles } = plan;
@@ -221,8 +230,18 @@ export class Builder implements Hand {
     if (quote?.cost !== s.quote?.cost || quote?.why !== s.quote?.why || quote?.builds !== s.quote?.builds || quote?.warn !== s.quote?.warn) s.set({ quote });
   }
 
+  /** The zone of a building that stands, or of one in hand. */
+  private zone(o: Omit<Placed, "id"> & { id?: number }, look: IslandState["zoning"] = null): Reach | null {
+    const { town } = this;
+    const now = o.id === undefined ? 0 : gradeOf(town.city, o.id);
+    const grade = look?.grade ?? now;
+    if (!zoneSize(o.key, 0)) return null;
+    const peers = peersOf(town, o.key).filter((p) => p.id !== o.id).map((p) => ({ at: town.tileOf(p), range: zoneSize(p.key, gradeOf(town.city, p.id)) }));
+    return { at: town.tileOf(o), range: zoneSize(o.key, Math.min(now, grade)), ahead: zoneSize(o.key, grade), peers, tint: tintOf(o.key), dim: look ? 0.42 : 0.24 };
+  }
+
   hover(p: Point, touch: boolean): void {
-    if (touch || this.pinned) return;
+    if (touch || this.pinned || this.layout.held) return;
     this.at = p;
     this.refresh();
   }
@@ -235,6 +254,7 @@ export class Builder implements Hand {
 
   press(p: Point): boolean {
     const s = useIsland.getState();
+    if (this.layout.held) return this.layout.press(p);
     const key = this.key(s);
     if (key && this.pinned && this.at) {
       const spot = this.spot(key, this.at);
@@ -250,11 +270,13 @@ export class Builder implements Hand {
   }
 
   drag(p: Point): void {
+    if (this.layout.drag(p)) return this.refresh();
     this.at = this.hold ? { x: p.x + this.hold.x, y: p.y + this.hold.y } : p;
     this.refresh();
   }
 
   release(p: Point): void {
+    if (this.layout.release()) return;
     if (this.hold) {
       this.drag(p);
       this.hold = null;
@@ -276,6 +298,7 @@ export class Builder implements Hand {
   }
 
   cancel(): void {
+    this.layout.release();
     this.from = null;
     this.hold = null;
     if (!this.pinned) this.at = null;
@@ -284,6 +307,10 @@ export class Builder implements Hand {
 
   tap(p: Point, touch: boolean): void {
     const s = useIsland.getState();
+    if (this.layout.held) {
+      this.layout.tap(p);
+      return this.refresh();
+    }
     const { x, y } = this.stage.tileAt(p);
     let star = 0;
     const key = this.key(s);
@@ -324,7 +351,19 @@ export class Builder implements Hand {
     return true;
   }
 
+  /** Buys the quarter where it lies. */
+  private build(again: boolean): void {
+    const s = useIsland.getState();
+    const o = this.town.offerQuarter(this.layout.held!, ...this.layout.place);
+    if (!this.take(o)) return;
+    const homes = o.ok && o.deal.zones.some((z) => z[2]);
+    if (!again) s.set({ item: null, panel: null });
+    if (homes) s.say(tr(s.speed ? "The quarter is ready. People build in its zones by themselves." : "The quarter is ready. People build in its zones when the days go on."));
+    this.refresh();
+  }
+
   confirm(again: boolean): void {
+    if (this.layout.held) return this.build(again);
     const s = useIsland.getState();
     const key = this.key(s);
     if (this.pinned && this.at && key) {
@@ -399,6 +438,10 @@ export class Builder implements Hand {
   }
 
   turn(): void {
+    if (this.layout.held) {
+      this.layout.turn();
+      return this.refresh();
+    }
     const key = this.key(useIsland.getState());
     if (!key) return;
     const { variants, facings } = defOf(key);
@@ -457,7 +500,7 @@ export class Builder implements Hand {
   /** The town grew by itself. */
   grown(): void {
     this.report();
-    if (this.at || this.strokes.length || useIsland.getState().selected) this.refresh();
+    if (this.at || this.strokes.length || this.layout.held || useIsland.getState().selected) this.refresh();
   }
 
   private report(): void {

@@ -9,6 +9,7 @@ import Icon from "../Icon";
 import { Thumb } from "../Inventory";
 import PanelHead from "../PanelHead";
 import s from "./services.module.css";
+import { lookAtZone } from "./ZoneBar";
 
 const look = (u: Upgrade) => {
   const { set, send } = useIsland.getState();
@@ -92,6 +93,7 @@ export default function Services({ town }: { town: TownView }) {
               <Gains list={first.gains} />
               <div className={s.foot}>
                 {units.length > 1 && <button type="button" aria-expanded={opened === key} onClick={() => setOpened(opened === key ? null : key)}>{tr(opened === key ? "Show less" : "Show each one")}</button>}
+                {SERVICES[key]!.range > 0 && <button type="button" className={s.show} data-see="" onClick={() => lookAtZone(first.id)}><Icon name="zone" size={16} /> {tr("See zone")}</button>}
                 <button type="button" onClick={() => look(first)}>{tr("Look")}</button>
                 <UpgradeButton of={first} free={town.sandbox} name={name} />
               </div>
@@ -101,6 +103,7 @@ export default function Services({ town }: { town: TownView }) {
                     <li key={u.id}>
                       <span>{u.given ?? `${name} ${i + 1}`}</span>
                       <Stars grade={u.grade} />
+                      {SERVICES[key]!.range > 0 && <button type="button" onClick={() => lookAtZone(u.id)}>{tr("See zone")}</button>}
                       <button type="button" onClick={() => look(u)}>{tr("Look")}</button>
                       <UpgradeButton of={u} free={town.sandbox} name={u.given ?? `${name} ${i + 1}`} />
                     </li>

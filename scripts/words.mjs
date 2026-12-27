@@ -12,6 +12,7 @@ const { ASKING, NEEDS_ASKED, TITLES } = await import(src("city/favours.ts").href
 const { FAREWELLS } = await import(src("city/life.ts").href);
 const { EPOCHS } = await import(src("city/eras.ts").href);
 const { COURTS, EVER, SIGNS } = await import(src("city/heaven.ts").href);
+const { PLANS } = await import(src("world/plans.ts").href);
 const { SONGS } = await import(src("audio/lofi.ts").href);
 const { PHRASE } = await import(src("city/town.ts").href);
 const { SPRITES } = await import(src("art/registry.ts").href);
@@ -32,6 +33,7 @@ for (const c of Object.values(COURTS)) [c.name, c.role, c.thanks, ...c.asks.map(
 for (const q of EVER) words.add(q[1]);
 for (const c of Object.values(SIGNS)) words.add(c.name), words.add(c.about);
 for (const i of ITEMS) words.add(i.label);
+for (const p of PLANS) for (const t of [p.label, p.about, p.tip]) words.add(t);
 for (const i of CITY_ITEMS) words.add(i.label), i.about && words.add(i.about);
 for (const t of [...Object.values(tiersOf("home")), ...Object.values(tiersOf("moon"))].flat()) words.add(t.name);
 for (const [k, s] of Object.entries(SPRITES)) if (!/^(fx|ground)\.|bare/.test(k)) words.add(s.label);

@@ -37,23 +37,22 @@ const INK = [MARK[0], MARK[1], MARK[2], R.plaster[3]];
 const FAR: Paint = (x, y, rim) => rim < 1.2 && ((x + 32) >> 1) % 3 > 0;
 const FULL: Paint = (x, y, rim) => rim > 0.8 && (checker(x, y) || y % 4 === 0);
 
-const COUNT = 12;
-const [GOOD, MIDDLING, BAD, EDGE] = [8, 9, 10, 11];
+const COUNT = 11;
+const [GOOD, MIDDLING, BAD] = [8, 9, 10];
 /** What only homes ask for. */
 const AT_HOME: Layer[] = ["faith", "happy", "health", "learn", "ride"];
 
-/** Zones, the reach of a service and the maps of the town, drawn flat on the ground. */
+/** Zones and the maps of the town, drawn flat on the ground. */
 export class GroundMarks {
   readonly node = new Container();
   private frames: Texture[] = [];
   private pool: Sprite[] = [];
   private last = "";
-  private ring: { at: number; range: number } | null = null;
 
   static draw(atlas: AtlasBuilder) {
     const art = [
       ...NEAR.map((p, i) => tile(INK[i], p)), ...NEAR.map((_, i) => tile(INK[i], FAR)),
-      tile(MARK[3], FULL), tile(FIRE[1], FULL), tile(FIRE[0], FULL), tile(FIRE[2], (_x, _y, rim) => rim < 3),
+      tile(MARK[3], FULL), tile(FIRE[1], FULL), tile(FIRE[0], FULL),
     ];
     if (art.length !== COUNT) throw new Error("marks");
     return art.map((c) => atlas.solid(c));
@@ -63,15 +62,9 @@ export class GroundMarks {
     this.frames = frames;
   }
 
-  /** Shows how far a service reaches. */
-  reach(r: { at: number; range: number } | null): void {
-    this.ring = r;
-  }
-
   /** `all` also shows the zones under buildings. */
   update(world: World, town: Town | null, revision: number, all: boolean, layer: Layer | null, origin: { ox: number; oy: number }): void {
-    const { ring } = this;
-    const key = [revision, town?.zoneRevision, all, layer, layer === "traffic" || layer === "happy" || layer === "mana" ? town && Math.floor(town.city.day / 5) : 0, ring?.at, ring?.range].join();
+    const key = [revision, town?.zoneRevision, all, layer, layer === "traffic" || layer === "happy" || layer === "mana" ? town && Math.floor(town.city.day / 5) : 0].join();
     if (key === this.last) return;
     this.last = key;
     const n = world.size;
@@ -117,11 +110,6 @@ export class GroundMarks {
           const o = l.hurt ? town.objectOf(l.id) : undefined;
           if (o) for (const k of tilesUnder(world, o)) marks.push([k, BAD]);
         }
-      }
-      if (ring) {
-        const inside = new Set<number>();
-        town.within(ring.at, ring.range, (k) => inside.add(k));
-        for (const k of inside) if (![k - 1, k + 1, k - n, k + n].every((q) => inside.has(q))) marks.push([k, EDGE]);
       }
     }
     while (this.pool.length < marks.length) {

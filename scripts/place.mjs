@@ -75,7 +75,8 @@ for (const mode of ["free", "city"]) {
   await at(126, 146);
   check(`${tag}: a place that is taken cannot be ticked`, (await state("draft"))?.ok === false && (await act("yes").isDisabled()) && !!(await state("draft")).why, await state("draft"));
   await shot(`${tag}-taken`);
-  await at(131, 144);
+  // Up the screen, where the buttons of the last place do not lie.
+  await at(129, 140);
   await press(act("yes"));
   await wait();
   check(`${tag}: the green tick builds and brings the inventory back`, (await count()) === n + 2 && (await state("item")) === null && (await cards()), [n, await count()]);

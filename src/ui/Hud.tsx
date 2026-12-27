@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { itemOf } from "../art/catalog";
+import { planOf } from "../world/plans";
 import { cityItem } from "../city/rules";
 import { tr } from "../i18n";
 import { roomy, useOptions } from "../state/options";
@@ -14,6 +15,7 @@ import { InstallHelp } from "./Install";
 import Inventory from "./Inventory";
 import IslandPanel from "./IslandPanel";
 import Settings from "./Settings";
+import Plans from "./Plans";
 import SkyPanel from "./SkyPanel";
 import SoundPanel from "./SoundPanel";
 import Advice from "./town/Advice";
@@ -21,6 +23,7 @@ import BuildMenu, { Price } from "./town/BuildMenu";
 import MiniMap from "./MiniMap";
 import Layers from "./town/Layers";
 import LotCard from "./town/LotCard";
+import ZoneBar from "./town/ZoneBar";
 import GatePanel, { FreeGate } from "./town/GatePanel";
 import Hall from "./town/Hall";
 import MoneyBook from "./town/MoneyBook";
@@ -100,7 +103,9 @@ function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void
   const turn = <button type="button" onClick={() => send({ do: "turn" })}><Icon name="turn" size={16} /> {tr("Turn")}</button>;
   const end = (label: string, act: () => void) => <button type="button" aria-label={label} onClick={act}><Icon name="close" size={16} /></button>;
   let bar = null;
-  if (mode === "city") {
+  const plan = planOf(id);
+  if (plan) bar = <><span>{tr("{name}: drag to move it, then press the green tick", { name: plan.label })}</span>{end(tr("Put it back"), () => send({ do: "discard" }))}</>;
+  else if (mode === "city") {
     if (erasing) bar = <><span>{tr("Click a building, or drag over an area to clear it")}</span><button type="button" onClick={askFlat}><Icon name="plain" size={16} /> {tr("Flatten all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
     else if (priced) bar = <><span>{tr(priced.label)} <Price item={priced} />{!(quote && priced.each) && (priced.about || priced.each) && <small> {tr(priced.each ? (coarse() ? "Drag to paint. Two fingers move the island." : "Drag to paint. The right button moves the island.") : priced.about!)}</small>}</span>{!draft && <>{!priced.each && turn}{end(tr("Put it back"), () => set({ item: null }))}</>}</>;
   } else if (erasing)
@@ -119,7 +124,7 @@ function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void
 }
 
 export default function Hud() {
-  const { panel, erasing, canUndo, canRedo, count, zoom, widest, still, mode, town, selected, promoted, dawn, scene, welcome, curtain, set, send } = useIsland();
+  const { panel, erasing, canUndo, canRedo, count, zoom, widest, still, mode, town, selected, zoning, promoted, dawn, scene, welcome, curtain, set, send } = useIsland();
   const { ui: size, map, counter } = useOptions();
   const ui = roomy() ? size : Math.min(1, size);
   const [starting, setStarting] = useState(false);
@@ -161,6 +166,7 @@ export default function Hud() {
       <div className={css.stack}>
         <Hint askClear={askClear} askFlat={askFlat} />
         {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} chapter={city.tale.at} era={city.era.now} sun={city.heaven.pieces === 4} /> : <Inventory />)}
+        {panel === "plans" && <Plans town={city || null} />}
         {city && panel === "money" && <MoneyBook town={city} />}
         {city && panel === "layers" && <Layers />}
         {city && panel === "hall" && <Hall town={city} />}
@@ -180,13 +186,14 @@ export default function Hud() {
         {city && panel === "services" && <Services town={city} />}
         {!city && time && panel === "eras" && <FreeEras time={time} />}
         {city && panel === "favours" && <Favours town={city} />}
-        {city && selected && !panel && <LotCard />}
+        {city && selected && !panel && (zoning ? <ZoneBar /> : <LotCard />)}
         {panel === "sky" && <SkyPanel />}
         {panel === "sound" && <SoundPanel />}
         {panel === "settings" && <Settings />}
         {panel === "island" && <IslandPanel askFlat={askFlat} askClear={askClear} askNew={askNew} />}
         <nav data-foot="" className={css.toolbar} aria-label={tr("Tools")}>
           <Tool icon="box" label={city ? "Build" : "Inventory"} keys="B" opens="inventory" on={panel === "inventory"} act={() => open("inventory")} />
+          <Tool icon="plan" label="Templates" keys="T" className={css.extra} opens="plans" on={panel === "plans"} act={() => open("plans")} />
           <Tool icon="eraser" label="Eraser" keys="E" on={erasing} act={() => set({ erasing: !erasing, item: null, selected: null, panel: null })} />
           <Tool icon="undo" label="Undo" keys="Ctrl+Z" disabled={!canUndo} act={() => send({ do: "undo" })} />
           <Tool icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} act={() => send({ do: "redo" })} />

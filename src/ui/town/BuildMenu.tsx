@@ -9,6 +9,7 @@ import Icon from "../Icon";
 import { Dragged, Thumb } from "../Inventory";
 import { ClosePanel } from "../PanelHead";
 import { Scroller } from "../Scroller";
+import p from "../plans.module.css";
 import t from "./town.module.css";
 
 export const useTab = create<{ tab: CityTab }>(() => ({ tab: "Roads" }));
@@ -72,6 +73,7 @@ function Card({ item, rank, money, chapter, era, sun }: { item: CityItem; rank: 
 
 export default function BuildMenu({ rank, money, sandbox, chapter, era, sun }: { rank: number; money: number; sandbox: boolean; chapter: number; era: number; sun: boolean }) {
   const { tab } = useTab();
+  const { set } = useIsland.getState();
   const carried = useIsland((s) => (s.carrying ? s.item : null));
   const held = useIsland((s) => !!s.item);
   const asked = useIsland((s) => s.item);
@@ -100,6 +102,7 @@ export default function BuildMenu({ rank, money, sandbox, chapter, era, sun }: {
             <button key={c} type="button" role="tab" id={`tab-${c}`} aria-selected={c === tab} aria-controls="cards" tabIndex={c === tab ? 0 : -1} onClick={() => open(c)}>{tr(c)}</button>
           ))}
         </div>
+        <button type="button" className={p.open} onClick={() => set({ panel: "plans", item: null, erasing: false, selected: null })}><Icon name="plan" size={16} /> {tr("Templates")}</button>
         <ClosePanel />
       </div>
       <Scroller key={tab} className={`${css.cards} ${t.cards}`} id="cards" role="tabpanel" aria-labelledby={`tab-${tab}`}>

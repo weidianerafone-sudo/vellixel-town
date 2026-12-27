@@ -1,5 +1,7 @@
 import { Mesh, MeshGeometry, Shader, Texture, UniformGroup } from "pixi.js";
+import { LEVEL_H } from "../art/iso";
 import { glint, LUT_H, LUT_W, R } from "../art/palette";
+import { MAX_LEVEL } from "../world/types";
 
 /** Palette slots for falling rain and snow. */
 const RAIN = R.tile[4];
@@ -30,6 +32,9 @@ uniform vec4 uCam;
 uniform vec4 uSky;
 uniform vec4 uFx;
 uniform vec4 uEdge;
+uniform vec4 uZone;
+uniform vec4 uTint;
+uniform sampler2D uReach;
 uint mixed(int x, int y) {
   uint n = uint(x) * 374761393u + uint(y) * 668265263u;
   n = (n ^ (n >> 13u)) * 1274126177u;
@@ -42,6 +47,49 @@ float cloud(ivec2 p) {
   float a = texelFetch(uClouds, p & ivec2(511, 255), 0).r;
   float b = texelFetch(uClouds, ivec2(p.x - (p.y >> 2) + 211, p.y + (p.x >> 3) + 97) & ivec2(511, 255), 0).r;
   return (a + b - 1.0) * 0.7 + 0.5;
+}
+int zoneAt(ivec2 t) {
+  ivec2 n = textureSize(uReach, 0);
+  return t.x < 0 || t.y < 0 || t.x >= n.x || t.y >= n.y ? 0 : int(texelFetch(uReach, t, 0).r * 255.0 + 0.5);
+}
+// The zone of a service: soft inside with a clear rim, and the land around it goes a little dark.
+vec3 zoned(vec3 c, ivec2 world, float each) {
+  ivec2 n = textureSize(uReach, 0);
+  vec2 p = vec2(world) + 0.5 - uZone.xy;
+  vec2 t = vec2(0.0);
+  for (int l = ${MAX_LEVEL}; l >= 0; l--) {
+    float y = p.y + float(l) * ${LEVEL_H.toFixed(1)};
+    t = vec2(y / 16.0 + p.x / 32.0, y / 16.0 - p.x / 32.0);
+    ivec2 k = ivec2(floor(t));
+    if (k.x >= 0 && k.y >= 0 && k.x < n.x && k.y < n.y && int(texelFetch(uReach, k, 0).g * 255.0 + 0.5) >= l) break;
+  }
+  ivec2 k = ivec2(floor(t));
+  vec2 f = t - floor(t);
+  int v = zoneAt(k);
+  int rim = 0;
+  float thin = 0.1 * each;
+  bool grid = false;
+  for (int s = 0; s < 4; s++) {
+    float far = s == 0 ? f.x : s == 1 ? 1.0 - f.x : s == 2 ? f.y : 1.0 - f.y;
+    ivec2 to = s == 0 ? ivec2(-1, 0) : s == 1 ? ivec2(1, 0) : s == 2 ? ivec2(0, -1) : ivec2(0, 1);
+    if (far >= thin * 1.5) continue;
+    int w = zoneAt(k + to);
+    if (v >= 2 && w < 2) rim = max(rim, 3);
+    if (v == 2 && w == 3) rim = max(rim, 2);
+    if (v == 1 && w == 0 && far < thin) rim = max(rim, 1);
+    if (s % 2 == 0 && far < thin * 0.65) grid = true;
+  }
+  vec3 tint = uTint.rgb;
+  vec3 pale = mix(tint, vec3(1.0, 0.97, 0.9), 0.55);
+  float dim = uZone.w;
+  vec3 z = c * (1.0 - dim);
+  if (v == 1) z = mix(c * (1.0 - dim * 0.45), tint, 0.12);
+  if (v == 2) z = mix(c, tint, grid && each < 2.0 ? 0.36 : 0.2);
+  if (v == 3) z = mix(c, tint, ((world.x + world.y * 2) & 15) < 6 ? 0.42 : 0.14);
+  if (rim == 1) z = mix(z, tint, 0.5);
+  if (rim == 2) z = mix(z, pale, 0.6);
+  if (rim == 3) z = mix(z, pale, 0.92);
+  return mix(c, z, uZone.z);
 }
 vec3 colour(vec2 at) {
   // Far out, one pixel of the low picture stands for a square of the world.
@@ -63,6 +111,7 @@ vec3 colour(vec2 at) {
   vec4 a = texelFetch(uLut, ivec2(slot, row * 2), 0);
   vec3 c = a.rgb;
   if (a.a > th) c = texelFetch(uLut, ivec2(slot, row * 2 + 1), 0).rgb;
+  if (uZone.z > 0.0) c = zoned(c, world, uCam.w);
   float t = uFx.z;
   if (uFx.x > 0.0) {
     int col = world.x - (world.y >> 2);
@@ -102,7 +151,7 @@ void main() {
 const WGSL = `
 struct Globals { uProjectionMatrix: mat3x3<f32>, uWorldTransformMatrix: mat3x3<f32>, uWorldColorAlpha: vec4<f32>, uResolution: vec2<f32> }
 struct Locals { uTransformMatrix: mat3x3<f32>, uColor: vec4<f32>, uRound: f32 }
-struct Pass { uView: vec4<f32>, uCam: vec4<f32>, uSky: vec4<f32>, uFx: vec4<f32>, uEdge: vec4<f32> }
+struct Pass { uView: vec4<f32>, uCam: vec4<f32>, uSky: vec4<f32>, uFx: vec4<f32>, uEdge: vec4<f32>, uZone: vec4<f32>, uTint: vec4<f32> }
 fn mixed(x: i32, y: i32) -> u32 {
   var n = bitcast<u32>(x) * 374761393u + bitcast<u32>(y) * 668265263u;
   n = (n ^ (n >> 13u)) * 1274126177u;
@@ -115,6 +164,7 @@ fn rnd(x: i32, y: i32) -> f32 { return f32(mixed(x, y) & 65535u) / 65536.0; }
 @group(2) @binding(1) var uWorld: texture_2d<f32>;
 @group(2) @binding(2) var uLut: texture_2d<f32>;
 @group(2) @binding(3) var uClouds: texture_2d<f32>;
+@group(2) @binding(4) var uReach: texture_2d<f32>;
 struct VOut { @builtin(position) position: vec4<f32>, @location(0) vUV: vec2<f32> }
 @vertex fn mainVert(@location(0) aPosition: vec2<f32>, @location(1) aUV: vec2<f32>) -> VOut {
   let m = globalUniforms.uProjectionMatrix * globalUniforms.uWorldTransformMatrix * localUniforms.uTransformMatrix;
@@ -124,6 +174,51 @@ fn cloud(p: vec2<i32>) -> f32 {
   let a = textureLoad(uClouds, p & vec2<i32>(511, 255), 0).r;
   let b = textureLoad(uClouds, vec2<i32>(p.x - (p.y >> 2u) + 211, p.y + (p.x >> 3u) + 97) & vec2<i32>(511, 255), 0).r;
   return (a + b - 1.0) * 0.7 + 0.5;
+}
+fn zoneAt(t: vec2<i32>) -> i32 {
+  let n = vec2<i32>(textureDimensions(uReach));
+  if (t.x < 0 || t.y < 0 || t.x >= n.x || t.y >= n.y) { return 0; }
+  return i32(textureLoad(uReach, t, 0).r * 255.0 + 0.5);
+}
+fn zoned(c: vec3<f32>, world: vec2<i32>, each: f32) -> vec3<f32> {
+  let zone = passUniforms.uZone;
+  let n = vec2<i32>(textureDimensions(uReach));
+  let p = vec2<f32>(world) + 0.5 - zone.xy;
+  var t = vec2<f32>(0.0);
+  for (var l = ${MAX_LEVEL}; l >= 0; l--) {
+    let y = p.y + f32(l) * ${LEVEL_H.toFixed(1)};
+    t = vec2<f32>(y / 16.0 + p.x / 32.0, y / 16.0 - p.x / 32.0);
+    let q = vec2<i32>(floor(t));
+    if (q.x >= 0 && q.y >= 0 && q.x < n.x && q.y < n.y && i32(textureLoad(uReach, q, 0).g * 255.0 + 0.5) >= l) { break; }
+  }
+  let k = vec2<i32>(floor(t));
+  let f = t - floor(t);
+  let v = zoneAt(k);
+  let thin = 0.1 * each;
+  var fars = array<f32, 4>(f.x, 1.0 - f.x, f.y, 1.0 - f.y);
+  var ways = array<vec2<i32>, 4>(vec2<i32>(-1, 0), vec2<i32>(1, 0), vec2<i32>(0, -1), vec2<i32>(0, 1));
+  var rim = 0;
+  var grid = false;
+  for (var s = 0; s < 4; s++) {
+    let far = fars[s];
+    if (far >= thin * 1.5) { continue; }
+    let w = zoneAt(k + ways[s]);
+    if (v >= 2 && w < 2) { rim = max(rim, 3); }
+    if (v == 2 && w == 3) { rim = max(rim, 2); }
+    if (v == 1 && w == 0 && far < thin) { rim = max(rim, 1); }
+    if (s % 2 == 0 && far < thin * 0.65) { grid = true; }
+  }
+  let tint = passUniforms.uTint.rgb;
+  let pale = mix(tint, vec3<f32>(1.0, 0.97, 0.9), 0.55);
+  let dim = zone.w;
+  var z = c * (1.0 - dim);
+  if (v == 1) { z = mix(c * (1.0 - dim * 0.45), tint, 0.12); }
+  if (v == 2) { z = mix(c, tint, select(0.2, 0.36, grid && each < 2.0)); }
+  if (v == 3) { z = mix(c, tint, select(0.14, 0.42, ((world.x + world.y * 2) & 15) < 6)); }
+  if (rim == 1) { z = mix(z, tint, 0.5); }
+  if (rim == 2) { z = mix(z, pale, 0.6); }
+  if (rim == 3) { z = mix(z, pale, 0.92); }
+  return mix(c, z, zone.z);
 }
 fn colour(at: vec2<f32>) -> vec3<f32> {
   var B = array<f32, 16>(0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -145,6 +240,7 @@ fn colour(at: vec2<f32>) -> vec3<f32> {
   let a = textureLoad(uLut, vec2<i32>(slot, row * 2), 0);
   var c = a.rgb;
   if (a.a > th) { c = textureLoad(uLut, vec2<i32>(slot, row * 2 + 1), 0).rgb; }
+  if (p.uZone.z > 0.0) { c = zoned(c, world, p.uCam.w); }
   let t = p.uFx.z;
   if (p.uFx.x > 0.0) {
     let col = world.x - (world.y >> 2u);
@@ -188,18 +284,20 @@ export class FinalPass {
   readonly mesh: Mesh<MeshGeometry, Shader>;
   readonly uniforms: UniformGroup;
 
-  constructor(world: Texture, lut: Texture, clouds: Texture) {
+  constructor(world: Texture, lut: Texture, clouds: Texture, reach: Texture) {
     this.uniforms = new UniformGroup({
       uView: { value: new Float32Array(4), type: "vec4<f32>" },
       uCam: { value: new Float32Array(4), type: "vec4<f32>" },
       uSky: { value: new Float32Array(4), type: "vec4<f32>" },
       uFx: { value: new Float32Array(4), type: "vec4<f32>" },
       uEdge: { value: new Float32Array(4), type: "vec4<f32>" },
+      uZone: { value: new Float32Array(4), type: "vec4<f32>" },
+      uTint: { value: new Float32Array(4), type: "vec4<f32>" },
     });
     const shader = Shader.from({
       gl: { vertex: VERT_GL, fragment: FRAG_GL },
       gpu: { vertex: { source: WGSL, entryPoint: "mainVert" }, fragment: { source: WGSL, entryPoint: "mainFrag" } },
-      resources: { passUniforms: this.uniforms, uWorld: world.source, uLut: lut.source, uClouds: clouds.source },
+      resources: { passUniforms: this.uniforms, uWorld: world.source, uLut: lut.source, uClouds: clouds.source, uReach: reach.source },
     });
     const geometry = new MeshGeometry({
       positions: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
@@ -213,7 +311,11 @@ export class FinalPass {
     this.mesh.shader!.resources.uWorld = world.source;
   }
 
-  vec(name: "uView" | "uCam" | "uSky" | "uFx" | "uEdge", x: number, y: number, z: number, w: number): void {
+  setReach(reach: Texture): void {
+    this.mesh.shader!.resources.uReach = reach.source;
+  }
+
+  vec(name: "uView" | "uCam" | "uSky" | "uFx" | "uEdge" | "uZone" | "uTint", x: number, y: number, z: number, w: number): void {
     (this.uniforms.uniforms[name] as Float32Array).set([x, y, z, w]);
     this.uniforms.update();
   }

@@ -13,6 +13,7 @@ import { moodOf, type Mood } from "../city/voices";
 import { begin, check, fight, finish, taleView } from "../city/story";
 import type { Town } from "../city/town";
 import { upgrade, upgradeOf, upgradesOf } from "../city/upgrades";
+import { zoneOfBuilding } from "../city/zones";
 import { tr } from "../i18n";
 import { SUNRISE, useIsland, type Command, type LotView, type TownView, type Weather } from "../state/store";
 
@@ -59,7 +60,7 @@ export class Mayor {
     const o = this.town.objectOf(id);
     if (!o) return null;
     const s = SERVICES[o.key];
-    return { key: o.key, look: lookOf(this.town.city, o)?.key, check: this.town.checkup(id), service: s && s.need !== "castle" && o.key !== "decor.trashbin" ? { shut: this.town.city.closed.has(id), ...(MANA_USE[o.key] ? { mana: this.town.flow.live.has(id) } : {}) } : null, upgrade: upgradeOf(this.town, o), duty: this.town.city.lots.has(id) ? stateOf(this.town, id) : duty(this.town, id), given: this.town.city.names.get(id) };
+    return { key: o.key, look: lookOf(this.town.city, o)?.key, check: this.town.checkup(id), service: s && s.need !== "castle" && o.key !== "decor.trashbin" ? { shut: this.town.city.closed.has(id), ...(MANA_USE[o.key] ? { mana: this.town.flow.live.has(id) } : {}) } : null, upgrade: upgradeOf(this.town, o), zone: zoneOfBuilding(this.town, o), duty: this.town.city.lots.has(id) ? stateOf(this.town, id) : duty(this.town, id), given: this.town.city.names.get(id) };
   }
 
   /** True when a day went by. */

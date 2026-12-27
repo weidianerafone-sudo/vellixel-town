@@ -6,7 +6,10 @@ import { useOptions } from "../state/options";
 import { useIsland, type Draft, type IslandState } from "../state/store";
 import { brushTiles, canPlace, invert, isEmpty, merge, nextId, shapeGround, snap, tilesUnder, type Edit } from "../world/edit";
 import { isWay, Mat, type Placed, type World } from "../world/types";
+import { lay } from "../world/quarter";
 import type { Point } from "./camera";
+import { Layout } from "./layout";
+import type { Reach } from "./reachMap";
 import type { Tool } from "./controls";
 
 /** What the editor needs from the picture. */
@@ -19,13 +22,18 @@ export interface Stage {
   tileAt(p: Point): Point;
   /** World pixel of the front corner of a building, or of the foot of what is smaller. */
   frontOf(o: Omit<Placed, "id">): Point;
+  /** World pixel of a corner between tiles, and the tile in the middle of the screen. */
+  cornerAt(x: number, y: number): Point;
+  middle(): Point;
+  /** Takes things out of the picture until the next preview. */
+  hide(ids: number[]): void;
   preview(p: { spot: Omit<Placed, "id">; ok: boolean; lifted?: number } | null): void;
   outline(tiles: number[], ok: boolean): void;
   redden(ids: number[]): void;
   /** Shows how far a service reaches. */
-  reach(r: { at: number; range: number } | null): void;
+  reach(r: Reach | null): void;
   /** Shows the buildings that a zone would get. */
-  plan(spots: Spot[]): void;
+  plan(spots: Spot[], look?: "thin" | "solid" | "red"): void;
   /** A sum of money over a tile. */
   float(sum: number, k: number): void;
   /** Dust of a star that was picked up at a world pixel. */
@@ -92,12 +100,18 @@ export class Editor implements Hand {
   /** Strokes with the tool in hand that wait for the green tick. The red cross takes them all back. */
   private strokes = 0;
   private end: Point | null = null;
+  /** A whole quarter in hand. */
+  private layout: Layout;
   private stop: () => void;
 
   constructor(private stage: Stage) {
+    this.layout = new Layout(stage, false);
     this.stop = useIsland.subscribe((s, was) => {
-      if (s.panel !== was.panel && s.panel !== "inventory" && (s.item || s.selected)) s.set({ item: null, selected: null });
-      if (s.item !== was.item) this.settle();
+      if (s.panel !== was.panel && s.panel !== "inventory" && s.panel !== "plans" && (s.item || s.selected)) s.set({ item: null, selected: null });
+      if (s.item !== was.item) {
+        this.settle();
+        if (!this.layout.take(s.item)) stage.plan([]);
+      }
       if (s.item !== was.item && s.item) {
         const key = this.key(s);
         this.variant = key && isPlant(key) ? Math.floor(Math.random() * defOf(key).variants) : 0;
@@ -109,6 +123,7 @@ export class Editor implements Hand {
 
   destroy(): void {
     this.stop();
+    this.stage.plan([]);
   }
 
   /** A different island is on screen. */
@@ -132,6 +147,7 @@ export class Editor implements Hand {
   }
 
   pin(): Point | null {
+    if (this.layout.held) return this.layout.pin();
     const s = useIsland.getState();
     const key = this.key(s);
     if (this.pinned && this.at && key) return this.stage.frontOf(this.spot(key, this.variant, this.facing, this.at));
@@ -163,6 +179,12 @@ export class Editor implements Hand {
     const s = useIsland.getState();
     const { stage, at } = this;
     const { world } = stage;
+    if (this.layout.held) {
+      const laid = lay(world, this.layout.held, ...this.layout.place);
+      stage.redden([]);
+      showDraft({ ok: !laid.why, why: laid.why, cost: null, turns: true, again: true });
+      return this.layout.show(laid);
+    }
     const picked = this.picked();
     const key = this.moving ? picked?.key : this.key(s);
     stage.redden(at && s.erasing ? this.victims(at, s.brush).objects.map((o) => o.id) : []);
@@ -201,7 +223,7 @@ export class Editor implements Hand {
   }
 
   hover(p: Point, touch: boolean): void {
-    if (touch || this.pinned) return;
+    if (touch || this.pinned || this.layout.held) return;
     this.at = p;
     this.refresh();
   }
@@ -214,6 +236,7 @@ export class Editor implements Hand {
 
   press(p: Point): boolean {
     const s = useIsland.getState();
+    if (this.layout.held) return this.layout.press(p);
     const key = this.key(s);
     if (key && this.pinned && this.at) {
       const spot = this.spot(key, this.variant, this.facing, this.at);
@@ -241,6 +264,7 @@ export class Editor implements Hand {
   }
 
   drag(p: Point): void {
+    if (this.layout.drag(p)) return this.refresh();
     this.at = this.hold ? { x: p.x + this.hold.x, y: p.y + this.hold.y } : p;
     if (this.stroke) {
       // Fill the way from the last point, so a fast sweep leaves no gaps.
@@ -282,6 +306,7 @@ export class Editor implements Hand {
   }
 
   release(p: Point): void {
+    if (this.layout.release()) return;
     if (this.hold) {
       this.drag(p);
       this.hold = null;
@@ -312,6 +337,7 @@ export class Editor implements Hand {
   }
 
   cancel(): void {
+    this.layout.release();
     if (this.stroke && !isEmpty(this.stroke.edit)) this.stage.commit(invert(this.stroke.edit));
     this.stroke = null;
     this.moving = false;
@@ -323,6 +349,10 @@ export class Editor implements Hand {
 
   tap(p: Point, touch: boolean): void {
     const s = useIsland.getState();
+    if (this.layout.held) {
+      this.layout.tap(p);
+      return this.refresh();
+    }
     const on = s.item || s.erasing ? undefined : this.stage.objectAt(p);
     const way = on && WAY[on.key];
     if (this.key(s)) {
@@ -360,7 +390,18 @@ export class Editor implements Hand {
     return true;
   }
 
+  /** Puts the quarter down where it lies, as one step of undo. */
+  private build(again: boolean): void {
+    const s = useIsland.getState();
+    const { why, edit } = lay(this.stage.world, this.layout.held!, ...this.layout.place);
+    if (why) return s.say(tr(why));
+    this.do({ ...edit, add: edit.add.map((o) => ({ ...o, id: this.ids++ })) });
+    if (!again) s.set({ item: null, panel: null });
+    this.refresh();
+  }
+
   confirm(again: boolean): void {
+    if (this.layout.held) return this.build(again);
     const s = useIsland.getState();
     const key = this.key(s);
     if (key && this.pinned && this.at) {
@@ -415,6 +456,10 @@ export class Editor implements Hand {
   }
 
   turn(): void {
+    if (this.layout.held) {
+      this.layout.turn();
+      return this.refresh();
+    }
     const s = useIsland.getState();
     const next = (key: SpriteKey, variant: number, facing: number): [number, number] => {
       const { variants, facings } = defOf(key);

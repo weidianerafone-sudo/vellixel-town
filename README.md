@@ -75,6 +75,7 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `node scripts/eras.mjs laptop` | Zaman dan bangunannya. Juga `phone` |
 | `node scripts/folk.mjs laptop` | Perasaan, permintaan, sakit, pemakaman, dan sampah. Juga `phone` |
 | `node scripts/services.mjs laptop` | Peningkatan layanan: panel, kartu, gambar, dan simpanan. Juga `phone`, `side` |
+| `node scripts/plans.mjs laptop` | Template siap pasang dan zona layanan. Juga `phone`, `small`, `side`. Bagian `free` atau `town` bisa dijalankan sendiri |
 | `node scripts/years.mjs laptop` | Hari dan zaman di Membangun bebas. Juga `phone`, `side` |
 | `node scripts/heaven.mjs laptop` | Roket dan Negeri Awan di kota. Juga `phone`, `small`, `side` |
 | `node scripts/portal.mjs laptop` | Inventaris Jepang dan Sihir (gambar tiap kartu, jumlah sama), portal dan roket di Membangun bebas, jalan pulang, dan simpanan. Juga `phone` |

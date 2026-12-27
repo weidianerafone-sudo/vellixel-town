@@ -222,6 +222,7 @@ export class Controls {
     else if (key === "]") s.set({ brush: Math.min(MAX_BRUSH, s.brush + 1) });
     else if (key === "e") s.set({ erasing: !s.erasing, item: null, selected: null, panel: null });
     else if (key === "b") s.set({ panel: s.panel === "inventory" ? null : "inventory", erasing: false });
+    else if (key === "t") s.set({ panel: s.panel === "plans" ? null : "plans", erasing: false, item: null, selected: null });
     else if (key === "p") toggleMotion();
     else if (key === "o") s.set({ panel: s.panel === "settings" ? null : "settings", erasing: false, item: null, selected: null });
     else if (key === " ") {

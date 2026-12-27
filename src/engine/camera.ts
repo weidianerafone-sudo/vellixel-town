@@ -55,6 +55,9 @@ export class Camera {
   w = 1;
   h = 1;
 
+  /** More room below the land, for what a menu covers there. */
+  slack = 0;
+
   constructor(private canvas: HTMLElement) {}
 
   private get dpr(): number {
@@ -106,6 +109,11 @@ export class Camera {
   private nearest(zoom: number): number {
     const off = (i: number) => Math.abs(Math.log(this.steps[i].zoom / zoom));
     return this.steps.reduce((best, _s, i) => (off(i) < off(best) ? i : best), 0);
+  }
+
+  /** Scale that a zoom of the interface leads to. */
+  scaleOf(zoom: number): number {
+    return this.steps[this.nearest(zoom)].scale;
   }
 
   private limit(step: number): number {
@@ -231,7 +239,8 @@ export class Camera {
     this.h = this.height / this.scale;
     const { x0, y0, x1, y1 } = this.land;
     this.x = clamp(this.x, this.w, world.w, x0, x1);
-    this.y = clamp(this.y, this.h, world.h, y0, y1, (ABOVE * this.dpr) / this.scale, (BELOW * this.dpr) / this.scale);
+    const y = clamp(this.y, this.h, world.h, y0, y1, (ABOVE * this.dpr) / this.scale, (BELOW * this.dpr) / this.scale);
+    this.y = Math.max(y, Math.min(y + (this.slack * this.dpr) / this.scale, this.y));
     // The view starts on a whole screen pixel, so the picture does not shimmer while it moves.
     this.left = Math.round((this.x - this.w / 2) * this.scale) / this.scale;
     this.top = Math.round((this.y - this.h / 2) * this.scale) / this.scale;

@@ -74,6 +74,7 @@ export default function LotCard() {
           <UpgradeButton of={grown} free={town?.sandbox} />
         </div>
       )}
+      {v.zone && <button type="button" className={`${css.main} ${u.show}`} data-see="" onClick={() => set({ zoning: { grade: null } })}><Icon name="zone" size={16} /> {tr("See zone")}</button>}
       {ORE[key] && <p className={css.aside}>{tr("Took {n} magic steel", { n: ORE[key]! })}</p>}
       <div className={css.actions}>
         {key === "building.moongate" && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "gate", selected: null })}><Icon name="gate" size={16} /> {tr("Enter the gate")}</button>}

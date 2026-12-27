@@ -147,3 +147,122 @@
   justify-content: center;
   background: var(--hover);
 }
+
+/* The zone of one building, with its levels to try on. */
+.zone > p {
+  margin-top: 8px !important;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.levels button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 2px;
+  background: var(--hover);
+  border-bottom: 4px solid transparent;
+}
+
+.levels button > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.levels small {
+  color: var(--soft);
+  font-size: inherit;
+}
+
+.levels button[data-now] {
+  border-bottom-color: var(--tint);
+}
+
+.levels button[aria-pressed="true"],
+.levels button[aria-pressed="true"] small {
+  background: #ffe193;
+  color: #232241;
+}
+
+.keys.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  list-style: none;
+}
+
+.keys li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keys i {
+  width: 16px;
+  height: 12px;
+  border: 2px solid var(--tint);
+}
+
+.keys [data-as="own"] {
+  background: var(--tint);
+}
+
+.keys [data-as="ahead"] {
+  background: repeating-linear-gradient(135deg, var(--tint) 0 3px, transparent 3px 6px);
+}
+
+.keys [data-as="peer"] {
+  opacity: 0.55;
+}
+
+.turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+
+.show.show {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* On a wide screen the card stands at the side, so the zone itself stays in view. */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .zone.zone {
+    position: fixed;
+    right: 76px;
+    bottom: 76px;
+    width: 392px;
+  }
+}
+
+@media (max-width: 760px), (max-height: 600px) {
+  .zone .keys,
+  .zone > p:not([role="status"]) {
+    display: none;
+  }
+}
+
+.levels button[aria-pressed="true"] > span > :first-child {
+  filter: brightness(0.6);
+}
+
+/* A phone on its side has no room above the toolbar, so the card goes to the right there too. */
+@media (min-width: 700px) and (max-width: 1099px) and (max-height: 520px) {
+  .zone.zone {
+    position: fixed;
+    right: 8px;
+    bottom: 76px;
+    width: 320px;
+  }
+}

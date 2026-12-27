@@ -1,0 +1,82 @@
+.plans.plans {
+  width: min(904px, calc(calc(100vw / var(--ui, 1)) - 16px));
+}
+
+.list.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 8px;
+  list-style: none;
+}
+
+.list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background: rgb(84 91 126 / 0.28);
+}
+
+.picture {
+  display: grid;
+  place-items: center;
+  height: 210px;
+  background: rgb(84 91 126 / 0.45);
+}
+
+.picture canvas {
+  max-width: 100%;
+  max-height: 210px;
+  object-fit: contain;
+}
+
+.list > li[data-locked] .picture canvas {
+  opacity: 0.55;
+}
+
+.words {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 4px;
+}
+
+.words h3,
+.words p {
+  margin: 0 !important;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.foot > span {
+  color: var(--soft);
+}
+
+.foot .price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffe193;
+}
+
+.foot button {
+  margin-left: auto;
+}
+
+.foot button[aria-disabled] {
+  background: var(--hover);
+  color: var(--soft);
+}
+
+.open.open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: #ffe193;
+}

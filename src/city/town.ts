@@ -1,10 +1,11 @@
+import { lay, type Laid, type Quarter } from "../world/quarter";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
 import { isPlant, itemOf } from "../art/catalog";
 import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edit, type TileChange } from "../world/edit";
 import { shiftOf } from "../world/generate";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { boost, gradeOf, reachOf, shareOf, upkeepAt } from "./upgrades";
-import { capOfKey, charm, cityItem, CROSSING, DAYS, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
+import { capOfKey, charm, cityItem, CROSSING, DAYS, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
 import { altarBarred, ALTAR, boon, shine } from "./heaven";
 import { craftOf, ponder, roomOf, upkeepOf } from "./eras";
 import { daily, fixPriceOf, monthly, settleEvent, unleash } from "./affairs";
@@ -289,7 +290,7 @@ export class Town {
     return this.objects.get(id);
   }
 
-  tileOf(o: Placed): number {
+  tileOf(o: Omit<Placed, "id">): number {
     const [w, d] = footprintOf(o.key, o.facing);
     const large = w > 1 || d > 1;
     return Math.floor(large ? o.y - d / 2 : o.y) * this.n + Math.floor(large ? o.x - w / 2 : o.x);
@@ -586,7 +587,7 @@ export class Town {
 
   /** Pays for a deal and carries it out. */
   buy(d: Deal): string | null {
-    const cost = costOf(d);
+    const cost = Math.round(costOf(d));
     const free = this.city.sandbox;
     if (!free && (d.ore ?? 0) > this.city.gate.stock.ore) return "Needs magic steel from the gate";
     if (!free && cost > 0 && cost > this.city.money) return this.city.money < 0 ? "The town is in debt. Fix the budget first." : "Not enough money";
@@ -763,13 +764,63 @@ export class Town {
     return Math.abs((d % n) - (k % n)) > Math.abs(Math.floor(d / n) - Math.floor(k / n));
   }
 
+  /** Why the town may not have a thing yet. */
+  private barred(card: CityItem | undefined): string | null {
+    if (!card) return "Not here";
+    if (!this.allows(card.rank)) return "Still locked";
+    if (card.chapter && !this.city.sandbox && this.city.tale.at < card.chapter) return "The main story brings this";
+    if (card.era && !this.city.sandbox && this.city.eras.length < card.era) return "A later age brings this";
+    return null;
+  }
+
+  /** A whole quarter in one go: roads, zones, services and everything that makes it pretty. */
+  offerQuarter(q: Quarter, x: number, y: number): Offer & { laid: Laid } {
+    this.fresh();
+    const { city, world } = this;
+    const laid = lay(world, q, x, y, (k, to) => {
+      const item = itemOf(to);
+      const road = !!item && "ground" in item && "mat" in item.ground && isRoad(item.ground.mat);
+      return this.full[k] ? "Something is already here" : (isRoad(world.mat[k]) || isTrack(world.mat[k])) && !road ? "The road has to stay free" : null;
+    });
+    const d = noDeal();
+    let things = 0;
+    for (const o of laid.edit.add) {
+      const card = cityItem(o.key);
+      const why = this.barred(card) ?? (o.key === "building.castle" && this.count(o.key) ? "The town has its castle" : null);
+      if (why) return { ok: false, why, laid };
+      things += card!.price;
+      d.ore = (d.ore ?? 0) + (ORE[o.key] ?? 0);
+    }
+    if (laid.why) return { ok: false, why: laid.why, laid };
+    const n = this.n;
+    const wants = (k: number) => q.ground[(Math.floor(k / n) - y) * q.w + (k % n) - x];
+    for (const t of laid.edit.tiles) {
+      const [k, m0, l0, , l1] = t;
+      // A road that is better already stays as it is.
+      const stays = isRoad(m0) && !!wants(k);
+      const to: TileChange = stays ? [k, m0, l0, m0, l1] : t;
+      if (to[1] === to[3] && l0 === l1) continue;
+      d.tiles.push(to);
+      const ground = zoneOf(wants(k)) === null ? cityItem(wants(k)) : undefined;
+      d.tilePrice.push((to[1] !== to[3] ? (ground?.price ?? 0) : 0) + (l0 !== l1 ? cityItem("ground.flatten")!.price : 0));
+    }
+    d.add = laid.edit.add;
+    d.addPrice = d.add.length ? things / d.add.length : 0;
+    d.remove = laid.edit.remove;
+    d.zonePrice = ZONE_PRICE;
+    for (const k of laid.tiles) {
+      const to = zoneOf(wants(k)) ?? Zone.None;
+      if (city.zones[k] !== to) d.zones.push([k, city.zones[k], to]);
+    }
+    if (nothing(d)) return { ok: false, why: "Nothing to change here", laid };
+    return { ok: true, deal: d, cost: Math.round(costOf(d)), laid };
+  }
+
   offerThing(spot: Omit<Placed, "id">): Offer {
     this.fresh();
     const card = cityItem(spot.key);
-    if (!card) return { ok: false, why: "Not here" };
-    if (!this.allows(card.rank)) return { ok: false, why: "Still locked" };
-    if (card.chapter && !this.city.sandbox && this.city.tale.at < card.chapter) return { ok: false, why: "The main story brings this" };
-    if (card.era && !this.city.sandbox && this.city.eras.length < card.era) return { ok: false, why: "A later age brings this" };
+    const why = this.barred(card);
+    if (why || !card) return { ok: false, why: why ?? "Not here" };
     if (spot.key === ALTAR) {
       const why = this.city.place === "sky" ? altarBarred(this.city) : "Only above the clouds";
       if (why || this.count(ALTAR)) return { ok: false, why: why ?? "One altar is enough" };

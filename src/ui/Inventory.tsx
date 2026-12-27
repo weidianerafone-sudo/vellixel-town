@@ -5,6 +5,8 @@ import { useIsland } from "../state/store";
 import css from "./hud.module.css";
 import { ClosePanel } from "./PanelHead";
 import { Scroller } from "./Scroller";
+import p from "./plans.module.css";
+import Icon from "./Icon";
 import { later, picture } from "./thumb";
 
 export const BOX = 72;
@@ -137,6 +139,7 @@ export default function Inventory() {
           </button>
         ))}
       </div>
+        <button type="button" className={p.open} onClick={() => useIsland.getState().set({ panel: "plans", item: null, erasing: false, selected: null })}><Icon name="plan" size={16} /> {tr("Templates")}</button>
       </div>
       <Scroller key={`${realm}-${tab}`} className={css.cards} id="cards" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {shelf(realm, tab).map((i) => (

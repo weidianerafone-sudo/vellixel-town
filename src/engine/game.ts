@@ -42,6 +42,7 @@ import { Calendar } from "./calendar";
 import { Mayor } from "./mayor";
 import { lookNow } from "../world/time";
 import { Notes } from "./notes";
+import { ReachMap, type Reach } from "./reachMap";
 import { Sky } from "./sky";
 import { light, Spectacle } from "./spectacle";
 import { Talk, type Head } from "./talk";
@@ -254,6 +255,7 @@ export class Game implements Stage {
   private version = 0;
   private sky = new Sky();
   private glide: Point | null = null;
+  private zone = new ReachMap();
   private winter = false;
   private time = 0;
   /** Runs on while motion is off. */
@@ -405,7 +407,7 @@ export class Game implements Stage {
     this.objects.addChild(this.ghost);
     this.root.addChild(this.grounds, this.ground.node, this.shadows, this.ghostShadow, this.grasses, this.objects, this.halos, this.coach, this.marks);
     this.low = RenderTexture.create({ width: 64, height: 64, antialias: false, scaleMode: "nearest" });
-    this.pass = new FinalPass(this.low, this.lut, clouds);
+    this.pass = new FinalPass(this.low, this.lut, clouds, this.zone.texture);
   }
 
   /** Puts a whole island on screen in place of the last one. */
@@ -463,7 +465,7 @@ export class Game implements Stage {
     this.preview(null);
     this.outline([], true);
     this.red = [];
-    this.ground.reach(null);
+    this.zone.clear();
     const { set } = useIsland.getState();
     set({ mode: world.city ? "city" : "free", realm: placeOf(world), ...(world.city ? {} : { town: null, layer: null, quote: null, promoted: null, scene: null }) });
     if (world.city) {
@@ -505,10 +507,12 @@ export class Game implements Stage {
     const n = this.world.size;
     const p = toScreen((k % n) + 0.5, Math.floor(k / n) + 0.5, this.terrain);
     // An open menu covers the ground, so the tile goes to the middle of what is left.
-    const menu = document.querySelector("[data-menu]")?.getBoundingClientRect().top;
+    const over = document.querySelector("[data-menu], [data-zone]")?.getBoundingClientRect();
+    const menu = over && over.left < innerWidth / 2 ? over.top : undefined;
     const news = document.querySelector("[data-news]")?.getBoundingClientRect().bottom ?? 0;
+    this.cam.slack = menu ? innerHeight - menu : 0;
     const off = menu ? (innerHeight - menu - news) / 2 : 0;
-    this.glide = { x: p.x, y: p.y - this.world.level[k] * LEVEL_H + (off * window.devicePixelRatio) / this.cam.scale };
+    this.glide = { x: p.x, y: p.y - this.world.level[k] * LEVEL_H + (off * window.devicePixelRatio) / this.cam.scaleOf(useIsland.getState().zoom) };
   }
 
   private drawRough(): void {
@@ -818,8 +822,8 @@ export class Game implements Stage {
   }
 
   /** Shows a zone with the buildings that it would get. */
-  plan(spots: Spot[]): void {
-    const name = spots.map((s) => [s.key, s.facing, s.x, s.y].join()).join(";");
+  plan(spots: Spot[], look: "thin" | "solid" | "red" = "thin"): void {
+    const name = look + spots.map((s) => [s.key, s.facing, s.x, s.y].join()).join(";");
     if (name === this.planned) return;
     this.planned = name;
     while (this.plans.length < spots.length) this.plans.push(this.objects.addChild(new PixiSprite(Texture.EMPTY)));
@@ -827,7 +831,7 @@ export class Game implements Stage {
       const s = spots[i];
       node.visible = !!s;
       if (!s) return;
-      const art = this.art.get({ key: s.key, variant: s.variant, facing: s.facing, thin: true });
+      const art = this.art.get({ key: s.key, variant: s.variant, facing: s.facing, ...(look === "solid" ? {} : { [look]: true }) });
       const { at, box, lift } = standing(this.world, s);
       const p = toScreen(...at, this.terrain);
       const { sprite, reach } = art;
@@ -885,8 +889,10 @@ export class Game implements Stage {
   /** The change comes from the player and not from the calendar. */
   private hasHand = true;
 
-  reach(r: { at: number; range: number } | null): void {
-    this.ground.reach(r);
+  reach(r: Reach | null): void {
+    if (!this.zone.show(r, this.world, this.version)) return;
+    this.pass.setReach(this.zone.texture);
+    this.zone.handed();
   }
 
   private dropPasser(p: Passer): void {
@@ -1166,6 +1172,23 @@ export class Game implements Stage {
   frontOf(o: Omit<Placed, "id">): Point {
     const p = toScreen(o.x, o.y, this.terrain);
     return { x: p.x, y: p.y - levelUnder(this.world, o) * LEVEL_H };
+  }
+
+  cornerAt(x: number, y: number): Point {
+    const p = toScreen(x, y, this.terrain);
+    const n = this.world.size;
+    return { x: p.x, y: p.y - (this.world.level[Math.min(n - 1, y - 1) * n + Math.min(n - 1, x - 1)] ?? 0) * LEVEL_H };
+  }
+
+  hide(ids: number[]): void {
+    for (const id of ids) {
+      const a = this.actors.get(id);
+      if (a) a.node.renderable = false;
+    }
+  }
+
+  middle(): Point {
+    return { x: this.cam.x, y: this.cam.y };
   }
 
   /** The tick and the cross stay beside what waits, and inside the screen. */
@@ -1659,6 +1682,7 @@ export class Game implements Stage {
       cam.y += dy * t;
       if (Math.hypot(dx, dy) < 1 || kx || ky || cam.grabbed) this.glide = null;
     }
+    if (cam.slack && !s.panel && !s.selected) cam.slack = 0;
     cam.move(dt, kx, ky, this.terrain);
     if (edge.x || edge.y) this.controls!.again();
     if (this.sortAt && performance.now() > this.sortAt) this.sort();
@@ -1685,6 +1709,7 @@ export class Game implements Stage {
     this.chatter(dt, s);
     if (live) this.movePetals(live, s);
     this.look(s, dt);
+    this.zone.step(dt, s.still);
     this.draw();
     const { left, top, w, h } = cam;
     this.drawOverlay(s.showDepth && s.ready, left, top, w, h);
@@ -1730,6 +1755,9 @@ export class Game implements Stage {
     this.pass.vec("uEdge", this.terrain.w, this.terrain.h, 0, 0);
     this.pass.vec("uSky", 8192 - Math.floor(time * (3 + sky.wind * 7)), 8192 - Math.floor(time * 2.5), sky.clouds, lampsOn(s.hour) ? 1 : 0);
     this.pass.vec("uFx", sky.rain, sky.snow * 0.5, time % 3600, 0);
+    const { shown, strength } = this.zone;
+    this.pass.vec("uZone", this.terrain.ox, this.terrain.oy, shown ? strength : 0, shown?.dim ?? 0);
+    if (shown) this.pass.vec("uTint", shown.tint[0] / 255, shown.tint[1] / 255, shown.tint[2] / 255, 0);
     this.app.renderer.render({ container: this.root, target: this.low, clear: true, clearColor: [R.water[0] / 255, 0, 0, 1] });
   }
 
@@ -1839,6 +1867,7 @@ export class Game implements Stage {
     this.app.stage.removeChildren();
     this.textures.push(...this.spare, ...[...this.chunks.values()].map((c) => c.texture), ...[...this.thumbs.values()].map((t) => t.texture));
     this.pass.destroy();
+    this.zone.destroy();
     this.root.destroy({ children: true });
     this.low.destroy(true);
     this.art.destroy();
