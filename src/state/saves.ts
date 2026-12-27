@@ -16,6 +16,8 @@ export interface Save {
   /** Set when there is a town on it. */
   town?: { rank: number; pop: number; day: number };
   link?: Link;
+  /** When it was deleted. It can come back for a while. */
+  gone?: number;
 }
 
 /** Ties a save to the same island on other devices. */
@@ -44,6 +46,8 @@ interface Working {
 interface SavesState {
   /** Null while they load. */
   list: Save[] | null;
+  /** Deleted a short while ago, the last one first. */
+  bin: Save[];
   /** Save that is open. Every change goes into it. Null while the island is in no save. */
   current: string | null;
   /** Changes that are not in a save, or not yet. */
@@ -53,7 +57,7 @@ interface SavesState {
   busy: boolean;
 }
 
-export const useSaves = create<SavesState>(() => ({ list: null, current: null, unsaved: false, problem: null, busy: false }));
+export const useSaves = create<SavesState>(() => ({ list: null, bin: [], current: null, unsaved: false, problem: null, busy: false }));
 
 const NO_STORE = "This browser does not let Vellixel keep islands. Use Save to a file instead.";
 const FULL = "There is no room left to save. Delete an old save, or use Save to a file.";
@@ -98,8 +102,11 @@ const trouble = (e: unknown) => {
 /** Reads the island that was on screen last time, and the list of saves. */
 export async function loadWorking(): Promise<Snapshot | null> {
   try {
-    const list = (await store<Save[]>(["saves"], "readonly", (s) => s("saves").getAll())) ?? [];
-    useSaves.setState({ list: list.sort((a, b) => b.at - a.at) });
+    const all = (await store<Save[]>(["saves"], "readonly", (s) => s("saves").getAll())) ?? [];
+    const list = all.filter((s) => !s.gone);
+    const bin = all.filter((s) => s.gone).sort((a, b) => b.gone! - a.gone!);
+    useSaves.setState({ list: list.sort((a, b) => b.at - a.at), bin });
+    void empty().catch(trouble);
     const w = await store<Working | undefined>(["working"], "readonly", (s) => s("working").get("now"));
     if (!w) return null;
     useSaves.setState({ unsaved: w.unsaved, current: list.some((s) => s.id === w.current) ? w.current! : null });
@@ -109,6 +116,21 @@ export async function loadWorking(): Promise<Snapshot | null> {
     trouble(e);
     return null;
   }
+}
+
+/** Deleted islands stay this long, and never more than so many. */
+export const BIN_DAYS = 30;
+const BIN = 12;
+async function empty(): Promise<void> {
+  const old = useSaves.getState().bin.filter((s, i) => i >= BIN || Date.now() - s.gone! > BIN_DAYS * 864e5);
+  if (!old.length) return;
+  await store(["saves", "islands"], "readwrite", (s) => {
+    for (const q of old) {
+      s("saves").delete(q.id);
+      s("islands").delete(q.id);
+    }
+  });
+  useSaves.setState((s) => ({ bin: s.bin.filter((q) => !old.includes(q)) }));
 }
 
 /** Facts about a save, read off its island. */
@@ -243,6 +265,9 @@ export const copySave = (save: Save) =>
     return tr("Copied to \"{name}\".", { name: (await add(tr("{name} copy", { name: save.name }), island)).name });
   });
 
+/** The save of the island on screen, when it was deleted while it was open. */
+let orphan: string | null = null;
+
 /** Shows another island. An open save is brought up to date first, and changes that are in no save become one. */
 async function swap(island: Snapshot | null, current: string | null, mode?: Mode, terrain?: Terrain): Promise<string> {
   let kept = "";
@@ -251,6 +276,7 @@ async function swap(island: Snapshot | null, current: string | null, mode?: Mode
   if (!useSaves.getState().current && useSaves.getState().unsaved && now) kept = " " + tr("Your last island was in no save, so it is now \"{name}\".", { name: (await add(tr("Unsaved island"), now)).name });
   await new Promise<void>((done, fail) => useIsland.getState().send({ do: "open", island, mode, terrain, then: (error) => (error ? fail(new Error(error)) : done()) }));
   useSaves.setState({ unsaved: false, current });
+  orphan = null;
   await write();
   return kept;
 }
@@ -286,15 +312,43 @@ export const renameSave = (save: Save, name: string) =>
 
 export const deleteSave = (save: Save) =>
   job(async () => {
+    const open = useSaves.getState().current === save.id;
+    if (open) await write();
+    const gone: Save = { ...(useSaves.getState().list?.find((q) => q.id === save.id) ?? save), gone: Date.now() };
+    await store(["saves"], "readwrite", (s) => void s("saves").put(gone));
+    if (open) orphan = save.id;
+    // The island on screen stays, but nothing holds it any more.
+    useSaves.setState((s) => ({ list: (s.list ?? []).filter((q) => q.id !== save.id), bin: [gone, ...s.bin], ...(open ? { current: null, unsaved: true } : {}) }));
+    if (open) await write();
+    await empty();
+    return tr("\"{name}\" was deleted. The island menu can bring it back.", { name: save.name });
+  });
+
+/** Brings a deleted save back, with its island and its link to other devices. */
+export const restoreSave = (save: Save) =>
+  job(async () => {
+    const { gone: _, ...rest } = save;
+    const back: Save = { ...rest, name: freeName(save.name) };
+    await store(["saves"], "readwrite", (s) => void s("saves").put(back));
+    useSaves.setState((s) => ({ list: [back, ...(s.list ?? [])].sort((a, b) => b.at - a.at), bin: s.bin.filter((q) => q.id !== save.id) }));
+    // It is still on screen, so changes go into it again.
+    if (orphan === save.id && !useSaves.getState().current) {
+      orphan = null;
+      useSaves.setState({ current: save.id, unsaved: true });
+      await write();
+    }
+    return tr("\"{name}\" is back.", { name: back.name });
+  });
+
+/** Really deletes what is in the bin. */
+export const forgetSave = (save: Save) =>
+  job(async () => {
     await store(["saves", "islands"], "readwrite", (s) => {
       s("saves").delete(save.id);
       s("islands").delete(save.id);
     });
-    const open = useSaves.getState().current === save.id;
-    // The island on screen stays, but nothing holds it any more.
-    useSaves.setState((s) => ({ list: (s.list ?? []).filter((q) => q.id !== save.id), ...(open ? { current: null, unsaved: true } : {}) }));
-    if (open) await write();
-    return tr("\"{name}\" was deleted.", { name: save.name });
+    if (orphan === save.id) orphan = null;
+    useSaves.setState((s) => ({ bin: s.bin.filter((q) => q.id !== save.id) }));
   });
 
 function download(island: Snapshot, name: string): void {

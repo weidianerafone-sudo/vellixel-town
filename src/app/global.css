@@ -77,3 +77,80 @@ body {
 @keyframes speak {
   from { scale: 0.4; }
 }
+
+/* Marks where the town misses something. They look like the panels, with an exclamation mark that hops. */
+.vellixel-calls {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: #fbf0d8;
+  font: 1.25rem/1 "Jersey 10", system-ui, sans-serif;
+}
+
+.vellixel-calls > button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.vellixel-calls span {
+  display: grid;
+  gap: 4px;
+  order: -1;
+  width: max-content;
+  max-width: 190px;
+  padding: 8px 10px;
+  background: rgb(30 27 48 / 0.92);
+  box-shadow: inset 0 0 0 2px #ff9a6b;
+}
+
+.vellixel-calls small {
+  color: #d4c5b2;
+  font-size: 1.1rem;
+}
+
+.vellixel-calls i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  background: #ee7440;
+  color: #fff6e0;
+  font: 2rem/1 "Jersey 10", system-ui, sans-serif;
+  clip-path: polygon(0 0, 100% 0, 100% 28px, 20px 28px, 16px 100%, 12px 28px, 0 28px);
+}
+
+.vellixel-calls [data-hot] i {
+  background: #cf4035;
+}
+
+/* From far away only the marks are left, or the words would lie on each other. */
+.vellixel-calls[data-far="true"] button:not(:hover, :focus-visible) span {
+  display: none;
+}
+
+.vellixel-calls button:hover,
+.vellixel-calls button:focus-visible {
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vellixel-calls i {
+    animation: vellixel-hop 1.2s steps(4) infinite;
+  }
+}
+
+@keyframes vellixel-hop {
+  50% { transform: translateY(-5px); }
+}

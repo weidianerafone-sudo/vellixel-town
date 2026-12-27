@@ -45,7 +45,7 @@ const provinces = (...of: Exclude<Aged | SkySeat | "orchard", "rowhouse" | "acad
 const districts = (...of: Parameters<typeof provinces>): SpriteKey[] => of.flatMap((k) => EACH.map((a): SpriteKey => `deep.${a}.${k}`));
 
 const ON_WATER: SpriteKey[] = ["nature.lotus", "decor.boat", "decor.ship", "light.floating", "animal.duck", "animal.koi", "nature.manalily", "light.waterorb", "animal.manafish", "nature.cloudlotus", "light.waterstar", "animal.snowswan"];
-const ANYWHERE: SpriteKey[] = ["building.seatorii", "building.jetty", "building.watermill", "building.harbor", "building.fishery", "building.landing", "decor.bridge", "decor.plankbridge", "nature.rock", "nature.boulder", "nature.reeds", "decor.crystalbridge", "decor.rootbridge", "nature.geode", "nature.floatrock", "people.craft11", "people.craft21", "people.craft31", "people.craft41", "people.craft12", "people.craft22", "people.craft32", "people.craft42", "animal.skywhale", "animal.seahorse",
+const ANYWHERE: SpriteKey[] = ["building.seatorii", "building.jetty", "building.watermill", "building.harbor", "building.fishery", "building.landing", "building.subpier", "decor.bridge", "decor.plankbridge", "nature.rock", "nature.boulder", "nature.reeds", "decor.crystalbridge", "decor.rootbridge", "nature.geode", "nature.floatrock", "people.craft11", "people.craft21", "people.craft31", "people.craft41", "people.craft12", "people.craft22", "people.craft32", "people.craft42", "animal.skywhale", "animal.seahorse",
   "people.skyship1", "people.skyship2", "people.skyship3", "people.skyship4", "people.skywing1", "people.skywing2", "people.skywing3", "people.skywing4", "people.swanboat", "people.comet", "people.paperbird", "nature.cloudrock", "nature.skyislet", "decor.bowbridge", "decor.cloudbridge", "animal.rainbowparrot", "animal.skydragon", "animal.skyjelly", "animal.cloudmanta", "animal.sunbutterfly", "animal.skykoi"];
 
 export function footingOf(key: SpriteKey): Footing {
@@ -62,7 +62,7 @@ export const isPlant = (key: SpriteKey) => key.startsWith("tree.") || key.starts
 export const isCrop = (key: string) => key.startsWith("crop.");
 
 /** The ways to the magic world, above the clouds and down to the sea floor. */
-export const PORTALS: SpriteKey[] = ["building.moongate", "building.rocket", "building.subdock"];
+export const PORTALS: SpriteKey[] = ["building.moongate", "building.rocket", "building.subpier"];
 
 /** Zoos, water parks, ranches, piers, restaurants, festival stalls, tracks and trophies: every world has its own. */
 export const OUTING = /^(zoo|waterpark|ranch|fishing|dining|festival|transit|trophy|rail|craft|keep|garden|rides|crop|tower|street)\.([1-4])/;
@@ -253,6 +253,8 @@ export const ITEMS: Item[] = [
   ...stock(null)("Garden", "decor.dike"),
   // So are the ways from one world to the next.
   ...stock(null)("Portals", ...PORTALS),
+  // The dock of older islands stood on dry land. It can still be moved there.
+  ...stock(null)("Portals", "building.subdock").map((i) => ({ ...i, old: true as const })),
 ];
 
 const byId = new Map(ITEMS.map((i) => [i.id, i]));

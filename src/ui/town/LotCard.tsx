@@ -1,3 +1,4 @@
+import { isDock } from "../../world/pier";
 import { useEffect, useState } from "react";
 import { defOf } from "../../art/registry";
 import { ORE } from "../../city/realm";
@@ -79,14 +80,14 @@ export default function LotCard() {
       <div className={css.actions}>
         {key === "building.moongate" && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "gate", selected: null })}><Icon name="gate" size={16} /> {tr("Enter the gate")}</button>}
         {key === "building.rocket" && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "heaven", selected: null })}><Icon name="rocket" size={16} /> {tr("Board the rocket")}</button>}
-        {key === "building.subdock" && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "abyss", selected: null })}><Icon name="sub" size={16} /> {tr("Board the submarine")}</button>}
+        {isDock(key) && <button type="button" className={css.main} data-enter="" onClick={() => set({ panel: "abyss", selected: null })}><Icon name="sub" size={16} /> {tr("Board the submarine")}</button>}
         {/^craft\.\d\.(?!inn)/.test(key) && <button type="button" className={css.main} data-goods-open="" onClick={() => set({ panel: "market", selected: null })}><Icon name="ship" size={16} /> {tr("Goods and trade")}</button>}
         {v.move !== null && <button type="button" data-move="" onClick={() => send({ do: "carry", id: selected.id })}><Icon name="box" size={16} /> {tr("Move")}{!town?.sandbox && v.move > 0 && ` (${tr("{n} mon", { n: number(v.move) })})`}</button>}
         {service && <button type="button" onClick={() => send({ do: "shut", id: selected.id })}>{service.shut ? tr("Open again") : tr("Shut")}</button>}
         {check && <button type="button" aria-pressed={!!check.lot.keep} onClick={() => send({ do: "keep", id: selected.id })}><Icon name="lock" size={16} /> {tr("Keep as it is")}</button>}
         {building && defOf(key).variants > 1 && key !== "building.castle" && <button type="button" data-redesign="" onClick={() => send({ do: "redesign", id: selected.id })}><Icon name="turn" size={16} /> {tr("Other design")}</button>}
         {building && <button type="button" onClick={() => setNaming(naming === null ? (given ?? "") : null)}>{tr("Give a name")}</button>}
-        {!(key === "building.moongate" && town?.place === "moon") && !(key === "building.rocket" && town?.place === "sky") && !(key === "building.subdock" && town?.place === "deep") && <button type="button" className={css.danger} onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>}
+        {!(key === "building.moongate" && town?.place === "moon") && !(key === "building.rocket" && town?.place === "sky") && !(isDock(key) && town?.place === "deep") && <button type="button" className={css.danger} onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>}
       </div>
     </section>
   );

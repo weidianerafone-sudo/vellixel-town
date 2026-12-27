@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from "react";
-import { copySave, deleteSave, openFile, openSave, renameSave, saveNew, saveToFile, useSaves, type Save } from "../state/saves";
+import { copySave, deleteSave, forgetSave, openFile, openSave, renameSave, restoreSave, saveNew, saveToFile, useSaves, type Save } from "../state/saves";
 import { RANKS } from "../city/rules";
 import { setLang, tr, useLang } from "../i18n";
 import { useIsland } from "../state/store";
 import css from "./hud.module.css";
 import { InstallButton } from "./Install";
+import Icon from "./Icon";
 import Linked from "./Linked";
 import PanelHead from "./PanelHead";
 
@@ -38,7 +39,7 @@ function Entry({ save, open }: { save: Save; open: boolean }) {
       )}
       {mode === "delete" ? (
         <div className={css.actions} role="group" aria-label={tr("Delete {name}?", { name: save.name })}>
-          <span>{tr("Delete this save for good?")}</span>
+          <span>{tr("Delete this save? It can come back for 30 days.")}</span>
           <button type="button" className={css.danger} disabled={busy} onClick={() => void deleteSave(save)}>{tr("Delete")}</button>
           <button type="button" autoFocus onClick={() => setMode("plain")}>{tr("Keep it")}</button>
         </div>
@@ -55,13 +56,32 @@ function Entry({ save, open }: { save: Save; open: boolean }) {
   );
 }
 
+/** A deleted save, which can still come back. */
+function Gone({ save }: { save: Save }) {
+  const busy = useSaves((s) => s.busy);
+  const [sure, setSure] = useState(false);
+  return (
+    <li className={`${css.save} ${css.gone}`} data-gone={save.id}>
+      <img src={save.map} alt="" width={96} height={48} />
+      <div className={css.about}>
+        <strong>{save.name}</strong>
+        <span>{tr("Deleted {when}", { when: when().format(save.gone) })}</span>
+      </div>
+      <div className={css.actions}>
+        <button type="button" className={css.back} disabled={busy} aria-label={tr("Bring back {name}", { name: save.name })} onClick={() => void restoreSave(save)}><Icon name="undo" size={16} />{tr("Bring back")}</button>
+        <button type="button" className={sure ? css.danger : undefined} disabled={busy} aria-label={tr("Delete {name} for good", { name: save.name })} onClick={() => (sure ? void forgetSave(save) : setSure(true))}>{tr(sure ? "Yes, for good" : "Delete for good")}</button>
+      </div>
+    </li>
+  );
+}
+
 function OpenState() {
   const unsaved = useSaves((s) => s.unsaved);
   return <span className={css.open}>{unsaved ? tr("Open now, saving") : tr("Open now, all changes saved")}</span>;
 }
 
 export default function IslandPanel({ askClear, askFlat, askNew }: { askClear: () => void; askFlat: () => void; askNew: () => void }) {
-  const { list, current, unsaved, problem, busy } = useSaves();
+  const { list, bin, current, unsaved, problem, busy } = useSaves();
   const [name, setName] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const { lang } = useLang();
@@ -88,6 +108,7 @@ export default function IslandPanel({ askClear, askFlat, askNew }: { askClear: (
       </form>
       <Linked />
       {problem && <p role="alert" className={css.problem}>{problem}</p>}
+      <button type="button" className={css.start} data-new="" disabled={busy} onClick={askNew}><Icon name="plus" size={16} />{tr("Start over")}</button>
       <div className={css.head}>
         <h3>{tr("Saves")}{list?.length ? ` (${list.length})` : ""}</h3>
         <span>{unsaved && !here ? tr("This island is not saved") : ""}</span>
@@ -99,6 +120,12 @@ export default function IslandPanel({ askClear, askFlat, askNew }: { askClear: (
       ) : (
         <p>{tr("No saves yet.")}</p>
       )}
+      {bin.length > 0 && (
+        <>
+          <div className={css.head}><h3>{tr("Deleted")} ({bin.length})</h3></div>
+          <ul className={css.saves} data-bin="">{bin.map((s) => <Gone key={s.id} save={s} />)}</ul>
+        </>
+      )}
       <div className={css.rows}>
         <button type="button" className={css.row} onClick={() => useIsland.getState().send({ do: "shrine" })}>{tr("Go to the shrine")}</button>
         <button type="button" className={mode === "city" ? css.row : `${css.row} ${css.photo}`} onClick={() => useIsland.getState().send({ do: "photo" })}>{tr("Take a photo")}</button>
@@ -106,7 +133,6 @@ export default function IslandPanel({ askClear, askFlat, askNew }: { askClear: (
         <button type="button" className={css.row} disabled={busy} onClick={() => file.current!.click()}>{tr("Open a file")}</button>
         <button type="button" className={css.row} onClick={askFlat}>{tr("Flatten the island")}</button>
         {mode === "free" && <button type="button" className={css.row} onClick={askClear}>{tr("Delete all")}</button>}
-        <button type="button" className={css.row} disabled={busy} onClick={askNew}>{tr("Start over")}</button>
       </div>
       <input
         ref={file}

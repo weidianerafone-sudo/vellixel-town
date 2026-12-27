@@ -93,11 +93,12 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `node scripts/abyss.mjs laptop` | Kapal selam, Abyssal Dome, festival, koleksi, dan monster di kota. Juga `phone`, `small`, `side` |
 | `node scripts/portal.mjs laptop` | Inventaris Jepang dan Sihir (gambar tiap kartu, jumlah sama), portal dan roket di Membangun bebas, jalan pulang, dan simpanan. Juga `phone` |
 | `node scripts/plots.mjs laptop` | Tarikan 2 x 2 yang mudah, petak tanpa sisa kosong, petak siap pakai, sawah. Juga `phone`, `small`, `side` |
+| `node scripts/neat.mjs laptop` | Blok 3 x 3 dengan jalan 2 baris, undo dan redo rancangan, dermaga kapal selam di tepi laut, pulau yang dikembalikan. Juga `phone`, `small`, `side` |
 | `node scripts/worlds.mjs laptop` | Panel yang dibagi per dunia, layanan kota lain, pindah dunia sekali klik. Juga `phone` |
 | `node scripts/zones.mjs laptop` | Zona, tombol jeda dan kecepatan, bangunan yang naik bertahap, peta kecil. Juga `phone` |
 | `node scripts/settings.mjs laptop` | Semua pilihan di menu Pengaturan bekerja dan diingat. Juga `phone`, `small` dan `side` |
 | `node scripts/turns.mjs laptop` | Memutar pulau per seperempat dan tembus pandang. Juga `phone`, `side` |
-| `node scripts/aim.mjs laptop` | Kartu target, tombol foto, dan lompat ke masalah. Juga `phone`, `small`, `side` |
+| `node scripts/aim.mjs laptop` | Kartu target, tombol foto, dan tanda seru di tempat yang butuh sesuatu. Juga `phone`, `small`, `side` |
 | `node scripts/anger.mjs laptop` | Permintaan warga, kemarahan karena pajak, unjuk rasa, dan mendengarkan warga. Juga `phone`, `small`, `side` |
 | `node scripts/feast.mjs laptop` | Kalender festival, tiga permintaan, tamu berkostum, dan bintang. Juga `phone`, `small`, `side` |
 | `node scripts/rails.mjs laptop` | Rel di atas atap, terowongan, pintu metro, dan kereta yang memakainya. Juga `phone`, `small`, `side` |

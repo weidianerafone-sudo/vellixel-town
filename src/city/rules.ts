@@ -146,6 +146,7 @@ export const SERVICES: Partial<Record<SpriteKey, Service>> = {
   "building.wheel": { need: "fun", range: 34, price: 32000, upkeep: 240, rank: 4 },
   "building.rocket": { need: "pride", range: 0, price: 70000, upkeep: 400, rank: 5 },
   "building.subdock": { need: "pride", range: 0, price: 55000, upkeep: 360, rank: 5 },
+  "building.subpier": { need: "pride", range: 0, price: 55000, upkeep: 360, rank: 5 },
   // Traffic.
   "building.cornerpost": { need: "post", range: 8, price: 150, upkeep: 8, rank: 1 },
   "building.mound": { need: "post", range: 4, price: 350, upkeep: 4, rank: 1 },
@@ -206,7 +207,7 @@ export const TRADE: Partial<Record<SpriteKey, { of: "shop" | "work"; each: numbe
 };
 /** Visitors who come to see a landmark spend this much for each resident in a month. */
 export const VISITS: Partial<Record<SpriteKey, number>> = { "building.observatory": 0.05, "building.goldhall": 0.11, "building.expo": 0.06, "building.radiotower": 0.09, "building.wheel": 0.07, "building.rocket": 0.1, "decor.buddha": 0.03 };
-VISITS["building.subdock"] = 0.08;
+VISITS["building.subdock"] = VISITS["building.subpier"] = 0.08;
 for (const w of [1, 2, 3, 4] as const) for (const [id, k] of Object.entries(towersIn(w))) VISITS[`tower.${w}.${id}`] = 0.0012 * k.floors * Math.sqrt(k.size[0] * k.size[1]);
 for (const { id } of ITEMS) if (/^(zoo|waterpark|rides|ranch|fishing|dining)\./.test(id) && SERVICES[id as SpriteKey]) VISITS[id as SpriteKey] = 0.0028 * worthOf(id as SpriteKey);
 /** Meals in a month from each farm worker, and from each hut of fishers. */
@@ -373,7 +374,7 @@ export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "
 /** Things of Japan that only a later age brings: 1 Meiji, 2 Showa, 3 Heisei, 4 Reiwa, 5 the future. */
 const BROUGHT: Record<1 | 2 | 3 | 4 | 5, RegExp> = {
   1: /^(building\.(expo|station)|ground\.rail|rail\.1|transit\.1\.(station|hall|depot|tower|stand)|people\.sky10|decor\.(postbox|fountain)|rides\.1\.(carousel|circus|train|wheel|balloons|floss|helter|swings)|dining\.1\.(steak|bakery|icecream|coffee)|zoo\.1\.(great|tank|reptile)|fishing\.1\.lighthouse|festival\.1\.photo|street\.1\.news)$/,
-  2: /^(building\.(radiotower|subdock)|rail\.1\.tube|transit\.1\.metro|people\.sky11|decor\.(vending|phonebox|playground)|light\.(neon|signal)|rides\.1\.(coaster|bumpers|cups|planes|ship)|waterpark\.1\.(?!racer|funnel|wave)\w+|dining\.1\.(buffet|juice)|zoo\.1\.safari|fishing\.1\.crane|festival\.1\.confetti|street\.1\.(telly|cooler))$/,
+  2: /^(building\.(radiotower|subdock|subpier)|rail\.1\.tube|transit\.1\.metro|people\.sky11|decor\.(vending|phonebox|playground)|light\.(neon|signal)|rides\.1\.(coaster|bumpers|cups|planes|ship)|waterpark\.1\.(?!racer|funnel|wave)\w+|dining\.1\.(buffet|juice)|zoo\.1\.safari|fishing\.1\.crane|festival\.1\.confetti|street\.1\.(telly|cooler))$/,
   3: /^(building\.wheel|rail\.1\.span|people\.sky12|rides\.1\.(drop|flume|arcade)|waterpark\.1\.(racer|funnel|wave)|street\.1\.(bikes|map))$/,
   4: /^(building\.rocket|people\.sky13|street\.1\.(charger|screen|lockers|courier))$/,
   5: /^street\.1\.(hologram|drones|floater|capsule|watcher)$/,
@@ -420,7 +421,7 @@ const ABOUT: Partial<Record<SpriteKey, string>> = {
   "building.firetower": "Sees fires from far away", "building.wasteyard": "Carts the dirt away", "decor.trashbin": "For the rubbish of 7 tiles around", "building.dump": "Three carts empty the bins into it", "building.graveyard": "A last rest for 60 people", "building.funeral": "Leads families to the graveyard", "building.bathhouse": "Keeps a district clean", "building.watchhouse": "Keeps thieves away", "building.magistrate": "Law for a whole district",
   "building.clinic": "Heals the sick nearby", "building.hospital": "Heals a whole district", "building.school": "Children learn to read", "building.academy": "Learning for a whole district",
   "building.park": "Pond, bridge and trees", "building.sumo": "Wrestlers draw a crowd", "building.theatre": "Plays for a whole town", "building.observatory": "Visitors come to see the stars", "building.goldhall": "Visitors come from everywhere",
-  "building.expo": "All the wonders of steam under one roof", "building.radiotower": "The whole region listens to your town", "building.wheel": "Fun for a whole town, with a view", "building.rocket": "Leads above the clouds", "building.subdock": "Submarines dive to the domes on the sea floor",
+  "building.expo": "All the wonders of steam under one roof", "building.radiotower": "The whole region listens to your town", "building.wheel": "Fun for a whole town, with a view", "building.rocket": "Leads above the clouds", "building.subpier": "Stands at the sea, with a submarine that dives to the domes on the sea floor", "building.subdock": "Submarines dive to the domes on the sea floor",
   "building.fishery": "Fish for 70 people, beside water", "building.relay": "Travellers bring money to shops", "building.harbor": "Ships sell what workshops make, beside water",
   "building.windmill": "30 power without smoke", "building.kiln": "90 power, but it smokes",
   "building.cornerpost": "Crossings nearby pass twice as many", "building.mound": "A roundabout with its ring of road", "building.tollgate": "Earns from everyone on the road beside it",

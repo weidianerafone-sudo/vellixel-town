@@ -7,7 +7,7 @@ import { Thumb } from "../Inventory";
 import t from "./town.module.css";
 
 /** What stands for each world. */
-export const FACE: Record<Realm, string> = { 1: "building.pagoda", 2: "building.crystalpalace", 3: "building.cloudhouse", 4: "building.subdock" };
+export const FACE: Record<Realm, string> = { 1: "building.pagoda", 2: "building.crystalpalace", 3: "building.cloudhouse", 4: "building.subpier" };
 
 /** The player has a town in that world. */
 export const worldOpen = (town: TownView, r: Realm) => town.region.some((s) => realmOf(s.id) === r && !!s.town);

@@ -6,7 +6,7 @@ import { AbyssPanel, FreeSub } from "./town/Abyss";
 import { useEffect, useState, type CSSProperties } from "react";
 import { isCrop, itemOf } from "../art/catalog";
 import { planOf } from "../world/plans";
-import { cityItem } from "../city/rules";
+import { cityItem, LEAST, zoneOf } from "../city/rules";
 import { GUIDE } from "../city/guide";
 import { tr } from "../i18n";
 import { roomy, useOptions } from "../state/options";
@@ -25,7 +25,7 @@ import Plans from "./Plans";
 import SkyPanel from "./SkyPanel";
 import SoundPanel from "./SoundPanel";
 import Advice from "./town/Advice";
-import Aim, { Jump } from "./town/Aim";
+import Aim, { Help } from "./town/Aim";
 import BuildMenu, { Price } from "./town/BuildMenu";
 import MiniMap from "./MiniMap";
 import Layers from "./town/Layers";
@@ -75,6 +75,28 @@ function Brush() {
   );
 }
 
+/** Blocks of one size keep both sides of a street alike, and a road can have two rows. */
+function Sizes({ item }: { item: string }) {
+  const { block, twin, lanes, set } = useIsland();
+  const zone = zoneOf(item);
+  if (zone) {
+    const least = LEAST[zone];
+    return (
+      <span className={css.sizes} role="group" aria-label={tr("Size of the plots")} data-sizes="">
+        {[0, 2, 3, 4].filter((n) => !n || n >= least).map((n) => <button key={n} type="button" data-block={n} aria-pressed={n ? block > 0 && Math.max(block, least) === n : !block} onClick={() => set(n ? { block: n } : { block: 0, twin: null })}>{n ? `${n} x ${n}` : tr("Free size")}</button>)}
+        <button type="button" data-twin={twin ?? ""} aria-pressed={!!twin} title={tr("Lays the same block across a road of two rows")} onClick={() => set(twin ? { twin: null } : { twin: "x", block: block || Math.max(3, least) })}><Icon name="twin" size={16} />{tr("Both sides")}</button>
+        {twin && <button type="button" data-way="" title={`${tr("Turn")} (R)`} aria-label={tr("Turn")} onClick={() => useIsland.getState().send({ do: "turn" })}><Icon name="turn" size={16} /></button>}
+      </span>
+    );
+  }
+  if (cityItem(item)?.tab !== "Roads" || item === "ground.rail" || item === "ground.lane") return null;
+  return (
+    <span className={css.sizes} role="group" aria-label={tr("Rows of the road")} data-sizes="">
+      {([1, 2] as const).map((n) => <button key={n} type="button" data-lanes={n} aria-pressed={lanes === n} onClick={() => set({ lanes: n })}>{tr(n === 1 ? "1 row" : "2 rows")}</button>)}
+    </span>
+  );
+}
+
 /** Pictures a second, as the screen gets them. */
 function Counter() {
   const [n, setN] = useState(0);
@@ -119,7 +141,7 @@ function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void
   else if (mode === "city") {
     if (erasing) bar = <><span>{tr("Click a building, or drag over an area to clear it")}</span><button type="button" onClick={askFlat}><Icon name="plain" size={16} /> {tr("Flatten all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
     else if (priced && moving) bar = <span>{tr("{name}: drag to move it, then press the green tick", { name: priced.label })}</span>;
-    else if (priced) bar = <><span>{tr(priced.label)} <Price item={priced} />{!(quote && priced.each) && (priced.about || priced.each) && <small> {tr(priced.each ? (coarse() ? "Drag to paint. Two fingers move the island." : "Drag to paint. The right button moves the island.") : priced.about!)}</small>}</span>{draft && priced.each && priced.tab !== "Roads" && <small>{tr("Pull a corner to change the size")}</small>}{!draft && <>{!priced.each && turn}{end(tr("Put it back"), () => set({ item: null }))}</>}</>;
+    else if (priced) bar = <><span>{tr(priced.label)} <Price item={priced} />{!(quote && priced.each) && (priced.about || priced.each) && <small> {tr(priced.each ? (coarse() ? "Drag to paint. Two fingers move the island." : "Drag to paint. The right button moves the island.") : priced.about!)}</small>}</span>{priced.each && <Sizes item={priced.id} />}{draft && priced.each && priced.tab !== "Roads" && <small data-tip="">{tr("Pull a corner to change the size")}</small>}{!draft && <>{!priced.each && turn}{end(tr("Put it back"), () => set({ item: null }))}</>}</>;
   } else if (erasing)
     bar = <><span>{tr("Click or sweep to take away")}</span><Brush /><button type="button" onClick={askClear}><Icon name="bin" size={16} /> {tr("Delete all")}</button><button type="button" onClick={askFlat}><Icon name="plain" size={16} /> {tr("Flatten all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
   else if (item && ("ground" in item || isCrop(item.id))) bar = <><span>{tr("Drag to use {name}", { name: item.label })}</span><Brush />{!draft && end(tr("Put it back"), () => set({ item: null }))}</>;
@@ -130,7 +152,7 @@ function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void
   return (
     <>
       <p role="status" className={shown ? css.notice : css.hidden}>{shown}</p>
-      {bar && <div className={css.hint}>{bar}</div>}
+      {bar && <div data-hint="" className={css.hint}>{bar}</div>}
     </>
   );
 }
@@ -142,7 +164,6 @@ export default function Hud() {
   const [starting, setStarting] = useState(false);
   const time = useIsland((s) => s.time);
   const clear = useIsland((s) => s.clear);
-  const spinning = useIsland((s) => s.spinning);
   const person = useIsland((s) => s.person);
   const city = mode === "city" && town;
   const [question, setQuestion] = useState<Question | null>(null);
@@ -152,6 +173,8 @@ export default function Hud() {
     else set({ panel: panel === p ? null : p, erasing: false, ...(city ? { selected: null, item: null } : {}) });
   };
   const guided = !!city && city.guide >= 0 && city.guide < GUIDE.length;
+  // On a phone the columns at the sides step back while something is built.
+  const building = useIsland((s) => !s.panel && (!!s.draft || !!s.quote || !!zoneOf(s.item ?? "") || cityItem(s.item ?? "")?.tab === "Roads"));
   const askClear = () =>
     setQuestion({
       title: tr("Delete all"),
@@ -177,7 +200,7 @@ export default function Hud() {
     });
   const askNew = () => setStarting(true);
   return (
-    <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected || person ? "" : undefined}>
+    <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected || person ? "" : undefined} data-busy={building ? "" : undefined}>
       {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && !guided && <Aim town={city} />}</> : time ? <><FreeBar time={time} open={() => open("eras")} />{!curtain && !welcome && <Aim town={null} />}</> : null}
       {!curtain && !welcome && <Side town={city || null} open={open} />}
       <div className={css.stack}>
@@ -247,9 +270,9 @@ export default function Hud() {
       </div>
       <div className={`${css.zoom} ${css.under}`} role="group" aria-label={tr("View")}>
         <div className={css.rounds}>
-          {city && !guided && <Jump town={city} />}
+          {city && !guided && <Help town={city} />}
           {city && <button type="button" className={css.round} data-photo="" aria-label={tr("Take a photo")} title={tr("Take a photo")} onClick={() => send({ do: "photo" })}><Icon name="camera" size={24} /></button>}
-          <button type="button" className={css.round} data-spin="" aria-label={tr("Turn the island")} title={`${tr("Turn the island")} (Q)`} disabled={spinning} onClick={() => send({ do: "spin" })}><Icon name="spin" size={24} /></button>
+          <button type="button" className={css.round} data-spin="" aria-label={tr("Turn the island")} title={`${tr("Turn the island")} (Q)`} onClick={() => send({ do: "spin" })}><Icon name="spin" size={24} /></button>
           <button type="button" className={css.round} data-clear="" aria-label={tr("Look through buildings")} title={`${tr("Look through buildings")} (V)`} aria-pressed={clear} onClick={() => send({ do: "clear-view" })}><Icon name="eye" size={24} /></button>
         </div>
         <div className={css.lens}>

@@ -146,7 +146,7 @@ export default function IslandCanvas() {
         ref={host}
         role="img"
         aria-label={tr("Pixel-art Japanese island. Drag or use the arrow keys to look around, scroll or press plus and minus to zoom.")}
-        style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#1a3357", opacity: spinning ? 0 : 1, transition: "opacity .16s", filter: light === 1 && colour === 1 ? undefined : `brightness(${light}) saturate(${colour})` }}
+        style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#1a3357", filter: light === 1 && colour === 1 ? undefined : `brightness(${light}) saturate(${colour})` }}
       />
       {!shot && !error && begun && <Hud key={lang} />}
       {begun && !ready && !curtain && !spinning && !error && <p role="status" className={css.loading}>{tr("Drawing the island")}</p>}

@@ -1,3 +1,4 @@
+import { berth, isDock } from "../world/pier";
 import { peel } from "../world/rails";
 import { isCrop, isPlant, itemOf, type Item } from "../art/catalog";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
@@ -80,7 +81,7 @@ export function near(p: Point, spot: Omit<Placed, "id">, front: Point): boolean 
 export function showDraft(next: Draft | null): void {
   const s = useIsland.getState();
   const was = s.draft;
-  if (was === next || (was && next && was.ok === next.ok && was.why === next.why && was.cost === next.cost && was.turns === next.turns && was.again === next.again)) return;
+  if (was === next || (was && next && was.ok === next.ok && was.why === next.why && was.cost === next.cost && was.turns === next.turns && was.again === next.again && was.undo === next.undo && was.redo === next.redo)) return;
   s.set({ draft: next });
 }
 
@@ -89,7 +90,7 @@ export const canTurn = (key: SpriteKey) => defOf(key).facings * defOf(key).varia
 const HISTORY = 200;
 const GATE: SpriteKey = "building.moongate";
 /** What leads to another world, and the panel that asks for the way. */
-const WAY: Partial<Record<SpriteKey, "gate" | "heaven" | "abyss">> = { [GATE]: "gate", "building.rocket": "heaven", "building.subdock": "abyss" };
+const WAY: Partial<Record<SpriteKey, "gate" | "heaven" | "abyss">> = { [GATE]: "gate", "building.rocket": "heaven", "building.subdock": "abyss", "building.subpier": "abyss" };
 const none = (): Edit => ({ tiles: [], add: [], remove: [] });
 const isPaved = (m: number) => isWay(m) || m === Mat.Step || m === Mat.Moss || m === Mat.Paddy || m >= Mat.Crystal;
 
@@ -112,6 +113,8 @@ export class Editor implements Hand {
   private hold: Point | null = null;
   /** Strokes with the tool in hand that wait for the green tick. The red cross takes them all back. */
   private strokes = 0;
+  /** Strokes that undo took back, while the draft still waits. */
+  private taken = 0;
   private end: Point | null = null;
   /** A whole quarter in hand. */
   private layout: Layout;
@@ -172,7 +175,7 @@ export class Editor implements Hand {
   private settle(): void {
     this.pinned = false;
     this.hold = null;
-    this.strokes = 0;
+    this.strokes = this.taken = 0;
     showDraft(null);
   }
 
@@ -181,7 +184,7 @@ export class Editor implements Hand {
     const s = useIsland.getState();
     const key = this.key(s);
     if (this.pinned && this.at && key) return this.stage.frontOf(this.spot(key, this.variant, this.facing, this.at));
-    return this.strokes && !this.stroke ? this.end : null;
+    return (this.strokes || this.taken) && !this.stroke ? this.end : null;
   }
 
   private key(s: IslandState): SpriteKey | null {
@@ -201,7 +204,8 @@ export class Editor implements Hand {
 
   private spot(key: SpriteKey, variant: number, facing: number, p: Point): Omit<Placed, "id"> {
     const t = this.stage.tileAt(p);
-    return { key, variant, facing, ...snap(key, facing, t.x, t.y), mine: true };
+    const { world } = this.stage;
+    return berth(world, { key, variant, facing, ...snap(key, facing, t.x, t.y), mine: true }, t.x, t.y, (s) => canPlace(world, s, this.picked()?.id));
   }
 
   /** Redraws ghost, outlines and red marks for the tool in hand. */
@@ -212,7 +216,7 @@ export class Editor implements Hand {
     if (this.layout.held) {
       const laid = lay(world, this.layout.held, ...this.layout.place);
       stage.redden([]);
-      showDraft({ ok: !laid.why, why: laid.why, cost: null, turns: true, again: true });
+      showDraft({ ok: !laid.why, why: laid.why, cost: null, turns: true, again: true, undo: false, redo: false });
       return this.layout.show(laid);
     }
     const picked = this.picked();
@@ -231,7 +235,7 @@ export class Editor implements Hand {
       const spot = this.moving && picked ? this.spot(key, picked.variant, picked.facing, at) : this.spot(key, this.variant, this.facing, at);
       const verdict = canPlace(world, spot, this.moving ? picked?.id : undefined);
       const { ok } = verdict;
-      if (this.pinned) showDraft({ ok, why: verdict.ok ? null : verdict.why, cost: null, turns: canTurn(key), again: true });
+      if (this.pinned) showDraft({ ok, why: verdict.ok ? null : verdict.why, cost: null, turns: canTurn(key), again: true, undo: true, redo: false });
       stage.preview({ spot, ok, lifted: this.moving ? picked?.id : undefined });
       stage.outline(tilesUnder(world, spot), ok);
       return;
@@ -388,8 +392,9 @@ export class Editor implements Hand {
         this.do(edit);
         if (!useIsland.getState().erasing && useOptions.getState().confirm) {
           this.strokes++;
+          this.taken = 0;
           this.end = p;
-          showDraft({ ok: true, why: null, cost: null, turns: false, again: false });
+          this.tell();
         }
       }
     } else if (this.moving) {
@@ -502,7 +507,7 @@ export class Editor implements Hand {
       return false;
     }
     this.do({ tiles: [], add: [{ ...spot, id: this.ids++ }], remove: verdict.clears });
-    if (key === "building.subdock") s.say(tr("The submarine is ready. Click it to dive to the sea floor."));
+    if (isDock(key)) s.say(tr("The submarine is ready. Click it to dive to the sea floor."));
     if (key === "building.rocket") s.say(tr("The rocket is ready. Click it to fly above the clouds."));
     if (key === GATE) s.say(tr("The gate is open. Click it to step through."));
     if (isPlant(key)) this.variant = Math.floor(Math.random() * defOf(key).variants);
@@ -581,6 +586,11 @@ export class Editor implements Hand {
     this.report();
   }
 
+  /** The buttons beside strokes that wait. */
+  private tell(): void {
+    showDraft({ ok: this.strokes > 0, why: null, cost: null, turns: false, again: false, undo: this.strokes > 0, redo: this.taken > 0 });
+  }
+
   step(back: boolean): void {
     if (this.stroke || this.moving) return;
     if (this.pinned) {
@@ -588,9 +598,13 @@ export class Editor implements Hand {
       this.at = null;
       return this.refresh();
     }
-    if (back && this.strokes && !--this.strokes) showDraft(null);
     const e = (back ? this.past : this.future).pop();
     if (!e) return;
+    if (this.strokes + this.taken) {
+      if (back && this.strokes) [this.strokes, this.taken] = [this.strokes - 1, this.taken + 1];
+      else if (!back && this.taken) [this.strokes, this.taken] = [this.strokes + 1, this.taken - 1];
+      this.tell();
+    }
     this.stage.commit(back ? invert(e) : e);
     (back ? this.future : this.past).push(e);
     this.report();

@@ -1,3 +1,4 @@
+import { OLD_DOCK, PIER } from "../world/pier";
 import { footprintOf, type SpriteKey } from "../art/registry";
 import { HEART, makeCountry, type Abroad } from "../world/country";
 import { claimed, nextId, tilesUnder } from "../world/edit";
@@ -98,7 +99,7 @@ const gateBarred = (t: Town) => (t.city.place === "moon" || t.open("building.moo
 const rocketBarred = (t: Town, to: Place) => (t.city.place === "sky" ? (to === "home" ? null : "Go home first") : t.city.place !== "home" ? "Go home first" : t.open("building.rocket") ? null : "Build a rocket base first");
 
 /** Submarines dive from the home island only, and come up there again. */
-const subBarred = (t: Town, to: Place) => (t.city.place === "deep" ? (to === "home" ? null : "Go home first") : t.city.place !== "home" ? "Go home first" : t.open("building.subdock") ? null : "Build a submarine dock first");
+const subBarred = (t: Town, to: Place) => (t.city.place === "deep" ? (to === "home" ? null : "Go home first") : t.city.place !== "home" ? "Go home first" : t.open(PIER) || t.open(OLD_DOCK) ? null : "Build a submarine dock first");
 
 /** What a town earns by itself in a month, for as long as nobody looks after it. */
 export function ownNet(t: Town): number {

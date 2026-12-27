@@ -24,6 +24,7 @@ import { useOptions } from "../state/options";
 import { firstZoom, frozen, useIsland, type Command, type IslandState } from "../state/store";
 import { CHUNK, worldSize } from "../world/chunk";
 import { shiftOf } from "../world/generate";
+import { callsOf, type Call } from "../city/calls";
 import { spinPoint, spinWorld, spunFrom } from "../world/spin";
 import { applyEdit, isEmpty, tilesUnder, type Edit } from "../world/edit";
 import { plainEdit, type Plain } from "../world/plain";
@@ -1195,6 +1196,7 @@ export class Game implements Stage {
     if (s.ready && !s.curtain) this.fair?.tick();
     this.march(frozen(s) ? 0 : dt * STRIDE[s.speed], s);
     this.teach(town, s);
+    this.recall(town, s);
     this.burn(town);
     const calm = frozen(s) || map || this.each > 1;
     this.spectacle.update(frozen(s) ? 0 : dt, this.time, town, this.terrain, this.cam, (id) => this.actors.get(id), calm);
@@ -1446,12 +1448,31 @@ export class Game implements Stage {
     const k = this.cam.scale / (window.devicePixelRatio || 1);
     const ui = el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1;
     const [w, h] = [el.offsetWidth * ui, el.offsetHeight * ui];
-    const low = document.querySelector("[data-foot]")?.getBoundingClientRect().top ?? innerHeight;
-    const x = Math.max(8, Math.min(innerWidth - w - 8, (p.x - this.cam.left) * k - w / 2));
-    const y = Math.max(72, Math.min(low - h - 8, (p.y - this.cam.top) * k + 18));
+    // The sizes in the hint bar stay in reach.
+    const low = document.querySelector("[data-hint], [data-foot]")?.getBoundingClientRect().top ?? innerHeight;
+    const want = (p.y - this.cam.top) * k + 44;
+    const y = Math.max(72, Math.min(low - h - 8, want));
+    // On a small screen the island slips up a little, so that the bar does not lie on what was just laid.
+    const { draft } = useIsland.getState();
+    if (draft !== this.laid) [this.laid, this.laidAt] = [draft, performance.now()];
+    if (want > y + 1 && performance.now() - this.laidAt < 700 && innerWidth < 620) this.cam.y += (want - y) * 0.25 / k;
+    // Beside the columns of buttons, and not under them, as long as there is room between the two.
+    let [left, right] = [8, innerWidth - 8];
+    for (const q of document.querySelectorAll("[data-opens], [data-help], [data-photo], [data-spin], [data-clear]")) {
+      const r = q.getBoundingClientRect();
+      if (!r.width || r.bottom < y || r.top > y + h) continue;
+      if (r.right < innerWidth / 2 && r.width < innerWidth / 3) left = Math.max(left, r.right + 8);
+      else if (r.left > innerWidth / 2) right = Math.min(right, r.left - 8);
+    }
+    if (right - left < w) [left, right] = [8, innerWidth - 8];
+    // Where there is little height it waits in the corner, as it would lie on top of everything.
+    const x = innerHeight <= 520 ? left : Math.max(left, Math.min(right - w, (p.x - this.cam.left) * k - w / 2));
     el.style.transform = `translate(${Math.round(x / ui)}px, ${Math.round(y / ui)}px)`;
     el.style.visibility = "visible";
   }
+
+  private laid: unknown = null;
+  private laidAt = 0;
 
   preview(p: { spot: Omit<Placed, "id">; ok: boolean; lifted?: number } | null): void {
     for (const a of this.actors.values()) if (a.node.renderable === false) a.node.renderable = true;
@@ -1819,6 +1840,8 @@ export class Game implements Stage {
         return editor.discard();
       case "remove":
         return editor.removePicked();
+      case "calls":
+        return this.help(c.off);
       case "clear-view":
         return useIsland.getState().set({ clear: !s.clear });
       case "spin":
@@ -1865,29 +1888,136 @@ export class Game implements Stage {
     }
   }
 
-  /** Turns the island by quarters. What is in the middle of the screen stays there. */
-  private spin(quarters: number): void {
-    const { spinning, opening, voyage, set } = useIsland.getState();
-    if (spinning || opening || voyage || this.controls?.busy) return;
-    set({ spinning: true });
-    const back = performance.now() + 1400;
-    // The picture goes away first, because the new one takes a moment to draw.
-    setTimeout(() => {
-      if (this.dead) return;
-      const from = performance.now();
-      this.quarter(quarters);
-      this.spinMs = performance.now() - from;
-      const look = () => {
-        if (this.dead) return;
-        if (useIsland.getState().ready || performance.now() > back) set({ spinning: false });
-        else setTimeout(look, 40);
+  private calls: Call[] = [];
+  private callTurn = 0;
+  private callsAt = -1;
+  /** Shows where something is missing. Each press goes on to the next place, and after the last one the marks go away. */
+  private help(off = false): void {
+    const { helping, set, say } = useIsland.getState();
+    const town = this.mayor?.town;
+    if (!town) return;
+    if (off || (helping && this.callTurn + 1 >= this.calls.length)) return this.hush();
+    if (!helping) {
+      this.calls = callsOf(town);
+      this.callTurn = -1;
+      if (!this.calls.length) return say(tr("Nothing is missing right now. Everybody has what they need."));
+      set({ helping: true, panel: null, item: null, selected: null, erasing: false });
+      say(tr("{n} places need something. Press a mark to build there, or the button again for the next place.", { n: this.calls.length }));
+    }
+    this.callTurn++;
+    this.markCalls(town);
+    this.goTo(this.calls[this.callTurn].at);
+  }
+  private hush(): void {
+    this.calls = [];
+    this.notes.calls([]);
+    if (useIsland.getState().helping) useIsland.getState().set({ helping: false });
+  }
+  private markCalls(town: Town, but?: Call): void {
+    const n = this.world.size;
+    this.callsAt = this.version;
+    this.notes.calls(this.calls.filter((c) => c !== but).map((c) => {
+      const p = this.cornerAt((c.at % n) + 1, Math.floor(c.at / n) + 1);
+      return {
+        x: p.x, y: p.y - 10, hot: c.kind === "burning",
+        text: tr(c.text, c.what ? { what: c.what } : undefined),
+        more: tr(c.kind === "road" ? "{n} plots" : "{n} buildings", { n: c.n }),
+        act: () => {
+          const { editor } = this;
+          if (!(editor instanceof Builder)) return;
+          this.goTo(c.at);
+          this.markCalls(town, c);
+          if (c.spot) editor.suggest(c.item as SpriteKey, c.spot.x, c.spot.y, c.spot.facing);
+          else useIsland.getState().set({ item: c.item, panel: null, selected: null, erasing: false });
+        },
       };
-      setTimeout(look, 60);
-    }, 170);
+    }));
+  }
+  /** What was missing may be there by now. */
+  private recall(town: Town, s: IslandState): void {
+    if (!s.helping || s.item || s.draft || this.callsAt === this.version || this.frame % 30) return;
+    this.calls = callsOf(town);
+    this.callTurn = Math.min(this.callTurn, this.calls.length - 1);
+    if (this.calls.length) return this.markCalls(town);
+    this.hush();
+    s.say(tr("Nothing is missing right now. Everybody has what they need."));
   }
 
-  /** How long the last turn took, for the tests. */
+  /** Turns the island by quarters. What is in the middle of the screen stays there. */
+  private spin(quarters: number): void {
+    const { opening, voyage, set } = useIsland.getState();
+    if (opening || voyage || this.controls?.busy) return;
+    // Whoever presses again while it turns gets another quarter right after this one.
+    if (this.whirl) {
+      this.after = (this.after + quarters) % 4;
+      return;
+    }
+    this.whirl = true;
+    set({ spinning: true });
+    const from = performance.now();
+    const old = this.still();
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const way = quarters === 3 ? -1 : 1;
+    // The picture of before begins to turn at once, on its own, while the new one is made below it.
+    const last = old?.animate(calm ? [{ opacity: 1 }, { opacity: 1 }] : [{ transform: "none" }, { transform: `rotate(${way * 4}deg) scale(1.12)` }], { duration: 260, easing: "ease-in", fill: "forwards" });
+    const show = () => {
+      if (this.dead) return;
+      const { canvas } = this.app;
+      this.turnMs = performance.now() - from;
+      old?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: "forwards" }).finished.finally(() => old.remove());
+      if (!calm) canvas.animate([{ transform: `rotate(${way * -4}deg) scale(1.12)` }, { transform: "none" }], { duration: 220, easing: "ease-out" });
+      this.whirl = false;
+      if (this.after) {
+        const more = this.after;
+        this.after = 0;
+        return this.spin(more);
+      }
+      // The ground gets its last details while one looks at it already.
+      const end = performance.now() + 4000;
+      const look = () => {
+        if (this.dead || this.whirl) return;
+        if (useIsland.getState().ready || performance.now() > end) set({ spinning: false });
+        else setTimeout(look, 40);
+      };
+      look();
+    };
+    // Two frames, so that the turning picture is on the screen before the work begins.
+    requestAnimationFrame(() => setTimeout(() => {
+      if (this.dead) return;
+      const t = performance.now();
+      this.quarter(quarters);
+      this.spinMs = performance.now() - t;
+      const wait = () => {
+        if (this.dead) return;
+        const gone = performance.now() - from;
+        if ((useIsland.getState().ready && gone > 160) || gone > 420 || !last) requestAnimationFrame(show);
+        else setTimeout(wait, 16);
+      };
+      setTimeout(wait, 0);
+    }, 0));
+  }
+  private whirl = false;
+  private after = 0;
+
+  /** The picture as it is now, laid over the island. */
+  private still(): HTMLCanvasElement | null {
+    const { canvas } = this.app;
+    const c = document.createElement("canvas");
+    [c.width, c.height] = [canvas.width, canvas.height];
+    const g = c.getContext("2d");
+    if (!g) return null;
+    this.draw();
+    this.app.render();
+    g.drawImage(canvas as HTMLCanvasElement, 0, 0);
+    c.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;will-change:transform,opacity";
+    c.dataset.turning = "";
+    this.host.insertBefore(c, canvas.nextSibling);
+    return c;
+  }
+
+  /** How long the work of the last turn took, and how long it was until the new side showed, for the tests. */
   spinMs = 0;
+  turnMs = 0;
   private quarter(times: number): void {
     const { cam, world, terrain } = this;
     const was = { ...world };

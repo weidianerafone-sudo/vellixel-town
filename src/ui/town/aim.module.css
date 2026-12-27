@@ -1,30 +1,29 @@
-/* A wish plate of wood that hangs from the bar at the top: paper, a roof and two cords. Nothing like the column at the left. */
+/* The goal of the moment, in the same colours as the column at the left. */
 .plate.plate {
-  --wood: #9d6246;
   position: absolute;
   z-index: 1;
-  right: max(16px, env(safe-area-inset-right));
-  top: calc(max(8px, env(safe-area-inset-top)) + var(--bar, 52px) + 8px);
+  right: max(8px, env(safe-area-inset-right));
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--bar, 52px) + 4px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   box-sizing: border-box;
-  width: 224px;
-  padding: 12px 12px 8px;
-  border-top: 8px solid var(--wood);
-  background: #fbf0d8;
-  color: #373b60;
-  clip-path: polygon(0 0, 100% 0, 100% 8px, calc(100% - 4px) 8px, calc(100% - 4px) calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) calc(100% - 4px), calc(100% - 12px) calc(100% - 4px), calc(100% - 12px) 100%, 12px 100%, 12px calc(100% - 4px), 8px calc(100% - 4px), 8px calc(100% - 8px), 4px calc(100% - 8px), 4px 8px, 0 8px);
+  width: 264px;
+  padding: 8px;
+  /* A shade denser than the column, since bubbles of the residents pass behind its text. */
+  background: rgb(30 27 48 / 0.97);
+  color: var(--ink);
   pointer-events: auto;
 }
 
 .plate b {
   font-weight: 400;
-  color: #95243b;
+  color: #ffe193;
 }
 
 .plate .head {
   justify-content: flex-start;
-  margin: -8px -4px -4px;
+  margin: -4px 0;
   padding: 0 4px;
   min-height: 44px;
 }
@@ -34,12 +33,8 @@
   text-align: left;
 }
 
-.plate .head svg:last-child {
-  filter: brightness(0.35);
-}
-
 .plate button:hover {
-  background: #ecdcbc;
+  background: var(--hover);
 }
 
 .count,
@@ -56,24 +51,24 @@
 
 .also {
   justify-content: flex-start;
-  color: #66597a;
+  color: var(--soft);
 }
 
 .also[data-ok] {
-  color: #35683a;
+  color: #b5d98f;
 }
 
 .track {
   display: block;
   height: 12px;
-  border: 2px solid #373b60;
-  background: #d4c5b2;
+  border: 2px solid var(--line);
+  background: #131129;
 }
 
 .track i {
   display: block;
   height: 100%;
-  background: #4f8148;
+  background: #7fae5a;
   transition: width 0.4s steps(8);
 }
 
@@ -83,12 +78,12 @@
 
 .plate .act {
   min-height: 44px;
-  background: #95243b;
-  color: #fbf0d8;
+  background: var(--pick);
+  box-shadow: inset 0 0 0 2px var(--edge);
 }
 
 .plate .act:hover {
-  background: #cf4035;
+  background: rgb(214 78 48 / 0.85);
 }
 
 /* The two sides of the plate while a festival is near. */
@@ -106,7 +101,7 @@
   flex: none;
   justify-content: center;
   min-width: 40px;
-  margin: 0 -8px 0 0;
+  margin: 0;
 }
 
 .sides {
@@ -119,12 +114,11 @@
 .plate .sides button {
   min-height: 40px;
   padding: 0 4px;
-  background: #ecdcbc;
+  background: var(--hover);
 }
 
 .plate .sides button[aria-pressed="true"] {
-  background: #373b60;
-  color: #fbf0d8;
+  background: var(--pick);
 }
 
 /* The small plate: an icon with its bar. */
@@ -163,6 +157,7 @@
 
   .plate:not(.small) {
     gap: 4px;
+    padding: 4px 8px;
   }
 }
 

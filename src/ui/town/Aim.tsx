@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { JoyView } from "../../engine/fair";
-import type { WoeKind } from "../../city/woes";
 import { number, tr } from "../../i18n";
 import { realmOf } from "../../joy/goods";
 import { useIsland, type TownView } from "../../state/store";
@@ -70,7 +69,7 @@ function feastOf(joy: JoyView): Goal {
   return { title: feastName(plan!.id), say: whenOf(joy), have: plan!.stars, need: 3, act: tr(revel ? "Show me" : "Where will it be?"), go: () => { set({ panel: null, item: null, selected: null }); send({ do: "find", at: joy.square >= 0 ? joy.square : plan!.at }); } };
 }
 
-/** A wooden wish plate that hangs at the right, with the goal of the moment. It folds up while the ground is needed. */
+/** A card at the right, with the goal of the moment. It folds up while the ground is needed. */
 export default function Aim({ town }: { town: TownView | null }) {
   const joy = useIsland((s) => s.joy);
   const plan = joy?.plan;
@@ -125,30 +124,16 @@ export default function Aim({ town }: { town: TownView | null }) {
   );
 }
 
-const WOE: Record<WoeKind, { icon: IconName; name: string; tip: string }> = {
-  fire: { icon: "fire", name: "Burning: {n}", tip: "A fire! Firemen come from a bell tower nearby." },
-  water: { icon: "drop", name: "Homes without water: {n}", tip: "These people have no water. Build a well close by." },
-  trash: { icon: "bin", name: "Rubbish piles up: {n}", tip: "Rubbish piles up here. Put down a trash bin or a waste yard." },
-};
-
-/** Only there while something is wrong: each press shows the next place. */
-export function Jump({ town }: { town: TownView }) {
-  const [turn, setTurn] = useState(0);
-  const places = town.woes.flatMap((w) => w.at.map((at) => ({ kind: w.kind, at })));
-  if (!places.length) return null;
-  const { kind } = town.woes[0];
-  const names = town.woes.map((w) => tr(WOE[w.kind].name, { n: w.n })).join(", ");
-  const jump = () => {
-    const { send, say, set } = useIsland.getState();
-    const p = places[turn % places.length];
-    set({ panel: null, selected: null });
-    send({ do: "look", at: p.at });
-    say(`${tr(WOE[p.kind].tip)} (${(turn % places.length) + 1}/${places.length})`);
-    setTurn(turn + 1);
-  };
+/** Shows on the island where something is missing: each press goes on to the next place. */
+export function Help({ town }: { town: TownView }) {
+  const helping = useIsland((s) => s.helping);
+  const { send } = useIsland.getState();
+  const n = town.woes.reduce((s, w) => s + w.n, 0);
+  const name = tr(helping ? "Next place" : "What does the town need?");
   return (
-    <button type="button" className={`${css.round} ${css.woe}`} data-jump={kind} aria-label={`${tr("Jump to the problem")}: ${names}`} title={`${tr("Jump to the problem")}: ${names}`} onClick={jump}>
-      <Icon name={WOE[kind].icon} size={24} />
+    <button type="button" className={css.round} data-help="" aria-pressed={helping} aria-label={n ? `${name} (${n})` : name} title={`${name} (H)`} onClick={() => send({ do: "calls" })}>
+      <Icon name="help" size={24} />
+      {n > 0 && !helping && <i>!</i>}
     </button>
   );
 }

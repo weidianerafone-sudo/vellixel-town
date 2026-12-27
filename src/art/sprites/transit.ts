@@ -1,6 +1,6 @@
 import { PixelCanvas } from "../canvas";
 import { hash } from "../noise";
-import { PAPER_LIT, R } from "../palette";
+import { FIRE, PAPER_LIT, R } from "../palette";
 import type { Pen } from "../piece";
 import * as a from "./animals";
 import { bubbles, dome, kelp, CORAL, GLASS, INK as DARK } from "./depths";
@@ -603,3 +603,107 @@ export const subdock: Make = (v, mirror) => draw("building.subdock", [4, 4], 96,
   light(p, 1, 4, 60, z);
   light(p, 1, 60, 60, z);
 }, { frames: 4, fps: 3, room: 6 });
+
+/**
+ * Submarine dock at the shore: a wooden quay on piles, and a boat that floats in the open sea in front of it.
+ * The water is that of the island itself. The second variant has its quay in front and the sea behind.
+ */
+export const subpier: Make = (v, mirror) => {
+  const near = v % 2 === 1;
+  // The quay is two tiles deep and the berth three.
+  const q0 = near ? 48 : 0;
+  const cy = near ? 23 : 57;
+  const edge = near ? q0 : q0 + 32;
+  return draw("building.subpier", [6, 5], 104, mirror, [[10, near ? 74 : 26, 22, 34], [50, cy, 24, 30], [86, near ? 74 : 26, 22, 34]], (p, f) => {
+    const bob = [0, 1, 1, 0][f % 4];
+    const [rx, ry] = [38, 11];
+    const cx = 50;
+    const quay = () => {
+      // Piles go down into the water, and planks lie on them.
+      for (let x = 2; x < 96; x += 13) p.post(x + 1, q0 + 31, 0, 5, R.bark, 2);
+      p.box(0, q0, 0, 96, q0 + 30, 3, R.stone, 2, (s, a, z) => (s !== "top" && (a + (z % 2) * 4) % 8 === 0 ? R.stone[1] : 0));
+      p.box(0, q0, 3, 96, q0 + 32, 6, R.wood, 3, (s, a, b) => (s === "top" ? (a % 6 === 0 ? R.wood[1] : hash(a, b >> 2, 5) > 0.9 ? R.wood[2] : 0) : a % 6 === 0 ? R.wood[0] : 0));
+      const back = near ? q0 + 3 : q0 + 2;
+      // Dock house with a round window and a lamp, low enough to look over.
+      house(p, 1, 1, 4, back, 34, back + 17, 6, near ? 9 : 14, f);
+      // Barrels, crates and coiled ropes.
+      const row = near ? q0 + 26 : q0 + 23;
+      for (const x of [40, 47, 78]) p.turn(x, row - 6, 6, 13, (t) => 2.8 + sin(t * PI) * 0.8, R.wood, 2.4, (t) => (Math.abs(t - 0.25) < 0.08 || Math.abs(t - 0.75) < 0.08 ? R.tile[2] : 0));
+      p.box(84, row - 9, 6, 92, row - 2, 13, R.wood, 2, (s, a) => (s !== "top" && a % 4 === 0 ? R.wood[0] : 0));
+      p.box(86, row - 8, 13, 91, row - 3, 17, R.sand, 2);
+      for (const x of [56, 66]) p.turn(x, row, 6, 8, () => 3, R.sand, 2.2);
+      // Bollards at the edge.
+      const rim = near ? edge + 2 : edge - 3;
+      for (const x of [16, 36, 64, 84]) p.turn(x, rim, 6, 11, (t) => (t > 0.7 ? 2.4 : 1.5), R.tile, 3);
+      // Crane that lowers a crate over the hatch.
+      const foot = near ? q0 + 14 : q0 + 12;
+      p.box(66, foot - 3, 6, 74, foot + 5, 10, R.stone, 3);
+      p.post(70, foot, 10, 56, R.lacquer, 2);
+      const reach = near ? cy - 2 : cy + 2;
+      p.box(69, min(foot, reach), 54, 72, max(foot, reach), 57, R.lacquer, 3, (_s, a) => (a % 5 === 0 ? R.lacquer[1] : 0));
+      p.line([70, foot, 66], [70, reach, 57], R.lacquer[1]);
+      p.post(70, foot, 56, 67, R.lacquer, 2);
+      p.line([70, reach, 53], [70, reach, 37 + (f % 2)], R.stone[4]);
+      p.box(66, reach - 4, 30 + (f % 2), 74, reach + 4, 37 + (f % 2), R.wood, 2, (s, a) => (s !== "top" && a % 4 === 0 ? R.wood[0] : 0));
+      // Lamps, and a flag of the dock.
+      for (const x of [3, 92]) light(p, 1, x, near ? q0 + 28 : q0 + 27, 6);
+      p.post(38, back + 2, 6, 48, R.plaster, 2);
+      for (let i = 0; i < 14; i++) for (let j = 0; j < 9; j++) p.dot(39 + i, back + 2, 38 + j + Math.round(sin(i * 0.6 + f * 1.57)), abs(i - 6) + abs(j - 4) < 4 ? WHITE : R.water[2]);
+    };
+    const boat = () => {
+      const at = (x: number) => max(0, 1 - Math.abs((x + 0.5 - cx) / rx) ** 2.6) ** (1 / 2.6);
+      // Foam where the hull meets the sea, and rings that spread from it.
+      p.field(cx - rx - 6, cx + rx + 6, cy - ry - 6, cy + ry + 6, (x, y) => {
+        const r = Math.hypot((x + 0.5 - cx) / (rx + 5), (y + 0.5 - cy) / (ry + 5));
+        const ring = r > 0.86 && r < 1 && hash((x + f * 2) >> 2, y >> 1, 4) > 0.45;
+        const foam = r <= 0.86 && r > 0.74;
+        return ring || foam ? 0 : NaN;
+      }, 1, (x, y) => (hash((x + f) >> 1, y, 7) > 0.55 ? WHITE : R.water[5]));
+      p.field(cx - rx, cx + rx, cy - ry, cy + ry, (x, y) => {
+        const t = (y + 0.5 - cy) / (ry * at(x));
+        return Math.abs(t) > 1 ? NaN : bob + 1 + Math.sqrt(1 - t * t) * 12 * at(x);
+      }, 9, (x, y, d) => {
+        const t = (y + 0.5 - cy) / (ry * at(x));
+        // Portholes along the flank, a white stripe and a riveted back.
+        if (t > 0.5 && t < 0.86 && x > cx - 26 && x < cx + 20 && (x + 40) % 9 < 4) return (x + 40) % 9 === 0 || t > 0.8 ? R.lamp[0] : PAPER_LIT[2];
+        if (Math.abs(t) < 0.12) return x % 5 === 0 ? R.stone[2] : WHITE;
+        if (x < cx - 29 || x > cx + 30) return d > 2 ? R.lacquer[1] : R.lacquer[2];
+        return d > 5 ? R.lamp[0] : x % 16 === 0 ? R.lamp[0] : t > 0.25 ? R.lamp[1] : R.lamp[2];
+      });
+      p.cast(cx - rx + 4, cy - 8, 0, cx + rx - 4, cy + 8, 11 + bob);
+      // Rudder and screw at one end, a round window at the other.
+      p.box(cx + rx - 5, cy - 1, bob + 4, cx + rx + 3, cy + 1, bob + 19, R.lacquer, 2);
+      p.box(cx + rx - 4, cy - 9, bob + 5, cx + rx + 1, cy + 9, bob + 7, R.lacquer, 3);
+      p.turn(cx - rx + 9, cy, bob + 9, bob + 15, (t) => 5 * Math.sqrt(max(0, 1 - t * t)), R.water, 4);
+      // Conning tower with a hatch, windows, a rail and its periscope.
+      const top = bob + 12;
+      p.box(cx - 9, cy - 5, top, cx + 8, cy + 5, top + 13, R.lamp, 1, (s, a, z) => (s !== "top" && z > top + 5 && z < top + 10 && a % 5 > 1 ? PAPER_LIT[1] : s !== "top" && z < top + 2 ? R.lacquer[2] : 0));
+      p.box(cx - 10, cy - 6, top + 13, cx + 9, cy + 6, top + 15, R.lacquer, 3);
+      p.turn(cx + 3, cy, top + 15, top + 17, () => 3, R.stone, 3);
+      p.post(cx - 4, cy, top + 15, top + 27, R.stone, 2);
+      p.box(cx - 8, cy - 1, top + 27, cx - 2, cy + 2, top + 30, R.stone, 3, (s) => (s !== "top" ? R.water[4] : 0));
+      // Buoys keep other boats away.
+      for (const [x, y] of [[4, near ? 6 : 74], [91, near ? 4 : 75]]) {
+        const b = [1, 0, 0, 1][(f + (x > 50 ? 2 : 0)) % 4];
+        p.turn(x, y, b, b + 6, (t) => 3.4 - t * 1.6, R.lacquer, 2.6, (t) => (t > 0.4 && t < 0.65 ? WHITE : 0));
+        p.dot(x, y, b + 8, f % 2 ? FIRE[1] : R.lamp[2]);
+      }
+    };
+    const ties = () => {
+      // Ropes hold the boat, and a gangway leads to its hatch.
+      const rim = near ? edge + 2 : edge - 3;
+      const side = near ? cy + 8 : cy - 8;
+      p.line([16, rim, 10], [cx - 26, side, 9 + bob], R.sand[2]);
+      p.line([84, rim, 10], [cx + 26, side, 9 + bob], R.sand[2]);
+      const [a, b] = near ? [cy + 5, edge + 4] : [edge - 4, cy - 5];
+      for (let y = a; y < b; y++) {
+        const t = (y - a) / (b - a);
+        const z = round(near ? 13 + bob - t * (6 + bob) : 7 + t * (6 + bob));
+        for (let x = cx - 3; x < cx + 4; x++) p.dot(x, y, z, y % 3 === 0 ? R.wood[1] : R.wood[3]);
+        if (y % 5 === 0) for (const x of [cx - 3, cx + 3]) for (let k = 1; k < 7; k++) p.dot(x, y, z + k, R.bark[2]);
+      }
+    };
+    if (near) boat(), ties(), quay();
+    else quay(), boat(), ties();
+  }, { frames: 4, fps: 3, room: 8 });
+};

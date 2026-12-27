@@ -15,7 +15,7 @@ export interface Standing {
   lift: number;
 }
 
-export type Spot = Pick<Placed, "key" | "facing" | "x" | "y">;
+export type Spot = Pick<Placed, "key" | "facing" | "x" | "y"> & { variant?: number };
 
 export const levelUnder = (world: World, o: Spot) => world.level[Math.floor(o.y - 0.01) * world.size + Math.floor(o.x - 0.01)];
 

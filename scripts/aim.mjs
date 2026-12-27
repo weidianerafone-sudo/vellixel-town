@@ -13,7 +13,7 @@ const set = (o) => page.evaluate((o) => window.vellixel.state.getState().set(o),
 /** Things of the right side that lie on one another or leave the screen. */
 const clash = () => page.evaluate(() => {
   const box = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility()).map((e) => [q, e.getBoundingClientRect()]);
-  const all = [...box("[data-aim]"), ...box("[data-jump]"), ...box("[data-photo]"), ...box("[data-spin]"), ...box("[data-clear]"), ...box("header"), ...box("[data-foot]"), ...box("[data-news] > div"), ...box("nav:not([data-foot]) > [data-opens]")];
+  const all = [...box("[data-aim]"), ...box("[data-help]"), ...box("[data-photo]"), ...box("[data-spin]"), ...box("[data-clear]"), ...box("header"), ...box("[data-foot]"), ...box("[data-news] > div"), ...box("nav:not([data-foot]) > [data-opens]")];
   const out = all.filter(([, r]) => r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).map(([q]) => `${q} is off the screen`);
   all.forEach(([p, a], i) => all.slice(i + 1).forEach(([q, b]) => { if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.push(`${p} x ${q}`); }));
   return [...new Set(out)];
@@ -64,21 +64,37 @@ const trouble = (kind) => page.evaluate((kind) => {
   const o = town.objects.get(homes[{ trash: 3, water: 5, fire: 7 }[kind] ?? 0].id);
   return [o.x, o.y];
 }, kind);
-await trouble("none");
-await wait();
-check("without trouble there is no button", !(await page.locator("[data-jump]").count()));
+const help = page.locator("[data-help]");
+const marks = page.locator("[data-call]");
+const hush = async () => { for (let i = 0; i < 12 && (await help.getAttribute("aria-pressed")) === "true"; i++) { await press(help); await wait(150); } };
+check("nothing lies on the round buttons", !(await clash()).length, await clash());
 for (const kind of ["trash", "water", "fire"]) {
-  const [x, y] = await trouble(kind);
+  await trouble(kind);
   await wait();
-  const jump = page.locator(`[data-jump="${kind}"]`);
-  check(`${kind}: the button is there`, (await jump.count()) === 1);
-  if (kind === "trash") check("nothing lies on the new button", !(await clash()).length, await clash());
-  await press(jump);
-  await wait(1800);
-  if (touch && kind === "fire") await shot("fire");
-  const off = await page.evaluate(([x, y]) => { const { game } = window.vellixel; const m = game.tileAt({ x: game.cam.x, y: game.cam.y }); return Math.hypot(m.x - x, m.y - y); }, [x, y]);
-  check(`${kind}: the view goes there`, off < 8, off);
-  if (kind === "water") await shot("jump");
+  await press(help);
+  await wait(1500);
+  check(`${kind}: marks stand on the island`, (await marks.count()) >= 1);
+  const word = { trash: /Sampah menumpuk/, water: /air/i, fire: /Kebakaran/ }[kind];
+  const mark = marks.filter({ hasText: word }).first();
+  check(`${kind}: one says what is missing`, (await mark.count()) === 1, await marks.allInnerTexts());
+  if (kind === "water") {
+    await shot("marks");
+    for (let i = 0; i < 12 && !(await mark.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left > 60 && r.right < innerWidth - 60 && r.top > 90 && r.bottom < innerHeight - 90; }).catch(() => true)); i++) { await press(help); await wait(700); }
+    await mark.evaluate((e) => e.click());
+    await wait(1200);
+    const draft = await page.evaluate(() => window.vellixel.state.getState().draft);
+    check("a mark puts a well where it helps, ready to build", draft?.ok === true, draft);
+    await shot("mark-pressed");
+    const wells = () => page.evaluate(() => window.vellixel.game.world.objects.filter((o) => o.key === "decor.well").length);
+    const before = await wells();
+    await press(page.locator('[data-do="yes"]'));
+    await wait();
+    check("the green tick builds it", (await wells()) === before + 1);
+    await set({ item: null });
+  }
+  await hush();
+  await wait();
+  check(`${kind}: pressing on ends it`, (await marks.count()) === 0);
 }
 await trouble("none");
 if (touch) await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async (d) => void (window.shared = d.files[0].size); });

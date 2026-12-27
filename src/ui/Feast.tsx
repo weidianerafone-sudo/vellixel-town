@@ -1,4 +1,4 @@
-import { itemOf } from "../art/catalog";
+import { itemOf, shortName } from "../art/catalog";
 import type { JoyView } from "../engine/fair";
 import { number, tr } from "../i18n";
 import { REVELS, revelOf, revelsOf, LASTS } from "../joy/revels";
@@ -32,7 +32,7 @@ export function Tasks({ joy, brief }: { joy: JoyView; brief?: boolean }) {
   return (
     <ul className={h.tasks} data-tasks="" data-brief={brief || undefined}>
       {plan.tasks.map((task) => {
-        const name = tr(itemOf(task.item)?.label ?? "");
+        const name = tr(shortName(task.item, itemOf(task.item)?.label ?? ""));
         return (
           <li key={task.text} data-done={task.done || undefined}>
             <span className={h.little} aria-hidden="true"><Thumb id={task.item} plain /></span>

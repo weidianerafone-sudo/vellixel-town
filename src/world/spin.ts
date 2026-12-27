@@ -1,6 +1,7 @@
 import { defOf, footprintOf } from "../art/registry";
 import type { Deal } from "../city/town";
 import type { Edit } from "./edit";
+import { PIER } from "./pier";
 import type { Placed, World } from "./types";
 
 /**
@@ -16,9 +17,11 @@ const EDGE = 1e-6;
 export const spinPoint = (n: number, x: number, y: number): [number, number] => [n - y, x];
 export const spinTile = (n: number, k: number) => (k % n) * n + (n - 1 - Math.floor(k / n));
 
-export function spinThing<T extends Pick<Placed, "key" | "facing" | "x" | "y">>(n: number, o: T): T {
+export function spinThing<T extends Pick<Placed, "key" | "facing" | "x" | "y"> & { variant?: number }>(n: number, o: T): T {
   const [w, d] = footprintOf(o.key, o.facing);
   const facing = defOf(o.key).facings > 1 ? 1 - o.facing : 0;
+  // The dock looks out to sea, which now lies on the next side.
+  if (o.key === PIER) return { ...o, facing, variant: o.facing ? o.variant : 1 - ((o.variant ?? 0) % 2), x: n - o.y + d, y: o.x };
   // What covers more than one tile is placed by its front corner, the rest by its middle.
   if (w > 1 || d > 1) return { ...o, facing, x: n - o.y + d, y: o.x };
   const x = n - o.y;

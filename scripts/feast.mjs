@@ -36,6 +36,22 @@ check("the plate at the right shows the wishes", (await page.locator('[data-aim=
 const off = await page.locator("[data-aim]").evaluate((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth + 1 || b.bottom > innerHeight || e.scrollWidth > e.clientWidth + 1; });
 check("and fits on the screen", !off);
 await shot("plate");
+// Long names push nothing together and nothing off the card.
+const tight = await page.evaluate(() => {
+  const { state } = window.vellixel;
+  const { joy } = state.getState();
+  const long = joy.plan.tasks.map((t, i) => ({ ...t, have: 0, done: false, item: ["festival.4.launcher", "festival.4.tower", "festival.4.drum"][i] ?? t.item }));
+  state.getState().set({ joy: { ...joy, plan: { ...joy.plan, tasks: long } } });
+  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const all = [...document.querySelectorAll("[data-tasks][data-brief] [data-task]")].map((b) => b.getBoundingClientRect());
+    const card = document.querySelector('[data-aim="open"]').getBoundingClientRect();
+    const round = [...document.querySelectorAll("[data-help], [data-photo], [data-spin], [data-clear], [data-foot]")].map((b) => b.getBoundingClientRect()).filter((b) => b.width && b.left < card.right && b.right > card.left);
+    done({ gaps: all.slice(1).map((b, i) => Math.max(b.top - all[i].bottom, b.left - all[i].right)), room: round.length ? Math.min(...round.map((b) => b.top - card.bottom)) : 99 });
+  })));
+});
+check("the plus buttons keep a distance", tight.gaps.length > 0 && tight.gaps.every((g) => g >= 6), tight);
+check("the card stays above the round buttons and the bar", tight.room >= 0, tight);
+await shot("long");
 await press(page.locator('[data-aim="open"] [data-side="goal"]'));
 check("it can be turned over to the goal", (await plate.getAttribute("data-side")) === "goal");
 await press(page.locator('[data-aim="open"] button[data-side="feast"]'));

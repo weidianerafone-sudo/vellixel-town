@@ -24,6 +24,18 @@ export class Layout {
   }
 
   /** Takes up what the menu says, or lets go. True when a quarter is in hand now. */
+  get state(): { corner: [number, number]; turned: number } {
+    return { corner: this.corner, turned: this.turned };
+  }
+  /** Goes back to where it lay, for undo. */
+  set state({ corner, turned }) {
+    const plan = planOf(useIsland.getState().item);
+    if (!plan || !this.quarter) return;
+    [this.corner, this.turned] = [corner, turned];
+    this.quarter = quarterOf(plan, this.town, turned);
+    this.look = quarterOf(plan, false, turned);
+  }
+
   take(item: string | null): boolean {
     const plan = planOf(item);
     this.turned = 0;

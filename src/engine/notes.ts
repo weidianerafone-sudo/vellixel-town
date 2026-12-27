@@ -12,6 +12,7 @@ const INK: Record<string, string> = { d: "#232241", w: "#fbf0d8", r: "#cf4035" }
 /** Short words that rise from the island, and the hand of the guide. They keep their size at every zoom. */
 export class Notes {
   private layer = document.createElement("div");
+  private callers = document.createElement("div");
   private hand = document.createElement("canvas");
   /** No words rise. The hand of the guide still points. */
   quiet = false;
@@ -22,6 +23,8 @@ export class Notes {
     this.layer.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;font:1.5rem/1 'Jersey 10',system-ui,sans-serif";
     this.layer.setAttribute("aria-hidden", "true");
     host.appendChild(this.layer);
+    this.callers.className = "vellixel-calls";
+    host.appendChild(this.callers);
     this.hand.width = this.hand.height = 16;
     this.hand.dataset.hand = "";
     this.hand.style.cssText = "position:absolute;left:0;top:0;width:48px;height:48px;image-rendering:pixelated;visibility:hidden";
@@ -43,6 +46,29 @@ export class Notes {
     el.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;color:${COLOUR[kind]};text-shadow:2px 0 #232241,-2px 0 #232241,0 2px #232241,0 -2px #232241,2px 2px #232241,-2px 2px #232241`;
     this.layer.appendChild(el);
     this.list.push({ el, x, y, born: performance.now() });
+  }
+
+  private marks: { el: HTMLElement; x: number; y: number }[] = [];
+  /** Marks that can be pressed, each with an exclamation mark and what is missing there. */
+  calls(list: { text: string; more: string; hot: boolean; x: number; y: number; act: () => void }[]): void {
+    for (const p of this.marks) p.el.remove();
+    this.marks = list.map(({ text, more, hot, x, y, act }) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.dataset.call = "";
+      if (hot) el.dataset.hot = "";
+      const bang = document.createElement("i");
+      bang.textContent = "!";
+      const words = document.createElement("span");
+      words.textContent = text;
+      const small = document.createElement("small");
+      small.textContent = more;
+      words.append(small);
+      el.append(bang, words);
+      el.addEventListener("click", act);
+      this.callers.appendChild(el);
+      return { el, x, y };
+    });
   }
 
   private plates: { el: HTMLElement; x: number; y: number }[] = [];
@@ -78,6 +104,8 @@ export class Notes {
       return true;
     });
     for (const p of this.plates) p.el.style.transform = `translate(${Math.round((p.x - cam.left) * k)}px, ${Math.round((p.y - cam.top) * k)}px) translate(-50%, -50%)`;
+    this.callers.dataset.far = String(k < 0.75);
+    for (const p of this.marks) p.el.style.transform = `translate(${Math.round((p.x - cam.left) * k)}px, ${Math.round((p.y - cam.top) * k)}px) translate(-50%, -100%)`;
     this.hand.style.visibility = this.at ? "visible" : "hidden";
     if (this.at) this.hand.style.transform = `translate(${Math.round((this.at.x - cam.left) * k - 13)}px, ${Math.round((this.at.y - cam.top) * k - 2)}px)`;
   }
@@ -86,9 +114,11 @@ export class Notes {
     for (const n of this.list) n.el.remove();
     this.list = [];
     this.at = null;
+    this.calls([]);
   }
 
   destroy(): void {
+    this.callers.remove();
     this.layer.remove();
   }
 }

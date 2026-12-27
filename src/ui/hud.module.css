@@ -725,55 +725,39 @@
 
 .rounds {
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 
-/* Round buttons with a golden rim: the camera, the eye and what turns the island. */
+/* The camera, the eye and what turns the island look like the column at the left. */
 .hud .round {
-  --disc: polygon(31.82% 0.00%, 68.18% 0.00%, 68.18% 9.09%, 81.82% 9.09%, 81.82% 18.18%, 90.91% 18.18%, 90.91% 31.82%, 100.00% 31.82%, 100.00% 68.18%, 90.91% 68.18%, 90.91% 81.82%, 81.82% 81.82%, 81.82% 90.91%, 68.18% 90.91%, 68.18% 100.00%, 31.82% 100.00%, 31.82% 90.91%, 18.18% 90.91%, 18.18% 81.82%, 9.09% 81.82%, 9.09% 68.18%, 0.00% 68.18%, 0.00% 31.82%, 9.09% 31.82%, 9.09% 18.18%, 18.18% 18.18%, 18.18% 9.09%, 31.82% 9.09%);
   position: relative;
-  isolation: isolate;
-  width: 48px;
-  height: 48px;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
   padding: 0;
-  background: #fdb04e;
-  clip-path: var(--disc);
+  background: var(--base);
   pointer-events: auto;
 }
 
-.hud .round::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 3px;
-  background: #1e1b30;
-  clip-path: var(--disc);
-}
-
-.hud .round:hover::before {
+.hud .round:hover {
   background: var(--hover);
 }
 
-.hud .round[aria-pressed="true"]::before {
-  background: #95243b;
+.hud .round[aria-pressed="true"] {
+  background: var(--pick);
 }
 
-.hud .woe {
-  background: #fbf0d8;
-}
-
-.hud .woe::before {
-  background: #cf4035;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .hud .woe {
-    animation: call 1.6s steps(4) infinite;
-  }
-}
-
-@keyframes call {
-  50% { transform: translateY(-4px); }
+.round > i {
+  position: absolute;
+  right: 0;
+  top: 0;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 1px 5px;
+  background: #ffe193;
+  color: #232241;
+  font-style: normal;
 }
 
 /* Where there is little height, the round ones stand beside the zoom. */
@@ -783,7 +767,7 @@
   }
 
   .rounds {
-    grid-template-columns: 48px 48px;
+    grid-template-columns: 52px 52px;
     direction: rtl;
   }
 }
@@ -1131,6 +1115,8 @@
 
 .draft {
   position: absolute;
+  /* Over the columns at the sides, where a narrow screen has no room between them. */
+  z-index: 2;
   left: 0;
   top: 0;
   display: grid;
@@ -1159,12 +1145,12 @@
 
 .draft > div {
   display: flex;
-  gap: 4px;
-  padding: 4px;
+  gap: 8px;
+  padding: 8px;
 }
 
 .hud .draft button {
-  min-width: 48px;
+  min-width: 44px;
   min-height: 48px;
   justify-content: center;
   gap: 6px;
@@ -1311,5 +1297,105 @@
     max-width: none;
     min-height: 0;
     white-space: nowrap;
+  }
+}
+
+/* Sizes for zones and roads, beside the tool in hand. */
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.hud .sizes button {
+  min-width: 44px;
+  min-height: 40px;
+  justify-content: center;
+  padding: 0 10px;
+  background: var(--hover);
+}
+
+.hud .sizes button[aria-pressed="true"] {
+  background: var(--pick);
+}
+
+/* Something new begins here, so it stands out from the rest of the menu. */
+.hud .start {
+  flex: none;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  background: var(--pick);
+  box-shadow: inset 0 0 0 2px var(--edge);
+}
+
+.hud .start:hover {
+  background: rgb(214 78 48 / 0.85);
+}
+
+.gone {
+  opacity: 0.85;
+}
+
+.gone img {
+  filter: grayscale(1);
+}
+
+.hud .back {
+  background: var(--pick);
+  box-shadow: inset 0 0 0 2px var(--edge);
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  .hint:has(.sizes) {
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .hint:has(.sizes) small {
+    display: none;
+  }
+
+  .hint:has(.sizes) > span:first-child {
+    padding: 4px;
+  }
+
+  .hud .sizes button {
+    padding: 0 7px;
+    white-space: nowrap;
+  }
+}
+
+/* While something is built on a small screen, only what helps with that stays. */
+@media (max-width: 760px), (max-height: 520px) {
+  .hud[data-busy]:not(:has([data-guided])) :is(nav:not([data-foot]), [data-news], [data-aim], [data-help], [data-photo]) {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .hud[data-busy]:not(:has([data-guided])) .zoom {
+    top: 112px;
+    bottom: auto;
+  }
+
+  .hud[data-busy]:not(:has([data-guided])) .rounds {
+    grid-template-columns: 52px;
+  }
+
+  .hint:has(.sizes) {
+    display: grid;
+    justify-items: center;
+    width: calc(100vw / var(--ui, 1) - 16px);
+  }
+
+  .hint .sizes {
+    max-width: 100%;
+  }
+
+  .hint:has(.sizes) > span:first-child {
+    text-align: center;
   }
 }

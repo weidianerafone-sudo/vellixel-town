@@ -2,6 +2,7 @@ import { isOver, isSpan, isTube } from "./over";
 import { footingOf, isPlant, type GroundTool } from "../art/catalog";
 import { footprintOf, type SpriteKey } from "../art/registry";
 import type { Box } from "../engine/depth";
+import { PIER, pierNeeds } from "./pier";
 import { standing, type Spot } from "./place";
 import { isWet, Mat, MAX_LEVEL, type Placed, type World } from "./types";
 
@@ -93,6 +94,10 @@ export function canPlace(world: World, o: Spot, ignore?: number): Verdict {
   const tiles = tilesUnder(world, o);
   if (!tiles.length) return { ok: false, why: "Too close to the edge" };
   if (isOver(o.key)) return runsHere(world, o, tiles[0], ignore);
+  if (o.key === PIER) {
+    const why = pierNeeds(world, o);
+    if (why) return { ok: false, why };
+  }
   const level = world.level[tiles[0]];
   if (tiles.some((k) => world.level[k] !== level)) return { ok: false, why: "Needs level ground" };
   const footing = footingOf(o.key);

@@ -1,3 +1,4 @@
+import { OLD_DOCK, PIER } from "../world/pier";
 import type { CityItem } from "./rules";
 import { Zone } from "./rules";
 import { tradeOf } from "./mana";
@@ -123,7 +124,7 @@ const MAIN: Quest[] = [
   { id: "wishes", world: 3, text: "Grant {n} wishes of the courts", need: 3, have: (t) => Object.values(t.city.heaven.courts).reduce((s, n) => s + n, 0), gift: 8000 },
   { id: "signs", world: 3, text: "Light {n} stars in the constellations", need: 6, have: (t) => Object.values(t.city.heaven.signs).reduce((s, n) => s + n, 0), gift: 10000 },
   { id: "sunback", world: 3, text: "Bring the sun back above the clouds", need: 1, have: (t) => +t.city.heaven.sun, gift: 50000 },
-  { id: "dock", world: 4, text: "Build a submarine dock", need: 1, have: things("building.subdock"), gift: 8000, item: "building.subdock" },
+  { id: "dock", world: 4, text: "Build a submarine dock", need: 1, have: (t) => t.count(PIER) + t.count(OLD_DOCK), gift: 8000, item: "building.subpier" },
   { id: "deeptown", world: 4, text: "Found a town on the sea floor", need: 1, have: been("deep"), gift: 10000 },
   { id: "pearls", world: 4, text: "Keep {n} pearls in store", need: 60, have: (t) => t.city.abyss.pearls, gift: 6000 },
   { id: "sealed", world: 4, text: "Seal {n} cracks in the walls", need: 3, have: (t) => t.city.abyss.sealed, gift: 10000 },

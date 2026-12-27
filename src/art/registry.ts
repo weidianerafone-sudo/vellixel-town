@@ -516,6 +516,7 @@ export const SPRITES = {
   "building.radiotower": def("Radio tower", 2, 2, [4, 4], mk.radiotower),
   "building.wheel": def("Ferris wheel", 2, 2, [5, 3], mk.wheel),
   "building.subdock": def("Submarine dock", 2, 2, [4, 4], tr.subdock),
+  "building.subpier": def("Submarine dock", 2, 2, [6, 5], tr.subpier),
   "building.rocket": def("Rocket base", 2, 2, [5, 5], mk.rocket),
   "people.gent": turns("Gentleman", 3, now.gent),
   "people.dame": turns("Lady with parasol", 4, now.dame),

@@ -54,9 +54,9 @@ const there = async (place) => {
   await page.waitForTimeout(700);
 };
 const reopen = async (what) => { await set({ panel: null }); await page.waitForTimeout(200); await set({ panel: what }); await page.waitForTimeout(400); };
-await life("(t) => { t.city.sandbox = true; const n = t.world.size; for (let q = 0; q < 6000; q++) { const at = t.yardOf(); const o = t.offerThing({ key: 'building.subdock', variant: 0, facing: 0, x: (at % n) + Math.floor(Math.random() * 40) - 20, y: Math.floor(at / n) + Math.floor(Math.random() * 40) - 20 }); if (o.ok) { t.buy(o.deal); break; } } t.step(); window.vellixel.game.mayor.touch(); }");
+await life("(t) => { t.city.sandbox = true; const n = t.world.size; out: for (let y = 8; y < n - 8; y++) for (let x = 8; x < n - 8; x++) for (let q = 0; q < 4; q++) { const o = t.offerThing({ key: 'building.subpier', variant: q >> 1, facing: q & 1, x, y }); if (o.ok) { t.buy(o.deal); break out; } } t.step(); window.vellixel.game.mayor.touch(); }");
 await page.waitForTimeout(700);
-check("the dock is built", (await life("(t) => t.count('building.subdock')")) === 1);
+check("the dock is built", (await life("(t) => t.count('building.subpier')")) === 1);
 // A festival in the town of Japan, with stalls and costumes.
 await page.evaluate(() => window.vellixel.state.getState().send({ do: "revel", id: "cosplay" }));
 await page.waitForTimeout(2500);
@@ -123,7 +123,7 @@ await page.keyboard.press("Escape");
 await reopen("abyss");
 await press(page.locator('[data-abyss] [data-travel="home"]'));
 await there("home");
-check("the town above is as it was", (await life("(t) => t.count('building.subdock')")) === 1);
+check("the town above is as it was", (await life("(t) => t.count('building.subpier')")) === 1);
 await reopen("abyss");
 await fits("known");
 check("no complaint in the console", !problems.length, problems.slice(0, 3));

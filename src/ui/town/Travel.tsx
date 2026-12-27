@@ -16,7 +16,7 @@ const LAND: Record<Realm, Land> = { 1: "home", 2: "moon", 3: "sky", 4: "deep" };
 const WAY: Record<Exclude<Realm, 1>, { item: string; panel: Panel; name: () => string; icon: IconName }> = {
   2: { item: "building.moongate", panel: "gate", name: () => tr("Gate and trade"), icon: "gate" },
   3: { item: "building.rocket", panel: "heaven", name: () => tr("Courts and stars"), icon: "rocket" },
-  4: { item: "building.subdock", panel: "abyss", name: () => tr("Depth and pearls"), icon: "sub" },
+  4: { item: "building.subpier", panel: "abyss", name: () => tr("Depth and pearls"), icon: "sub" },
 };
 /** Other towns that lie in the same world as the home island. */
 const NEAR: Land[] = ["bay", "valley", "snow"];

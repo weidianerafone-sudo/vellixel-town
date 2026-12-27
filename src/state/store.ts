@@ -134,6 +134,8 @@ export type Command =
   /** Turns the whole island, a quarter at a time. */
   | { do: "spin"; back?: boolean }
   | { do: "clear-view" }
+  /** Marks where something is missing, and looks at one place after the other. */
+  | { do: "calls"; off?: boolean }
   | { do: "zoom"; by: 1 | -1 }
   | { do: "clear"; what: "mine" | "all" }
   | { do: "flatten"; what: Plain }
@@ -233,6 +235,9 @@ export interface Draft {
   turns: boolean;
   /** More of the same can follow. */
   again: boolean;
+  /** What waits can go back a step, or forward again. */
+  undo: boolean;
+  redo: boolean;
 }
 
 export interface IslandState {
@@ -270,7 +275,7 @@ export interface IslandState {
   steady: boolean;
   /** Whatever hides the ground is drawn so that the ground shows through. */
   clear: boolean;
-  /** The island turns, and its picture is away for a moment. */
+  /** The island turns, and its ground is not quite drawn yet. */
   spinning: boolean;
   /** Debug overlay with the draw order. */
   showDepth: boolean;
@@ -286,6 +291,14 @@ export interface IslandState {
   /** The thing in hand stood on the island already and only changes its place. */
   moving: boolean;
   brush: number;
+  /** Zones come in blocks of this side. 0 paints any size. */
+  block: number;
+  /** A block brings a road of two rows and its twin across. The road runs along this way. */
+  twin: "x" | "y" | null;
+  /** Rows of a road that is drawn. */
+  lanes: 1 | 2;
+  /** Marks on the island show where something is missing. */
+  helping: boolean;
   /** Object picked on the island, with what the hint bar says about it. */
   person: Person | null;
   /** The camera walks along with the person on the card. */
@@ -383,6 +396,10 @@ export const useIsland = create<IslandState>((set) => ({
   erasing: false,
   moving: false,
   brush: 1,
+  block: 0,
+  twin: null,
+  lanes: 1,
+  helping: false,
   person: null,
   follow: false,
   walks: false,

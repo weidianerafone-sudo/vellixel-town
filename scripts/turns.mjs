@@ -58,6 +58,31 @@ for (let q = 1; q <= 4; q++) {
 }
 console.log("     ms for a quarter:", times.join(" "), "of which work", spins.join(" "));
 
+// It answers at once, and presses while it turns wait for their turn.
+const quick = await page.evaluate(async () => {
+  const { game, state } = window.vellixel;
+  const t0 = performance.now();
+  state.getState().send({ do: "spin" });
+  let moves = false;
+  while (!moves && performance.now() - t0 < 3000) {
+    await new Promise((r) => requestAnimationFrame(r));
+    moves = !!document.querySelector("[data-turning]");
+  }
+  const first = performance.now() - t0;
+  state.getState().send({ do: "spin" });
+  state.getState().send({ do: "spin" });
+  state.getState().send({ do: "spin" });
+  return { moves, first: Math.round(first), turn: game.world.turn };
+});
+await wait(200);
+await still();
+await wait(300);
+await still();
+check("the picture begins to turn with the press", quick.moves, quick);
+check("quick presses are not lost", (await page.evaluate(() => window.vellixel.game.world.turn ?? 0)) === 0, await page.evaluate(() => window.vellixel.game.world.turn));
+check("no old picture stays behind", !(await page.locator("[data-turning]").count()));
+console.log("     until it moves:", quick.first, "ms");
+
 // Undo reaches back over a turn.
 const count = () => page.evaluate(() => window.vellixel.game.world.objects.length);
 const before = await count();

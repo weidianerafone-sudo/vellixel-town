@@ -1,9 +1,10 @@
+import { isDock, OLD_DOCK, PIER } from "../world/pier";
 import { isOver, linkedMetros, METRO } from "../world/rails";
 import { REALM_IDS, type Realm } from "../joy/goods";
 import { lay, type Laid, type Quarter } from "../world/quarter";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
 import { isCrop, isPlant, itemOf } from "../art/catalog";
-import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edit, type TileChange } from "../world/edit";
+import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edit, type TileChange, snap } from "../world/edit";
 import { shiftOf } from "../world/generate";
 import { spunFrom } from "../world/spin";
 import { isWet, Mat, type Placed, type World } from "../world/types";
@@ -889,13 +890,25 @@ export class Town {
     return { ok: true, deal: d, cost: costOf(d) };
   }
 
-  /** The first buildings that would stand on tiles of a zone, for the picture that a drag shows. */
-  sketch(zone: Land, tiles: number[]): Spot[] {
+  /** Zones together with the road between them, in one go. */
+  offerStreet(id: string, tiles: number[], roads: number[], flat: number): Offer {
+    const [homes, way] = [this.offerZone(id, tiles), this.offerGround("ground.path", roads, flat)];
+    if (!homes.ok) return homes;
+    // The road may lie there already.
+    if (!way.ok) return roads.every((k) => isRoad(this.world.mat[k])) ? homes : way;
+    const [a, b] = [homes.deal, way.deal];
+    const deal: Deal = { ...b, zones: [...b.zones, ...a.zones], zonePrice: a.zonePrice, remove: [...new Map([...a.remove, ...b.remove].map((o) => [o.id, o])).values()] };
+    return { ok: true, deal, cost: costOf(deal) };
+  }
+
+  /** The first buildings that would stand on tiles of a zone, for the picture that a drag shows. `roads` are about to be laid. */
+  sketch(zone: Land, tiles: number[], roads: number[] = []): Spot[] {
     this.fresh();
     const { n, world, city } = this;
     const left = new Set(tiles.filter((k) => !this.full[k] && !isRoad(world.mat[k]) && !isWet(world.mat[k]) && world.mat[k] !== Mat.Paddy));
     const rows = [...left].sort((a, b) => this.doorFar[a] - this.doorFar[b] || a - b);
-    return city.money < 0 && !city.sandbox ? [] : this.settle(zone, left, rows, n, (k) => world.level[k], (k) => this.door[k] >= 0 && this.sideRoad(k), (k) => this.door[k] >= 0);
+    const beside = new Set(roads.flatMap((k) => [-3, -2, -1, 1, 2, 3].flatMap((i) => [k + i, k + i * n])));
+    return city.money < 0 && !city.sandbox ? [] : this.settle(zone, left, rows, n, (k) => world.level[k], (k) => this.door[k] >= 0 && this.sideRoad(k), (k) => this.door[k] >= 0 || (roads.length > 0 && beside.has(k)));
   }
 
   /** Puts small buildings side by side on free tiles, in this order. */
@@ -998,6 +1011,16 @@ export class Town {
     return this.city.sandbox || (cityItem(id ?? null)?.era ?? 0) <= this.city.eras.length;
   }
 
+  mayBuild(key: SpriteKey): boolean {
+    return !this.barred(cityItem(key));
+  }
+  /** A place for a thing with its middle about there, on free ground and without tearing anything down. */
+  placeFor(key: SpriteKey, facing: number, x: number, y: number): { x: number; y: number; facing: number } | null {
+    if (facing && defOf(key).facings < 2) return null;
+    const at = snap(key, facing, x + 0.5, y + 0.5);
+    return this.offerThing({ key, variant: 0, facing, ...at, mine: true }).ok ? { ...at, facing } : null;
+  }
+
   /** Why the town may not have a thing yet. */
   private barred(card: CityItem | undefined): string | null {
     if (!card) return "Not here";
@@ -1070,19 +1093,19 @@ export class Town {
   }
   /** Homes, shops and workshops belong to their plots, and a roundabout to its road. */
   movable(o: Placed): boolean {
-    return !this.city.lots.has(o.id) && !!o.mine && !!cityItem(o.key) && o.key !== "building.mound" && !o.key.startsWith("rail.") && !isCrop(o.key);
+    return !this.city.lots.has(o.id) && !!o.mine && (!!cityItem(o.key) || o.key === OLD_DOCK) && o.key !== "building.mound" && !o.key.startsWith("rail.") && !isCrop(o.key);
   }
 
   offerThing(spot: Omit<Placed, "id">, moves?: Placed): Offer {
     this.fresh();
     const card = cityItem(spot.key);
     const why = moves ? null : this.barred(card);
-    if (why || !card) return { ok: false, why: why ?? "Not here" };
+    if (why || (!card && !moves)) return { ok: false, why: why ?? "Not here" };
     if (spot.key === ALTAR && !moves) {
       const why = this.city.place === "sky" ? altarBarred(this.city) : "Only above the clouds";
       if (why || this.count(ALTAR)) return { ok: false, why: why ?? "One altar is enough" };
     }
-    if (!moves && spot.key === "building.subdock" && this.count("building.subdock")) return { ok: false, why: "One submarine dock is enough" };
+    if (!moves && isDock(spot.key) && this.count(PIER) + this.count(OLD_DOCK)) return { ok: false, why: "One submarine dock is enough" };
     if (!moves && spot.key === "building.rocket" && this.count("building.rocket")) return { ok: false, why: "One rocket base is enough" };
     const verdict = canPlace(this.world, spot, moves?.id);
     if (!verdict.ok) return verdict;
@@ -1094,7 +1117,7 @@ export class Town {
     if (spot.key === "building.tollgate" && !under.some((k) => this.door[k] >= 0 && this.doorFar[k] <= 2)) return { ok: false, why: "Needs to stand right beside a road" };
     const d = noDeal();
     d.add = [{ ...spot, id: -1 }];
-    d.addPrice = card.price;
+    d.addPrice = card?.price ?? 0;
     d.ore = ORE[spot.key] ?? 0;
     d.remove = verdict.clears;
     d.zones = under.filter((k) => this.city.zones[k] && !isPlant(spot.key) && !isOver(spot.key)).map((k) => [k, this.city.zones[k], 0]);

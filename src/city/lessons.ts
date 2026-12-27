@@ -172,7 +172,7 @@ export const LESSONS: Lesson[] = [
   { id: "heaven", name: "Stars and courts", about: "Wishes of the courts light the constellations", face: "decor.starchart", rank: 1, gift: 1500, only: 3, steps: [
     s(null, 1, (t) => Object.values(t.city.heaven.signs).reduce((c, n) => c + n, 0), "The courts of the sky have wishes. Grant them and light your first star.", "heaven"),
   ] },
-  { id: "deep", name: "Under pressure", about: "Domes, cracks and pearls", face: "building.subdock", rank: 1, gift: 1500, only: 4, steps: [
+  { id: "deep", name: "Under pressure", about: "Domes, cracks and pearls", face: "building.subpier", rank: 1, gift: 1500, only: 4, steps: [
     s(null, 1, (t) => t.city.abyss.sealed + PART_IDS.reduce((c, id) => c + t.city.abyss[id], 0), "The sea presses on the domes. Strengthen a part of them, or seal a crack.", "abyss"),
   ] },
 ];

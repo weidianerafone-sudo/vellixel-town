@@ -1,3 +1,4 @@
+import { berth } from "../world/pier";
 import { peel } from "../world/rails";
 import { findPet } from "../city/favours";
 import { gather } from "../city/heaven";
@@ -11,11 +12,12 @@ import { peersOf, tintOf, zoneSize as plainSize } from "../city/zones";
 import { tr } from "../i18n";
 import { useOptions } from "../state/options";
 import { useIsland, type IslandState } from "../state/store";
-import { snap, tilesUnder } from "../world/edit";
+import { canPlace, snap, tilesUnder } from "../world/edit";
 import { spinDeal, spinTile } from "../world/spin";
 import type { Placed } from "../world/types";
 import type { Point } from "./camera";
 import { canTurn, near, showDraft, type Hand, type Stage, type Turned } from "./editor";
+import { blockAt, holds, sizeOf, snapped, spunBlock, stretched, tilesOf, type Block } from "./blocks";
 import { Layout } from "./layout";
 import type { Reach } from "./reachMap";
 
@@ -25,6 +27,26 @@ const SPAN = 40;
 const MARGIN = 4;
 
 type Drag = "line" | "rect";
+
+/** One drag that waits for the green tick. */
+interface Stroke {
+  tiles: number[];
+  /** The road that a pair of blocks brings along. */
+  roads: number[];
+  flat: number;
+  end: Point;
+  box?: [number, number, number, number];
+  block?: Block;
+}
+/** Everything that waits, as it was at one moment. */
+interface Shape {
+  strokes: Stroke[];
+  pinned: boolean;
+  at: Point | null;
+  variant: number;
+  facing: number;
+  lies: Layout["state"] | null;
+}
 
 /** The hand of the player in a town: roads in lines, zones and fields in rectangles, and everything has a price. */
 export class Builder implements Hand {
@@ -44,7 +66,22 @@ export class Builder implements Hand {
   /** From the pointer to the place of the thing, while it is dragged along. */
   private hold: Point | null = null;
   /** Roads and zones that wait for the green tick, drag by drag. */
-  private strokes: { tiles: number[]; flat: number; end: Point; box?: [number, number, number, number] }[] = [];
+  private strokes: Stroke[] = [];
+  /** What waited before each change, and what undo took back. */
+  private trail: Shape[] = [];
+  private ahead: Shape[] = [];
+  /** What the red cross threw away, for whoever pressed it too soon. */
+  private dropped: { item: string; shape: Shape; trail: Shape[] } | null = null;
+  /** Something that waited was picked up by this press. */
+  private lifted = false;
+  /** The block under the pointer, where it was when the drag began, and the road of its twin. */
+  private block: Block | null = null;
+  private base: Block | null = null;
+  private grabbed = false;
+  private roads: number[] = [];
+  private even = false;
+  /** Blocks that were built a moment ago, for the next one to line up with. */
+  private built: Block[] = [];
   /** A whole quarter in hand. */
   private layout: Layout;
   /** A building that stands already and looks for another place. */
@@ -80,6 +117,8 @@ export class Builder implements Hand {
     this.past = [];
     this.future = [];
     this.from = null;
+    this.dropped = null;
+    this.built = [];
     this.settle();
     useIsland.getState().set({ item: null, selected: null, erasing: false, carrying: false, quote: null });
     this.report();
@@ -89,10 +128,15 @@ export class Builder implements Hand {
     const { stage } = this;
     const n = stage.world.size;
     if (town) this.town = town;
+    this.dropped = null;
+    [this.trail, this.ahead] = [[], []];
+    this.block = this.base = null;
+    this.grabbed = this.lifted = false;
     for (let i = 0; i < times; i++) {
       this.past = this.past.map((d) => spinDeal(n, d));
       this.future = this.future.map((d) => spinDeal(n, d));
-      this.strokes = this.strokes.map((q) => ({ ...q, tiles: q.tiles.map((k) => spinTile(n, k)), ...(q.box ? { box: [n - 1 - q.box[1], q.box[0], n - 1 - q.box[3], q.box[2]] as [number, number, number, number] } : {}) }));
+      this.strokes = this.strokes.map((q) => ({ ...q, tiles: q.tiles.map((k) => spinTile(n, k)), roads: q.roads.map((k) => spinTile(n, k)), ...(q.block ? { block: spunBlock(n, q.block) } : {}), ...(q.box ? { box: [n - 1 - q.box[1], q.box[0], n - 1 - q.box[3], q.box[2]] as [number, number, number, number] } : {}) }));
+      this.built = this.built.map((b) => spunBlock(n, b));
       this.layout.spun();
     }
     this.strokes = this.strokes.map((q) => ({ ...q, end: at(q.end) }));
@@ -109,19 +153,84 @@ export class Builder implements Hand {
     this.pinned = false;
     this.hold = null;
     this.strokes = [];
+    [this.trail, this.ahead] = [[], []];
+    this.block = this.base = null;
+    this.grabbed = this.lifted = false;
     showDraft(null);
+  }
+
+  private get shape(): Shape {
+    return { strokes: [...this.strokes], pinned: this.pinned, at: this.at, variant: this.variant, facing: this.facing, lies: this.layout.held ? this.layout.state : null };
+  }
+  private restore(q: Shape): void {
+    this.strokes = [...q.strokes];
+    this.pinned = q.pinned;
+    this.at = q.pinned ? q.at : null;
+    [this.variant, this.facing] = [q.variant, q.facing];
+    if (q.lies) this.layout.state = q.lies;
+    this.block = this.base = this.from = this.to = this.hold = null;
+    this.grabbed = this.lifted = false;
+  }
+  /** Remembers what waits before it changes. */
+  private mark(): void {
+    this.trail.push(this.shape);
+    if (this.trail.length > HISTORY) this.trail.shift();
+    this.ahead = [];
+  }
+  /** Something lies on the island and waits. */
+  private get waiting(): boolean {
+    return this.pinned || !!this.strokes.length || !!this.layout.held;
+  }
+  private get steps(): { undo: boolean; redo: boolean } {
+    return { undo: this.trail.length > 0 || (this.waiting && !this.layout.held && !this.carried), redo: this.ahead.length > 0 };
+  }
+
+  /** Side of the blocks that a zone is painted in, or 0 for drags of any size. */
+  private side(s: IslandState): number {
+    const zone = s.erasing ? null : zoneOf(s.item);
+    return zone && s.block ? Math.max(s.block, LEAST[zone]) : 0;
+  }
+  /** Finds the block for this place of the pointer. */
+  private lay(p: Point, s: IslandState): Block {
+    const { world } = this.stage;
+    const n = world.size;
+    const { town } = this;
+    const [x, y] = this.reached(p);
+    const waits = new Set(this.strokes.flatMap((q) => [...q.tiles, ...q.roads]));
+    const ways = new Set(this.strokes.flatMap((q) => q.roads));
+    const others = [...this.strokes.flatMap((q) => (q.block ? [q.block] : [])), ...this.built];
+    const fit = (b: Block) => {
+      const r = snapped(b, n, MARGIN, others, (k) => (waits.has(k) && !ways.has(k)) || !!town.full[k] || !!town.city.zones[k], (k) => ways.has(k) || town.isRoadAt(k));
+      this.even = r.even;
+      return r.block;
+    };
+    if (this.from && this.base) {
+      const [dx, dy] = [x - this.from[0], y - this.from[1]];
+      if (this.grabbed) return dx || dy ? fit({ ...this.base, x: this.base.x + dx, y: this.base.y + dy }) : this.base;
+      const far = (v: number) => Math.max(-SPAN, Math.min(SPAN, v));
+      const b = stretched(this.base, far(dx), far(dy));
+      const [w, d] = sizeOf(b);
+      return b.x < MARGIN || b.y < MARGIN || b.x + w > n - MARGIN || b.y + d > n - MARGIN ? (this.block ?? this.base) : b;
+    }
+    return fit(blockAt([x, y], this.side(s), s.twin ? s.twin : null));
   }
 
   /** Where the size of a drag is shown. */
   tip(): Point | null {
-    return this.from ? this.at : null;
+    return this.from || (this.block && !this.strokes.length) ? this.at : null;
   }
 
   pin(): Point | null {
     if (this.layout.held) return this.layout.pin();
     const key = this.key(useIsland.getState());
     if (this.pinned && this.at && key) return this.stage.frontOf(this.spot(key, this.at));
-    return this.from ? null : (this.strokes[this.strokes.length - 1]?.end ?? null);
+    const last = this.strokes[this.strokes.length - 1] ?? this.ahead[this.ahead.length - 1]?.strokes.at(-1);
+    if (this.from || !last) return this.from ? null : (this.ahead.at(-1)?.at ?? null);
+    // Beside the nearest corner of the drag, so that the buttons never lie on it.
+    const n = this.stage.world.size;
+    const xs = [...last.tiles, ...last.roads].map((k) => k % n);
+    const ys = [...last.tiles, ...last.roads].map((k) => Math.floor(k / n));
+    return last.box || last.block ? this.stage.cornerAt(Math.max(...xs) + 1, Math.max(...ys) + 1) : last.end;
   }
 
   private key(s: IslandState): SpriteKey | null {
@@ -157,6 +266,15 @@ export class Builder implements Hand {
   /** Tiles between the start of the drag and the pointer. */
   private span(p: Point, drag: Drag): number[] {
     const n = this.stage.world.size;
+    const state = useIsland.getState();
+    this.roads = [];
+    if (drag === "rect" && this.side(state)) {
+      this.block = this.lay(p, state);
+      const { tiles, roads } = tilesOf(this.block, n);
+      this.roads = roads;
+      return tiles;
+    }
+    this.block = null;
     const [bx, by] = this.reached(p);
     const [ax, ay] = this.from ?? [bx, by];
     let x = ax + Math.max(-SPAN, Math.min(SPAN, bx - ax));
@@ -179,11 +297,27 @@ export class Builder implements Hand {
       };
       run(ax, ay, cx, cy);
       run(cx, cy, x, y);
+      this.length = new Set(out).size;
+      if (this.wide(state)) {
+        // The second row lies below the first, or to its right.
+        const across = (x0: number, y0: number, x1: number, y1: number, flat: boolean) => run(x0 + (flat ? 0 : 1), y0 + (flat ? 1 : 0), x1 + (flat ? 0 : 1), y1 + (flat ? 1 : 0));
+        across(ax, ay, cx, cy, wide);
+        if (cx !== x || cy !== y) {
+          across(cx, cy, x, y, !wide);
+          out.push((cy + 1) * n + cx + 1, (cy + 1) * n + cx, cy * n + cx + 1);
+        }
+      }
       return [...new Set(out)];
     }
     this.box = [ax, ay, x, y];
     for (let j = Math.min(ay, y); j <= Math.max(ay, y); j++) for (let i = Math.min(ax, x); i <= Math.max(ax, x); i++) out.push(j * n + i);
     return out;
+  }
+
+  private length = 0;
+  /** Roads for wheels and feet can be two tiles wide. */
+  private wide(s: IslandState): boolean {
+    return s.lanes === 2 && !s.erasing && cityItem(s.item)?.tab === "Roads" && this.drags(s) === "line";
   }
 
   /** Takes up a building to put it somewhere else. */
@@ -206,7 +340,7 @@ export class Builder implements Hand {
 
   private spot(key: SpriteKey, p: Point): Omit<Placed, "id"> {
     const t = this.stage.tileAt(p);
-    return { key, variant: this.variant, facing: this.facing, ...snap(key, this.facing, t.x, t.y), mine: true };
+    return berth(this.stage.world, { key, variant: this.variant, facing: this.facing, ...snap(key, this.facing, t.x, t.y), mine: true }, t.x, t.y, (s) => canPlace(this.stage.world, s, this.carried?.id));
   }
 
   /** What the eraser takes: the building under a click, or everything in a rectangle. */
@@ -222,23 +356,25 @@ export class Builder implements Hand {
   }
 
   /** `alone` leaves out the drags that wait already. */
-  private offer(p: Point | null, s: IslandState, alone = false): { offer: Offer; tiles: number[]; objects: Placed[] } | null {
+  private offer(p: Point | null, s: IslandState, alone = false): { offer: Offer; tiles: number[]; roads: number[]; objects: Placed[] } | null {
     const { town, stage } = this;
     const drag = this.drags(s);
     if (!drag) return null;
     if (s.erasing) {
       if (!p) return null;
       const { objects, tiles } = this.victims(p);
-      return { offer: town.offerClear(objects, tiles), tiles: tiles.length ? tiles : objects.flatMap((o) => tilesUnder(stage.world, o)), objects };
+      return { offer: town.offerClear(objects, tiles), tiles: tiles.length ? tiles : objects.flatMap((o) => tilesUnder(stage.world, o)), roads: [], objects };
     }
     const kept = alone ? [] : this.strokes;
     // While drags wait, only a new drag adds to them, and not a mouse that passes by.
     const now = p && (this.from || !kept.length) ? this.span(p, drag) : [];
-    const tiles = kept.length ? [...new Set([...kept.flatMap((q) => q.tiles), ...now])] : now;
+    const roads = [...new Set([...kept.flatMap((q) => q.roads), ...(now.length ? this.roads : [])])];
+    const ways = new Set(roads);
+    const tiles = (kept.length ? [...new Set([...kept.flatMap((q) => q.tiles), ...now])] : now).filter((k) => !ways.has(k));
     if (!tiles.length) return null;
     const id = s.item!;
-    const offer = zoneOf(id) !== null ? town.offerZone(id, tiles) : isCrop(id) ? town.offerField(id as SpriteKey, tiles) : town.offerGround(id, tiles, kept[0]?.flat ?? this.level(p!));
-    return { offer, tiles, objects: [] };
+    const offer = roads.length ? town.offerStreet(id, tiles, roads, kept[0]?.flat ?? this.level(p!)) : zoneOf(id) !== null ? town.offerZone(id, tiles) : isCrop(id) ? town.offerField(id as SpriteKey, tiles) : town.offerGround(id, tiles, kept[0]?.flat ?? this.level(p!));
+    return { offer, tiles, roads, objects: [] };
   }
 
   private level(p: Point): number {
@@ -257,7 +393,7 @@ export class Builder implements Hand {
       const poor = o.ok && !town.affords(o.cost);
       stage.redden([]);
       stage.reach(null);
-      showDraft({ ok: o.ok && !poor, why: !o.ok ? o.why : poor ? "Not enough money" : null, cost: o.ok ? o.cost : null, turns: true, again: true });
+      showDraft({ ok: o.ok && !poor, why: !o.ok ? o.why : poor ? "Not enough money" : null, cost: o.ok ? o.cost : null, turns: true, again: true, ...this.steps });
       return this.layout.show(o.laid, s.item!.startsWith("plan.plot-") ? town.sketchPlot(this.layout.held, ...this.layout.place) : undefined);
     }
     let quote: IslandState["quote"] = null;
@@ -268,7 +404,7 @@ export class Builder implements Hand {
       const o = this.place(spot);
       const poor = o.ok && !town.affords(o.cost);
       stage.redden([]);
-      if (this.pinned) showDraft({ ok: o.ok && !poor, why: !o.ok ? o.why : poor ? "Not enough money" : null, cost: o.ok ? o.cost : null, turns: canTurn(key), again: !this.carried });
+      if (this.pinned) showDraft({ ok: o.ok && !poor, why: !o.ok ? o.why : poor ? "Not enough money" : null, cost: o.ok ? o.cost : null, turns: canTurn(key), again: !this.carried, ...this.steps });
       stage.preview({ spot, ok: o.ok && !poor, lifted: this.carried?.id });
       stage.outline(tilesUnder(world, spot), o.ok && !poor);
       stage.reach(this.zone(spot));
@@ -278,19 +414,23 @@ export class Builder implements Hand {
       stage.reach(picked && !s.layer ? this.zone(picked, s.zoning) : null);
       stage.redden(plan && s.erasing ? plan.objects.map((o) => o.id) : []);
       if (plan) {
-        const { offer, tiles } = plan;
+        const { offer, tiles, roads } = plan;
         const poor = offer.ok && offer.cost > 0 && !town.affords(offer.cost);
-        stage.outline(tiles, offer.ok && !poor && !s.erasing);
+        stage.outline([...tiles, ...roads], offer.ok && !poor && !s.erasing);
         const zone = s.erasing ? null : zoneOf(s.item);
-        if (zone && offer.ok) spots = town.sketch(zone, tiles);
-        if (this.strokes.length) showDraft({ ok: offer.ok && !poor, why: !offer.ok ? offer.why : poor ? "Not enough money" : null, cost: offer.ok ? offer.cost : null, turns: false, again: true });
-        if (this.from || zone || this.strokes.length) quote = offer.ok ? { cost: offer.cost, why: poor ? "Not enough money" : null, ...(zone ? { builds: spots.length, warn: spots.length ? undefined : "Needs a road beside it", far: tiles.filter((k) => !town.reaches(k, zone)).length } : {}) } : { cost: 0, why: offer.why };
-      } else stage.outline(picked ? tilesUnder(world, picked) : [], true);
+        if (zone && offer.ok) spots = town.sketch(zone, tiles, roads);
+        if (this.strokes.length) showDraft({ ok: offer.ok && !poor, why: !offer.ok ? offer.why : poor ? "Not enough money" : null, cost: offer.ok ? offer.cost : null, turns: false, again: true, ...this.steps });
+        if (this.from || zone || this.strokes.length) quote = offer.ok ? { cost: offer.cost, why: poor ? "Not enough money" : null, ...(zone ? { builds: spots.length, warn: spots.length ? undefined : "Needs a road beside it", far: roads.length ? 0 : tiles.filter((k) => !town.reaches(k, zone)).length } : {}) } : { cost: 0, why: offer.why };
+      }
+      // Everything was taken back, and redo can still bring it again.
+      if (!this.strokes.length && !this.from && this.ahead.length) showDraft({ ok: false, why: null, cost: null, turns: false, again: false, ...this.steps });
+      if (!plan) stage.outline(picked ? tilesUnder(world, picked) : [], true);
     }
     stage.plan(spots);
     const drag = this.from && at ? this.drags(s) : null;
     const [ax, ay, bx, by] = this.box;
-    const size = drag === "rect" ? [Math.abs(bx - ax) + 1, Math.abs(by - ay) + 1].join(" x ") : drag ? String(this.span(at!, drag).length) : null;
+    const laid = this.block && at && this.side(s) && !(this.strokes.length && !this.from) ? this.block : null;
+    const size = laid ? `${[laid.nx * laid.side, laid.ny * laid.side].join(" x ")}${laid.road ? ` + ${tr("road")} + ${[laid.nx * laid.side, laid.ny * laid.side].join(" x ")}` : ""}${this.even ? `, ${tr("in line")}` : ""}` : drag === "rect" ? [Math.abs(bx - ax) + 1, Math.abs(by - ay) + 1].join(" x ") : drag ? (this.wide(s) ? `${this.length} x 2` : String(this.length)) : null;
     if (size !== s.size) s.set({ size });
     if (quote?.far !== s.quote?.far || quote?.cost !== s.quote?.cost || quote?.why !== s.quote?.why || quote?.builds !== s.quote?.builds || quote?.warn !== s.quote?.warn) s.set({ quote });
   }
@@ -317,16 +457,24 @@ export class Builder implements Hand {
   leave(): void {
     if (this.from || this.pinned) return;
     this.at = null;
+    this.block = null;
     this.refresh();
   }
 
   press(p: Point): boolean {
     const s = useIsland.getState();
-    if (this.layout.held) return this.layout.press(p);
+    if (this.layout.held) {
+      const before = this.shape;
+      if (!this.layout.press(p)) return false;
+      this.trail.push(before);
+      this.ahead = [];
+      return true;
+    }
     const key = this.key(s);
     if (key && this.pinned && this.at) {
       const spot = this.spot(key, this.at);
       if (!near(p, spot, this.stage.frontOf(spot))) return false;
+      this.mark();
       this.hold = { x: this.at.x - p.x, y: this.at.y - p.y };
       return true;
     }
@@ -338,19 +486,39 @@ export class Builder implements Hand {
     }
     if (!this.drags(s)) return false;
     this.from = this.tile(p);
-    // A corner of what waits can be pulled further.
-    const last = this.strokes[this.strokes.length - 1];
     const [x, y] = this.from;
-    if (last?.box && !s.erasing) {
+    this.to = [x, y];
+    if (this.side(s)) {
+      // A block that waits is taken along, and beside it begins a new one.
+      const own = this.strokes.findLastIndex((q) => q.block && holds(q.block, [x, y]));
+      if (own >= 0) {
+        this.mark();
+        [this.grabbed, this.lifted] = [true, true];
+        this.base = this.strokes.splice(own, 1)[0].block!;
+      } else {
+        this.from = null;
+        this.base = this.lay(p, s);
+        this.from = [x, y];
+      }
+      this.block = this.base;
+      this.at = p;
+      this.refresh();
+      return true;
+    }
+    // A corner of what waits can be pulled further.
+    for (const last of s.erasing ? [] : [...this.strokes].reverse()) {
+      if (!last.box) continue;
       const [ax, ay, bx, by] = last.box;
       const inside = x >= Math.min(ax, bx) && x <= Math.max(ax, bx) && y >= Math.min(ay, by) && y <= Math.max(ay, by);
       const [left, top] = [Math.abs(x - ax) < Math.abs(x - bx), Math.abs(y - ay) < Math.abs(y - by)];
       if (inside && Math.max(Math.abs(x - (left ? ax : bx)), Math.abs(y - (top ? ay : by))) <= 1) {
         this.from = [left ? bx : ax, top ? by : ay];
-        this.strokes.pop();
+        this.mark();
+        this.lifted = true;
+        this.strokes = this.strokes.filter((q) => q !== last);
+        break;
       }
     }
-    this.to = [x, y];
     this.at = p;
     this.refresh();
     return true;
@@ -392,20 +560,29 @@ export class Builder implements Hand {
     const waits = !s.erasing && useOptions.getState().confirm;
     const plan = this.offer(p, s, waits);
     const flat = this.level(p);
-    const box = this.drags(s) === "rect" ? this.box : undefined;
-    this.from = this.to = null;
+    const block = this.side(s) && this.block ? this.block : undefined;
+    const box = this.drags(s) === "rect" && !block ? this.box : undefined;
+    const { lifted } = this;
+    this.from = this.to = this.block = this.base = null;
+    this.grabbed = this.lifted = false;
     // A finger leaves nothing behind that points at a tile.
     this.at = null;
     if (plan && waits && plan.offer.ok) {
-      this.strokes.push({ tiles: plan.tiles, flat, end: p, box });
+      if (!lifted) this.mark();
+      this.strokes.push({ tiles: plan.tiles, roads: plan.roads, flat, end: p, box, block });
       this.report();
-    } else if (plan) this.take(plan.offer);
+    } else if (lifted) {
+      // It does not fit there, so it goes back to where it was.
+      this.restore(this.trail.pop()!);
+      if (plan && !plan.offer.ok) s.say(tr(plan.offer.why));
+    } else if (plan && this.take(plan.offer) && block) this.recall([block]);
     this.refresh();
   }
 
   cancel(): void {
     this.layout.release();
-    this.from = null;
+    if (this.lifted && this.trail.length) this.restore(this.trail.pop()!);
+    this.from = this.base = this.block = null;
     this.hold = null;
     if (!this.pinned) this.at = null;
     this.refresh();
@@ -414,6 +591,7 @@ export class Builder implements Hand {
   tap(p: Point, touch: boolean): void {
     const s = useIsland.getState();
     if (this.layout.held) {
+      this.mark();
       this.layout.tap(p);
       return this.refresh();
     }
@@ -457,10 +635,26 @@ export class Builder implements Hand {
   /** Puts the thing in hand on the island to be looked at. False when things are built at once. */
   private rest(p: Point): boolean {
     if (!useOptions.getState().confirm) return false;
+    // A mouse that hovers has moved the picture already, but nothing waited there.
+    if (this.pinned) this.mark();
     this.pinned = true;
     this.at = p;
     this.refresh();
     return true;
+  }
+
+  /** Puts a thing down where it helps most, to be looked at. */
+  suggest(key: SpriteKey, x: number, y: number, facing: number): void {
+    const s = useIsland.getState();
+    s.set({ item: key, panel: null, selected: null, erasing: false });
+    this.facing = facing;
+    this.pinned = true;
+    this.at = this.stage.frontOf({ key, variant: 0, facing, x, y, mine: true });
+    this.refresh();
+  }
+
+  private recall(blocks: Block[]): void {
+    this.built = [...this.built, ...blocks].slice(-24);
   }
 
   /** Buys the quarter where it lies. */
@@ -485,6 +679,7 @@ export class Builder implements Hand {
     } else {
       const plan = this.strokes.length && !this.from ? this.offer(null, s) : null;
       if (!plan || !this.take(plan.offer)) return;
+      this.recall(this.strokes.flatMap((q) => (q.block ? [q.block] : [])));
     }
     this.settle();
     this.at = null;
@@ -494,6 +689,9 @@ export class Builder implements Hand {
   }
 
   discard(): void {
+    const { item, say } = useIsland.getState();
+    this.dropped = item && !this.carried && (this.strokes.length || this.pinned || this.trail.length) ? { item, shape: this.shape, trail: this.trail } : null;
+    if (this.dropped) say(tr("Taken back. Undo brings it again."));
     this.settle();
     this.from = null;
     this.at = null;
@@ -525,6 +723,7 @@ export class Builder implements Hand {
     this.past.push(deal);
     if (this.past.length > HISTORY) this.past.shift();
     this.future = [];
+    this.dropped = null;
     this.report();
     this.done(deal);
     return true;
@@ -553,12 +752,20 @@ export class Builder implements Hand {
   }
 
   turn(): void {
+    const { twin, set } = useIsland.getState();
     if (this.layout.held) {
+      this.mark();
       this.layout.turn();
       return this.refresh();
     }
     const key = this.key(useIsland.getState());
+    // The road between twins runs the other way.
+    if (!key && twin && this.side(useIsland.getState())) {
+      set({ twin: twin === "x" ? "y" : "x" });
+      return this.refresh();
+    }
     if (!key) return;
+    if (this.pinned) this.mark();
     const { variants, facings } = defOf(key);
     const next = (this.variant * facings + this.facing + 1) % (variants * facings);
     [this.variant, this.facing] = [Math.floor(next / facings), next % facings];
@@ -579,12 +786,36 @@ export class Builder implements Hand {
   step(back: boolean): void {
     if (this.from) return;
     const s = useIsland.getState();
-    if (this.pinned || this.strokes.length) {
-      // The last drag that waits is taken back first.
-      if (!back) return;
-      this.strokes.pop();
-      if (this.pinned || !this.strokes.length) this.settle();
+    // What waits goes back step by step, before anything that is built.
+    const now = JSON.stringify(this.shape);
+    if (back && this.trail.length) {
+      const was = this.shape;
+      let q = this.trail.pop()!;
+      while (this.trail.length && JSON.stringify(q) === now) q = this.trail.pop()!;
+      this.ahead.push(was);
+      this.restore(q);
+      this.report();
+      return this.refresh();
+    }
+    if (!back && this.ahead.length) {
+      this.trail.push(this.shape);
+      this.restore(this.ahead.pop()!);
+      this.report();
+      return this.refresh();
+    }
+    if (this.waiting) {
+      if (!back || this.layout.held || this.carried) return;
+      this.settle();
       this.at = null;
+      this.report();
+      return this.refresh();
+    }
+    if (back && this.dropped) {
+      const { item, shape, trail } = this.dropped;
+      this.dropped = null;
+      s.set({ item, panel: null, selected: null, erasing: false });
+      this.restore(shape);
+      this.trail = trail;
       this.report();
       return this.refresh();
     }
@@ -621,7 +852,7 @@ export class Builder implements Hand {
   private report(): void {
     const s = useIsland.getState();
     const { objects } = this.stage.world;
-    const next = { canUndo: this.past.length > 0 || this.strokes.length > 0, canRedo: this.future.length > 0 };
+    const next = { canUndo: this.past.length > 0 || this.waiting || !!this.dropped, canRedo: this.future.length > 0 || this.ahead.length > 0 };
     if (next.canUndo !== s.canUndo || next.canRedo !== s.canRedo) s.set(next);
     if (s.count.all !== objects.length) s.set({ count: { mine: objects.reduce((n, o) => n + (o.mine ? 1 : 0), 0), all: objects.length } });
     if (s.selected && !objects.some((o) => o.id === s.selected!.id)) s.set({ selected: null });

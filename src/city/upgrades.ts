@@ -9,7 +9,7 @@ import type { Town } from "./town";
 
 export const BEST = 4;
 /** These have their own way to grow, or nothing about them that could. */
-const FIXED = new Set<SpriteKey>(["building.castle", "building.moongate", "building.rocket", "building.subdock", "building.caravanserai", "building.dragonpad", "decor.conduit", "decor.trashbin"]);
+const FIXED = new Set<SpriteKey>(["building.castle", "building.moongate", "building.rocket", "building.subdock", "building.subpier", "building.caravanserai", "building.dragonpad", "decor.conduit", "decor.trashbin"]);
 export const grows = (key: SpriteKey) => SERVICES[key] !== undefined && !FIXED.has(key);
 
 export const gradeOf = (c: City, id: number) => c.grades.get(id) ?? 0;
