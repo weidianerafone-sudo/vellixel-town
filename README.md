@@ -99,6 +99,8 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 
 Tes browser perlu permainan yang sedang berjalan (`BASE=alamat`). `more.mjs` memakai `old.json`, `oldtown.json`, dan `big.json` di folder `FILES`, yang dibuat oleh `npm run towns`.
 
+Tanggal yang muat di tombolnya: `node scripts/date.mjs laptop`.
+
 ## Isi folder
 
 - `src/city` aturan kota, tanpa kode gambar. Semua angka harga dan syarat ada di `rules.ts`.

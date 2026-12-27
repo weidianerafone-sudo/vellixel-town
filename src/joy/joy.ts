@@ -215,15 +215,13 @@ export const HUNT_DAYS = 80;
 export const TRIES = 3;
 /** Points that a good and a perfect hit take, by how strong the beast is. */
 export const challenge = (level: number, great: boolean) => ({
-  strength: Math.min(12, 3 + Math.floor(level * 0.6)) + (great ? 2 : 0),
-  hearts: 3,
+  strength: Math.min(8, 3 + Math.floor(level * 0.4)) + (great ? 1 : 0),
+  hearts: 5,
   /** Width of the green part, and of the golden part in its middle, in degrees of an arc of 180. */
-  zone: Math.max(20, 48 - level * 2.6 - (great ? 4 : 0)),
-  gold: Math.max(5, 12 - level * 0.6),
+  zone: Math.max(38, 66 - level * 2 - (great ? 4 : 0)),
+  gold: Math.max(12, 20 - level * 0.6),
   /** Degrees in a second. */
-  pace: Math.min(330, 105 + level * 17 + (great ? 20 : 0)),
-  /** From the fourth step on the green part moves too. */
-  drift: level >= 4 ? Math.min(46, 8 + (level - 4) * 6) : 0,
+  pace: Math.min(150, 70 + level * 7 + (great ? 10 : 0)),
 });
 export type Challenge = ReturnType<typeof challenge>;
 

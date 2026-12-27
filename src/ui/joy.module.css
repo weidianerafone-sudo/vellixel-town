@@ -303,38 +303,27 @@
   image-rendering: pixelated;
 }
 
-.monster[data-hit] {
-  animation: hit 0.28s steps(4);
-}
-
-.monster[data-strike] {
-  animation: strike 0.34s steps(4);
-}
-
-@keyframes hit {
-  0% { transform: translateX(0); filter: brightness(2.2); }
-  30% { transform: translateX(10px); }
-  60% { transform: translateX(-8px); }
-}
-
-@keyframes strike {
-  0% { transform: translateY(0); }
-  50% { transform: translateY(18px) scale(1.12); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .monster[data-hit],
-  .monster[data-strike] {
-    animation: none;
-  }
-}
-
 .meter {
+  position: relative;
+  container-type: inline-size;
   width: 100%;
   max-width: 340px;
-  height: auto;
-  display: block;
   margin: 0 auto;
+}
+
+.meter > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The light on the arc. Its place is the middle of its own box. */
+.meter > .light {
+  position: absolute;
+  top: -4.1667cqw;
+  left: -4.1667cqw;
+  width: 8.3333cqw;
+  will-change: transform;
 }
 
 .bars {

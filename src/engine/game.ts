@@ -350,7 +350,9 @@ export class Game implements Stage {
       release: (p) => hand().release(p), cancel: () => hand().cancel(), tap: (p, touch) => hand().tap(p, touch), drop: (p) => hand().drop(p),
     });
     new ResizeObserver((_e, ob) => (this.dead ? ob.disconnect() : this.resize())).observe(this.host);
-    this.app.ticker.add((t) => this.tick(Math.min(0.05, t.deltaMS / 1000)));
+    // The picture is drawn by the tick itself, so that a tick without anything new costs nothing.
+    this.app.ticker.remove(this.app.render, this.app);
+    this.app.ticker.add((t) => this.tick(Math.min(0.05, t.deltaMS / 1000)) && this.app.render());
     this.app.ticker.start();
     this.app.stage.addChild(this.pass.mesh);
     useIsland.getState().set({ renderer: this.app.renderer.name });
@@ -1626,6 +1628,7 @@ export class Game implements Stage {
   // Frame
 
   private resize(): void {
+    this.rested = 0;
     const dpr = window.devicePixelRatio || 1;
     const w = Math.max(1, Math.round(this.host.clientWidth * dpr));
     const h = Math.max(1, Math.round(this.host.clientHeight * dpr));
@@ -1848,12 +1851,17 @@ export class Game implements Stage {
     }, "image/png");
   }
 
-  private tick(dt: number): void {
+  private rested = 0;
+  /** One step of the island. False when nothing has to be drawn. */
+  private tick(dt: number): boolean {
     const { inbox, set } = useIsland.getState();
     if (inbox.length) {
       set({ inbox: [] });
       for (const c of inbox) if (!this.fair?.run(c) && !this.mayor?.run(c) && !this.calendar?.run(c)) this.run(c);
     }
+    // The game with the beast asks for a steady hand and a steady picture, so the island behind it rests.
+    if (!useIsland.getState().steady) this.rested = 0;
+    else if (++this.rested > 3) return false;
     this.frame++;
     const { rate, notes } = useOptions.getState();
     if (this.app.ticker.maxFPS !== rate) this.app.ticker.maxFPS = rate;
@@ -1912,6 +1920,7 @@ export class Game implements Stage {
     this.draw();
     const { left, top, w, h } = cam;
     this.drawOverlay(s.showDepth && s.ready, left, top, w, h);
+    return true;
   }
 
   private named = "";

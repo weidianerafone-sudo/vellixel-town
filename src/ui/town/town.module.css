@@ -107,13 +107,22 @@
 .when {
   display: grid;
   gap: 6px;
-  width: 148px;
   text-align: left;
   white-space: nowrap;
 }
 
 .when b {
   font-weight: 400;
+}
+
+/* Every date of the year, unseen and without height: the longest one sets the width. */
+.when b::after {
+  content: attr(data-room);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
 }
 
 .month {
@@ -1366,11 +1375,18 @@
   display: none;
 }
 
-@media (max-width: 520px) {
-  .when {
-    width: 104px;
+@media (max-width: 380px) {
+  .bar .clock .halt {
+    gap: 6px;
+    padding: 0 6px;
   }
 
+  .bar .clock button {
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 520px) {
   .when .brief {
     display: block;
   }

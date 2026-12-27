@@ -54,16 +54,18 @@ const PACE: [Speed, string, string][] = [[1, "Normal speed", "1x"], [2, "Double 
 export function Clock({ of: town, children }: { of: { day: number; month: number; year: number }; children?: ReactNode }) {
   const speed = useIsland((s) => s.speed);
   const { set } = useIsland.getState();
-  const short = `${town.day} ${tr(MONTHS[town.month]).slice(0, 3)}`;
-  const date = tr("{day} {month}, year {year}", { day: town.day, month: MONTHS[town.month], year: town.year });
+  const short = (day: number, month: string, going: boolean) => (going ? `${day} ${tr(month).slice(0, 3)}, ${tr("y{n}", { n: town.year })}` : `${tr("Paused")} ${day} ${tr(month).slice(0, 3)}`);
+  const long = (day: number, month: string, going: boolean) => (going ? tr("{day} {month}, year {year}", { day, month, year: town.year }) : `${tr("Paused")}: ${day} ${tr(month)}`);
+  // Room for the longest date of the year, so that no month reaches over the edge and the bar keeps its width.
+  const room = (say: typeof long) => MONTHS.flatMap((m) => [say(DAYS, m, true), say(DAYS, m, false)]).join("\n");
   return (
     <div className={t.clock} role="group" aria-label={tr("Speed")} data-paused={!speed || undefined}>
       {children}
       <button type="button" className={t.halt} data-speed="0" title={`${tr(speed ? "Pause" : "Go on")} (${tr("Space")})`} aria-label={tr(speed ? "Pause" : "Go on")} onClick={togglePause}>
         <Icon name={speed ? "pause" : "play"} />
         <span className={t.when}>
-          <b className={t.brief} aria-hidden="true">{speed ? `${short}, ${tr("y{n}", { n: town.year })}` : `${tr("Paused")} ${short}`}</b>
-          <b className={t.whole}>{speed ? date : `${tr("Paused")}: ${town.day} ${tr(MONTHS[town.month])}`}</b>
+          <b className={t.brief} aria-hidden="true" data-room={room(short)}>{short(town.day, MONTHS[town.month], !!speed)}</b>
+          <b className={t.whole} data-room={room(long)}>{long(town.day, MONTHS[town.month], !!speed)}</b>
           <span className={t.month}><i style={{ transform: `scaleX(${town.day / DAYS})`, transition: town.day === 1 ? "none" : undefined }} /></span>
         </span>
       </button>

@@ -20,7 +20,10 @@ const WAY: Record<Realm, { act: string; about: string; good: string; best: strin
 const BLOCKS = 45;
 const [CX, CY, R] = [120, 112, 96];
 /** Seconds to act before the beast does. */
-const PATIENCE = 7;
+const PATIENCE = 14;
+/** Degrees beside the green part that still count: the light is wider than a point. */
+const GRACE = 5;
+const MARGIN = 34;
 const point = (deg: number, r = R): [number, number] => [CX - Math.cos((deg * Math.PI) / 180) * r, CY - Math.sin((deg * Math.PI) / 180) * r];
 
 function Beast({ realm, great }: { realm: Realm; great: boolean }) {
@@ -50,43 +53,46 @@ function Game({ realm, great, level, practice, done }: { realm: Realm; great: bo
   const [left, setLeft] = useState(rules.strength);
   const [hearts, setHearts] = useState(rules.hearts);
   const [word, setWord] = useState(way.about);
-  const [flash, setFlash] = useState<{ kind: "hit" | "strike"; n: number } | null>(null);
   const arc = useRef<SVGGElement>(null);
-  const dot = useRef<SVGGElement>(null);
-  const live = useRef({ at: 0, way: 1, zone: 60 + Math.random() * 60, t: 0, pace: rules.pace, wait: 0.7, over: false, left: rules.strength, hearts: rules.hearts });
+  const dot = useRef<SVGSVGElement>(null);
+  const beast = useRef<HTMLDivElement>(null);
+  const live = useRef({ at: 0, way: 1, zone: 60 + Math.random() * 60, drawn: -1, t: 0, pace: rules.pace, wait: 0.7, over: false, left: rules.strength, hearts: rules.hearts });
   const { set } = useIsland.getState();
 
   const judge = useCallback((late = false) => {
     const g = live.current;
     if (g.over || (g.wait > 0 && !late)) return;
-    const middle = g.zone + Math.sin(g.t * 1.7) * rules.drift;
-    const off = Math.abs(g.at - middle);
-    const hit = !late && off <= rules.zone / 2;
+    const off = Math.abs(g.at - g.zone);
+    const hit = !late && off <= rules.zone / 2 + GRACE;
     const best = hit && off <= rules.gold / 2;
     if (hit) g.left = Math.max(0, g.left - (best ? 2 : 1));
     else g.hearts--;
     setLeft(g.left);
     setHearts(g.hearts);
     setWord(late ? "Too slow! The beast was faster." : best ? way.best : hit ? way.good : way.miss);
-    setFlash((f) => ({ kind: hit ? "hit" : "strike", n: (f?.n ?? 0) + 1 }));
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      beast.current?.animate(
+        hit ? { transform: ["translateX(0)", "translateX(10px)", "translateX(-8px)", "translateX(4px)", "translateX(0)"] } : { transform: ["translateY(0)", "translateY(18px) scale(1.12)", "translateY(0)"] },
+        { duration: hit ? 320 : 380, easing: "ease-out" },
+      );
     set({ cue: { kind: hit ? "good" : "bad", at: performance.now() } });
     // The next one is somewhere else, and a little faster.
-    g.zone = 28 + Math.random() * 124;
-    g.pace *= hit ? 1.045 : 0.97;
+    g.zone = MARGIN + Math.random() * (180 - 2 * MARGIN);
+    g.pace *= hit ? 1.02 : 0.92;
     g.t = 0;
     g.wait = 0.45;
     if (g.left <= 0 || g.hearts <= 0) {
       g.over = true;
       setTimeout(() => done(g.left <= 0, g.hearts === rules.hearts), 650);
     }
-  }, [done, rules.drift, rules.gold, rules.hearts, rules.zone, set, way]);
+  }, [done, rules.gold, rules.hearts, rules.zone, set, way]);
 
   useEffect(() => {
     let frame = 0;
     let last = performance.now();
     const step = (now: number) => {
       const g = live.current;
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
       last = now;
       if (!g.over) {
         if (g.wait > 0) g.wait -= dt;
@@ -98,20 +104,26 @@ function Game({ realm, great, level, practice, done }: { realm: Realm; great: bo
           if (g.t > PATIENCE) judge(true);
         }
       }
-      const middle = g.zone + Math.sin(g.t * 1.7) * rules.drift;
       const blocks = arc.current?.children;
-      if (blocks) for (let i = 0; i < blocks.length; i++) {
-        const off = Math.abs((i / (BLOCKS - 1)) * 180 - middle);
+      if (blocks && g.drawn !== g.zone) for (let i = 0; i < blocks.length; i++) {
+        const off = Math.abs((i / (BLOCKS - 1)) * 180 - g.zone);
         const fill = off <= rules.gold / 2 ? "#ffe193" : off <= rules.zone / 2 ? "#7a9a44" : i % 2 ? "#545b7e" : "#474d70";
-        if (blocks[i].getAttribute("fill") !== fill) blocks[i].setAttribute("fill", fill);
+        blocks[i].setAttribute("fill", fill);
       }
+      g.drawn = g.zone;
       const [x, y] = point(g.at);
-      dot.current?.setAttribute("transform", `translate(${Math.round(x)} ${Math.round(y)})`);
+      // Parts of a pixel are kept, and only this one small layer moves.
+      if (dot.current) dot.current.style.transform = `translate3d(${(x / 2.4).toFixed(3)}cqw, ${(y / 2.4).toFixed(3)}cqw, 0)`;
       frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [judge, rules.drift, rules.gold, rules.zone]);
+  }, [judge, rules.gold, rules.zone]);
+
+  useEffect(() => {
+    set({ steady: true });
+    return () => set({ steady: false });
+  }, [set]);
 
   // Space works wherever the focus is.
   useEffect(() => {
@@ -133,22 +145,24 @@ function Game({ realm, great, level, practice, done }: { realm: Realm; great: bo
       </div>
       <div className={h.arena} data-realm={realm} onPointerDown={(e) => { e.preventDefault(); judge(); }}>
         <Backdrop realm={realm} />
-        <div className={h.monster} key={flash?.n ?? 0} data-hit={flash?.kind === "hit" || undefined} data-strike={flash?.kind === "strike" || undefined}><Beast realm={realm} great={great} /></div>
-        <svg className={h.meter} viewBox="0 0 240 124" shapeRendering="crispEdges" aria-hidden="true">
+        <div className={h.monster} ref={beast}><Beast realm={realm} great={great} /></div>
+        <div className={h.meter}>
+        <svg viewBox="0 0 240 124" shapeRendering="crispEdges" aria-hidden="true">
           <g ref={arc}>
             {Array.from({ length: BLOCKS }, (_, i) => {
               const [x, y] = point((i / (BLOCKS - 1)) * 180);
               return <rect key={i} x={Math.round(x) - 5} y={Math.round(y) - 5} width={10} height={10} fill="#545b7e" />;
             })}
           </g>
-          <g ref={dot}>
+        </svg>
+        <svg ref={dot} className={h.light} data-light="" viewBox="-10 -10 20 20" shapeRendering="crispEdges" aria-hidden="true">
             <rect x={-6} y={-9} width={12} height={18} fill="#373b60" />
             <rect x={-9} y={-6} width={18} height={12} fill="#373b60" />
             <rect x={-4} y={-7} width={8} height={14} fill="#fffaf0" />
             <rect x={-7} y={-4} width={14} height={8} fill="#fffaf0" />
             <rect x={-3} y={-3} width={6} height={6} fill="#cf4035" />
-          </g>
         </svg>
+        </div>
       </div>
       <p className={h.word} role="status">{tr(word)}</p>
       <button type="button" className={`${css.main} ${h.strike}`} data-strike="" autoFocus onPointerDown={(e) => { if (!e.button) judge(); }}>{tr(way.act)}</button>

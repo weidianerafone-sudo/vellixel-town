@@ -121,9 +121,9 @@ const end = await page.evaluate(() => new Promise((then) => {
   const look = () => {
     const d = document.querySelector("dialog[data-hunt]");
     if (!d || d.dataset.hunt !== "play" || performance.now() - start > 40000) return then(d?.dataset.hunt);
-    const [arc, dot] = d.querySelectorAll("svg g");
-    const [x, y] = dot.getAttribute("transform").match(/-?\d+/g).map(Number);
-    const near = [...arc.children].map((r) => [Math.hypot(+r.getAttribute("x") + 5 - x, +r.getAttribute("y") + 5 - y), r.getAttribute("fill")]).sort((p, q) => p[0] - q[0])[0];
+    const middle = (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const [x, y] = middle(d.querySelector("[data-light]"));
+    const near = [...d.querySelector("svg g").children].map((r) => [Math.hypot(middle(r)[0] - x, middle(r)[1] - y), r.getAttribute("fill")]).sort((p, q) => p[0] - q[0])[0];
     if (near[1] === "#7a9a44" || near[1] === "#ffe193") d.querySelector("[data-strike] , button").dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
     requestAnimationFrame(look);
   };

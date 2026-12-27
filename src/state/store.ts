@@ -248,6 +248,8 @@ export interface IslandState {
   still: boolean;
   /** The same while the days are paused. The button for motion can lift it. */
   hush: boolean;
+  /** A game of skill is being played over the island, which rests so that nothing stutters. */
+  steady: boolean;
   /** Debug overlay with the draw order. */
   showDepth: boolean;
   /** Tile the camera starts on. */
@@ -346,6 +348,7 @@ export const useIsland = create<IslandState>((set) => ({
   clouds: 0.42,
   still: false,
   hush: false,
+  steady: false,
   showDepth: false,
   focus: [93, 79],
   panel: null,
