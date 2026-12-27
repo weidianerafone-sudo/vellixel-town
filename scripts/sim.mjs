@@ -61,6 +61,8 @@ export class Player {
     const { town } = this;
     // Where nothing fitted a moment ago, nothing will fit now.
     if (town.city.day < (this.tried[key] ?? 0)) return false;
+    // A wish may ask for something pretty that is no service.
+    if (!SERVICES[key]) { this.skipped = (this.skipped ?? new Set()).add(key); return false; }
     if (SERVICES[key].price + this.keep > town.city.money) return false;
     const done = this.place(key);
     if (!done) this.tried[key] = town.city.day + 60;
@@ -70,7 +72,7 @@ export class Player {
     const s = SERVICES[key];
     const { town } = this;
     if (s.price + this.keep > town.city.money) return false;
-    const lots = [...town.city.lots.values()].filter((l) => s.need !== "fun" && s.need !== "faith" || l.zone === 1).map((l) => town.tileOfId(l.id)).filter((k) => !s.range || !town.covers(s.need, k));
+    const lots = [...town.city.lots.values()].filter((l) => s.need !== "fun" && s.need !== "faith" || l.zone === 1).map((l) => town.tileOfId(l.id)).filter((k) => !s.range || !town.cover[s.need] || !town.covers(s.need, k));
     let best = null;
     // The castle needs a large plot and reaches nobody, so any free ground around the town will do.
     if (s.need === "castle") {
