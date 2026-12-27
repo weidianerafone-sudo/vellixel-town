@@ -1556,6 +1556,8 @@ export class Game implements Stage {
         return;
       }
       case "open":
+        // Changes from another device come in on the spot, without the picture that covers a journey.
+        if (c.stay) return this.open(c);
         // The work holds the page, so the picture that covers it is drawn first.
         useIsland.getState().set({ curtain: true, opening: true, drawn: 1 });
         setTimeout(() => !this.dead && this.open(c), 120);
@@ -1589,8 +1591,14 @@ export class Game implements Stage {
     if (c.island)
       try {
         const world = unpack(c.island);
+        const { speed } = useIsland.getState();
+        const { x, y } = this.cam;
+        const stay = c.stay && placeOf(world) === placeOf(this.world) && world.size === this.world.size;
         this.show(world);
-        if (world.city || world.place) this.goHome();
+        if (stay) {
+          Object.assign(this.cam, { x, y });
+          if (world.city) set({ speed });
+        } else if (world.city || world.place) this.goHome();
         set({ opening: false });
         c.then?.();
       } catch (e) {

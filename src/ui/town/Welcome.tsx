@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { setLang, tr, useLang } from "../../i18n";
 import { openFile, openSave, startOver, useSaves } from "../../state/saves";
 import { useIsland } from "../../state/store";
+import { enterCode } from "../../state/sync";
 import css from "../hud.module.css";
 import Icon from "../Icon";
 import { InstallButton } from "../Install";
+import { EnterCode } from "../Linked";
 import t from "./town.module.css";
 
 /** The first question: a town with money and rules, or free building. */
@@ -19,6 +21,7 @@ export default function Welcome({ close }: { close?: () => void }) {
     const el = ref.current!;
     if (!el.open) el.showModal();
   }, []);
+  const [coded, setCoded] = useState(false);
   const { set } = useIsland.getState();
   const begin = async (work: () => Promise<boolean>) => {
     setBusy(true);
@@ -43,6 +46,7 @@ export default function Welcome({ close }: { close?: () => void }) {
           <button key={s.id} type="button" disabled={busy} onClick={() => void begin(() => openSave(s))}>{tr("Open {name}", { name: s.name })}</button>
         ))}
         <button type="button" disabled={busy} onClick={() => file.current!.click()}>{tr("Open a file")}</button>
+        {coded ? <EnterCode busy={busy} enter={(code) => begin(() => enterCode(code))} /> : <button type="button" disabled={busy} onClick={() => setCoded(true)}>{tr("Enter a link code")}</button>}
         {!close && <InstallButton />}
         {close && <button type="button" onClick={() => ref.current!.close()}>{tr("Cancel")}</button>}
         {problem && <p role="alert" className={css.problem}>{problem}</p>}

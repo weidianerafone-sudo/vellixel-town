@@ -14,6 +14,22 @@ export interface Save {
   map: string;
   /** Set when there is a town on it. */
   town?: { rank: number; pop: number; day: number };
+  link?: Link;
+}
+
+/** Ties a save to the same island on other devices. */
+export interface Link {
+  code: string;
+  /** Mark of the online island that this one was last the same as. */
+  tag: string;
+  /** Changes by hand that are in it. Days that only passed do not count. */
+  hand: number;
+  /** Changes by hand on this device that are not online yet. */
+  mine: number;
+  /** Days have passed here since. */
+  days: boolean;
+  /** This device wrote the online island last, so its days are the ones that count. */
+  lead: boolean;
 }
 
 interface Working {
@@ -61,7 +77,7 @@ function database(): Promise<IDBDatabase> {
 }
 
 /** Runs one transaction. Resolves after it is safely written. */
-async function store<T>(names: string[], mode: IDBTransactionMode, work: (get: (n: string) => IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+export async function store<T>(names: string[], mode: IDBTransactionMode, work: (get: (n: string) => IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
   const db = handle ?? (await database());
   return new Promise((done, fail) => {
     const t = db.transaction(names, mode);
@@ -95,7 +111,7 @@ export async function loadWorking(): Promise<Snapshot | null> {
 }
 
 /** Facts about a save, read off its island. */
-const facts = (island: Snapshot) => {
+export const facts = (island: Snapshot) => {
   const { city } = island;
   // Homes are the lots of the first kind, with their residents in the fourth place.
   const pop = city ? city.lots.reduce((n, v, i, l) => n + (i % 9 === 3 && l[i - 2] === 1 ? v : 0), 0) : 0;
@@ -104,7 +120,7 @@ const facts = (island: Snapshot) => {
 };
 
 /** Writes the island on screen, and with it the save that is open. Both go in one transaction, so they always agree. */
-async function write(): Promise<void> {
+export async function write(): Promise<void> {
   const { pack, revision } = useIsland.getState();
   const island = pack?.();
   if (!island) return;
@@ -120,12 +136,12 @@ async function write(): Promise<void> {
     s("saves").put(next);
     s("islands").put(island, next.id);
   });
-  useSaves.setState((s) => ({ list: (s.list ?? []).map((q) => (q.id === next.id ? next : q)), ...(useIsland.getState().revision === revision ? { unsaved: false } : {}) }));
+  useSaves.setState((s) => ({ list: (s.list ?? []).map((q) => (q.id === next.id ? { ...next, link: q.link } : q)), ...(useIsland.getState().revision === revision ? { unsaved: false } : {}) }));
 }
 
 /** Everything that touches storage waits its turn, so a late write cannot bring back what was just deleted. */
 let last: Promise<unknown> = Promise.resolve();
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
+export function inTurn<T>(work: () => Promise<T>): Promise<T> {
   const mine = last.then(work, work);
   last = mine.catch(() => undefined);
   return mine;
@@ -146,7 +162,11 @@ export function autosave(): () => void {
   const leave = () => flush(true);
   const stop = useIsland.subscribe((s, was) => {
     if (s.revision === was.revision) return;
-    if (!useSaves.getState().unsaved) useSaves.setState({ unsaved: true });
+    const { unsaved, current, list } = useSaves.getState();
+    const byHand = s.months === was.months;
+    // A linked save remembers what its other devices do not have yet.
+    if (list?.some((q) => q.id === current && q.link)) useSaves.setState({ unsaved: true, list: list.map((q) => (q.id === current && q.link ? { ...q, link: byHand ? { ...q.link, mine: q.link.mine + 1 } : { ...q.link, days: true } } : q)) });
+    else if (!unsaved) useSaves.setState({ unsaved: true });
     clearTimeout(timer);
     timer = window.setTimeout(() => flush(), 250);
   });
@@ -172,8 +192,8 @@ export function freeName(wish: string, root?: string): string {
 }
 
 /** Adds a save. */
-async function add(name: string, island: Snapshot, numbered = false): Promise<Save> {
-  const save: Save = { id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, name: freeName(numbered ? `${name} 1` : name, numbered ? name : undefined), ...facts(island) };
+export async function add(name: string, island: Snapshot, numbered = false, link?: Link): Promise<Save> {
+  const save: Save = { id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, name: freeName(numbered ? `${name} 1` : name, numbered ? name : undefined), ...facts(island), ...(link ? { link } : {}) };
   await store(["saves", "islands"], "readwrite", (s) => {
     s("saves").add(save);
     s("islands").add(island, save.id);
@@ -183,7 +203,7 @@ async function add(name: string, island: Snapshot, numbered = false): Promise<Sa
 }
 
 /** Runs one job at a time and turns failures into a message. */
-async function job(work: () => Promise<string | void>): Promise<boolean> {
+export async function job(work: () => Promise<string | void>): Promise<boolean> {
   if (useSaves.getState().busy) return false;
   useSaves.setState({ busy: true, problem: null });
   try {
@@ -258,6 +278,7 @@ export const renameSave = (save: Save, name: string) =>
     const wish = name.trim().slice(0, 40);
     if (!wish || wish === save.name) return;
     const next = { ...(useSaves.getState().list?.find((q) => q.id === save.id) ?? save), name: freeName(wish) };
+    if (next.link) next.link = { ...next.link, mine: next.link.mine + 1 };
     await store(["saves"], "readwrite", (s) => void s("saves").put(next));
     useSaves.setState((s) => ({ list: (s.list ?? []).map((q) => (q.id === save.id ? next : q)) }));
   });
