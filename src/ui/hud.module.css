@@ -747,17 +747,16 @@
   background: var(--pick);
 }
 
-.round > i {
+/* The arrow to the next place stands beside the X, and only while the marks are there. */
+.asks {
+  position: relative;
+  display: grid;
+}
+
+.hud .round[data-help-next] {
   position: absolute;
-  right: 0;
+  right: calc(100% + 4px);
   top: 0;
-  box-sizing: border-box;
-  min-width: 20px;
-  height: 20px;
-  padding: 1px 5px;
-  background: #ffe193;
-  color: #232241;
-  font-style: normal;
 }
 
 /* Where there is little height, the round ones stand beside the zoom. */

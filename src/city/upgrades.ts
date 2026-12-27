@@ -1,7 +1,7 @@
 import { defOf, type SpriteKey } from "../art/registry";
 import type { Placed } from "../world/types";
 import { MANA_GIVE, POWER_GIVE } from "./realm";
-import { FISH_FOOD, RICE, SERVICES, type Service } from "./rules";
+import { CATCH, FISH_FOOD, RICE, SERVICES, type Service } from "./rules";
 import type { City } from "./state";
 import type { Town } from "./town";
 
@@ -71,7 +71,7 @@ export function upgradeOf(t: Town, o: Placed): Upgrade | null {
   const s = SERVICES[o.key]!;
   if (s.range) gains.push(gain("Reach in tiles", (g) => reachOf(o.key, g)));
   const power = POWER_GIVE[o.key];
-  const holds = HOLDS[o.key] ?? (power ? (["Power", power] as const) : undefined);
+  const holds = HOLDS[o.key] ?? (CATCH[o.key] ? (["Meals", CATCH[o.key]!] as const) : undefined) ?? (power ? (["Power", power] as const) : undefined);
   if (holds) gains.push(gain(holds[0], (g) => Math.round(holds[1] * boost(g))));
   else if (s.share) gains.push(gain("Trips off the roads", (g) => shareOf(o.key, g), "%"));
   else if (o.key !== "building.cornerpost" && o.key !== "building.mound") gains.push(gain("Space and effect", (g) => boost(g) * 100, "%"));

@@ -11,6 +11,7 @@ import { isOver, linkedMetros, railAt, rowOf, STATION, tracksOf } from "../world
 import { isWay, isWet, Mat, type Placed, type World } from "../world/types";
 import { folkOf, type Passer } from "./crowd";
 import { Hands } from "./hands";
+import { Sailors } from "./sailors";
 import { along } from "./way";
 
 /**
@@ -36,6 +37,8 @@ export interface Extra extends Passer {
   owner?: number;
   /** Tile of a gift. */
   gift?: number;
+  /** Tile of a shoal of fish. */
+  net?: number;
   life?: number;
   drift?: [x: number, y: number, up: number];
   /** Seconds that a guest stays at the stalls. */
@@ -90,7 +93,7 @@ function kindOf(key: string) {
       rail: Number(/^rail\.([1-4])(\.span)?$/.exec(key)?.[1] ?? 0) as Realm | 0,
       tube: Number(/^rail\.([1-4])\.tube$/.exec(key)?.[1] ?? 0) as Realm | 0,
       station: Number(STATION.exec(key)?.[1] ?? 0) as Realm | 0,
-      house: /^(building|ages|kingdom|cloud|deep|renew|zoo|waterpark|rides|ranch|fishing|dining|transit)\./.test(key),
+      house: /^(building|ages|kingdom|cloud|deep|renew|zoo|waterpark|rides|ranch|fishing|tide|dining|transit)\./.test(key),
     }));
   return k;
 }
@@ -119,6 +122,7 @@ export class Parade {
   private feast = "";
   private stalls: Extra[] = [];
   private hands = new Hands(this.all);
+  readonly sailors = new Sailors(this.all);
   /** Tiles where something grows. */
   private grown = new Set<number>();
   /** Seconds until the next rocket of a summer night, and how many are left of this show. */
@@ -139,6 +143,7 @@ export class Parade {
     this.nets = [];
     this.stalls = [];
     this.hands.clear();
+    this.sailors.clear();
     this.adopted.clear();
     this.feast = "";
     this.version = -1;
@@ -164,6 +169,7 @@ export class Parade {
     this.streets(dt, s);
     this.air(dt, s);
     if (dt) this.hands.step(dt, this.world, this.doors, s);
+    this.sailors.step(dt, s);
     this.presents();
     this.beast(s.realm);
   }
@@ -226,6 +232,7 @@ export class Parade {
     this.doors = [...doors];
     this.halls = [...halls];
     this.hands.learn(world, (k) => !this.full[k] && !this.grown.has(k) && !isWet(world.mat[k]) && !isWay(world.mat[k]) && world.mat[k] !== Mat.Paddy);
+    this.sailors.learn(world, this.full);
     this.high = tracksOf(world);
     this.nets = [...this.link(track, stops), ...this.link(tunnel, [...metros.values()], true)];
     this.plant(placed);

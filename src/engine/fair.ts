@@ -272,6 +272,19 @@ export class Fair {
         this.cheer("good");
         break;
       }
+      case "net": {
+        // A shoal: fish for the collection, and in a town also for the market.
+        if (!this.parade.sailors.haul(c.at)) break;
+        const realm = worldRealm(world);
+        const good = pick("fishing", realm, Math.random());
+        if (good) gain(joy, good.id, luckOf(joy, realm, dayOf(world)) > 2 ? 2 : 1);
+        joy.caught = Math.min(99999, joy.caught + 1);
+        const pay = town ? 40 + town.city.rank * 45 : 0;
+        if (town) town.pay(-pay);
+        s.say(tr(pay ? "A good catch: {name} and {n} mon!" : "A good catch: {name}!", { name: tr(good?.name ?? "River fish"), n: pay }));
+        this.cheer("good");
+        break;
+      }
       case "seen":
         this.fresh = 0;
         break;

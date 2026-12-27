@@ -1,6 +1,7 @@
 import { REVELS } from "../joy/revels";
 import type { Realm } from "../joy/goods";
 import { isSpan, linkedMetros, STATION, rowOf, tracksOf } from "../world/rails";
+import { linkedFerries } from "../world/shores";
 import { PART_IDS } from "./abyss";
 import type { Town } from "./town";
 
@@ -11,7 +12,7 @@ export interface LessonStep {
   /** Card to take in hand. {r} is the number of the world. */
   item?: string;
   /** Panel that it is about. */
-  open?: "eras" | "heaven" | "abyss" | "market" | "worlds";
+  open?: "eras" | "heaven" | "abyss" | "market" | "worlds" | "fish";
   need: number;
   have: (t: Town, r: Realm) => number;
 }
@@ -70,6 +71,9 @@ export const joined = (t: Town) => lines(t).reduce((s, l) => s + (l.stations > 1
 /** Tiles of floating track on lines with a station. */
 export const floats = (t: Town) => lines(t).reduce((s, l) => s + (l.stations ? l.spans : 0), 0);
 export const metros = (t: Town) => linkedMetros(t.world).size;
+export const ferries = (t: Town) => linkedFerries(t.world).size;
+/** Shoals that were caught by hand. */
+export const nets = (t: Town) => t.world.joy?.caught ?? 0;
 export const stars = (t: Town, r: Realm) => REVELS.reduce((s, q) => s + (q.realm === r ? (t.world.joy?.stars[q.id] ?? 0) : 0), 0);
 export const held = (t: Town, r: Realm) => REVELS.reduce((s, q) => s + (q.realm === r && t.world.joy?.held[q.id] ? 1 : 0), 0);
 
@@ -90,6 +94,12 @@ export const LESSONS: Lesson[] = [
     s("fishing.{r}.pier", 1, built("fishing.{r}.pier"), "Anglers need a pier. It may stand on land or in the water."),
     s("fishing.{r}.boat", 1, built("fishing.{r}.boat"), "A boat belongs in the water. The catch goes to your collection, and the kitchens cook with it."),
     s("fishing.{r}.smoke", 4, kinds("fishing"), "A smokehouse, nets or a bait shop: four different things make a small harbour."),
+  ] },
+  { id: "sailors", name: "A town on the water", about: "Ferries, ships and shoals of fish", face: "tide.{r}.ferry", rank: 1, gift: 400, steps: [
+    s("tide.{r}.ferry", 1, built("tide.{r}.ferry"), "Water is a road that costs nothing. Build a ferry pier at the shore of a lake, a river or the sea."),
+    s("tide.{r}.ferry", 2, ferries, "One pier leads nowhere. Put a second one on the same water, and ferries sail between them and empty the roads."),
+    s("tide.{r}.yakata", 4, kinds("tide"), "Now fill the water: four different things. The card says which ones like the sea and which ones like a lake. There they earn half as much again."),
+    s(null, 1, nets, "Do you see fish leap out of the water? Tap them before they swim away. They bring money and something for your collection.", "fish"),
   ] },
   { id: "safe", name: "A clean and safe town", about: "Fire, rubbish and thieves", face: "building.bell", rank: 1, gift: 300, steps: [
     s("building.bell", 1, built("building.bell", "building.firetower"), "From a bell tower the watch sees every fire. The ring shows how far it reaches."),

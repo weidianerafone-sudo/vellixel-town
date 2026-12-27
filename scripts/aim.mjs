@@ -66,7 +66,7 @@ const trouble = (kind) => page.evaluate((kind) => {
 }, kind);
 const help = page.locator("[data-help]");
 const marks = page.locator("[data-call]");
-const hush = async () => { for (let i = 0; i < 12 && (await help.getAttribute("aria-pressed")) === "true"; i++) { await press(help); await wait(150); } };
+const hush = async () => { if ((await help.getAttribute("aria-pressed")) === "true") { await press(help); await wait(150); } };
 check("nothing lies on the round buttons", !(await clash()).length, await clash());
 for (const kind of ["trash", "water", "fire"]) {
   await trouble(kind);
@@ -79,7 +79,7 @@ for (const kind of ["trash", "water", "fire"]) {
   check(`${kind}: one says what is missing`, (await mark.count()) === 1, await marks.allInnerTexts());
   if (kind === "water") {
     await shot("marks");
-    for (let i = 0; i < 12 && !(await mark.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left > 60 && r.right < innerWidth - 60 && r.top > 90 && r.bottom < innerHeight - 90; }).catch(() => true)); i++) { await press(help); await wait(700); }
+    for (let i = 0; i < 12 && !(await mark.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left > 60 && r.right < innerWidth - 60 && r.top > 90 && r.bottom < innerHeight - 90; }).catch(() => true)); i++) { await press(page.locator("[data-help-next]")); await wait(700); }
     await mark.evaluate((e) => e.click());
     await wait(1200);
     const draft = await page.evaluate(() => window.vellixel.state.getState().draft);
@@ -94,7 +94,7 @@ for (const kind of ["trash", "water", "fire"]) {
   }
   await hush();
   await wait();
-  check(`${kind}: pressing on ends it`, (await marks.count()) === 0);
+  check(`${kind}: one press on the X hides the marks`, (await marks.count()) === 0);
 }
 await trouble("none");
 if (touch) await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async (d) => void (window.shared = d.files[0].size); });

@@ -27,13 +27,15 @@ export interface Joy {
   wins: Record<Realm, number>;
   came: Record<Realm, number>;
   hunt: Hunt | null;
+  /** Shoals that were caught with a net. */
+  caught: number;
   /** Gifts on the ground of the island on screen. */
   gifts: [tile: number, good: string][];
 }
 export interface Hunt { realm: Realm; until: number; great: boolean; level: number; tries: number }
 
 export const newJoy = (): Joy => ({
-  goods: {}, found: new Set(), boosts: [], mounts: {}, called: null, plan: null, held: {}, stars: {}, been: new Set(), medals: new Set(), wins: { 1: 0, 2: 0, 3: 0, 4: 0 }, came: { 1: 0, 2: 0, 3: 0, 4: 0 }, hunt: null, gifts: [],
+  goods: {}, caught: 0, found: new Set(), boosts: [], mounts: {}, called: null, plan: null, held: {}, stars: {}, been: new Set(), medals: new Set(), wins: { 1: 0, 2: 0, 3: 0, 4: 0 }, came: { 1: 0, 2: 0, 3: 0, 4: 0 }, hunt: null, gifts: [],
 });
 export const joyOf = (w: World): Joy => (w.joy ??= newJoy());
 export const worldRealm = (w: World): Realm => realmOf(placeOf(w));
@@ -315,9 +317,9 @@ export const hasMedal = (j: Joy, id: string) => j.medals.has(`${id}!`);
 // Saves
 
 export interface JoyData {
-  goods: Record<string, number>; found: string[]; boosts: Joy["boosts"]; mounts: Record<string, string>; called: Joy["called"]; plan?: Plan | null; held?: Record<string, number>; stars?: Record<string, number>; been: string[]; medals: string[]; wins: number[]; came: number[]; hunt: Hunt | null; gifts: [number, string][];
+  goods: Record<string, number>; caught?: number; found: string[]; boosts: Joy["boosts"]; mounts: Record<string, string>; called: Joy["called"]; plan?: Plan | null; held?: Record<string, number>; stars?: Record<string, number>; been: string[]; medals: string[]; wins: number[]; came: number[]; hunt: Hunt | null; gifts: [number, string][];
 }
-export const packJoy = (j: Joy): JoyData => ({ goods: { ...j.goods }, found: [...j.found], boosts: j.boosts.map((b) => ({ ...b })), mounts: { ...j.mounts } as Record<string, string>, called: j.called && { ...j.called }, plan: j.plan && structuredClone(j.plan), held: { ...j.held }, stars: { ...j.stars }, been: [...j.been], medals: [...j.medals], wins: REALM_IDS.map((r) => j.wins[r]), came: REALM_IDS.map((r) => j.came[r]), hunt: j.hunt && { ...j.hunt }, gifts: j.gifts.map((g) => [...g]) });
+export const packJoy = (j: Joy): JoyData => ({ goods: { ...j.goods }, caught: j.caught, found: [...j.found], boosts: j.boosts.map((b) => ({ ...b })), mounts: { ...j.mounts } as Record<string, string>, called: j.called && { ...j.called }, plan: j.plan && structuredClone(j.plan), held: { ...j.held }, stars: { ...j.stars }, been: [...j.been], medals: [...j.medals], wins: REALM_IDS.map((r) => j.wins[r]), came: REALM_IDS.map((r) => j.came[r]), hunt: j.hunt && { ...j.hunt }, gifts: j.gifts.map((g) => [...g]) });
 
 /** Reads it with care: whatever is not known is left out, and nothing here can make a save unreadable. */
 export function unpackJoy(data: unknown, tiles: number): Joy {
@@ -330,6 +332,7 @@ export function unpackJoy(data: unknown, tiles: number): Joy {
     const n = int(d.goods?.[id], MOST);
     if (n) j.goods[id] = n;
   }
+  j.caught = int(d.caught, 99999);
   for (const id of list<string>(d.found, 200)) if (goodOf(id)) j.found.add(id);
   for (const b of list<Joy["boosts"][number]>(d.boosts, 6)) if (goodOf(b?.good)?.boost) j.boosts.push({ good: b.good, until: int(b.until, 1e7) });
   for (const { id } of RIDERS) if (typeof d.mounts?.[id] === "string" && MOUNT_STATS[d.mounts[id]]) j.mounts[id] = d.mounts[id] as SpriteKey;

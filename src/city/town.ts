@@ -1,5 +1,6 @@
 import { isDock, OLD_DOCK, PIER } from "../world/pier";
 import { isOver, linkedMetros, METRO } from "../world/rails";
+import { FERRY, linkedFerries, suits } from "../world/shores";
 import { REALM_IDS, type Realm } from "../joy/goods";
 import { lay, type Laid, type Quarter } from "../world/quarter";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
@@ -9,7 +10,7 @@ import { shiftOf } from "../world/generate";
 import { spunFrom } from "../world/spin";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { boost, gradeOf, reachOf, shareOf, upkeepAt } from "./upgrades";
-import { capOfKey, charm, cityItem, CROP, CROSSING, DAYS, LEAST, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
+import { CATCH, capOfKey, charm, cityItem, CROP, CROSSING, DAYS, LEAST, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, YARD, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
 import { remember, reward } from "./annals";
 import { active, circlePay, lift, serve } from "./circle";
 import { labour, storeOf } from "./market";
@@ -116,14 +117,14 @@ export type Offer = { ok: true; deal: Deal; cost: number } | { ok: false; why: s
 const isRoad = (m: number) => ROAD[m as Mat] !== undefined;
 /** Rails and caravan lanes: nobody lives beside them, but they are ways too. */
 const isTrack = (m: number) => TRACK[m as Mat] !== undefined;
-export interface LessonView { id: string; name: string; text: string; item?: string; open?: "eras" | "heaven" | "abyss" | "market" | "worlds"; at: number; of: number; have: number; need: number }
+export interface LessonView { id: string; name: string; text: string; item?: string; open?: "eras" | "heaven" | "abyss" | "market" | "worlds" | "fish"; at: number; of: number; have: number; need: number }
 
 export type Reach = Need | "ride" | "post" | "ward";
 const REACHES: Reach[] = [...NEEDS, "ride", "post", "ward"];
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const WAYS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 
-const BESIDE_WATER: SpriteKey[] = ["building.watermill", "building.harbor", "building.fishery", "building.landing"];
+const BESIDE_WATER = /^building\.(watermill|harbor|fishery|landing)$|^tide\.\d\.(ferry|marina|shipyard|rescue)$/;
 const LATER_NEEDS: Need[] = ["clean", "health", "learn", "safety"];
 
 /** The first thing to build for each need. */
@@ -220,6 +221,8 @@ export class Town {
   paddies = 0;
   /** People that vegetables and fruit feed, tiles of them, and how many kinds there are. */
   greens = 0;
+  /** Meals in a month out of the water. */
+  caught = 0;
   beds = 0;
   crops = 0;
   /** Those far from any water, which suffer in summer. */
@@ -409,8 +412,9 @@ export class Town {
     const mana: Placed[] = [];
     let gate: Placed | null = null;
     let metros: Map<number, number> | null = null;
+    let ferries: Set<number> | null = null;
     this.idle = [];
-    this.granaries = 0;
+    this.granaries = this.caught = 0;
     const grown = new Map<string, number>();
     for (const o of world.objects) {
       if (isCrop(o.key)) grown.set(o.key, (grown.get(o.key) ?? 0) + 1);
@@ -430,6 +434,7 @@ export class Town {
       const grade = gradeOf(city, o.id);
       this.weighed.set(o.key, (this.weighed.get(o.key) ?? 0) + boost(grade));
       if (o.key === "light.mana" || s!.need === "mana" || s!.need === "gate" || s!.need === "ward" || o.key === "building.magetower" || o.key === "building.warpstone") mana.push(o);
+      if (CATCH[o.key]) this.caught += CATCH[o.key]! * boost(grade) * suits(world, o);
       if (o.key === "building.kiln") this.soil(at, 7);
       if (!s) continue;
       if (o.key === "building.moongate") gate = o;
@@ -438,6 +443,8 @@ export class Town {
       else if (s.need === "rice") this.granaries += boost(grade);
       // A metro station without a tunnel to another one leads nowhere.
       else if (METRO.test(o.key) && !(metros ??= linkedMetros(world)).has(o.id)) this.idle.push(o.id);
+      // Neither does a ferry pier with no other one on its water.
+      else if (FERRY.test(o.key) && !(ferries ??= linkedFerries(world)).has(o.id)) this.idle.push(o.id);
       else if (s.need === "ride" && o.key !== "building.warpstone") this.serve("ride", at, this.reach(o), shareOf(o.key, grade));
       else if (s.need !== "ward" && s.need in this.cover) this.spread(this.cover[s.need as Reach], at, this.reach(o), 1 + grade);
     }
@@ -1111,7 +1118,7 @@ export class Town {
     if (!verdict.ok) return verdict;
     const under = tilesUnder(this.world, spot as Placed);
     if (under.some((k) => isRoad(this.world.mat[k])) && !["decor.lantern", "building.torii", "building.smalltorii", "light.string"].includes(spot.key) && !spot.key.startsWith("rail.")) return { ok: false, why: "The road has to stay free" };
-    if (BESIDE_WATER.includes(spot.key) && !this.wetNear(under)) return { ok: false, why: "Needs to stand beside water" };
+    if (BESIDE_WATER.test(spot.key) && !this.wetNear(under)) return { ok: false, why: "Needs to stand beside water" };
     if (!moves && spot.key === "building.castle" && this.count("building.castle")) return { ok: false, why: "The town has its castle" };
     if (!moves && spot.key === "building.moongate" && this.count("building.moongate")) return { ok: false, why: "One gate is enough" };
     if (spot.key === "building.tollgate" && !under.some((k) => this.door[k] >= 0 && this.doorFar[k] <= 2)) return { ok: false, why: "Needs to stand right beside a road" };
@@ -1668,7 +1675,7 @@ export class Town {
     this.classes = classes;
     const poor = this.hasEvent("harvest") ? (this.rules("store") ? 0.68 : 0.35) : 1;
     // What the land gives in a year, by the month, and what it gives in this season.
-    const crop = (fields: number, farms: number) => ((this.paddies * RICE.yield + this.greens) * fields + staff.farm * FARM_FOOD * farms * (1 + this.kinShare("beast") * 1.5)) * poor * (city.place === "valley" ? 1.33 : 1) * (1 + boon(city, "carp") / 100) + this.might("building.fishery") * FISH_FOOD * (city.place === "bay" ? 1.5 : 1);
+    const crop = (fields: number, farms: number) => ((this.paddies * RICE.yield + this.greens) * fields + staff.farm * FARM_FOOD * farms * (1 + this.kinShare("beast") * 1.5)) * poor * (city.place === "valley" ? 1.33 : 1) * (1 + boon(city, "carp") / 100) + (this.might("building.fishery") * FISH_FOOD + this.caught) * (city.place === "bay" ? 1.5 : 1);
     const usual = crop(1, 1);
     const paddies = crop(fieldsNow(this), farmsNow(this));
     this.harvest = paddies;
@@ -2028,6 +2035,7 @@ export class Town {
       else if (l.zone === Zone.Farm) b.farms += t * calm[1] * work * farmTax(this);
       else b.works += t * calm[1] * work * craft * clever * (l.tier > 2 ? lift : 1);
     }
+    const yard = 1 + YARD * Math.min(2, [1, 2, 3, 4].reduce((c, w) => c + this.open(`tide.${w}.shipyard`), 0));
     for (const o of this.world.objects) {
       const s = SERVICES[o.key];
       // What stood on the island before the town needs no money.
@@ -2037,8 +2045,9 @@ export class Town {
       b.services += upkeepAt(o.key, grade) * robots * (shut ? 0.25 : 1);
       if (shut) continue;
       const trade = TRADE[o.key];
-      if (trade) b.trade += Math.min(trade.most, trade.each * (trade.of === "shop" ? this.staff.shop : this.staff.work)) * boost(grade) * (o.key === "building.harbor" && city.place === "bay" ? 1.5 : 1);
-      b.trade += (VISITS[o.key] ?? 0) * boost(grade) * this.pop * (city.place === "snow" ? 2 : 1);
+      const wet = o.key.startsWith("tide.") ? suits(this.world, o) * (s.need === "trade" ? yard : 1) : 1;
+      if (trade) b.trade += wet * Math.min(trade.most, trade.each * (trade.of === "shop" ? this.staff.shop : this.staff.work)) * boost(grade) * (o.key === "building.harbor" && city.place === "bay" ? 1.5 : 1);
+      b.trade += (VISITS[o.key] ?? 0) * wet * boost(grade) * this.pop * (city.place === "snow" ? 2 : 1);
       if (o.key === "building.moonmarket") b.trade += Math.min(400, KINS.reduce((c, q) => c + city.gate.kin[q], 0) * 1.6 + this.staff.shop * 0.2) * boost(grade);
     }
     // Travellers fill the beds of the inns as far as the town has something to show.

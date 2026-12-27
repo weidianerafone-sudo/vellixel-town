@@ -102,7 +102,7 @@ export function workOf(t: Town, o: Placed): Work | null {
     if (t.staff.farm < 1) return say("Needs more farms");
     makes *= Math.min(1, t.staff.farm / looms);
   }
-  if (c.id === "fish" && !t.open("building.fishery") && !sourcesOf(t.world).fishing.length) return say("Needs a fishing hut");
+  if (c.id === "fish" && !t.open("building.fishery") && !sourcesOf(t.world).fishing.length && !t.caught) return say("Needs a fishing hut");
   if (c.id === "drink" && city.rice < t.pop * 0.5 + 10) return say("Waits for rice that is left over");
   const lacks = c.takes.find(([q, n]) => stock[q] < (n * makes) / DAYS)?.[0];
   return say(lacks ? "Needs {what}" : null, lacks);

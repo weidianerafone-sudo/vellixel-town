@@ -135,7 +135,7 @@ export type Command =
   | { do: "spin"; back?: boolean }
   | { do: "clear-view" }
   /** Marks where something is missing, and looks at one place after the other. */
-  | { do: "calls"; off?: boolean }
+  | { do: "calls"; off?: boolean; next?: boolean }
   | { do: "zoom"; by: 1 | -1 }
   | { do: "clear"; what: "mine" | "all" }
   | { do: "flatten"; what: Plain }
@@ -184,7 +184,8 @@ export type Command =
   | { do: "revel"; id: string }
   | { do: "wake" | "seen" | "seal" | "pearls" }
   | { do: "settle"; won: boolean; clean: boolean }
-  | { do: "pluck"; at: number }
+  | { do: "pluck" | "net"; at: number }
+  | { do: "fish" }
   | { do: "dive"; depth: Depth }
   | { do: "strengthen"; part: Part }
   | { do: "warm"; heat: number }

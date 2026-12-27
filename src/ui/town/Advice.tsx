@@ -64,6 +64,9 @@ export const teachMe = (town: TownView) => {
   if (lesson.item) {
     showTab(lesson.item);
     set({ panel: "inventory", item: lesson.item, erasing: false, selected: null });
+  } else if (lesson.open === "fish") {
+    set({ panel: null, item: null, erasing: false, selected: null });
+    useIsland.getState().send({ do: "fish" });
   } else if (lesson.open) set({ panel: lesson.open, item: null, erasing: false, selected: null });
 };
 

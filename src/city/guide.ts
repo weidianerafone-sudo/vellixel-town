@@ -5,7 +5,7 @@ import { tradeOf } from "./mana";
 import { KINS, type Land as Place } from "./realm";
 import { REALM_IDS, realmOf, type Realm } from "../joy/goods";
 import { PART_IDS } from "./abyss";
-import { beasts, built, floats, held, joined, kinds, many, metros, stars } from "./lessons";
+import { beasts, built, ferries, floats, held, joined, kinds, many, metros, nets, stars } from "./lessons";
 import type { Town } from "./town";
 
 /** One lesson for a new player. It ends by doing the thing, never by pressing "next". */
@@ -83,13 +83,18 @@ const MAIN: Quest[] = [
   { id: "school", text: "Build a school", need: 1, have: things("building.school"), gift: 400, item: "building.school" },
   { id: "post", text: "Become a {rank}", with: { rank: "Post town" }, need: 2, have: rank, gift: 800 },
   { id: "riders", text: "Move {n} trips a month off the roads", need: 60, have: (t) => t.riders, gift: 600, item: "building.kago" },
+  { id: "shoal3", text: "Catch {n} shoals of fish: tap where they leap", need: 3, have: nets, gift: 400 },
+  { id: "ferry2", text: "Join {n} ferry piers on the same water", need: 2, have: ferries, gift: 900, item: "tide.1.ferry" },
   { id: "crafts", text: "Open {n} workshops that make trade goods", need: 2, have: (t) => t.world.objects.filter((o) => o.mine && /^craft\.\d\.(?!inn)/.test(o.key) && !t.city.closed.has(o.id)).length, gift: 600, item: "craft.1.lumber" },
   { id: "ships", text: "Sell goods to {n} trade ships", need: 3, have: (t) => t.city.market.served, gift: 1200 },
+  { id: "afloat", text: "Bring life to the water: {n} different things", need: 5, have: (t) => kinds("tide")(t, 1), gift: 1200, item: "tide.1.yakata" },
   { id: "power", text: "Build a windmill", need: 1, have: things("building.windmill"), gift: 500, item: "building.windmill" },
   { id: "town2", text: "Found a second town in the region", need: 1, have: (t) => t.city.sisters.length, gift: 1500 },
   { id: "bath", text: "Build a hot spring", need: 1, have: things("building.hotspring"), gift: 700, item: "building.hotspring" },
   { id: "pop500", text: "Welcome {n} residents", need: 500, have: people, gift: 1200, item: "zone.home" },
   { id: "harbor", text: "Build a harbour", need: 1, have: things("building.harbor"), gift: 900, item: "building.harbor" },
+  { id: "traders", text: "Let {n} trading ships drop anchor", need: 2, have: things("tide.1.trader"), gift: 1800, item: "tide.1.trader" },
+  { id: "yard", text: "Build a shipyard", need: 1, have: things("tide.1.shipyard"), gift: 1500, item: "tide.1.shipyard" },
   { id: "best", text: "Let {n} buildings reach level 3", need: 5, have: lots(3), gift: 1500 },
   { id: "merchant", text: "Become a {rank}", with: { rank: "Merchant town" }, need: 3, have: rank, gift: 2000 },
   { id: "gate", world: 2, text: "Build a magic gate", need: 1, have: things("building.moongate"), gift: 2500, item: "building.moongate" },
@@ -114,6 +119,7 @@ const MAIN: Quest[] = [
   { id: "finds3", text: "See {n} inventions made here", need: 3, have: (t) => t.city.finds.size, gift: 4000 },
   { id: "age2", text: "Begin the age of {name}", with: { name: "Showa" }, need: 2, have: (t) => t.city.eras.length, gift: 8000 },
   { id: "radio", text: "Build the radio tower", need: 1, have: things("building.radiotower"), gift: 12000, item: "building.radiotower" },
+  { id: "cruise", text: "Welcome a cruise ship", need: 1, have: things("tide.1.liner"), gift: 15000, item: "tide.1.liner" },
   { id: "age3", text: "Begin the age of {name}", with: { name: "Heisei" }, need: 3, have: (t) => t.city.eras.length, gift: 20000 },
   { id: "wheel", text: "Build the Ferris wheel", need: 1, have: things("building.wheel"), gift: 20000, item: "building.wheel" },
   { id: "age4", text: "Begin the age of {name}", with: { name: "Reiwa" }, need: 4, have: (t) => t.city.eras.length, gift: 40000 },
@@ -149,6 +155,11 @@ const fun = (r: Realm): Quest[] => {
     q("eat3", "Residents want {n} different kinds of restaurant", 3, kinds("dining"), 300, "dining.{r}.cart"),
     q("star1", "Residents want great festivals: earn {n} stars", 2, stars, 400, "festival.{r}.stage"),
     q("fish3", "Residents want to fish: build {n} different things for it", 3, kinds("fishing"), 300, "fishing.{r}.pier"),
+    q("afloat4", "Residents want life on the water: {n} different things", 4, kinds("tide"), 500, "tide.{r}.yakata"),
+    q("ferries2", "Residents want to cross the water: join {n} ferry piers", 2, ferries, 700, "tide.{r}.ferry"),
+    q("shoal10", "Fishers ask for help: catch {n} shoals of fish", 10, nets, 600, "fishing.{r}.pier"),
+    q("meals3", "Residents want fresh fish: {n} oyster rafts, fish farms or cormorant boats", 3, many(/^tide\.\d\.(oysters|nets|ukai)$/), 600, "tide.{r}.oysters"),
+    q("wish5", "Residents want lights on the water: let {n} groups of lanterns float", 5, many(/^tide\.\d\.wish$/), 300, "tide.{r}.wish"),
     q("craft2", "Residents want work: open {n} different workshops", 3, kinds("craft"), 500, "craft.{r}.quarry"),
     q("stall6", "Residents want stalls: put up {n} different things for festivals", 6, kinds("festival"), 400, "festival.{r}.photo"),
     q("zoo3", "Residents want to see {n} kinds of animals", 3, beasts, 700, "zoo.{r}.zoo"),
@@ -170,6 +181,8 @@ const fun = (r: Realm): Quest[] => {
     q("learn4", "Children want {n} schools", 4, many(/school|academy/), 1500, "building.school"),
     q("heal4", "Residents want {n} doctors", 4, many(/clinic|hospital/), 1500, "building.clinic"),
     q("eat8", "Residents want {n} different kinds of restaurant", 8, kinds("dining"), 1200, "dining.{r}.sushi"),
+    q("afloat12", "Residents want a floating town: {n} different things on the water", 12, kinds("tide"), 2500, "tide.{r}.teahouse"),
+    q("ferries5", "Residents want ferries everywhere: join {n} piers", 5, ferries, 1800, "tide.{r}.ferry"),
     q("star6", "Residents want great festivals: earn {n} stars", 6, stars, 1500, "festival.{r}.photo"),
     q("dig2", "Residents want a metro: join {n} entrances with a tunnel", 2, metros, 1500, "transit.{r}.metro"),
     q("mount1", "Couriers want something to ride: give a mount to {n} of them", 1, (t) => Object.keys(joy(t)?.mounts ?? {}).length, 1000, "ranch.{r}.stable"),

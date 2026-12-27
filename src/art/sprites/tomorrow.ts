@@ -6,8 +6,8 @@ import type { Ramp } from "./homes";
 import { GLOW, GOLD, hue, plant, WHITE, type World } from "./worlds";
 
 /**
- * Giants of the future. They are not built from boxes but grow like plants: at each height a tower is a handful of discs,
- * and every disc may wander, swell or split as it rises. All pixels are drawn from the ground up, so that what is higher lies on top.
+ * Giants of the future: square skyscrapers of glass, each with its own façade, its own way to stack and its own roof.
+ * Only what floats or grows is round. `grow` draws that from discs, `wall` draws everything with corners.
  */
 
 const { sin, cos, PI, floor, round, max, min, abs, sqrt, hypot, ceil } = Math;
@@ -23,8 +23,9 @@ interface Paint { shell: Ramp; glass: Ramp; light: number; second: number; v: nu
 /** Panes that are nearly black, and panes that hold a sunset. */
 const NIGHT: Ramp = [R.tile[0], R.tile[0], R.tile[1], R.tile[2], R.tile[3], R.water[4]];
 const DUSK: Ramp = [R.tile[0], R.tile[1], R.sakura[1], R.sakura[2], R.sakura[3], R.lamp[2]];
+const BRONZE: Ramp = [R.bark[0], R.bark[1], R.wood[1], R.wood[2], R.lamp[1], R.lamp[2]];
 const paintOf = (w: World, v: number): Paint =>
-  w === 1 ? { shell: v % 5 === 3 ? R.stone : R.plaster, glass: [R.water, R.tile, R.water, NIGHT, DUSK][v % 5], light: v % 4 === 2 ? PINK : MINT, second: v % 4 === 2 ? MINT : PINK, v }
+  w === 1 ? { shell: v % 6 === 3 ? R.stone : R.plaster, glass: [R.water, R.tile, R.water, NIGHT, DUSK, BRONZE][v % 6], light: v % 4 === 2 ? PINK : MINT, second: v % 4 === 2 ? MINT : PINK, v }
   : w === 2 ? { shell: R.stone, glass: R.sakura, light: GLOW[2], second: GOLD, v }
   : w === 3 ? { shell: R.plaster, glass: hue(3, v), light: GOLD, second: GLOW[3], v }
   : { shell: dp.STEEL, glass: R.water, light: GLOW[4], second: hue(4, v)[2], v };
@@ -124,125 +125,376 @@ function hologram(p: Pen, x: number, y: number, z: number, k: Paint, scale = 2):
 /** Leaves, flowers and a lawn on a round terrace. */
 const lawn = (p: Pen, x: number, y: number, r: number, z: number, k: Paint) => grow(p, z, z + 5, k, (q) => [{ x, y, r: r * (1 - q * 0.12), as: "leaf" }]);
 
-export type Giant = "sail" | "helix" | "eye" | "grove" | "orbit" | "lift" | "isle" | "neon" | "wave" | "pods";
+type Style = "curtain" | "ribs" | "bands" | "grid" | "edge" | "lattice" | "panels";
+const STYLES: Style[] = ["curtain", "ribs", "edge", "grid", "bands", "lattice", "panels"];
+type Top = "pad" | "garden" | "frame" | "cap" | "sign" | "mast" | "none";
+
+/** One pixel of a façade: `c` runs along the wall of length `n`, `up` from its foot. */
+function pane(k: Paint, as: Style, s: 0 | 1, c: number, n: number, up: number, tall: number): number {
+  const [row, story] = [up % F, floor(up / F)];
+  const shell = (i: number) => pick(k.shell, i - s);
+  // Clouds and neighbours lie on the glass as wide slanted bands.
+  const sheen = (c * 1.5 + up + s * 40) % 118;
+  const glass = (i: number) => pick(k.glass, i - s * 1.2 + (sheen < 20 || (sheen > 26 && sheen < 31) ? 1 : 0) + (up > tall * 0.72 ? 0.5 : 0));
+  const lit = (lane: number) => { const g = hash(lane + s * 50, story, k.v + 7); return g > 0.9 ? PAPER_LIT[g > 0.96 ? 2 : 1] : 0; };
+  if (c === 0 || c === n - 1) return as === "edge" ? k.light : shell(4);
+  // Every sixteen floors the machines have a floor for themselves.
+  if (story % 16 === 15 && as !== "edge") return row === 4 ? k.light : row % 2 ? shell(1) : shell(2);
+  switch (as) {
+    case "ribs":
+      if (c % 4 === 1) return shell(4);
+      if (c % 4 === 2) return shell(1);
+      return row === 0 ? shell(1) : lit(c >> 2) || glass(2);
+    case "bands":
+      if (row < 3) return row === 2 ? shell(4) : shell(3);
+      return c % 12 === 0 ? glass(1) : lit(floor(c / 6)) || glass(row === 3 ? 1 : 2.6);
+    case "grid":
+      if (c % 7 < 2 || row < 2) return c % 7 === 1 && row > 1 ? shell(2) : shell(3.6);
+      return row === 8 ? glass(1) : lit(floor(c / 7)) || glass(2.4);
+    case "edge":
+      // Black glass, and light that runs down its seams.
+      if (c === 1 || c === n - 2) return k.light;
+      if (story % 12 === 11 && row === 0) return k.second;
+      if (row === 0 || c % 10 === 0) return R.tile[0];
+      return lit(floor(c / 5)) || pick(NIGHT, (sheen < 24 ? 3 : 2) - s);
+    case "lattice": {
+      const [a, b] = [(c + up) % 26, (c - up + 2600) % 26];
+      if (a < 2 || b < 2) return shell(4);
+      if (a === 2 || b === 2) return glass(1);
+      return row === 0 ? glass(1) : lit(floor(c / 5)) || glass(2.6);
+    }
+    case "panels": {
+      // Balconies stand in and out from floor to floor.
+      const lane = floor(c / 9);
+      const open = (lane + story) % 3 === 0;
+      if (row < 2) return shell(4);
+      if (open) return row < 5 ? (hash(c >> 1, story, k.v) > 0.45 ? R.foliage[3 - s] : R.foliage[2 - s]) : glass(1);
+      return c % 9 === 0 ? shell(2) : lit(lane) || glass(2.4);
+    }
+    default:
+      if (row === 0) return glass(1);
+      if (c % 6 === 0) return shell(2.6);
+      return lit(floor(c / 6)) || glass(2.6);
+  }
+}
+
+/** A straight piece of tower. Returns the height of its roof. */
+function wall(p: Pen, k: Paint, as: Style, x0: number, y0: number, x1: number, y1: number, z: number, tall: number): number {
+  [x0, y0, x1, y1, z, tall] = [x0, y0, x1, y1, z, tall].map(round);
+  if (x1 - x0 < 3 || y1 - y0 < 3 || tall < 1) return z;
+  const front = p.mirror ? "right" : "left";
+  p.box(x0, y0, z, x1, y1, z + tall, k.shell, 3, (f, a, q) => {
+    if (f === "top") return a === x0 || a === x1 - 1 || q === y0 || q === y1 - 1 ? pick(k.shell, 4) : (a + q) % 8 === 0 ? R.stone[2] : R.stone[3];
+    const near = f === front;
+    return pane(k, as, f === "left" ? 0 : 1, a - (near ? x0 : y0), near ? x1 - x0 : y1 - y0, q - z, tall);
+  });
+  // The parapet.
+  p.box(x0, y0, z + tall, x1, y0 + 1, z + tall + 3, k.shell, 3);
+  p.box(x0, y0, z + tall, x0 + 1, y1, z + tall + 3, k.shell, 3);
+  return z + tall;
+}
+/** A foot as wide as the plot, with shop windows, a canopy of light and trees in front. */
+function podium(p: Pen, w: World, k: Paint, W: number, D: number, z: number, floors = 2): number {
+  const q = wall(p, k, "curtain", 4, 4, W - 4, D - 6, z, floors * F + 3);
+  p.box(3, 3, q - 2, W - 3, D - 5, q, k.shell, 3, (f, _a, e) => (f !== "top" && e === q - 2 ? k.light : 0));
+  green(p, w, 6, 6, W - 6, D - 8, q, k.v);
+  return q;
+}
+/** A roof garden behind a low wall. */
+function green(p: Pen, w: World, x0: number, y0: number, x1: number, y1: number, z: number, v: number): void {
+  [x0, y0, x1, y1] = [x0, y0, x1, y1].map(round);
+  if (x1 - x0 < 4 || y1 - y0 < 4) return;
+  p.box(x0, y0, z, x1, y1, z + 2, R.foliage, 3, (f, a, b) => (f === "top" ? (hash(a >> 1, b >> 1, v) > 0.86 ? [R.sakura[3], R.lamp[2], R.plaster[4]][(a + b) % 3] : hash(a, b, v) > 0.6 ? R.foliage[4] : R.foliage[3]) : 0));
+  if (x1 - x0 > 16 && y1 - y0 > 10) for (const [a, b] of [[x0 + 5, y1 - 4], [x1 - 6, y0 + 5]]) plant(p, w, a, b, v + a, z + 1, 0);
+}
+function roof(p: Pen, w: World, k: Paint, as: Top, x0: number, y0: number, x1: number, y1: number, z: number): void {
+  [x0, y0, x1, y1, z] = [x0, y0, x1, y1, z].map(round);
+  const [cx, cy, a, b] = [round((x0 + x1) / 2), round((y0 + y1) / 2), x1 - x0, y1 - y0];
+  const aerial = (x: number, y: number, q: number, tall: number) => {
+    p.post(x, y, q, q + tall, k.shell, 3);
+    p.box(x, y, q + tall, x + 1, y + 1, q + tall + 9, k.shell, 4);
+    p.dot(x, y, q + tall + 10, FIRE[0]);
+  };
+  switch (as) {
+    case "pad":
+      p.box(x0 + 2, y0 + 2, z, x0 + round(a * 0.4), y0 + round(b * 0.4), z + 8, k.shell, 3, (f, _a, e) => (f !== "top" && e === z + 5 ? k.light : 0));
+      p.box(cx - 8, cy - 6, z, cx + 9, cy + 10, z + 3, R.tile, 2, (f, u, e) => (f !== "top" ? k.light : u === cx - 8 || u === cx + 8 || e === cy - 6 || e === cy + 9 ? WHITE : (abs(u - cx) === 3 && abs(e - cy - 2) < 4) || (e === cy + 2 && abs(u - cx) < 3) ? WHITE : 0));
+      return;
+    case "garden":
+      p.box(x0 + 3, y0 + 3, z, x0 + round(a * 0.5), y0 + round(b * 0.5), z + 9, k.shell, 3, (f, u) => (f !== "top" && u % 4 ? R.water[4] : 0));
+      green(p, w, x0 + 2, y0 + round(b * 0.5), x1 - 2, y1 - 2, z, k.v);
+      return;
+    case "frame": {
+      // Corner posts carry a square of light over the roof.
+      p.box(x0 + round(a * 0.25), y0 + round(b * 0.25), z, x1 - round(a * 0.25), y1 - round(b * 0.25), z + 10, k.shell, 2);
+      const h = 20;
+      p.box(x0, y0, z, x0 + 2, y0 + 2, z + h, k.shell, 3);
+      p.box(x0, y0, z + h, x1, y0 + 2, z + h + 3, k.shell, 3, (f, _a, e) => (f !== "top" && e === z + h ? k.light : 0));
+      p.box(x0, y0, z + h, x0 + 2, y1, z + h + 3, k.shell, 3, (f, _a, e) => (f !== "top" && e === z + h ? k.light : 0));
+      for (const [x, y] of [[x1 - 2, y0], [x0, y1 - 2], [x1 - 2, y1 - 2]]) p.box(x, y, z, x + 2, y + 2, z + h, k.shell, 3);
+      p.box(x1 - 2, y0, z + h, x1, y1, z + h + 3, k.shell, 3, (f, _a, e) => (f !== "top" && e === z + h ? k.light : 0));
+      p.box(x0, y1 - 2, z + h, x1, y1, z + h + 3, k.shell, 3, (f, _a, e) => (f !== "top" && e === z + h ? k.light : 0));
+      return;
+    }
+    case "cap": {
+      let q = z;
+      for (const o of [0.16, 0.3]) {
+        const [i, j] = [round(a * o), round(b * o)];
+        q = wall(p, k, "curtain", x0 + i, y0 + j, x1 - i, y1 - j, q, F + 3);
+      }
+      return aerial(cx, cy, q, 24);
+    }
+    case "sign":
+      p.box(x0 + 3, y0 + 3, z, x1 - 3, y1 - 3, z + 18, R.tile, 1, (f, u, e) => {
+        if (f === "top") return 0;
+        const r = e - z;
+        if (r < 2 || r > 15) return k.light;
+        return hash(u >> 1, r >> 2, k.v) > 0.45 && r % 4 > 1 ? (hash(u >> 2, 3, k.v) > 0.5 ? k.second : WHITE) : 0;
+      });
+      return aerial(cx, cy, z + 18, 14);
+    case "mast":
+      p.box(x0 + round(a * 0.3), y0 + round(b * 0.3), z, x1 - round(a * 0.3), y1 - round(b * 0.3), z + 7, k.shell, 3);
+      aerial(cx - 3, cy, z + 7, 30);
+      return aerial(cx + 4, cy, z + 7, 18);
+    default:
+  }
+}
+const TOPS: Top[] = ["frame", "pad", "cap", "garden", "mast", "sign"];
+/** A body whose roof falls towards the front, like a blade. */
+function wedge(p: Pen, k: Paint, as: Style, x0: number, y0: number, x1: number, y1: number, z: number, rise: number, back = false): void {
+  [x0, y0, x1, y1, z, rise] = [x0, y0, x1, y1, z, rise].map(round);
+  const deep = y1 - y0;
+  const at = (y: number) => z + rise * (back ? (y - y0 + 1) / deep : 1 - (y - y0) / deep);
+  p.field(x0, x1, y0, y1, (_x, y) => at(y), rise + 2, (x, y, d) => {
+    const up = floor(at(y)) - d - z;
+    if (up < 0) return 0;
+    const [near, side] = [y === y1 - 1, x === x1 - 1];
+    if (d < 2) return near || side || x === x0 || y === y0 ? k.light : (x - x0) % 6 === 0 || (y - y0) % 5 === 0 ? pick(k.shell, 3) : pick(k.glass, 4);
+    if (near) return pane(k, as, p.mirror ? 1 : 0, x - x0, x1 - x0, up, rise);
+    if (side) return pane(k, as, p.mirror ? 0 : 1, y - y0, deep, up, rise);
+    return pick(k.glass, 1);
+  });
+  for (let i = 0; i < 4; i++) p.cast(x0, back ? y0 + (deep * i) / 4 : y0, z, x1, back ? y1 : y1 - (deep * i) / 4, z + (rise * (i + 1)) / 4);
+}
+
+export type Giant = "sail" | "helix" | "eye" | "grove" | "orbit" | "lift" | "isle" | "neon" | "wave" | "pods" | "mono" | "tubes" | "cubes" | "bridge" | "blade";
 
 export const GIANTS: Record<Giant, (p: Pen, w: World, floors: number, v: number, W: number, D: number, z: number) => void> = {
-  /** Two sails lean on each other, with gardens where they part. */
+  /** One tall body and nothing else. */
+  mono(p, w, floors, v, W, D, z) {
+    const k = paintOf(w, v);
+    const h = floors * F;
+    const q = podium(p, w, k, W, D, z);
+    const [a, b] = [round(W * 0.17), round(D * 0.17)];
+    const as = STYLES[v % STYLES.length];
+    const m = wall(p, k, as, a, b - 1, W - a, D - b - 3, q, h * 0.78 - (q - z));
+    p.box(a - 1, b - 2, m, W - a + 1, D - b - 2, m + 3, k.shell, 3, (f, _a, e) => (f !== "top" && e === m + 1 ? k.light : 0));
+    const o = 3;
+    const t = wall(p, k, as, a + o, b - 1 + o, W - a - o, D - b - 3 - o, m + 3, h * 0.22);
+    roof(p, w, k, TOPS[(v >> 1) % TOPS.length], a + o, b - 1 + o, W - a - o, D - b - 3 - o, t);
+  },
+  /** A bundle of nine shafts that end one after the other. */
+  tubes(p, w, floors, v, W, D, z) {
+    const k = paintOf(w, v);
+    const h = floors * F;
+    const q = podium(p, w, k, W, D, z, 1);
+    const [x, y, a, b] = [W * 0.14, D * 0.12, (W * 0.72) / 3, (D * 0.7) / 3];
+    const part = [[0.72, 0.9, 0.6], [0.84, 1, 0.78], [0.5, 0.66, 0.34]];
+    const as = STYLES[(v + 1) % 5];
+    // From the back to the front.
+    for (let s = 0; s < 5; s++)
+      for (let j = 0; j < 3; j++) {
+        const i = s - j;
+        if (i < 0 || i > 2) continue;
+        const [x0, y0] = [round(x + i * a), round(y + j * b)];
+        const [x1, y1] = [round(x + (i + 1) * a), round(y + (j + 1) * b)];
+        const t = wall(p, k, as, x0, y0, x1, y1, q, h * part[j][(i + (v % 2 ? 0 : 0)) % 3] - (q - z));
+        if (part[j][i] === 1) roof(p, w, k, "mast", x0, y0, x1, y1, t);
+        else if (part[j][i] < 0.7) green(p, w, x0 + 2, y0 + 2, x1 - 1, y1 - 1, t, v + i + j);
+        else p.box(x0 + 3, y0 + 3, t, x1 - 3, y1 - 3, t + 5, k.shell, 2);
+      }
+  },
+  /** Large cubes on top of each other, with light in the joints. */
+  cubes(p, w, floors, v, W, D, z) {
+    const k = paintOf(w, v);
+    const h = floors * F;
+    const n = max(3, round(floors / 9));
+    const [cx, cy] = [W / 2, D / 2 - 1];
+    const each = h / n;
+    let q = z;
+    for (let i = 0; i < n; i++) {
+      const big = i % 2 ? 0.31 : 0.42;
+      const [a, b] = [W * big * (1 - i * 0.012), (D - 4) * big * (1 - i * 0.012)];
+      const s = STYLES[(v + (i % 2) * 3) % 5];
+      const t = wall(p, k, s, cx - a, cy - b, cx + a, cy + b, q, each - 5);
+      if (i % 2 === 0) green(p, w, cx - a + 2, cy - b + 2, cx + a - 2, cy + b - 2, t, v + i);
+      if (i < n - 1) p.box(round(cx - W * 0.22), round(cy - D * 0.2), t, round(cx + W * 0.22), round(cy + D * 0.2), t + 5, R.tile, 2, (f) => (f !== "top" ? k.light : 0));
+      q = t + 5;
+      if (i === n - 1) roof(p, w, k, TOPS[v % TOPS.length], cx - a, cy - b, cx + a, cy + b, t);
+    }
+  },
+  /** Two towers, bridges between them, and a park that lies across both roofs. */
+  bridge(p, w, floors, v, W, D, z) {
+    const k = paintOf(w, v);
+    const h = floors * F;
+    const q = podium(p, w, k, W, D, z);
+    const [a, y0, y1] = [round(W * 0.3), round(D * 0.18), round(D * 0.76)];
+    const as = STYLES[(v + 2) % STYLES.length];
+    const tall = round(h * 0.93 - (q - z));
+    wall(p, k, as, 7, y0, 7 + a, y1, q, tall);
+    for (const m of [0.3, 0.55, 0.78]) {
+      const t = q + round(tall * m);
+      p.box(7 + a, round(D * 0.34), t, W - 7 - a, round(D * 0.6), t + 11, k.shell, 3, (f, u, e) => (f === "top" ? 0 : e - t < 2 ? k.light : e - t < 9 ? (u % 5 ? PAPER_LIT[1] : R.tile[1]) : 0));
+    }
+    wall(p, k, as, W - 7 - a, y0, W - 7, y1, q, tall);
+    const t = q + tall;
+    p.box(3, y0 - 4, t, W - 3, y1 + 4, t + 8, k.shell, 3, (f, u, e) => (f === "top" ? 0 : e - t < 2 ? k.light : e - t > 6 ? 0 : u % 5 ? R.water[4] : 0));
+    green(p, w, 5, y0 - 2, W - 5, y1 + 2, t + 8, v);
+    // A pool on the edge of the roof.
+    p.box(round(W * 0.4), y1 - 5, t + 10, round(W * 0.76), y1 + 1, t + 11, R.water, 4, (f, x) => (f === "top" && x % 5 === 0 ? WHITE : 0));
+  },
+  /** Very thin and very tall, black with seams of light. */
+  blade(p, w, floors, v, W, D, z) {
+    const k = paintOf(w, v);
+    const h = round(floors * F * 1.12);
+    const q = podium(p, w, k, W, D, z);
+    const [y0, y1, m] = [round(D * 0.24), round(D * 0.62), W / 2];
+    const as: Style = v % 2 ? "edge" : "ribs";
+    // Three slabs stand close together, the middle one is the highest.
+    wall(p, k, as, 8, y0 - 3, m - 7, y1 - 5, q, h * 0.74);
+    const t = wall(p, k, v % 2 ? "ribs" : "edge", m - 9, y0, m + 9, y1 + 2, q, h * 0.86 - (q - z));
+    wedge(p, k, "edge", m - 9, y0, m + 9, y1 + 2, t, h * 0.14);
+    const s = wall(p, k, as, m + 7, y0 + 4, W - 8, y1 + 6, q, h * 0.56);
+    roof(p, w, k, "garden", m + 7, y0 + 4, W - 8, y1 + 6, s);
+  },
+  /** Two sails of glass: square below, cut off at a slant above. */
   sail(p, w, floors, v, W, D, z) {
     const k = paintOf(w, v);
-    const [cx, cy, R0, h] = [W / 2, D / 2 - 1, min(W, D) / 2 - 3, floors * F];
-    grow(p, z, z + 8, k, () => [{ x: cx, y: cy, r: R0, as: "strut" }]);
-    lawn(p, cx, cy, R0 - 2, z + 8, k);
-    const lean = (q: number) => R0 * 0.34 * (1 - q) ** 0.7;
-    grow(p, z + 9, z + h, k, (q) => [
-      { x: cx - lean(q), y: cy - lean(q) * 0.4, r: max(0.8, R0 * 0.62 * sqrt(1 - q ** 2.4)), as: "glass" },
-      { x: cx + lean(q), y: cy + lean(q) * 0.4, r: q > 0.82 ? 0.1 : max(0.1, R0 * 0.56 * sqrt(1 - (q / 0.82) ** 2.2)), as: q > 0.8 ? "strut" : "glass" },
-    ]);
-    grow(p, z + h, z + h + 30, k, (q) => [{ x: cx, y: cy, r: 1.6 * (1 - q) + 0.4, as: "light" }]);
+    const h = floors * F;
+    const q = podium(p, w, k, W, D, z, 1);
+    const as: Style = STYLES[[0, 5, 1, 3][v % 4]];
+    const m = round(W * 0.5);
+    const t = wall(p, k, as, 7, 7, m, D - 11, q, h * 0.68 - (q - z));
+    wedge(p, k, as, 7, 7, m, D - 11, t, h * 0.32);
+    const s = wall(p, k, as, m + 2, 7, W - 7, D - 11, q, h * 0.46 - (q - z));
+    wedge(p, k, as, m + 2, 7, W - 7, D - 11, s, h * 0.26);
   },
-  /** Two strands around a core of light. */
+  /** Blocks climb around a square core like a staircase, and leave a garden behind on every turn. */
   helix(p, w, floors, v, W, D, z) {
     const k = paintOf(w, v);
-    const [cx, cy, R0, h] = [W / 2, D / 2 - 1, min(W, D) / 2 - 3, floors * F];
-    grow(p, z, z + 10, k, (q) => [{ x: cx, y: cy, r: R0 * (1 - q * 0.15), as: q > 0.8 ? "strut" : "glass" }]);
-    const rounds = h / 150;
-    grow(p, z + 10, z + h, k, (q, i) => {
-      const g = q * rounds * PI * 2 + v;
-      const wide = R0 * 0.55 * (1 - q * 0.35);
-      const r = R0 * 0.36 * (1 - q * 0.3);
-      // Bridges join the strands every seven floors.
-      const link = i % 63 > 54;
-      return [
-        { x: cx + cos(g) * wide, y: cy + sin(g) * wide, r, as: "glass" }, { x: cx - cos(g) * wide, y: cy - sin(g) * wide, r, as: "glass" },
-        { x: cx, y: cy, r: link ? wide + 1 : 2.4, as: link ? (i % 63 === 58 ? "light" : "strut") : "light" },
-      ];
-    });
-    halo(p, cx, cy, z + h + 5, R0 * 0.6, k);
-    grow(p, z + h, z + h + 34, k, (q) => [{ x: cx, y: cy, r: q < 0.2 ? 5 - q * 18 : 1.4 - q, as: "light" }]);
+    const h = floors * F;
+    const q0 = podium(p, w, k, W, D, z, 1);
+    const n = max(4, round(floors / 6));
+    const each = (h - (q0 - z)) / n;
+    const [cx, cy, a, b] = [W / 2, D / 2 - 1, W * 0.37, (D - 4) * 0.37];
+    const around = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const as: Style = STYLES[[0, 4, 3, 5][v % 4]];
+    let q = q0;
+    for (let i = 0; i < n; i++) {
+      const gone = around[(i + v) % 4];
+      const s = 1 - (i / n) * 0.22;
+      for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const [x0, y0] = [cx + (x - 1) * a * s, cy + (y - 1) * b * s];
+        if (x === gone[0] && y === gone[1]) {
+          green(p, w, x0 + 1, y0 + 1, x0 + a * s - 1, y0 + b * s - 1, round(q), v + i);
+          continue;
+        }
+        wall(p, k, as, x0, y0, x0 + a * s, y0 + b * s, q, each);
+      }
+      q += each;
+      q = round(q);
+    }
+    roof(p, w, k, v % 2 ? "frame" : "cap", cx - a * 0.78, cy - b * 0.78, cx + a * 0.78, cy + b * 0.78, q);
   },
-  /** A tower that opens like the eye of a needle, with a sun in the middle. */
+  /** A gate to the sky: a square frame with a cube of light that floats in its window. */
   eye(p, w, floors, v, W, D, z) {
     const k = paintOf(w, v);
-    const [cx, cy, h] = [W / 2, D / 2 - 1, floors * F];
-    const [wide, thick] = [W * 0.33, min(W * 0.17, D * 0.32)];
-    grow(p, z, z + 7, k, () => [{ x: cx, y: cy, r: min(W, D) / 2 - 3, as: "strut" }]);
-    const gap = (q: number) => (q < 0.12 ? 0 : wide * sin(min(1, (q - 0.12) / 0.8) * PI) ** 0.75);
-    const mid = round(h * 0.5);
-    const legs = (from: number, to: number) => grow(p, z + 7 + from, z + 7 + to, k, (_q, i) => {
-      const q = (from + i) / h;
-      const g = gap(q);
-      const r = max(0.8, thick * (q > 0.86 ? 1 - ((q - 0.86) / 0.14) ** 2 * 0.95 : 1 - q * 0.12));
-      return [{ x: cx - g, y: cy, r, as: "glass" }, { x: cx + g, y: cy, r, as: "glass" }];
-    });
-    legs(0, mid);
-    grow(p, z + mid - 2, z + mid + 26, k, (q) => [{ x: cx, y: cy, r: 12 * sqrt(max(0.02, 1 - (q * 2 - 1) ** 2)), as: "light" }]);
-    halo(p, cx, cy, z + mid + 10, 17, k, 3);
-    legs(mid, h);
-    grow(p, z + h + 6, z + h + 34, k, (q) => [{ x: cx, y: cy, r: 1.8 - q * 1.4, as: "light" }]);
+    const h = floors * F;
+    const q = podium(p, w, k, W, D, z);
+    const [leg, y0, y1] = [round(W * 0.24), round(D * 0.18), round(D * 0.78)];
+    const as = STYLES[(v + 3) % STYLES.length];
+    const [low, high] = [round(h * 0.34 - (q - z)), round(h * 0.74 - (q - z))];
+    wall(p, k, as, 7, y0, W - 7, y1, q, low);
+    green(p, w, 7 + leg, y0 + 2, W - 7 - leg, y1 - 2, q + low, v);
+    wall(p, k, as, 7, y0, 7 + leg, y1, q + low, high - low);
+    const [cx, cy, m, r] = [round(W / 2), round((y0 + y1) / 2), q + round((low + high) / 2), round(min(W * 0.1, 8))];
+    p.box(cx - r, cy - r, m - r, cx + r, cy + r, m + r, [k.second, k.light, k.light, WHITE], 2, (f, u, e) => (f !== "top" && (u + e) % 6 === 0 ? WHITE : 0));
+    wall(p, k, as, W - 7 - leg, y0, W - 7, y1, q + low, high - low);
+    p.box(7 + leg, y0, q + high - 2, W - 7 - leg, y1, q + high, k.shell, 3, () => k.light);
+    const t = wall(p, k, as, 7, y0, W - 7, y1, q + high, h * 0.26);
+    roof(p, w, k, v % 2 ? "pad" : "frame", 7, y0, W - 7, y1, t);
   },
-  /** Steel trees as tall as towers carry gardens and homes in their crowns. */
+  /** Terraces up to the clouds, and a forest on each of them. */
   grove(p, w, floors, v, W, D, z) {
     const k = paintOf(w, v);
     const h = floors * F;
-    grow(p, z, z + 4, k, () => [{ x: W / 2, y: D / 2 - 1, r: min(W, D) / 2 - 2, as: "leaf" }]);
-    const tree = (x: number, y: number, tall: number, wide: number) => {
-      grow(p, z + 3, z + tall, k, (q) => [{ x, y, r: 3.2 + 4 * (1 - q) ** 3 + max(0, q - 0.8) ** 1.5 * wide * 6, as: q > 0.4 && q < 0.75 ? "glass" : "shell" }]);
-      grow(p, z + tall, z + tall + 5, k, () => [{ x, y, r: wide, as: "strut" }]);
-      grow(p, z + tall + 5, z + tall + 6, k, () => [{ x, y, r: wide, as: "light" }]);
-      grow(p, z + tall + 6, z + tall + 13, k, (q) => [{ x, y, r: wide * (1 - q * q * 0.5), as: "leaf" }]);
-      for (let g = 0; g < 7; g++) {
-        const [a, b] = [x + cos(g * 0.9 + v) * wide * 0.85, y + sin(g * 0.9 + v) * wide * 0.85];
-        if (a + b > x + y - 4) for (let j = 0; j < 8 + hash(g, v, 2) * 14; j++) p.dot(a, b, z + tall - j, hash(g, j, v) > 0.8 ? R.sakura[3] : R.foliage[j % 3 ? 3 : 2]);
+    const as: Style = "panels";
+    const [a, b] = [(W - 10) / 3, (D - 10) / 3];
+    const part = [[1, 0.8, 0.52], [0.86, 0.62, 0.34], [0.58, 0.36, 0.14]];
+    for (let s = 0; s < 5; s++)
+      for (let j = 0; j < 3; j++) {
+        const i = s - j;
+        if (i < 0 || i > 2) continue;
+        const [x0, y0, x1, y1] = [5 + i * a, 4 + j * b, 5 + (i + 1) * a, 4 + (j + 1) * b];
+        const t = wall(p, k, as, x0, y0, x1, y1, z, h * part[j][i]);
+        green(p, w, x0 + 1, y0 + 1, x1 - 1, y1 - 1, t, v + i * 3 + j);
+        if (i + j > 0) {
+          // Creepers hang over the edge.
+          for (let q = 0; q < 26; q++) {
+            const c = round(x0 + 2 + hash(q, i, v + j) * (x1 - x0 - 4));
+            for (let e = 0; e < 5 + hash(q, j, 4) * 22; e++) if (hash(q, e, 5) > 0.25) p.dot(c, round(y1) - 1, t - e, R.foliage[hash(q, e, 6) > 0.6 ? 4 : 3]);
+          }
+        }
       }
-    };
-    const s = min(W, D);
-    tree(W * 0.32, D * 0.3, h * 0.72, s * 0.26);
-    tree(W * 0.7, D * 0.36, h * 0.5, s * 0.22);
-    tree(W * 0.5, D * 0.5, h, s * 0.36);
-    tree(W * 0.3, D * 0.74, h * 0.36, s * 0.2);
-    tree(W * 0.74, D * 0.74, h * 0.26, s * 0.18);
-    shuttle(p, W * 0.85, D * 0.5, z + h * 0.66, k);
   },
-  /** Rings that hover around a slim tower. */
+  /** Plates as wide as the plot stick out of a slim tower. */
   orbit(p, w, floors, v, W, D, z) {
     const k = paintOf(w, v);
-    const [cx, cy, R0, h] = [W / 2, D / 2 - 1, min(W, D) / 2 - 3, floors * F];
-    grow(p, z, z + 16, k, (q) => [{ x: cx, y: cy, r: R0 * (1 - q * q * 0.5), as: "glass" }]);
-    const marks = [0.26, 0.48, 0.68, 0.86];
-    let from = 16;
-    marks.forEach((m, i) => {
-      const to = round(h * m);
-      grow(p, z + from, z + to, k, (_q, j) => [{ x: cx, y: cy, r: R0 * 0.3 * (1.15 - ((from + j) / h) * 0.5), as: "glass" }]);
-      const r = R0 * (1 - i * 0.13);
-      grow(p, z + to, z + to + 12, k, (_q, j) => [{ x: cx, y: cy, r: r - abs(j - 6) * 0.5, hole: r - 9, as: j === 0 || j === 11 ? "light" : j > 9 ? "leaf" : j > 2 && j < 9 ? "glass" : "strut" }, { x: cx, y: cy, r: R0 * 0.3, as: "glass" }]);
-      from = to + 12;
+    const h = floors * F;
+    const q0 = podium(p, w, k, W, D, z);
+    const [cx, cy] = [W / 2, D / 2 - 1];
+    const core = (from: number, to: number) => wall(p, k, "ribs", cx - W * 0.2, cy - D * 0.19, cx + W * 0.2, cy + D * 0.19, from, to - from);
+    let q = q0;
+    [0.24, 0.42, 0.6, 0.78, 0.95].forEach((m, i) => {
+      const to = z + round(h * m);
+      core(q, to);
+      const [a, b] = [W * (0.44 - i * 0.028), (D - 4) * (0.44 - i * 0.028)];
+      const t = wall(p, k, "bands", cx - a, cy - b, cx + a, cy + b, to, F * 2);
+      p.box(round(cx - a - 1), round(cy - b - 1), t - 1, round(cx + a + 1), round(cy + b + 1), t + 1, k.shell, 3, (f) => (f !== "top" ? k.light : 0));
+      green(p, w, cx - a + 1, cy - b + 1, cx + a - 1, cy + b - 1, t + 1, v + i);
+      q = t + 1;
     });
-    grow(p, z + from, z + h, k, (q) => [{ x: cx, y: cy, r: R0 * 0.22 * (1 - q * 0.8), as: "glass" }]);
-    halo(p, cx, cy, z + h - 4, R0 * 0.42, k);
-    grow(p, z + h, z + h + 40, k, (q) => [{ x: cx, y: cy, r: 2 - q * 1.6, as: "light" }]);
-    shuttle(p, W - 4, D * 0.4, z + h * 0.38, k);
-    shuttle(p, 6, D * 0.9, z + h * 0.6, k, -1);
+    core(q, q + F * 2);
+    roof(p, w, k, "mast", cx - W * 0.2, cy - D * 0.19, cx + W * 0.2, cy + D * 0.19, q + F * 2);
+    shuttle(p, W - 2, D * 0.4, z + h * 0.52, k);
   },
-  /** The lift to the stars: cabins climb a cable that leaves the picture of everything else far below. */
+  /** The lift to the stars: cabins climb a square mast that leaves the picture of everything else far below. */
   lift(p, w, floors, v, W, D, z) {
     const k = paintOf(w, v);
-    const [cx, cy, R0, h] = [W / 2, D / 2, min(W, D) / 2 - 3, floors * F];
-    grow(p, z, z + 12, k, (q) => [{ x: cx, y: cy, r: R0 * (1 - q * 0.12), as: q > 0.85 ? "light" : "glass" }]);
-    const legs = [0, 1, 2, 3].map((i) => (i * PI) / 2 + PI / 4);
-    grow(p, z + 12, z + h * 0.4, k, (q) => [...legs.map((g): Disc => ({ x: cx + cos(g) * R0 * 0.8 * (1 - q) ** 1.8, y: cy + sin(g) * R0 * 0.8 * (1 - q) ** 1.8, r: 4 - q * 1.2, as: "shell" })), { x: cx, y: cy, r: 5, as: "glass" }]);
-    const deck = (m: number, r: number) => {
-      grow(p, z + h * m, z + h * m + 7, k, (q) => [{ x: cx, y: cy, r: 5 + (r - 5) * sqrt(q), as: "strut" }]);
-      grow(p, z + h * m + 7, z + h * m + 17, k, (_q, i) => [{ x: cx, y: cy, r, as: i > 8 ? "strut" : "glass" }]);
-      lawn(p, cx, cy, r - 2, z + h * m + 17, k);
+    const h = floors * F;
+    const q = podium(p, w, k, W, D, z);
+    const [cx, cy] = [round(W / 2), round(D / 2 - 1)];
+    // Steps of buttresses, then the bare mast.
+    let t = q;
+    for (const [s, m] of [[0.32, 0.12], [0.24, 0.12], [0.17, 0.14]]) t = wall(p, k, "edge", cx - W * s, cy - D * s, cx + W * s, cy + D * s, t, h * m);
+    const mast = (from: number, to: number, r: number) => p.box(cx - r, cy - r, from, cx + r, cy + r, to, k.shell, 3, (f, u, e) => (f === "top" ? 0 : abs(u - (f === (p.mirror ? "right" : "left") ? cx : cy)) < 1.5 ? k.light : (e + 90) % 12 === 0 ? pick(k.shell, 1) : 0));
+    const deck = (at: number, r: number) => {
+      p.box(cx - r + 3, cy - r + 3, at - 4, cx + r - 3, cy + r - 3, at, k.shell, 2);
+      const u = wall(p, k, "bands", cx - r, cy - r, cx + r, cy + r, at, F * 2);
+      green(p, w, cx - r + 1, cy - r + 1, cx + r - 1, cy + r - 1, u, v);
+      return u + 2;
     };
-    deck(0.4, R0 * 0.72);
-    grow(p, z + h * 0.4 + 20, z + h * 0.74, k, (q) => [{ x: cx, y: cy, r: 5.5 - q * 2, as: "shell" }]);
-    for (const m of [0.52, 0.64]) grow(p, z + h * m, z + h * m + 14, k, (q) => [{ x: cx, y: cy, r: 7.5 * sqrt(max(0.1, 1 - (q * 2 - 1) ** 4)), as: abs(q - 0.5) < 0.18 ? "light" : "strut" }]);
-    deck(0.74, R0 * 0.5);
-    halo(p, cx, cy, z + h * 0.84, R0 * 0.62, k);
-    grow(p, z + h * 0.74 + 20, z + h, k, (q) => [{ x: cx, y: cy, r: 3 - q, as: "light" }]);
-    grow(p, z + h, z + h + 22, k, (q) => [{ x: cx, y: cy, r: 8 * sqrt(max(0.05, 1 - (q * 2 - 1) ** 2)), as: abs(q - 0.5) < 0.12 ? "light" : "glass" }]);
-    halo(p, cx, cy, z + h + 9, 15, k, 3);
+    const top = round(z + h * 0.66);
+    mast(t, top, 6);
+    const r = round(min(W, D) * 0.3);
+    t = deck(top, r);
+    const second = round(z + h * 0.84);
+    mast(t, second, 5);
+    p.box(cx - 8, cy - 8, t + 14, cx + 8, cy + 8, t + 26, k.shell, 3, (f, _u, e) => (f !== "top" && e > t + 17 && e < t + 23 ? k.light : 0));
+    t = deck(second, round(r * 0.62));
+    mast(t, z + h, 3);
+    p.box(cx - 7, cy - 7, z + h, cx + 7, cy + 7, z + h + 14, k.shell, 3, (f, _u, e) => (f !== "top" && e > z + h + 3 && e < z + h + 10 ? k.light : 0));
+    p.post(cx, cy, z + h + 14, z + h + 36, [k.light, k.light, WHITE], 1);
   },
   /** An island that hovers, with an old pagoda, cherry trees and a waterfall. */
   isle(p, w, floors, v, W, D, z) {
@@ -306,27 +558,33 @@ export const GIANTS: Record<Giant, (p: Pen, w: World, floors: number, v: number,
     grow(p, q + 2, q + 30, k, (e) => [{ x: cx, y: cy, r: e < 0.3 ? 3 - e * 5 : 1.4 - e, as: "light" }]);
     hologram(p, cx, cy, q + 34, k, W > 56 ? 3 : 2);
   },
-  /** Floors that swell and shrink like water. */
+  /** Drawers that were pulled out to different sides. */
   wave(p, w, floors, v, W, D, z) {
     const k = paintOf(w, v);
-    const [cx, cy, R0, h] = [W / 2, D / 2 - 1, min(W, D) / 2 - 5, floors * F];
-    grow(p, z, z + h, k, (q, i) => {
-      const g = q * PI * 3 + v;
-      const s = R0 * (0.82 + 0.16 * sin(g * 1.3)) * (1 - q * 0.38);
-      return [{ x: cx + sin(g) * 2.5, y: cy + cos(g) * 2.5, r: s + (i % F < 2 ? 2 : 0), as: i % (F * 6) > F * 6 - 8 ? "leaf" : "glass" }];
-    });
-    const r = R0 * 0.5;
-    lawn(p, cx, cy, r, z + h, k);
-    grow(p, z + h + 4, z + h + 20, k, (q) => [{ x: cx, y: cy, r: r * 0.6 * sqrt(max(0.02, 1 - q * q)), as: "glass" }]);
-    grow(p, z + h + 20, z + h + 40, k, (q) => [{ x: cx, y: cy, r: 1.5 - q, as: "light" }]);
+    const h = floors * F;
+    const q0 = podium(p, w, k, W, D, z, 1);
+    const n = max(4, round(floors / 5));
+    const each = round((h - (q0 - z)) / n);
+    const [cx, cy, a, b] = [W / 2, D / 2 - 1, W * 0.31, (D - 4) * 0.31];
+    const as: Style = STYLES[[4, 3, 6, 0][v % 4]];
+    let q = q0;
+    for (let i = 0; i < n; i++) {
+      const [dx, dy] = [[-1, 0], [0.9, 0.6], [0, -1], [1, 0], [-0.8, 0.9], [0.4, -0.6]][(i + v) % 6].map((e) => e * min(W, D) * 0.085);
+      const s = 1 - (i / n) * 0.16;
+      const [x0, y0, x1, y1] = [cx + dx - a * s, cy + dy - b * s, cx + dx + a * s, cy + dy + b * s];
+      const t = wall(p, k, as, x0, y0, x1, y1, q, each - 1);
+      green(p, w, x0 + 1, y0 + 1, x1 - 1, y1 - 1, t, v + i);
+      q = t + 1;
+      if (i === n - 1) roof(p, w, k, v % 2 ? "pad" : "mast", x0, y0, x1, y1, t);
+    }
   },
   /** Cabins that were hung on a mast, each with its own round window. */
   pods(p, w, floors, v, W, D, z) {
     const k = paintOf(w, v);
     const [cx, cy, h] = [W / 2, D / 2 - 1, floors * F];
     const s = round(min(W, D) * 0.17);
-    grow(p, z, z + 8, k, () => [{ x: cx, y: cy, r: min(W, D) / 2 - 3, as: "strut" }]);
-    lawn(p, cx, cy, min(W, D) / 2 - 5, z + 8, k);
+    p.box(4, 4, z, W - 4, D - 5, z + 8, k.shell, 3, (f, _a, e) => (f !== "top" && e === z + 6 ? k.light : 0));
+    green(p, w, 6, 6, W - 6, D - 7, z + 8, v);
     for (let i = 0, q = z + 10; q < z + h; i++, q += 13) {
       p.box(round(cx - s * 0.6), round(cy - s * 0.6), q, round(cx + s * 0.6), round(cy + s * 0.6), q + 13, R.tile, 2, (f, a, e) => (f !== "top" && e % 13 === 6 ? k.light : 0));
       const taper = 1 - ((q - z) / h) * 0.3;
@@ -343,7 +601,7 @@ export const GIANTS: Record<Giant, (p: Pen, w: World, floors: number, v: number,
           return d < 3.2 ? (hash(i, a + b, v) > 0.35 ? PAPER_LIT[2] : R.water[4]) : d < 4.4 ? R.tile[1] : e === q + 1 ? k.light : 0;
         });
       }
-      if (i % 5 === 4) grow(p, q + 12, q + 15, k, () => [{ x: cx, y: cy, r: s * 2 * taper, as: "leaf" }]);
+      if (i % 5 === 4) p.box(round(cx - s * 1.7 * taper), round(cy - s * 1.7 * taper), q + 12, round(cx + s * 1.7 * taper), round(cy + s * 1.7 * taper), q + 15, R.foliage, 3);
     }
     grow(p, z + h + 8, z + h + 36, k, (q) => [{ x: cx, y: cy, r: 2 - q * 1.6, as: "light" }]);
     p.dot(cx, cy, z + h + 37, FIRE[0]);

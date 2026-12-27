@@ -13,6 +13,7 @@ import * as fe from "./sprites/feast";
 import * as fo from "./sprites/foes";
 import * as le from "./sprites/leisure";
 import * as tr from "./sprites/transit";
+import * as td from "./sprites/tide";
 import { WORLDS, type World } from "./sprites/worlds";
 import * as mk from "./sprites/marks";
 import * as pl from "./sprites/plenty";
@@ -410,7 +411,7 @@ const street = Object.fromEntries(AGES.flatMap((a) => [
 ])) as Record<`ages.${e.Age}.lamp` | `people.ride${e.Age}` | `people.rail${e.Age}`, SpriteDef>;
 
 // What every world has in a dress of its own: zoos, water parks, ranches, the shore, restaurants, festivals and trains.
-const FAMILIES = { zoo: (w: World) => ({ ...GREAT_ZOOS, ...le.zooOf(w) }), waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf, craft: cr.craftOf, keep: cr.keepOf, garden: cr.gardenOf, rides: rd.ridesOf, crop: cp.cropsOf, tower: sl.skylineOf, street: st.streetOf } as const;
+const FAMILIES = { zoo: (w: World) => ({ ...GREAT_ZOOS, ...le.zooOf(w) }), waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, tide: td.tideOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf, craft: cr.craftOf, keep: cr.keepOf, garden: cr.gardenOf, rides: rd.ridesOf, crop: cp.cropsOf, tower: sl.skylineOf, street: st.streetOf } as const;
 export type FamilyName = keyof typeof FAMILIES;
 /** Families whose things have a name of their own in each world. */
 const OWN_NAME = new Set<FamilyName>(["craft", "keep", "garden", "crop"]);
@@ -422,7 +423,7 @@ const outings = Object.fromEntries((Object.keys(FAMILIES) as FamilyName[]).flatM
     `${of}.${w}.${id}`,
     def(id.startsWith("pen") || OWN_NAME.has(of) ? it.name : of === "trophy" ? `${fo.FOE_NAMES[w]}: ${it.name}` : called(w, it.name), 4, 2, [it.size[0], it.size[1]], le.build(of, w, id, it)),
   ]),
-))) as Record<`${FamilyName}.${World}.${string}`, SpriteDef>;
+))) as Record<`${FamilyName}.${string}`, SpriteDef>;
 const living = Object.fromEntries(WORLDS.flatMap((w) => [
   [`people.night${w}`, turns(["Lantern walker", "Wisp walker", "Star lamp walker", "Jelly lamp walker"][w - 1], 3, lv.nightWalker(w))],
   [`people.herald${w}`, turns("Standard bearer", 2, lv.herald(w))],
@@ -434,9 +435,10 @@ const movers = Object.fromEntries(WORLDS.flatMap((w) => [
   [`rail.${w}.tube`, def(called(w, "railway tunnel"), 16, 1, [1, 1], tr.tube(w))],
   [`foe.${w}`, def(fo.FOE_NAMES[w], 2, 2, [3, 3], fo.foe(w))],
   ...([0, 1, 2, 3] as const).map((t) => [`people.sky${w}${t}`, turns(tr.TRAINS[w][t], 6, tr.car(w, t))]),
+  ...Object.entries(td.boatsOf(w)).map(([id, [name, make]]) => [`people.boat${w}${id}`, turns(called(w, name), 4, make)]),
   ...Object.entries(tr.fleet[w]).map(([id, [name, make]]) => [`people.fleet${w}${id}`, turns(name, 4, make)]),
   ...Object.entries(tr.MOUNTS[w]).map(([id, [name, make]]) => [`people.mount${w}${id}`, turns(name, 3, make)]),
-])) as Record<`rail.${World}` | `rail.${World}.span` | `rail.${World}.tube` | `foe.${World}` | `people.sky${World}${0 | 1 | 2 | 3}` | `people.fleet${World}${string}` | `people.mount${World}${string}`, SpriteDef>;
+])) as Record<`rail.${World}` | `rail.${World}.span` | `rail.${World}.tube` | `foe.${World}` | `people.sky${World}${0 | 1 | 2 | 3}` | `people.fleet${World}${string}` | `people.boat${string}` | `people.mount${World}${string}`, SpriteDef>;
 const costumed = Object.fromEntries(Object.entries(fo.COSPLAY).map(([k, [label, make]]) => [`people.cos${k}`, turns(label, 3, make)])) as Record<`people.cos${keyof typeof fo.COSPLAY}`, SpriteDef>;
 /** The things of one family in one world. */
 export const familyOf = (of: FamilyName, w: World) => Object.keys(FAMILIES[of](w)).map((id): `${FamilyName}.${World}.${string}` => `${of}.${w}.${id}`);
@@ -874,6 +876,7 @@ export const SPRITES = {
   "fx.burst": small("Firework", 5, burst),
   "fx.skylantern": small("Sky lantern", 4, skyLantern),
   "fx.bits": small("Festival confetti", 7, bits),
+  "fx.shoal": small("Shoal of fish", 4, (v) => td.shoal(v, false)),
   "fx.gift": small("Gift", 4, gift),
   "fx.bubble": small("Bubble", 23, (v) => c.bubble(v)),
   "fx.saucer": small("Hollow ship", 1, m.saucer),

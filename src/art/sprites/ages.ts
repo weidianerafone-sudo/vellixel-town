@@ -254,7 +254,7 @@ export function later(age: Age, role: Role, tier: number, [tw, td]: [number, num
   const skin = role === "work" && age === 2 ? (v % 2 ? "tin" : "mortar") : role === "work" && age === 1 ? "brick" : SKINS[age][v % 4];
   const area = tw * td;
   // Taller with every age, and with the level of the building.
-  const most = role === "home" ? [0, [1, 2, 3, 4], [2, 2, 4, 6], [2, 3, 7, 11], [2, 4, 11, 19], [2, 5, 18, 38]][age] : role === "shop" ? [0, [1, 2, 2, 3], [1, 2, 3, 5], [1, 3, 5, 8], [1, 3, 8, 14], [1, 4, 14, 32]][age] : [0, [1, 1, 2, 2], [1, 1, 2, 3], [1, 2, 3, 4], [1, 2, 4, 6], [1, 2, 4, 7]][age];
+  const most = role === "home" ? [0, [1, 2, 3, 4], [2, 2, 4, 6], [2, 3, 7, 11], [2, 4, 11, 19], [2, 6, 22, 44]][age] : role === "shop" ? [0, [1, 2, 2, 3], [1, 2, 3, 5], [1, 3, 5, 8], [1, 3, 8, 14], [1, 5, 18, 38]][age] : [0, [1, 1, 2, 2], [1, 1, 2, 3], [1, 2, 3, 4], [1, 2, 4, 6], [1, 2, 4, 7]][age];
   const floors = Math.max(1, (most as number[])[tier - 1] + (tier > 2 && age > 1 ? (v % 3) - 1 : 0));
   const floor = age === 1 ? 13 : role === "work" ? 13 : age === 2 ? 10 : 9;
   const slim = role === "home" && tier === 3 && area > 13;

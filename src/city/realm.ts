@@ -105,7 +105,7 @@ export const isMana = (key: SpriteKey) => key === "decor.conduit" || MANA_GIVE[k
 export const FUEL = 8;
 
 /** Turning power, for the large workshops and stores. */
-export const POWER_GIVE: Partial<Record<SpriteKey, number>> = { "building.watermill": 40, "building.kiln": 90, "building.windmill": 30, "building.manaworks": 260 };
+export const POWER_GIVE: Partial<Record<SpriteKey, number>> = { "building.watermill": 40, "building.kiln": 90, "building.windmill": 30, "building.manaworks": 260, "tide.1.turbine": 120, "tide.2.turbine": 120, "tide.3.turbine": 120, "tide.4.turbine": 120 };
 
 /** Magic steel that a building takes. */
 export const ORE: Partial<Record<SpriteKey, number>> = { "building.pylon": 15, "building.guild": 10, "building.dragonpad": 30, "building.magetower": 10, "building.warpstone": 20 };

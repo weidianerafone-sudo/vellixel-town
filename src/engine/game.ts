@@ -131,7 +131,7 @@ interface Chunk {
 const BARE: SpriteKey[] = ["tree.sakura", "tree.maple", "tree.ginkgo"];
 
 /** Whoever has nothing to say. */
-const QUIET = new Set<Passer["gait"]>(["tram", "caravan", "stall", "air", "gift"]);
+const QUIET = new Set<Passer["gait"]>(["tram", "caravan", "stall", "air", "gift", "sail", "shoal"]);
 /** Heard at festivals. */
 const CHEERS = ["What a festival!", "Have you tried the food stalls?", "Look, over there!", "I want to stay all night!", "This is the best day of the year!"];
 /** How fast people walk at each speed of the calendar. While the days are paused they only walk when the player turns motion on. */
@@ -1081,11 +1081,20 @@ export class Game implements Stage {
       const f = this.art.get({ key: w.key, variant: w.variant, facing: w.facing }).sprite.frames[0];
       if (!a.node.visible || a.node.zIndex < top) continue;
       const [x, y] = [p.x - a.node.x - f.ox, p.y - a.node.y - f.oy];
+      // Fish never keep still, so the water around them counts too.
+      if (w.gait === "shoal" && x > -f.ox && y > -f.oy && x < f.w - f.ox && y < f.h - f.oy) {
+        [best, top] = [w, a.node.zIndex];
+        continue;
+      }
       if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0]].some(([dx, dy]) => f.get(Math.floor(x) + dx, Math.floor(y) + dy))) [best, top] = [w, a.node.zIndex];
     }
     const o = this.objectAt(p);
     if (best?.gait === "gift") {
       useIsland.getState().send({ do: "pluck", at: (best as Extra).gift! });
+      return true;
+    }
+    if (best?.gait === "shoal") {
+      useIsland.getState().send({ do: "net", at: (best as Extra).net! });
       return true;
     }
     if (best?.gait === "foe") {
@@ -1102,7 +1111,7 @@ export class Game implements Stage {
       useIsland.getState().set({ selected: { id: own.id, label: defOf(own.key).label }, panel: null });
       return true;
     }
-    if (best && !(o && this.actors.get(o.id)!.node.zIndex > top)) {
+    if (best && best.gait !== "sail" && !(o && this.actors.get(o.id)!.node.zIndex > top)) {
       this.meet(best);
       return true;
     }
@@ -1284,7 +1293,7 @@ export class Game implements Stage {
     const art = this.art.get({ key: p.key, variant: p.variant, facing: p.facing });
     const { sprite, reach, frames } = art;
     const idle = sprite.idle ?? 0;
-    const still = p.gait === "stall" || p.gait === "foe" || p.gait === "gift";
+    const still = p.gait === "stall" || p.gait === "foe" || p.gait === "gift" || p.gait === "shoal";
     const at = e?.frame !== undefined ? e.frame % frames.length : still ? Math.floor(this.time * 4) % frames.length : p.site !== undefined ? Math.floor(p.run / 5) % idle : dt && idle < frames.length ? idle + (Math.floor(p.run / 4) % (frames.length - idle)) : 0;
     const f = frames[at];
     if (a.node.texture !== f) a.node.texture = f;
@@ -1841,7 +1850,11 @@ export class Game implements Stage {
       case "remove":
         return editor.removePicked();
       case "calls":
-        return this.help(c.off);
+        return this.help(c.off, c.next);
+      case "fish": {
+        const at = this.parade.sailors.leaping;
+        return at < 0 ? useIsland.getState().say(tr("No fish leap right now. Let the days run for a moment.")) : this.goTo(at);
+      }
       case "clear-view":
         return useIsland.getState().set({ clear: !s.clear });
       case "spin":
@@ -1891,20 +1904,20 @@ export class Game implements Stage {
   private calls: Call[] = [];
   private callTurn = 0;
   private callsAt = -1;
-  /** Shows where something is missing. Each press goes on to the next place, and after the last one the marks go away. */
-  private help(off = false): void {
+  /** Shows where something is missing, or takes the marks away again. `next` goes on from place to place. */
+  private help(off = false, next = false): void {
     const { helping, set, say } = useIsland.getState();
     const town = this.mayor?.town;
     if (!town) return;
-    if (off || (helping && this.callTurn + 1 >= this.calls.length)) return this.hush();
+    if (off || (helping && !next)) return this.hush();
     if (!helping) {
       this.calls = callsOf(town);
       this.callTurn = -1;
       if (!this.calls.length) return say(tr("Nothing is missing right now. Everybody has what they need."));
       set({ helping: true, panel: null, item: null, selected: null, erasing: false });
-      say(tr("{n} places need something. Press a mark to build there, or the button again for the next place.", { n: this.calls.length }));
+      say(tr("{n} places need something. Press a mark to build there, or X to hide them.", { n: this.calls.length }));
     }
-    this.callTurn++;
+    this.callTurn = (this.callTurn + 1) % this.calls.length;
     this.markCalls(town);
     this.goTo(this.calls[this.callTurn].at);
   }

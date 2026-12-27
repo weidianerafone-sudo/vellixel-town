@@ -410,11 +410,11 @@ export const ranchOf = (_w: World): Family => ({
 // The shore
 
 const DECKS: Record<World, Ramp> = { 1: R.wood, 2: R.bark, 3: R.plaster, 4: R.stone };
-const deck = (p: Pen, w: World, x0: number, y0: number, x1: number, y1: number, z = 6) => {
+export const deck = (p: Pen, w: World, x0: number, y0: number, x1: number, y1: number, z = 6) => {
   for (let x = x0 + 1; x < x1; x += 14) for (const y of [y0 + 1, y1 - 2]) p.post(x, y, 0, z, R.bark, 1);
   p.box(x0, y0, z - 2, x1, y1, z, DECKS[w], 2, (q, i) => (q === "top" && i % 4 === 0 ? DECKS[w][1] : 0));
 };
-const rod = (p: Pen, x: number, y: number, z: number, f: number) => {
+export const rod = (p: Pen, x: number, y: number, z: number, f: number) => {
   p.line([x, y, z], [x + 2, y + 12, z + 13], R.wood[3]);
   p.line([x + 2, y + 12, z + 13], [x + 2, y + 15, 1 + (f % 2)], WHITE);
   p.dot(x + 2, y + 15, 1 + (f % 2), R.lacquer[2]);

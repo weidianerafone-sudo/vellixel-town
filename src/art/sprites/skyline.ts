@@ -48,19 +48,24 @@ export const TOWERS: Record<string, Tower> = {
   steps: t("stepped skyscraper", [4, 4], "steps", 27, "spire", 4, "curtain", "Shops"),
   trio: t("triple towers", [5, 4], "trio", 23, "garden", 4, "grid", "Homes"),
   needle: t("space needle", [3, 3], "needle", 30, "hoop", 5, "shell", "Leisure"),
-  rings: t("ring tower", [4, 4], "orbit", 40, "hoop", 5, "shell", "Leisure"),
+  rings: t("ring tower", [4, 4], "orbit", 44, "hoop", 5, "shell", "Leisure"),
   spiral: t("spiral tower", [4, 4], "helix", 42, "spire", 5, "neo", "Homes"),
   gateway: t("gate tower", [6, 3], "arch", 24, "garden", 5, "shell", "Shops"),
   pyramid: t("city pyramid", [6, 6], "pyramid", 22, "spire", 5, "neo", "Work"),
   farm: t("farm skyscraper", [4, 4], "stack", 18, "sun", 5, "green", "Farms"),
   sail: t("sail tower", [4, 4], "sail", 46, "spire", 5, "shell", "Homes"),
-  eye: t("eye tower", [5, 4], "eye", 46, "spire", 5, "shell", "Work"),
+  eye: t("eye tower", [5, 4], "eye", 42, "spire", 5, "shell", "Work"),
   grove: t("hanging garden", [5, 5], "grove", 34, "garden", 5, "green", "Leisure"),
   lift: t("lift to the stars", [4, 4], "lift", 64, "hoop", 5, "shell", "Public"),
   isle: t("floating island", [5, 5], "isle", 38, "garden", 5, "shell", "Leisure"),
   neon: t("neon pagoda", [5, 5], "neon", 44, "sign", 5, "neo", "Shops"),
   wave: t("wave tower", [4, 4], "wave", 42, "garden", 5, "shell", "Homes"),
   pods: t("pod tower", [3, 3], "pods", 34, "spire", 5, "shell", "Homes"),
+  mono: t("monolith tower", [4, 4], "mono", 58, "spire", 5, "shell", "Work"),
+  tubes: t("bundled tower", [4, 4], "tubes", 54, "mast", 5, "shell", "Work"),
+  cubes: t("cube tower", [4, 4], "cubes", 45, "garden", 5, "shell", "Homes"),
+  bridge: t("roof park towers", [5, 4], "bridge", 40, "garden", 5, "shell", "Shops"),
+  blade: t("blade tower", [4, 4], "blade", 52, "spire", 5, "neo", "Homes"),
 };
 /** Beyond Japan, where houses know no ages, there are more of them. */
 export const FARTHER: Record<string, Tower> = {
@@ -343,18 +348,18 @@ const PLANS: Record<Plan, (p: Pen, w: World, k: Tower, v: number, W: number, D: 
     }
     crown(p, w, k, 9, 9, W - 9, D - 11, q, v);
   },
-  sail: giant("sail"), helix: giant("helix"), eye: giant("eye"), grove: giant("grove"), orbit: giant("orbit"), lift: giant("lift"), isle: giant("isle"), neon: giant("neon"), wave: giant("wave"), pods: giant("pods"),
+  sail: giant("sail"), helix: giant("helix"), eye: giant("eye"), grove: giant("grove"), orbit: giant("orbit"), lift: giant("lift"), isle: giant("isle"), neon: giant("neon"), wave: giant("wave"), pods: giant("pods"), mono: giant("mono"), tubes: giant("tubes"), cubes: giant("cubes"), bridge: giant("bridge"), blade: giant("blade"),
 };
 
-export const PEAKS = [1, 0.7, 1.3, 0.85, 1.12, 1.5, 0.75, 1.05, 1.2, 0.6];
-/** What grows on the plots of a town in the future: every design another giant, as tall as the building asks for. */
+export const PEAKS = [1, 0.7, 1.3, 0.85, 1.12, 1.4, 0.75, 1.05, 1.2, 0.62];
+/** What grows on the plots of a town in the future: every design another skyscraper, as tall as the building asks for. */
 export function future(p: Pen, W: number, D: number, floors: number, v: number, shelf: Shelf): void {
   const wide = W >= 64 && D >= 56;
-  const plans: Giant[] = shelf === "Shops" ? ["neon", "wave", "orbit", "eye", "sail", "neon", "helix", "pods", "isle", "wave"] : ["wave", "sail", "pods", "helix", "eye", "wave", "grove", "sail", "orbit", "pods"];
+  const plans: Giant[] = shelf === "Shops" ? ["neon", "cubes", "mono", "bridge", "sail", "blade", "wave", "tubes", "eye", "orbit"] : ["mono", "wave", "blade", "tubes", "helix", "mono", "cubes", "sail", "bridge", "grove"];
   const plan = plans[v % plans.length];
   // A skyline needs peaks and valleys.
   floors = Math.round(floors * PEAKS[v % PEAKS.length]);
-  GIANTS[(plan === "eye" || plan === "isle" || plan === "grove") && !wide ? "sail" : plan](p, 1, floors, v, W, D, 2);
+  GIANTS[(plan === "eye" || plan === "bridge" || plan === "grove" || plan === "tubes") && !wide ? "mono" : plan](p, 1, floors, v, W, D, 2);
 }
 
 export const skylineOf = (w: World): Family =>

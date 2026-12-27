@@ -62,7 +62,7 @@ const LANE = 0.2;
 export const MOST = 150;
 
 /** On foot, looking over a plot, in a caravan, on rails, or something that came out of a rift. */
-type Gait = "field" | "play" | "walk" | "plan" | "caravan" | "tram" | "haunt" | "mob" | "errand" | "pet" | "stall" | "air" | "gift" | "foe";
+type Gait = "field" | "play" | "walk" | "plan" | "caravan" | "tram" | "haunt" | "mob" | "errand" | "pet" | "stall" | "air" | "gift" | "foe" | "sail" | "shoal";
 
 export interface Passer {
   key: SpriteKey;

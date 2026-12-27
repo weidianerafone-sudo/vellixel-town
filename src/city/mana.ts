@@ -1,5 +1,6 @@
 import { footprintOf } from "../art/registry";
 import type { Placed } from "../world/types";
+import { suits } from "../world/shores";
 import { EXPORTS, isMana, MAGES, MANA_GIVE, MANA_LINK, MANA_USE, MOST_REP, ORDERS, POWER_GIVE, TRADE_SLOTS, WARES, type Good, type Ware } from "./realm";
 import { Zone } from "./rules";
 import type { Town } from "./town";
@@ -62,7 +63,7 @@ export function flowOf(t: Town, nodes: Placed[]): Flow {
   for (const o of t.world.objects) {
     const p = POWER_GIVE[o.key];
     if (!p || t.city.closed.has(o.id) || !o.mine) continue;
-    there += boost(gradeOf(t.city, o.id)) * (o.key === "building.manaworks" ? p * fuel * (0.4 + 0.6 * staffed) : p);
+    there += boost(gradeOf(t.city, o.id)) * (o.key === "building.manaworks" ? p * fuel * (0.4 + 0.6 * staffed) : p) * suits(t.world, o);
   }
   if (storm) there *= 0.25;
   return { groups, live, linked: new Set(list.map((o) => o.id)), mana: [groups.reduce((c, g) => c + g.asked, 0), groups.reduce((c, g) => c + g.there, 0)], power: [asked, there] };

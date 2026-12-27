@@ -236,6 +236,7 @@ export class Controls {
       togglePause();
       e.preventDefault();
     } else if (/^[123]$/.test(key)) s.set({ speed: Number(key) as Speed });
+    else if (key === "escape" && s.helping && !s.item && !s.draft && !s.panel) s.send({ do: "calls", off: true });
     else if (key === "escape") {
       if (s.draft) s.send({ do: "discard" });
       else if (s.carrying || s.item) s.set({ item: null, carrying: false });

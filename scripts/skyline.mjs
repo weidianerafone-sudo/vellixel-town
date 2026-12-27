@@ -21,7 +21,7 @@ await set({ panel: "inventory" });
 await page.locator('[id="tab-Skyline"]').evaluate((b) => b.click());
 await wait(1500);
 const cards = page.locator("#cards [data-item]");
-check("32 towers have their shelf", (await cards.count()) === 32, await cards.count());
+check("37 towers have their shelf", (await cards.count()) === 37, await cards.count());
 check("all of them are locked in Edo", (await page.locator("#cards [data-item]:not([data-locked])").count()) === 0);
 const names = await cards.evaluateAll((l) => [...new Set(l.map((c) => c.lastElementChild.textContent.trim()))]);
 check("each lock names its age", ["Meiji", "Showa", "Heisei", "Reiwa", "Masa Depan"].every((n) => names.includes(n)), names);
@@ -37,7 +37,7 @@ for (const era of [1, 3, 5]) {
   await run("(t, g, s, era) => { t.city.eras = Array(era).fill(0); g.mayor.touch(); }", era);
   await wait(900);
   const open = await page.locator("#cards [data-item]:not([data-locked])").evaluateAll((l) => l.map((c) => c.dataset.item));
-  const want = { 1: 3, 3: 12, 5: 32 }[era];
+  const want = { 1: 3, 3: 12, 5: 37 }[era];
   check(`age ${era} opens ${want} towers`, open.length === want, open);
 }
 await shot("open");

@@ -4,7 +4,7 @@ import { COSTUMED, defOf, isSpriteKey, familyOf, MOVERS, type FamilyName, type A
 import { SEAFOLK } from "./sprites/seafolk";
 import { FOLK } from "./sprites/skyfolk";
 
-export const CATEGORIES = ["Paths", "Terrain", "Nature", "Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Zoo", "Rides", "Ranch", "Fishing", "Dining", "Festival", "Transit", "Portals", "Shrines", "Decor", "Garden", "Lights", "People", "Vehicles", "Animals"] as const;
+export const CATEGORIES = ["Paths", "Terrain", "Nature", "Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Zoo", "Rides", "Ranch", "On the water", "Dining", "Festival", "Transit", "Portals", "Shrines", "Decor", "Garden", "Lights", "People", "Vehicles", "Animals"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 /** The four parts of the inventory. All hold the same kinds of things, and equally many of them. */
@@ -24,7 +24,7 @@ export type Item =
   | { id: SpriteKey; label: string; category: Category; realm: Realm | null; footing: Footing; /** Stands in older games, and is on no shelf any more. */ old?: true };
 
 /** Buildings of the inventory. */
-export const isHouse = (c: Category) => ["Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Zoo", "Rides", "Ranch", "Fishing", "Dining"].includes(c);
+export const isHouse = (c: Category) => ["Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Zoo", "Rides", "Ranch", "On the water", "Dining"].includes(c);
 
 const paint = (id: string, label: string, category: Category, mat: Mat, realm: Realm = "Japanese"): Item => ({ id, label, category, realm, ground: { op: "paint", mat } });
 const shape = (op: "raise" | "lower" | "flatten" | "water", label: string): Item => ({ id: `ground.${op}`, label, category: "Terrain", realm: null, ground: { op } });
@@ -51,7 +51,8 @@ const ANYWHERE: SpriteKey[] = ["building.seatorii", "building.jetty", "building.
 export function footingOf(key: SpriteKey): Footing {
   if (key.startsWith("people.sky") && /\d\d$/.test(key)) return "track";
   if (/^rail\.|^transit\.\d\.station|^fishing\.\d\.(pier|deck|boathouse|lighthouse)/.test(key)) return "any";
-  if (/^fishing\.\d\.(boat|raft)$/.test(key)) return "water";
+  if (/^tide\.\d\.(ferry|marina|shipyard|rescue)$/.test(key)) return "any";
+  if (/^fishing\.\d\.(boat|raft)$|^tide\.|^people\.boat\d/.test(key)) return "water";
   return ON_WATER.includes(key) ? "water" : ANYWHERE.includes(key) ? "any" : "land";
 }
 
@@ -65,7 +66,7 @@ export const isCrop = (key: string) => key.startsWith("crop.");
 export const PORTALS: SpriteKey[] = ["building.moongate", "building.rocket", "building.subpier"];
 
 /** Zoos, water parks, ranches, piers, restaurants, festival stalls, tracks and trophies: every world has its own. */
-export const OUTING = /^(zoo|waterpark|ranch|fishing|dining|festival|transit|trophy|rail|craft|keep|garden|rides|crop|tower|street)\.([1-4])/;
+export const OUTING = /^(zoo|waterpark|ranch|fishing|tide|dining|festival|transit|trophy|rail|craft|keep|garden|rides|crop|tower|street)\.([1-4])/;
 /** The name on a card. Where a shelf holds one world only, its things need not say which. */
 export const shortName = (id: string, label: string): string => {
   const plain = OUTING.test(id) && !id.startsWith("crop.") ? id.replace(/\.[2-4]/, ".1") : id;
@@ -235,7 +236,7 @@ export const ITEMS: Item[] = [
       ...own("Rides", ...of("rides"), ...of("waterpark")),
       ...own("Farms", ...of("crop")),
       ...own("Ranch", ...of("ranch"), ...moving("mount")),
-      ...own("Fishing", ...of("fishing")),
+      ...own("On the water", ...of("tide"), ...of("fishing")),
       ...own("Dining", ...of("dining")),
       ...own("Festival", ...of("festival")),
       ...own("Transit", `rail.${w}`, `rail.${w}.span`, `rail.${w}.tube`, ...of("transit"), ...moving("sky")),
@@ -245,7 +246,7 @@ export const ITEMS: Item[] = [
       ...own("Garden", ...of("garden")),
       ...own("Decor", ...of("street")),
       ...Object.entries(towersIn(w)).flatMap(([id, k]) => own(k.shelf, `tower.${w}.${id}`)),
-      ...own("Vehicles", ...moving("fleet")),
+      ...own("Vehicles", ...moving("fleet"), ...moving("boat")),
     ];
   }),
   // Costumes know no borders.

@@ -124,16 +124,18 @@ export default function Aim({ town }: { town: TownView | null }) {
   );
 }
 
-/** Shows on the island where something is missing: each press goes on to the next place. */
+/** Shows on the island where something is missing. While the marks are there the button is an X that hides them, and a small one goes from place to place. */
 export function Help({ town }: { town: TownView }) {
   const helping = useIsland((s) => s.helping);
   const { send } = useIsland.getState();
   const n = town.woes.reduce((s, w) => s + w.n, 0);
-  const name = tr(helping ? "Next place" : "What does the town need?");
+  const name = tr(helping ? "Hide the marks" : "What does the town need?");
   return (
-    <button type="button" className={css.round} data-help="" aria-pressed={helping} aria-label={n ? `${name} (${n})` : name} title={`${name} (H)`} onClick={() => send({ do: "calls" })}>
-      <Icon name="help" size={24} />
-      {n > 0 && !helping && <i>!</i>}
-    </button>
+    <div className={css.asks}>
+      <button type="button" className={css.round} data-help="" aria-pressed={helping} aria-label={n && !helping ? `${name} (${n})` : name} title={`${name} (H)`} onClick={() => send({ do: "calls" })}>
+        <Icon name={helping ? "close" : "help"} size={24} />
+      </button>
+      {helping && <button type="button" className={css.round} data-help-next="" aria-label={tr("Next place")} title={tr("Next place")} onClick={() => send({ do: "calls", next: true })}><Icon name="fast" size={16} /></button>}
+    </div>
   );
 }
