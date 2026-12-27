@@ -1,5 +1,5 @@
 // Zones, the calendar buttons, houses that go up and the small map: node scripts/zones.mjs laptop|phone [folder for pictures]   (BASE=url)
-import { launch, live, lookAt, open, opened, problems, spot, sweep, town } from "./_lib.mjs";
+import { agree, launch, live, lookAt, open, opened, problems, spot, sweep, town } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 const touch = size !== "laptop";
 const browser = await launch();
@@ -51,12 +51,16 @@ await page.waitForTimeout(300);
 await shot("card");
 await up();
 await page.waitForTimeout(300);
+check("a dropped card waits for the green tick", (await zonesOf(2)) === shops && (await state("draft"))?.ok === true, await state("draft"));
+await agree(page, touch);
 check("a card that is dropped paints a whole plot", (await zonesOf(2)) - shops >= 6, (await zonesOf(2)) - shops);
-check("the zone stays in hand and the menu stays open", (await state("item")) === "zone.shop" && (await state("panel")) === "inventory", [await state("item"), await state("panel")]);
-await press(page.locator('[data-item="zone.home"]'));
+check("the hand is empty then and the menu is back", (await state("item")) === null && (await page.locator("#cards").isVisible()), [await state("item"), await state("panel")]);
 await press(page.locator('[data-item="zone.shop"]'));
-check("so it does when a card is pressed", (await state("item")) === "zone.shop" && (await page.locator("#cards").count()) === 1);
+await page.waitForTimeout(200);
+check("a pressed card makes the menu go away", (await state("item")) === "zone.shop" && !(await page.locator("#cards").isVisible()));
+await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
+check("and Escape brings it back", await page.locator("#cards").isVisible());
 await shot("menu");
 const free = await page.evaluate(() => document.querySelector("[data-menu]").getBoundingClientRect().top - (document.querySelector("header").getBoundingClientRect().bottom));
 check("there is ground left to build on", free >= 110, free);
@@ -81,7 +85,7 @@ await shot("drag");
 check("buildings are shown while dragging, with the price", q && q.builds > 0 && q.cost > 0 && !q.why, q);
 check("the text says how many fit", /muat \d+ bangunan/.test(await page.locator("[class*=hint]").innerText()), await page.locator("[class*=hint]").innerText());
 await up();
-await page.waitForTimeout(300);
+await agree(page, touch);
 const grew = (await zonesOf(1)) - homes;
 check("a thin drag is at least two tiles wide", grew >= 14, grew);
 check("the zone tells what happens next", /Lahannya siap/.test(await page.locator("[class*=notice]").innerText().catch(() => "")));
@@ -141,11 +145,13 @@ if (await act.count()) {
   await press(act.first());
   await page.waitForTimeout(700);
   const it = await state("item");
-  const card = await page.locator(`[data-item="${it}"]`).boundingBox();
-  check("the advice opens the menu at the right card", it && card && card.x >= 0 && card.x + card.width <= page.viewportSize().width && (await page.locator('nav [data-opens="inventory"][aria-pressed="true"]').count()) === 1, [it, card]);
+  check("the advice puts it in hand", !!it && !(await page.locator("#cards").isVisible()), it);
   await shot("advice");
-  await press(page.getByRole("button", { name: "Tutup panel" }));
   await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  const card = await page.locator(`[data-item="${it}"]`).boundingBox();
+  check("its card is in the menu that comes back", card && card.x >= 0 && card.x + card.width <= page.viewportSize().width && (await page.locator('nav [data-opens="inventory"][aria-pressed="true"]').count()) <= 1, card);
+  await press(page.getByRole("button", { name: "Tutup panel" }));
 } else check("the advice has something to build", false);
 
 // Houses go up behind poles and do not pop into view.

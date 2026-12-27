@@ -65,7 +65,7 @@ export const lookAt = async (page, x, y, zoom) => {
 };
 
 /** One finger or the mouse from one tile to another. */
-export async function sweep(page, a, b, touch) {
+export async function sweep(page, a, b, touch, ask = true) {
   const [p, q] = [await spot(page, ...a), await spot(page, ...b)];
   const steps = 8;
   const way = Array.from({ length: steps + 1 }, (_, i) => ({ x: p.x + ((q.x - p.x) * i) / steps, y: p.y + ((q.y - p.y) * i) / steps }));
@@ -82,6 +82,17 @@ export async function sweep(page, a, b, touch) {
     await page.mouse.up();
   }
   await page.waitForTimeout(150);
+  if (ask) await agree(page, touch);
+}
+
+/** Presses the green tick beside what waits on the island. */
+export async function agree(page, touch) {
+  const yes = page.locator('[data-do="yes"]');
+  await page.waitForTimeout(100);
+  if (!(await yes.count()) || !(await yes.isEnabled())) return false;
+  await (touch ? yes.tap() : yes.click());
+  await page.waitForTimeout(150);
+  return true;
 }
 
 /** What the town holds now. */

@@ -32,7 +32,7 @@ for (const size of sizes) {
   const take = async (id) => {
     for (let i = 0; i < 4 && (await page.evaluate(() => window.vellixel.state.getState().item)) !== id; i++) await pointed();
     check(`${size}: the arrow leads to ${id}`, (await page.evaluate(() => window.vellixel.state.getState().item)) === id);
-    check(`${size}: the menu stays open`, (await page.locator("#cards").count()) === 1);
+    check(`${size}: the menu makes way`, (await page.locator("#cards").count()) === 1 && !(await page.locator("#cards").isVisible()));
   };
   const follow = async (n) => {
     await page.waitForTimeout(900);
@@ -50,7 +50,11 @@ for (const size of sizes) {
       bare.push(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName === "CANVAS" || !!document.elementFromPoint(x, y)?.closest("[role=img]"), p));
     }
     check(`${size}: nothing covers the glowing ground`, bare.every(Boolean), bare.join());
-    await sweep(page, spot[0], spot[1], touch);
+    await sweep(page, spot[0], spot[1], touch, false);
+    if (n) await shot(`${n}-ask`);
+    // The arrow leads to the green tick.
+    await pointed();
+    check(`${size}: the menu is back and the hand is empty`, (await page.locator("#cards").isVisible()) && (await page.evaluate(() => window.vellixel.state.getState().item)) === null);
   };
   if (touch) {
     const cdp = await page.context().newCDPSession(page);

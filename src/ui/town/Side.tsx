@@ -17,7 +17,7 @@ export default function Side({ town, open }: { town: TownView; open: (p: Panel) 
     { id: "favours", name: "Requests", icon: "ask", badge: favours.list.length, hot: favours.list.some((f) => f.have >= f.want) },
     { id: "quests", name: "Missions", icon: "scroll", badge: quests.filter((q) => q.have >= q.need).length, hot: true },
     { id: "eras", name: "Ages", icon: "clock", badge: town.era.why || town.place === "moon" ? 0 : "!", hot: true },
-    ...(town.heaven.known || town.heaven.here || !town.heaven.why ? [{ id: "heaven" as const, name: "Clouds", icon: "rocket" as const, badge: town.heaven.here ? town.heaven.courts.filter((c) => c.ask && c.ask.have >= c.ask.need).length : !town.heaven.known ? "!" : 0, hot: true }] : []),
+    { id: "heaven", name: "Clouds", icon: "rocket", badge: town.heaven.here ? town.heaven.courts.filter((c) => c.ask && c.ask.have >= c.ask.need).length : !town.heaven.known && !town.heaven.why ? "!" : 0, hot: true },
   ];
   return (
     <nav className={t.side} aria-label={tr("People and quests")}>

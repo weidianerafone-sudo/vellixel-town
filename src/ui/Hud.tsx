@@ -8,6 +8,7 @@ import type { Plain } from "../world/plain";
 import Ask, { type Question } from "./Ask";
 import css from "./hud.module.css";
 import t from "./town/town.module.css";
+import DraftBar from "./DraftBar";
 import Icon, { type IconName } from "./Icon";
 import { InstallHelp } from "./Install";
 import Inventory from "./Inventory";
@@ -24,6 +25,7 @@ import GatePanel, { FreeGate } from "./town/GatePanel";
 import Hall from "./town/Hall";
 import MoneyBook from "./town/MoneyBook";
 import { Dawn, Eras } from "./town/Eras";
+import Worlds from "./Worlds";
 import { FreeRocket, Heaven, Sunrise } from "./town/Heaven";
 import Promotion from "./town/Promotion";
 import Quests from "./town/Quests";
@@ -83,7 +85,7 @@ const coarse = () => matchMedia("(pointer: coarse)").matches;
 
 /** Says what a click will do with the tool in hand. */
 function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void }) {
-  const { item: id, erasing, selected, panel, notice, mode, quote, set, send } = useIsland();
+  const { draft, item: id, erasing, selected, panel, notice, mode, quote, set, send } = useIsland();
   const priced = mode === "city" ? cityItem(id) : undefined;
   const [shown, setShown] = useState<string | null>(null);
   useEffect(() => {
@@ -98,11 +100,11 @@ function Hint({ askClear, askFlat }: { askClear: () => void; askFlat: () => void
   let bar = null;
   if (mode === "city") {
     if (erasing) bar = <><span>{tr("Click a building, or drag over an area to clear it")}</span><button type="button" onClick={askFlat}><Icon name="plain" size={16} /> {tr("Flatten all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
-    else if (priced) bar = <><span>{tr(priced.label)} <Price item={priced} />{!(quote && priced.each) && (priced.about || priced.each) && <small> {tr(priced.each ? (coarse() ? "Drag to paint. Two fingers move the island." : "Drag to paint. The right button moves the island.") : priced.about!)}</small>}</span>{!priced.each && turn}{end(tr("Put it back"), () => set({ item: null }))}</>;
+    else if (priced) bar = <><span>{tr(priced.label)} <Price item={priced} />{!(quote && priced.each) && (priced.about || priced.each) && <small> {tr(priced.each ? (coarse() ? "Drag to paint. Two fingers move the island." : "Drag to paint. The right button moves the island.") : priced.about!)}</small>}</span>{!draft && <>{!priced.each && turn}{end(tr("Put it back"), () => set({ item: null }))}</>}</>;
   } else if (erasing)
     bar = <><span>{tr("Click or sweep to take away")}</span><Brush /><button type="button" onClick={askClear}><Icon name="bin" size={16} /> {tr("Delete all")}</button><button type="button" onClick={askFlat}><Icon name="plain" size={16} /> {tr("Flatten all")}</button>{end(tr("Put the eraser away"), () => set({ erasing: false }))}</>;
-  else if (item && "ground" in item) bar = <><span>{tr("Drag to use {name}", { name: item.label })}</span><Brush />{end(tr("Put it back"), () => set({ item: null }))}</>;
-  else if (item) bar = <><span>{tr("Click to place {name}", { name: item.label })}</span>{turn}{end(tr("Put it back"), () => set({ item: null }))}</>;
+  else if (item && "ground" in item) bar = <><span>{tr("Drag to use {name}", { name: item.label })}</span><Brush />{!draft && end(tr("Put it back"), () => set({ item: null }))}</>;
+  else if (item) bar = <><span>{tr(draft ? "{name}: drag to move it, then press the green tick" : "Click to place {name}", { name: item.label })}</span>{!draft && <>{turn}{end(tr("Put it back"), () => set({ item: null }))}</>}</>;
   else if (selected)
     bar = <><span>{tr("{name}: drag to move", { name: selected.label })}</span>{selected.way && <button type="button" className={css.main} onClick={() => set({ panel: selected.way!, selected: null })}><Icon name={selected.way === "gate" ? "gate" : "rocket"} size={16} /> {tr(selected.way === "gate" ? "Enter the gate" : "Board the rocket")}</button>}{turn}<button type="button" onClick={() => send({ do: "remove" })}><Icon name="bin" size={16} /> {tr("Remove")}</button>{end(tr("Let go"), () => set({ selected: null }))}</>;
   else if (panel === "inventory") bar = <span>{tr("Drag a card onto the island, or click something there to move it")}</span>;
@@ -170,6 +172,7 @@ export default function Hud() {
         {city && panel === "mood" && <Feelings town={city} />}
         {city && panel === "heaven" && <Heaven town={city} />}
         {!city && panel === "heaven" && <FreeRocket />}
+        {!city && panel === "worlds" && <Worlds />}
         {city && panel === "eras" && <Eras town={city} />}
         {city && panel === "favours" && <Favours town={city} />}
         {city && selected && !panel && <LotCard />}
@@ -177,12 +180,13 @@ export default function Hud() {
         {panel === "sound" && <SoundPanel />}
         {panel === "settings" && <Settings />}
         {panel === "island" && <IslandPanel askFlat={askFlat} askClear={askClear} askNew={askNew} />}
-        <nav className={css.toolbar} aria-label={tr("Tools")}>
+        <nav data-foot="" className={css.toolbar} aria-label={tr("Tools")}>
           <Tool icon="box" label={city ? "Build" : "Inventory"} keys="B" opens="inventory" on={panel === "inventory"} act={() => open("inventory")} />
           <Tool icon="eraser" label="Eraser" keys="E" on={erasing} act={() => set({ erasing: !erasing, item: null, selected: null, panel: null })} />
           <Tool icon="undo" label="Undo" keys="Ctrl+Z" disabled={!canUndo} act={() => send({ do: "undo" })} />
           <Tool icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} act={() => send({ do: "redo" })} />
           <span className={css.gap} />
+          {!city && <Tool icon="rocket" label="Worlds" opens="worlds" on={panel === "worlds"} act={() => open("worlds")} />}
           {city ? (
             <>
               <Tool icon="coin" label="Money book" className={css.extra} opens="money" on={panel === "money"} act={() => open("money")} />
@@ -209,6 +213,7 @@ export default function Hud() {
         <output aria-label={tr("Zoom")}>{zoom <= widest ? tr("All") : `${Number(zoom.toFixed(2))}x`}</output>
         <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= widest} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>
       </div>
+      <DraftBar />
       {!welcome && map && <MiniMap />}
       {promoted !== null && <Promotion rank={promoted} />}
       {dawn !== null && promoted === null && (dawn === SUNRISE ? <Sunrise /> : <Dawn age={dawn} />)}

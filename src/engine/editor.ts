@@ -2,7 +2,8 @@ import { isPlant, itemOf, type Item } from "../art/catalog";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
 import type { Spot } from "../city/town";
 import { tr } from "../i18n";
-import { useIsland, type IslandState } from "../state/store";
+import { useOptions } from "../state/options";
+import { useIsland, type Draft, type IslandState } from "../state/store";
 import { brushTiles, canPlace, invert, isEmpty, merge, nextId, shapeGround, snap, tilesUnder, type Edit } from "../world/edit";
 import { isWay, Mat, type Placed, type World } from "../world/types";
 import type { Point } from "./camera";
@@ -16,6 +17,8 @@ export interface Stage {
   objectAt(p: Point): Placed | undefined;
   /** Tile position of the ground at a world pixel. */
   tileAt(p: Point): Point;
+  /** World pixel of the front corner of a building, or of the foot of what is smaller. */
+  frontOf(o: Omit<Placed, "id">): Point;
   preview(p: { spot: Omit<Placed, "id">; ok: boolean; lifted?: number } | null): void;
   outline(tiles: number[], ok: boolean): void;
   redden(ids: number[]): void;
@@ -36,10 +39,32 @@ export interface Hand extends Tool {
   destroy(): void;
   reset(): void;
   turn(): void;
+  /** The green tick: what waits is built. `again` keeps the tool in hand. */
+  confirm(again: boolean): void;
+  /** The red cross: what waits goes, and so does the tool. */
+  discard(): void;
+  /** World pixel under which the buttons for what waits belong. */
+  pin(): Point | null;
   removePicked(): void;
   clear(what: "mine" | "all"): void;
   step(back: boolean): void;
 }
+
+/** The pointer is on a thing that waits, or close to it, so a drag moves the thing. */
+export function near(p: Point, spot: Omit<Placed, "id">, front: Point): boolean {
+  const [w, d] = footprintOf(spot.key, spot.facing);
+  return Math.abs(p.x - front.x - (d - w) * 8) < (w + d) * 8 + 22 && p.y < front.y + 18 && p.y > front.y - (w + d) * 8 - 56;
+}
+
+/** Tells the interface what waits, and only when it changed. */
+export function showDraft(next: Draft | null): void {
+  const s = useIsland.getState();
+  const was = s.draft;
+  if (was === next || (was && next && was.ok === next.ok && was.why === next.why && was.cost === next.cost && was.turns === next.turns && was.again === next.again)) return;
+  s.set({ draft: next });
+}
+
+export const canTurn = (key: SpriteKey) => defOf(key).facings * defOf(key).variants > 1;
 
 const HISTORY = 200;
 const GATE: SpriteKey = "building.moongate";
@@ -58,11 +83,19 @@ export class Editor implements Hand {
   private stroke: { edit: Edit; done: Set<number>; last: Point; flat: number } | null = null;
   /** The selected object is being moved. */
   private moving = false;
+  /** The thing in hand lies on the island and waits for the green tick. */
+  private pinned = false;
+  /** From the pointer to the place of the thing, while it is dragged along. */
+  private hold: Point | null = null;
+  /** Strokes with the tool in hand that wait for the green tick. The red cross takes them all back. */
+  private strokes = 0;
+  private end: Point | null = null;
   private stop: () => void;
 
   constructor(private stage: Stage) {
     this.stop = useIsland.subscribe((s, was) => {
       if (s.panel !== was.panel && s.panel !== "inventory" && (s.item || s.selected)) s.set({ item: null, selected: null });
+      if (s.item !== was.item) this.settle();
       if (s.item !== was.item && s.item) {
         const key = this.key(s);
         this.variant = key && isPlant(key) ? Math.floor(Math.random() * defOf(key).variants) : 0;
@@ -82,9 +115,25 @@ export class Editor implements Hand {
     this.future = [];
     this.stroke = null;
     this.moving = false;
+    this.settle();
     this.ids = nextId(this.stage.world);
     useIsland.getState().set({ item: null, selected: null, erasing: false, carrying: false });
     this.report();
+  }
+
+  /** Nothing waits any more. */
+  private settle(): void {
+    this.pinned = false;
+    this.hold = null;
+    this.strokes = 0;
+    showDraft(null);
+  }
+
+  pin(): Point | null {
+    const s = useIsland.getState();
+    const key = this.key(s);
+    if (this.pinned && this.at && key) return this.stage.frontOf(this.spot(key, this.variant, this.facing, this.at));
+    return this.strokes && !this.stroke ? this.end : null;
   }
 
   private key(s: IslandState): SpriteKey | null {
@@ -117,7 +166,9 @@ export class Editor implements Hand {
     stage.redden(at && s.erasing ? this.victims(at, s.brush).objects.map((o) => o.id) : []);
     if (at && key) {
       const spot = this.moving && picked ? this.spot(key, picked.variant, picked.facing, at) : this.spot(key, this.variant, this.facing, at);
-      const { ok } = canPlace(world, spot, this.moving ? picked?.id : undefined);
+      const verdict = canPlace(world, spot, this.moving ? picked?.id : undefined);
+      const { ok } = verdict;
+      if (this.pinned) showDraft({ ok, why: verdict.ok ? null : verdict.why, cost: null, turns: canTurn(key), again: true });
       stage.preview({ spot, ok, lifted: this.moving ? picked?.id : undefined });
       stage.outline(tilesUnder(world, spot), ok);
       return;
@@ -148,19 +199,26 @@ export class Editor implements Hand {
   }
 
   hover(p: Point, touch: boolean): void {
-    if (touch) return;
+    if (touch || this.pinned) return;
     this.at = p;
     this.refresh();
   }
 
   leave(): void {
-    if (this.stroke || this.moving) return;
+    if (this.stroke || this.moving || this.pinned) return;
     this.at = null;
     this.refresh();
   }
 
   press(p: Point): boolean {
     const s = useIsland.getState();
+    const key = this.key(s);
+    if (key && this.pinned && this.at) {
+      const spot = this.spot(key, this.variant, this.facing, this.at);
+      if (!near(p, spot, this.stage.frontOf(spot))) return false;
+      this.hold = { x: this.at.x - p.x, y: this.at.y - p.y };
+      return true;
+    }
     if (s.erasing || this.ground(s)) {
       const t = this.stage.tileAt(p);
       const { world } = this.stage;
@@ -180,7 +238,7 @@ export class Editor implements Hand {
   }
 
   drag(p: Point): void {
-    this.at = p;
+    this.at = this.hold ? { x: p.x + this.hold.x, y: p.y + this.hold.y } : p;
     if (this.stroke) {
       // Fill the way from the last point, so a fast sweep leaves no gaps.
       const { last } = this.stroke;
@@ -221,11 +279,23 @@ export class Editor implements Hand {
   }
 
   release(p: Point): void {
+    if (this.hold) {
+      this.drag(p);
+      this.hold = null;
+      return;
+    }
     this.at = p;
     if (this.stroke) {
       const { edit } = this.stroke;
       this.stroke = null;
-      if (!isEmpty(edit)) this.remember(edit);
+      if (!isEmpty(edit)) {
+        this.remember(edit);
+        if (!useIsland.getState().erasing && useOptions.getState().confirm) {
+          this.strokes++;
+          this.end = p;
+          showDraft({ ok: true, why: null, cost: null, turns: false, again: false });
+        }
+      }
     } else if (this.moving) {
       const o = this.picked();
       this.moving = false;
@@ -238,7 +308,8 @@ export class Editor implements Hand {
     if (this.stroke && !isEmpty(this.stroke.edit)) this.stage.commit(invert(this.stroke.edit));
     this.stroke = null;
     this.moving = false;
-    this.at = null;
+    this.hold = null;
+    if (!this.pinned) this.at = null;
     this.report();
     this.refresh();
   }
@@ -247,8 +318,10 @@ export class Editor implements Hand {
     const s = useIsland.getState();
     const on = s.item || s.erasing ? undefined : this.stage.objectAt(p);
     const way = on && WAY[on.key];
-    if (this.key(s)) this.place(p);
-    else if (s.panel === "inventory" && !s.item) {
+    if (this.key(s)) {
+      if (this.rest(p)) return;
+      this.place(p);
+    } else if (s.panel === "inventory" && !s.item) {
       const o = this.stage.objectAt(p);
       if (o) s.set({ selected: { id: o.id, label: defOf(o.key).label, way: WAY[o.key] } });
       // The first click on open ground lets go of what is picked, the next puts the inventory away.
@@ -262,27 +335,62 @@ export class Editor implements Hand {
 
   drop(p: Point): void {
     const s = useIsland.getState();
+    if (this.key(s) && this.rest(p)) return;
     if (this.key(s)) this.place(p);
     else if (this.press(p)) this.release(p);
+    this.at = null;
+    if (useOptions.getState().confirm) return this.refresh();
+    useIsland.getState().set({ item: null });
+    this.refresh();
+  }
+
+  /** Puts the thing in hand on the island to be looked at. False when things are built at once. */
+  private rest(p: Point): boolean {
+    if (!useOptions.getState().confirm) return false;
+    this.pinned = true;
+    this.at = p;
+    this.refresh();
+    return true;
+  }
+
+  confirm(again: boolean): void {
+    const s = useIsland.getState();
+    const key = this.key(s);
+    if (key && this.pinned && this.at) {
+      if (!this.place(this.at)) return;
+      this.settle();
+      this.at = null;
+    }
+    const made = this.stage.world.objects[this.stage.world.objects.length - 1];
+    if (!again) s.set({ item: null });
+    // The way that was just built is offered at once.
+    if (!again && key && WAY[key] && made?.key === key) s.set({ selected: { id: made.id, label: defOf(key).label, way: WAY[key] } });
+    this.refresh();
+  }
+
+  discard(): void {
+    for (let n = this.strokes; n > 0; n--) this.step(true);
+    this.settle();
     this.at = null;
     useIsland.getState().set({ item: null });
     this.refresh();
   }
 
-  private place(p: Point): void {
+  private place(p: Point): boolean {
     const s = useIsland.getState();
     const key = this.key(s);
-    if (!key) return;
+    if (!key) return false;
     const spot = this.spot(key, this.variant, this.facing, p);
     const verdict = canPlace(this.stage.world, spot);
     if (!verdict.ok) {
       s.say(tr(verdict.why));
-      return;
+      return false;
     }
     this.do({ tiles: [], add: [{ ...spot, id: this.ids++ }], remove: verdict.clears });
-    if (key === "building.rocket") s.say(tr("The rocket is ready. Put the tool away and click it to fly above the clouds."));
-    if (key === GATE) s.say(tr("The gate is open. Put the tool away and click it to step through."));
+    if (key === "building.rocket") s.say(tr("The rocket is ready. Click it to fly above the clouds."));
+    if (key === GATE) s.say(tr("The gate is open. Click it to step through."));
     if (isPlant(key)) this.variant = Math.floor(Math.random() * defOf(key).variants);
+    return true;
   }
 
   /** Puts an object somewhere else, or turned another way. */
@@ -355,6 +463,12 @@ export class Editor implements Hand {
 
   step(back: boolean): void {
     if (this.stroke || this.moving) return;
+    if (this.pinned) {
+      this.settle();
+      this.at = null;
+      return this.refresh();
+    }
+    if (back && this.strokes && !--this.strokes) showDraft(null);
     const e = (back ? this.past : this.future).pop();
     if (!e) return;
     this.stage.commit(back ? invert(e) : e);

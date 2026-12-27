@@ -839,14 +839,7 @@
   }
 }
 
-/* With something in hand on a small screen, the cards shrink so that there is ground to build on. */
-/* What is in hand must not hide the ground: small cards then, and always on a phone that lies on its side. */
-@media (max-width: 760px) and (min-height: 521px) {
-  .menu[data-held] {
-    --small: 84px;
-  }
-}
-
+/* Small cards on a phone that lies on its side. */
 @media (max-height: 520px) {
   .menu {
     --small: 64px;
@@ -858,44 +851,8 @@
   }
 
   /* The menu can be shut by itself, so the tools make way for the ground. */
-  .menu ~ nav {
+  .menu:not([data-away]) ~ nav {
     display: none;
-  }
-
-  .menu[data-held] [role="tablist"] {
-    margin-right: 270px;
-  }
-}
-
-@media (max-width: 760px) and (min-height: 521px) {
-  .menu[data-held] .card.card.card {
-    flex-direction: column;
-    height: var(--small);
-    gap: 0;
-    padding: 4px;
-  }
-
-  .menu[data-held] .cards.cards {
-    grid-template-rows: var(--small);
-    grid-auto-columns: 124px;
-    padding-bottom: 12px;
-  }
-
-  .menu[data-held] .card > span:first-child {
-    height: 32px;
-    overflow: hidden;
-  }
-
-  .menu[data-held] .card canvas {
-    width: auto !important;
-    height: 32px !important;
-  }
-
-  .menu[data-held] .card > span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 
@@ -1293,4 +1250,35 @@
   width: 20px;
   height: 20px;
   accent-color: #ffe193;
+}
+
+/* One row for each world of free building. */
+.world.world {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 84px;
+  padding: 6px 12px;
+  background: rgb(84 91 126 / 0.28);
+  text-align: left;
+}
+
+.world.world:disabled {
+  background: var(--pick);
+  color: var(--ink);
+  opacity: 1;
+}
+
+.world canvas {
+  flex: none;
+  max-width: 72px;
+  image-rendering: pixelated;
+}
+
+.world span {
+  display: grid;
+  gap: 5px;
+}
+
+.world small {
+  font-size: inherit;
 }

@@ -1,5 +1,5 @@
 // Building freely after a town, and the magic gate and the rocket there: node scripts/portal.mjs laptop|phone [folder for pictures]   (BASE=url)
-import { launch, open, opened, problems } from "./_lib.mjs";
+import { agree, launch, open, opened, problems } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 const touch = size !== "laptop";
 const browser = await launch();
@@ -81,6 +81,7 @@ const onScreen = ([x, y]) => page.evaluate(([x, y]) => {
 }, [x, y]);
 const tap = async (p) => (touch ? page.touchscreen.tap(...p) : page.mouse.click(...p));
 await tap(await onScreen([place[0] - 2, place[1] - 2]));
+await agree(page, touch);
 await page.waitForTimeout(800);
 check("the gate stands on the island", (await count("building.moongate")) === 1, [place, await onScreen(place), await state("notice"), await state("item")]);
 await set({ item: null });

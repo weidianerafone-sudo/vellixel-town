@@ -22,7 +22,7 @@ import { CHUNK, worldSize } from "../world/chunk";
 import { shiftOf } from "../world/generate";
 import { applyEdit, isEmpty, tilesUnder, type Edit } from "../world/edit";
 import { plainEdit, type Plain } from "../world/plain";
-import { pickTile, standing, toScreen, toTile, type Standing } from "../world/place";
+import { levelUnder, pickTile, standing, toScreen, toTile, type Standing } from "../world/place";
 import { pack, unpack, type Snapshot } from "../world/save";
 import { Mat, placeOf, seenAs, type Placed, type World } from "../world/types";
 import { ArtStore, type Art, type ArtId } from "./artStore";
@@ -848,7 +848,7 @@ export class Game implements Stage {
     const n = this.world.size;
     const mix = (a: number, b: number) => a + (b - a) * (t * t * (3 - 2 * t)) + 0.5;
     const p = toScreen(mix(from % n, to % n), mix(Math.floor(from / n), Math.floor(to / n)), this.terrain);
-    this.notes.point(s.item === step.item && !this.controls?.busy ? { x: p.x, y: p.y - this.world.level[from] * LEVEL_H } : null);
+    this.notes.point(s.item === step.item && !s.draft && !this.controls?.busy ? { x: p.x, y: p.y - this.world.level[from] * LEVEL_H } : null);
   }
 
   /** The change comes from the player and not from the calendar. */
@@ -1122,6 +1122,26 @@ export class Game implements Stage {
 
   tileAt(p: Point): Point {
     return pickTile(this.world, p.x, p.y, this.terrain);
+  }
+
+  frontOf(o: Omit<Placed, "id">): Point {
+    const p = toScreen(o.x, o.y, this.terrain);
+    return { x: p.x, y: p.y - levelUnder(this.world, o) * LEVEL_H };
+  }
+
+  /** The tick and the cross stay beside what waits, and inside the screen. */
+  private placeDraft(): void {
+    const el = document.querySelector<HTMLElement>("[data-draft]");
+    const p = el && this.editor?.pin();
+    if (!el || !p) return;
+    const k = this.cam.scale / (window.devicePixelRatio || 1);
+    const ui = el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1;
+    const [w, h] = [el.offsetWidth * ui, el.offsetHeight * ui];
+    const low = document.querySelector("[data-foot]")?.getBoundingClientRect().top ?? innerHeight;
+    const x = Math.max(8, Math.min(innerWidth - w - 8, (p.x - this.cam.left) * k - w / 2));
+    const y = Math.max(72, Math.min(low - h - 8, (p.y - this.cam.top) * k + 18));
+    el.style.transform = `translate(${Math.round(x / ui)}px, ${Math.round(y / ui)}px)`;
+    el.style.visibility = "visible";
   }
 
   preview(p: { spot: Omit<Placed, "id">; ok: boolean; lifted?: number } | null): void {
@@ -1450,6 +1470,10 @@ export class Game implements Stage {
         return editor.step(c.do === "undo");
       case "turn":
         return editor.turn();
+      case "confirm":
+        return editor.confirm(!!c.again);
+      case "discard":
+        return editor.discard();
       case "remove":
         return editor.removePicked();
       case "clear":
@@ -1475,7 +1499,8 @@ export class Game implements Stage {
         setTimeout(() => !this.dead && this.open(c), 120);
         return;
       case "travel":
-        if (!this.mayor && !this.world.objects.some((o) => o.key === (c.to === "sky" || placeOf(this.world) === "sky" ? "building.rocket" : "building.moongate"))) return;
+        // A free island needs no gate and no rocket: the list of worlds leads everywhere.
+        if (!this.mayor && placeOf(this.world) === c.to) return;
         useIsland.getState().set({ curtain: true, opening: true, drawn: 1, voyage: c.to });
         setTimeout(() => !this.dead && this.depart(c.to), 260);
     }
@@ -1659,6 +1684,7 @@ export class Game implements Stage {
     }
     this.workDt = 0;
     this.notes.place(this.cam);
+    this.placeDraft();
     const { width, height } = this.app.renderer;
     this.pass.vec("uView", width, height, Math.round(left * scale), Math.round(top * scale));
     this.pass.vec("uCam", ix, iy, scale * each, each);

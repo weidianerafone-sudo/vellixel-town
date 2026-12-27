@@ -1,6 +1,6 @@
 // The town hall and what lies behind it, by hand: loans, rules, statistics, the sandbox, disasters, the magic gate and other towns.
 // node scripts/realm.mjs laptop|phone|small|side [folder for pictures]   (BASE=url)
-import { mkdirSync } from "node:fs";
+import { agree, mkdirSync } from "node:fs";
 import { launch, open, opened, problems, spot, SIZES } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
@@ -90,7 +90,9 @@ const put = async () => {
     const p = await spot(page, x, y);
     if (touch) await page.touchscreen.tap(p.x, p.y);
     else await page.mouse.click(p.x, p.y);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(300);
+    await agree(page, touch);
+    await page.waitForTimeout(300);
     if (await view("town.magic")) return true;
   }
   return false;

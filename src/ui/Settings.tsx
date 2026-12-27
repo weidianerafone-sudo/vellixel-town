@@ -114,7 +114,7 @@ function Sounds() {
 }
 
 const KEYS: [keys: string, does: string][] = [
-  ["B", "Build menu"], ["O", "Settings"], ["E", "Eraser"], ["R", "Turn"], ["P", "Motion"], ["1 2 3", "Speed"], ["+ -", "Zoom"], ["Ctrl+Z  Ctrl+Y", "Undo and redo"], ["Esc", "Put away or close"],
+  ["B", "Build menu"], ["O", "Settings"], ["E", "Eraser"], ["R", "Turn"], ["Enter", "Build what waits"], ["P", "Motion"], ["1 2 3", "Speed"], ["+ -", "Zoom"], ["Ctrl+Z  Ctrl+Y", "Undo and redo"], ["Esc", "Put away or close"],
 ];
 
 function Steering() {
@@ -140,6 +140,7 @@ function Play() {
   const { town, set, send } = useIsland();
   return (
     <>
+      <Flip id="confirm" label="Ask before building" about="What you put down waits for the green tick. Without it a click builds at once." />
       <Flip id="menus" label="Stop the days while a menu is open" />
       <Flip id="away" label="Stop the days in another window" about="When you click outside the game." />
       <Flip id="zones" label="Always show the zones" about="Also when no zone is in hand." />

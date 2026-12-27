@@ -1,7 +1,7 @@
 // Plays the first year of a town by hand: node scripts/play.mjs [laptop|phone] [folder for pictures]
 // Needs a running game (npm start). BASE=url and BROWSER=path of a Chromium can be given.
 import { mkdirSync } from "node:fs";
-import { launch, live, lookAt, open, opened, problems, spot, sweep, town } from "./_lib.mjs";
+import { agree, launch, live, lookAt, open, opened, problems, spot, sweep, town } from "./_lib.mjs";
 
 const size = process.argv[2] ?? "laptop";
 const shots = process.argv[3];
@@ -33,6 +33,7 @@ const put = async (x, y) => {
   if (touch) await page.touchscreen.tap(p.x, p.y);
   else await page.mouse.click(p.x, p.y);
   await page.waitForTimeout(200);
+  await agree(page, touch);
 };
 
 await press(page.getByRole("button", { name: /Kota baru/ }));

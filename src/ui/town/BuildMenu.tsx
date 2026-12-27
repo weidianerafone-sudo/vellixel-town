@@ -58,7 +58,7 @@ function Card({ item, rank, money, chapter, era, sun }: { item: CityItem; rank: 
         if (dragged.current) dragged.current = false;
         else if (locked) say(`${tr(item.label)}: ${why}`);
         else {
-          // The menu stays open until the player closes it.
+          // The menu hides while something is in hand, and is back when that is done.
           set({ item: on ? null : item.id, erasing: false, selected: null });
         }
       }}
@@ -93,7 +93,7 @@ export default function BuildMenu({ rank, money, sandbox, chapter, era, sun }: {
     (tabs.current!.children[i] as HTMLElement).focus();
   };
   return (
-    <section data-menu="" data-held={held || undefined} className={`${css.panel} ${css.wide} ${t.menu}`} aria-label={tr("Build")}>
+    <section data-menu="" data-away={held || undefined} className={`${css.panel} ${css.wide} ${t.menu}`} aria-label={tr("Build")}>
       <div className={css.shelf}>
         <div ref={tabs} className={css.tabs} role="tablist" aria-label={tr("Kinds of things")} onKeyDown={arrow}>
           {CITY_TABS.map((c) => (

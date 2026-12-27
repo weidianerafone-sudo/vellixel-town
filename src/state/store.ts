@@ -22,7 +22,7 @@ export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
 /** Stands in for the number of an age when the sun returns above the clouds. */
 export const SUNRISE = 99;
 
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "heaven";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "heaven" | "worlds";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -93,7 +93,8 @@ export interface TownView {
 
 /** What the interface asks of the engine. */
 export type Command =
-  | { do: "undo" | "redo" | "turn" | "remove" | "photo" | "shrine" }
+  | { do: "confirm"; again?: boolean }
+  | { do: "undo" | "redo" | "discard" | "turn" | "remove" | "photo" | "shrine" }
   | { do: "zoom"; by: 1 | -1 }
   | { do: "clear"; what: "mine" | "all" }
   | { do: "flatten"; what: Plain }
@@ -135,6 +136,17 @@ export interface LotView {
   duty: { text: string; with?: Record<string, string | number>; bad?: boolean }[];
   /** Name that the player gave it. */
   given?: string;
+}
+
+export interface Draft {
+  ok: boolean;
+  why: string | null;
+  /** In mon, or null where nothing has a price. */
+  cost: number | null;
+  /** It can stand another way. */
+  turns: boolean;
+  /** More of the same can follow. */
+  again: boolean;
 }
 
 export interface IslandState {
@@ -201,6 +213,8 @@ export interface IslandState {
   layer: Layer | null;
   /** What the drag under way would cost, or why it does not work. */
   quote: { cost: number; why: string | null; builds?: number; warn?: string } | null;
+  /** What lies on the island and waits for the green tick, or why it cannot stay there. */
+  draft: Draft | null;
   /** Rank that was just reached. */
   promoted: number | null;
   /** Age that just began. */
@@ -270,6 +284,7 @@ export const useIsland = create<IslandState>((set) => ({
   speed: 1,
   layer: null,
   quote: null,
+  draft: null,
   promoted: null,
   dawn: null,
   scene: null,

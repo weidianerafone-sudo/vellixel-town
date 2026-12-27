@@ -906,21 +906,83 @@
   flex: none;
 }
 
-/* On a phone on its side, what is in hand is told in the free end of the menu's first row. */
-@media (max-height: 520px) {
-  .hint:has(~ [data-held]) {
-    position: absolute;
-    z-index: 1;
-    right: calc((100% - min(904px, calc(100vw / var(--ui, 1)) - 16px)) / 2 + 56px);
-    bottom: max(12px, env(safe-area-inset-bottom));
-    max-width: 260px;
-    margin-bottom: 92px;
-    background: none;
-  }
+/* The menu hides while something is in hand, but keeps its place and its scroll. A card that is being dragged still shows. */
+.hud [data-away] {
+  position: absolute;
+  bottom: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 
-  .hint:has(~ [data-held]) small {
-    display: none;
-  }
+/* What waits on the island, with the tick and the cross. */
+.draft {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.draft > * {
+  pointer-events: auto;
+  background: var(--base);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 4px 4px);
+}
+
+.draft p {
+  max-width: 260px;
+  padding: 6px 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.draft p[data-bad] {
+  background: #fbf0d8;
+  color: #8d2a20;
+}
+
+.draft > div {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+}
+
+.hud .draft button {
+  min-width: 48px;
+  min-height: 48px;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.hud .draft [data-do="yes"] {
+  min-width: 64px;
+  background: #3c6b37;
+}
+
+.hud .draft [data-do="yes"]:hover {
+  background: #4f8148;
+}
+
+.hud .draft [data-do="no"] {
+  background: #a83224;
+}
+
+.hud .draft [data-do="no"]:hover {
+  background: #8d2a20;
+}
+
+.hud .draft button:disabled {
+  background: var(--hover);
+  opacity: 0.5;
+}
+
+.draft [data-do="yes"] path,
+.draft [data-do="no"] path {
+  fill: #fbf0d8;
 }
 
 /* Settings: what it does on the left, and its switch on the right. */

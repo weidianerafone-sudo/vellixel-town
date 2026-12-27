@@ -90,7 +90,7 @@ export default function IslandCanvas() {
     set({ ...(bare ? {} : { zoom: firstZoom() }), ...settings(q, bare ? {} : readPrefs("sky")), drawn: 1 });
     const game = new Game(host.current!);
     // The browser tests look inside the game here.
-    if (q.has("test")) Object.assign(window, { vellixel: { game, state: useIsland } });
+    if (q.has("test")) Object.assign(window, { vellixel: { game, state: useIsland, options: useOptions } });
     const from = useIsland.getState();
     // Days pass by themselves unless somebody stopped them.
     if (!bare && !("flow" in readPrefs("sky"))) from.set({ flow: true });

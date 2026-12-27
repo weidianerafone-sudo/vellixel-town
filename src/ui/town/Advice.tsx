@@ -54,12 +54,13 @@ const showMe = (item?: string, open?: "money" | "gate") => {
 
 /** Kon stands beside the island, says one thing at a time and points at the button or the ground that it is about. */
 function Guide({ step: n }: { step: number }) {
-  const { item: held, panel, speed, send, set } = useIsland();
+  const { draft, item: held, panel, speed, send, set } = useIsland();
   const { tab } = useTab();
   const step = GUIDE[n];
   const talk = TALK[step.id];
   const holds = !!step.item && held === step.item;
-  const text = tr(holds && talk.hold ? talk.hold : talk.text);
+  const waits = holds && !!draft?.ok;
+  const text = tr(waits ? "Looks good! Press the green tick to build it. The red cross takes it back." : holds && talk.hold ? talk.hold : talk.text);
   const [said, setSaid] = useState(0);
   useEffect(() => {
     if (useIsland.getState().still) return setSaid(text.length);
@@ -68,7 +69,8 @@ function Guide({ step: n }: { step: number }) {
     return () => clearInterval(timer);
   }, [text]);
   const at: string[] = [];
-  if (step.item && !holds) at.push(panel !== "inventory" ? 'nav [data-opens="inventory"]' : cityItem(step.item)!.tab === tab ? `[data-item="${step.item}"]` : `#tab-${cityItem(step.item)!.tab}`);
+  if (waits) at.push('[data-do="yes"]');
+  else if (step.item && !holds) at.push(panel !== "inventory" ? 'nav [data-opens="inventory"]' : cityItem(step.item)!.tab === tab ? `[data-item="${step.item}"]` : `#tab-${cityItem(step.item)!.tab}`);
   else if (step.id === "fast") at.push('[data-speed="3"]');
   else if (step.id === "pause") at.push('[data-speed="0"]');
   else if (step.id === "tax") at.push(panel === "money" ? 'input[type="range"]' : 'header [data-opens="money"]');

@@ -215,6 +215,7 @@ export class Controls {
       if (!(e.target as HTMLElement).closest?.("[role=tablist], [data-arrows]")) this.keys.add(e.key);
     } else if (key === "+" || key === "=") s.send({ do: "zoom", by: 1 });
     else if (key === "-") s.send({ do: "zoom", by: -1 });
+    else if (key === "enter" && s.draft && !(e.target as HTMLElement).closest?.("button")) s.send({ do: "confirm", again: e.shiftKey });
     else if (key === "r") s.send({ do: "turn" });
     else if (key === "delete" || key === "backspace") s.send({ do: "remove" });
     else if (key === "[") s.set({ brush: Math.max(1, s.brush - 1) });
@@ -232,7 +233,8 @@ export class Controls {
       e.preventDefault();
     } else if (s.mode === "city" && /^[123]$/.test(key)) s.set({ speed: Number(key) as Speed });
     else if (key === "escape") {
-      if (s.carrying || s.item) s.set({ item: null, carrying: false });
+      if (s.draft) s.send({ do: "discard" });
+      else if (s.carrying || s.item) s.set({ item: null, carrying: false });
       else if (s.selected) s.set({ selected: null });
       else if (s.erasing) s.set({ erasing: false });
       else if (s.layer) s.set({ layer: null });

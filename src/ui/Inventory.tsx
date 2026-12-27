@@ -104,6 +104,7 @@ export default function Inventory() {
     redraw((n) => n + 1);
   };
   const carried = useIsland((s) => (s.carrying ? s.item : null));
+  const away = useIsland((s) => !!s.item);
   const tabs = useRef<HTMLDivElement>(null);
   const open = (c: Category) => {
     lastTab = c;
@@ -118,7 +119,7 @@ export default function Inventory() {
     (tabs.current!.children[i] as HTMLElement).focus();
   };
   return (
-    <section className={`${css.panel} ${css.wide}`} aria-label={tr("Inventory")}>
+    <section data-away={away || undefined} className={`${css.panel} ${css.wide}`} aria-label={tr("Inventory")}>
       <div className={css.realms} role="group" aria-label={tr("Style of the things")}>
         {REALMS.map((r) => (
           <button key={r} type="button" data-realm={r} aria-pressed={r === realm} onClick={() => pick(r)}>
