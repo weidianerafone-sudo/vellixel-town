@@ -1,4 +1,5 @@
 import { useIsland } from "../state/store";
+import type { Spot } from "../city/town";
 import { planOf } from "../world/plans";
 import { cornerOf, placedAt, quarterOf, type Laid, type Quarter } from "../world/quarter";
 import type { Point } from "./camera";
@@ -84,14 +85,14 @@ export class Layout {
   }
 
   /** Shows the quarter where it lies: what it would build, and in red what is in the way. */
-  show(laid: Laid): void {
+  show(laid: Laid, houses?: Spot[]): void {
     const { stage, corner } = this;
     const q = this.quarter!;
     const n = stage.world.size;
     stage.preview(null);
     stage.hide(laid.edit.remove.map((o) => o.id));
     // A town leaves the houses to its people, but the picture shows what they may become.
-    stage.plan(placedAt(this.look!, ...corner), laid.why ? "red" : "solid");
+    stage.plan(houses ?? placedAt(this.look!, ...corner), laid.why ? "red" : "solid");
     const rim = laid.tiles.filter((k) => {
       const [x, y] = [(k % n) - corner[0], Math.floor(k / n) - corner[1]];
       return !x || !y || x === q.w - 1 || y === q.d - 1;

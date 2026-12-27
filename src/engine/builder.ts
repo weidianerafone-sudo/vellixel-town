@@ -2,7 +2,7 @@ import { findPet } from "../city/favours";
 import { gather } from "../city/heaven";
 import { isPlant, itemOf } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
-import { cityItem, PLOT, SERVICES, Zone, ZONE_NAME, zoneOf, type Land } from "../city/rules";
+import { cityItem, LEAST, SERVICES, Zone, ZONE_NAME, zoneOf, type Land } from "../city/rules";
 import { lift } from "../city/circle";
 import { gradeOf } from "../city/upgrades";
 import { costOf, type Deal, type Offer, type Spot, type Town } from "../city/town";
@@ -30,6 +30,11 @@ export class Builder implements Hand {
   private future: Deal[] = [];
   private at: Point | null = null;
   private from: [number, number] | null = null;
+  /** The tile at the other end of the drag. It only changes when the pointer is well into the next one. */
+  private to: [number, number] | null = null;
+  private finger = false;
+  /** The rectangle that was drawn last, by its two corners. */
+  private box: [number, number, number, number] = [0, 0, 0, 0];
   private variant = 0;
   private facing = 0;
   /** The thing in hand lies on the island and waits for the green tick. */
@@ -37,7 +42,7 @@ export class Builder implements Hand {
   /** From the pointer to the place of the thing, while it is dragged along. */
   private hold: Point | null = null;
   /** Roads and zones that wait for the green tick, drag by drag. */
-  private strokes: { tiles: number[]; flat: number; end: Point }[] = [];
+  private strokes: { tiles: number[]; flat: number; end: Point; box?: [number, number, number, number] }[] = [];
   /** A whole quarter in hand. */
   private layout: Layout;
   /** A building that stands already and looks for another place. */
@@ -86,6 +91,11 @@ export class Builder implements Hand {
     showDraft(null);
   }
 
+  /** Where the size of a drag is shown. */
+  tip(): Point | null {
+    return this.from ? this.at : null;
+  }
+
   pin(): Point | null {
     if (this.layout.held) return this.layout.pin();
     const key = this.key(useIsland.getState());
@@ -112,24 +122,29 @@ export class Builder implements Hand {
     return [keep(t.x), keep(t.y)];
   }
 
+  /** The far end of a drag. A hand that shakes at the border of a tile changes nothing. */
+  private reached(p: Point): [number, number] {
+    const next = this.tile(p);
+    if (!this.from || !this.to) return next;
+    const t = this.stage.tileAt(p);
+    const slack = this.finger ? 0.32 : 0.22;
+    const hold = (v: number, was: number, now: number) => (v > was - slack && v < was + 1 + slack ? was : now);
+    return (this.to = [hold(t.x, this.to[0], next[0]), hold(t.y, this.to[1], next[1])]);
+  }
+
   /** Tiles between the start of the drag and the pointer. */
   private span(p: Point, drag: Drag): number[] {
     const n = this.stage.world.size;
-    const [bx, by] = this.tile(p);
-    let [ax, ay] = this.from ?? [bx, by];
+    const [bx, by] = this.reached(p);
+    const [ax, ay] = this.from ?? [bx, by];
     let x = ax + Math.max(-SPAN, Math.min(SPAN, bx - ax));
     let y = ay + Math.max(-SPAN, Math.min(SPAN, by - ay));
     const zone = drag === "rect" ? zoneOf(useIsland.getState().item) : null;
     if (zone && !useIsland.getState().erasing) {
-      // No building fits on a strip or a single tile, so a zone is at least a whole plot.
-      const [w, d] = PLOT[zone];
-      if (x === ax && y === ay) {
-        [ax, ay] = [Math.max(MARGIN, ax - (w >> 1)), Math.max(MARGIN, ay - (d >> 1))];
-        [x, y] = [ax + w - 1, ay + d - 1];
-      } else {
-        if (Math.abs(x - ax) < 1) x = ax + 1;
-        if (Math.abs(y - ay) < 1) y = ay + 1;
-      }
+      // No building fits on a strip or a single tile, so a zone is never smaller than its smallest building.
+      const least = LEAST[zone] - 1;
+      const grow = (a: number, b: number) => (Math.abs(b - a) >= least ? b : b < a || a + least > n - MARGIN - 1 ? a - least : a + least);
+      [x, y] = [grow(ax, x), grow(ay, y)];
     }
     const out: number[] = [];
     if (drag === "line") {
@@ -144,6 +159,7 @@ export class Builder implements Hand {
       run(cx, cy, x, y);
       return [...new Set(out)];
     }
+    this.box = [ax, ay, x, y];
     for (let j = Math.min(ay, y); j <= Math.max(ay, y); j++) for (let i = Math.min(ax, x); i <= Math.max(ax, x); i++) out.push(j * n + i);
     return out;
   }
@@ -220,7 +236,7 @@ export class Builder implements Hand {
       stage.redden([]);
       stage.reach(null);
       showDraft({ ok: o.ok && !poor, why: !o.ok ? o.why : poor ? "Not enough money" : null, cost: o.ok ? o.cost : null, turns: true, again: true });
-      return this.layout.show(o.laid);
+      return this.layout.show(o.laid, s.item!.startsWith("plan.plot-") ? town.sketchPlot(this.layout.held, ...this.layout.place) : undefined);
     }
     let quote: IslandState["quote"] = null;
     let spots: Spot[] = [];
@@ -246,11 +262,15 @@ export class Builder implements Hand {
         const zone = s.erasing ? null : zoneOf(s.item);
         if (zone && offer.ok) spots = town.sketch(zone, tiles);
         if (this.strokes.length) showDraft({ ok: offer.ok && !poor, why: !offer.ok ? offer.why : poor ? "Not enough money" : null, cost: offer.ok ? offer.cost : null, turns: false, again: true });
-        if (this.from || zone || this.strokes.length) quote = offer.ok ? { cost: offer.cost, why: poor ? "Not enough money" : null, ...(zone ? { builds: spots.length, warn: spots.length ? undefined : "Needs a road beside it" } : {}) } : { cost: 0, why: offer.why };
+        if (this.from || zone || this.strokes.length) quote = offer.ok ? { cost: offer.cost, why: poor ? "Not enough money" : null, ...(zone ? { builds: spots.length, warn: spots.length ? undefined : "Needs a road beside it", far: tiles.filter((k) => !town.reaches(k, zone)).length } : {}) } : { cost: 0, why: offer.why };
       } else stage.outline(picked ? tilesUnder(world, picked) : [], true);
     }
     stage.plan(spots);
-    if (quote?.cost !== s.quote?.cost || quote?.why !== s.quote?.why || quote?.builds !== s.quote?.builds || quote?.warn !== s.quote?.warn) s.set({ quote });
+    const drag = this.from && at ? this.drags(s) : null;
+    const [ax, ay, bx, by] = this.box;
+    const size = drag === "rect" ? [Math.abs(bx - ax) + 1, Math.abs(by - ay) + 1].join(" x ") : drag ? String(this.span(at!, drag).length) : null;
+    if (size !== s.size) s.set({ size });
+    if (quote?.far !== s.quote?.far || quote?.cost !== s.quote?.cost || quote?.why !== s.quote?.why || quote?.builds !== s.quote?.builds || quote?.warn !== s.quote?.warn) s.set({ quote });
   }
 
   /** The zone of a building that stands, or of one in hand. */
@@ -266,6 +286,7 @@ export class Builder implements Hand {
   }
 
   hover(p: Point, touch: boolean): void {
+    this.finger = touch;
     if (touch || this.pinned || this.layout.held) return;
     this.at = p;
     this.refresh();
@@ -295,6 +316,19 @@ export class Builder implements Hand {
     }
     if (!this.drags(s)) return false;
     this.from = this.tile(p);
+    // A corner of what waits can be pulled further.
+    const last = this.strokes[this.strokes.length - 1];
+    const [x, y] = this.from;
+    if (last?.box && !s.erasing) {
+      const [ax, ay, bx, by] = last.box;
+      const inside = x >= Math.min(ax, bx) && x <= Math.max(ax, bx) && y >= Math.min(ay, by) && y <= Math.max(ay, by);
+      const [left, top] = [Math.abs(x - ax) < Math.abs(x - bx), Math.abs(y - ay) < Math.abs(y - by)];
+      if (inside && Math.max(Math.abs(x - (left ? ax : bx)), Math.abs(y - (top ? ay : by))) <= 1) {
+        this.from = [left ? bx : ax, top ? by : ay];
+        this.strokes.pop();
+      }
+    }
+    this.to = [x, y];
     this.at = p;
     this.refresh();
     return true;
@@ -336,11 +370,12 @@ export class Builder implements Hand {
     const waits = !s.erasing && useOptions.getState().confirm;
     const plan = this.offer(p, s, waits);
     const flat = this.level(p);
-    this.from = null;
+    const box = this.drags(s) === "rect" ? this.box : undefined;
+    this.from = this.to = null;
     // A finger leaves nothing behind that points at a tile.
     this.at = null;
     if (plan && waits && plan.offer.ok) {
-      this.strokes.push({ tiles: plan.tiles, flat, end: p });
+      this.strokes.push({ tiles: plan.tiles, flat, end: p, box });
       this.report();
     } else if (plan) this.take(plan.offer);
     this.refresh();
@@ -376,7 +411,12 @@ export class Builder implements Hand {
     else if (!this.stage.chat(p)) {
       const o = this.stage.objectAt(p);
       if (o && !o.key.startsWith("nature.flowers")) s.set({ selected: { id: o.id, label: defOf(o.key).label }, panel: null });
-      else s.set({ selected: null, panel: null });
+      else {
+        s.set({ selected: null, panel: null });
+        const [i, j] = this.tile(p);
+        const why = o ? null : this.town.whyEmpty(j * this.stage.world.size + i);
+        if (why) s.say(tr(why));
+      }
     }
     this.at = touch ? null : p;
     this.refresh();
@@ -475,7 +515,9 @@ export class Builder implements Hand {
     if (town.city.guide >= 0) return;
     const s = useIsland.getState();
     const what = ZONE_NAME[zone];
-    if (!tiles.some((k) => town.hasRoad(k))) s.say(tr("Nothing is built here yet: draw a road beside it."));
+    const far = tiles.filter((k) => !town.reaches(k, zone)).length;
+    if (far === tiles.length) s.say(tr("Nothing is built here yet: draw a road beside it."));
+    else if (far) s.say(tr("{n} tiles stay empty, because they are more than 3 tiles from a road.", { n: far }));
     else if (town.demand[zone] <= 0.02) s.say(tr(zone === Zone.Home ? "The plots are ready. People come when there is more work." : "The plots are ready. {what} come when more people live here.", { what }));
     else if (!s.speed) s.say(tr("The plots are ready. Building starts when the days go on."));
     else s.say(tr("The plots are ready. The first builders are on their way."));

@@ -221,7 +221,7 @@ export const challenge = (level: number, great: boolean) => ({
   zone: Math.max(38, 66 - level * 2 - (great ? 4 : 0)),
   gold: Math.max(12, 20 - level * 0.6),
   /** Degrees in a second. */
-  pace: Math.min(150, 70 + level * 7 + (great ? 10 : 0)),
+  pace: Math.min(105, 52 + level * 4 + (great ? 6 : 0)),
 });
 export type Challenge = ReturnType<typeof challenge>;
 

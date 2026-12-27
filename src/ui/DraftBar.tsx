@@ -3,6 +3,20 @@ import { useIsland } from "../state/store";
 import css from "./hud.module.css";
 import Icon from "./Icon";
 
+/** Follows a drag and says how large it is. */
+export function SizeTip() {
+  const size = useIsland((s) => s.size);
+  const quote = useIsland((s) => s.quote);
+  if (!size) return null;
+  return (
+    <p data-size="" className={css.size} style={{ visibility: "hidden" }}>
+      <b>{size}</b>
+      {!!quote?.builds && ` ${tr("room for {n}", { n: quote.builds })}`}
+      {!!quote?.far && !!quote.builds && <small>{tr("{n} tiles too far from a road", { n: quote.far })}</small>}
+    </p>
+  );
+}
+
 /** Beside what waits on the island: take it back, turn it, or build it. The engine moves the bar along. */
 export default function DraftBar() {
   const { draft, send } = useIsland();

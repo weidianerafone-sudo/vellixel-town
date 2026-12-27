@@ -1,7 +1,9 @@
 import { itemOf, type GroundTool } from "../art/catalog";
 import { UNIT } from "../art/iso";
-import { buildLut } from "../art/palette";
+import { buildLut, MARK, R } from "../art/palette";
 import { getSprite, type SpriteKey } from "../art/registry";
+import { planOf, type Plan } from "../world/plans";
+import { quarterOf } from "../world/quarter";
 import { bakeRegion, worldSize } from "../world/chunk";
 import { Mat, type World } from "../world/types";
 
@@ -13,6 +15,9 @@ interface Picture {
 
 /** Zones show what grows in them. */
 const ZONE_PICTURE: Record<string, string> = { "zone.home": "building.hut", "zone.shop": "building.market", "zone.work": "building.workshop", "zone.farm": "building.plot", "zone.none": "ground.grass" };
+
+const ZONE_INK: Record<string, [number, number]> = { "zone.home": [MARK[0], MARK[0]], "zone.shop": [MARK[1], MARK[1]], "zone.work": [MARK[2], MARK[2]], "zone.farm": [R.grass[4], R.earth[2]] };
+const ROOF_INK: Record<string, [number, number]> = { "zone.home": [R.tile[2], R.tile[3]], "zone.shop": [R.lacquer[2], R.lacquer[3]], "zone.work": [R.wood[1], R.wood[2]] };
 
 const known = new Map<string, ImageData>();
 let lut: Uint8Array | null = null;
@@ -51,12 +56,58 @@ function spritePicture(id: SpriteKey, variant = 0): Picture {
   return { w: x1 - x0, h: y1 - y0, slot: (x, y) => f.px[(y + y0) * f.w + x + x0] };
 }
 
+/** A ready-made plot, seen as a small model: its road, its zones and a house on each piece of ground. */
+function plotPicture(plan: Plan, max: number): Picture {
+  const q = quarterOf(plan, true);
+  const hw = Math.max(2, Math.min(8, Math.floor((max - 2) / (q.w + q.d))));
+  const base = 3;
+  const room = 10;
+  const [w, h] = [(q.w + q.d) * hw, Math.ceil(((q.w + q.d) * hw) / 2) + base + room];
+  const px = new Uint8Array(w * h);
+  const ink = (id: string | null) => ZONE_INK[id ?? ""] ?? (id === "ground.paddy" ? [R.water[2], R.crop[1]] : id ? [R.sand[2], R.sand[1]] : [R.grass[3], R.grass[2]]);
+  const dot = (x: number, y: number, c: number) => x >= 0 && y >= 0 && x < w && y < h && (px[y * w + x] = c);
+  const tile = (x: number, y: number): [number, number] => {
+    const [a, b] = [(x + 0.5 - q.d * hw) / hw, ((y + 0.5 - room) * 2) / hw];
+    return [(a + b) / 2, (b - a) / 2];
+  };
+  for (let x = 0; x < w; x++)
+    for (let y = 0; y < h; y++) {
+      const [i, j] = tile(x, y);
+      if (i >= 0 && j >= 0 && i < q.w && j < q.d) {
+        const [plain, dark] = ink(q.ground[Math.floor(j) * q.w + Math.floor(i)]);
+        dot(x, y, (Math.floor(i) + Math.floor(j)) % 2 ? dark : plain);
+        for (let d = 1; d <= base; d++) dot(x, y + d, x < q.d * hw ? R.earth[1] : R.earth[2]);
+      }
+    }
+  // Houses, from the back to the front.
+  const used = new Set<number>();
+  for (let j = 0; j < q.d; j++)
+    for (let i = 0; i < q.w; i++) {
+      const id = q.ground[j * q.w + i];
+      const size = id === "zone.farm" ? 0 : id?.startsWith("zone.") ? 2 : 0;
+      if (!size) continue;
+      const under = [0, 1].flatMap((b) => [0, 1].map((a) => (j + b) * q.w + i + a));
+      if (i + 2 > q.w || j + 2 > q.d || under.some((k) => used.has(k) || q.ground[k] !== id)) continue;
+      under.forEach((k) => used.add(k));
+      const [cx, cy] = [(i - j + q.d) * hw, ((i + j + 2) * hw) / 2 + room];
+      const r = Math.max(2, Math.round(hw * 1.3));
+      const tall = Math.max(2, Math.round(hw * 0.7));
+      const roof = ROOF_INK[id!];
+      for (let x = -r; x < r; x++) {
+        const reach = Math.floor((r - Math.abs(x + 0.5)) / 2);
+        for (let y = -reach - 1; y <= reach; y++) for (let up = 0; up <= tall; up++) dot(cx + x, Math.round(cy) + y - up, up === tall ? roof[x < 0 ? 1 : 0] : x < 0 ? R.plaster[2] : R.plaster[1]);
+      }
+    }
+  return { w, h, slot: (x, y) => px[y * w + x] };
+}
+
 /** Picture of an item no larger than `max` pixels. Large ones keep every second or third pixel. */
 export function picture(id: string, max: number): ImageData {
   let img = known.get(id);
   if (img) return img;
   const item = itemOf(ZONE_PICTURE[id] ?? id);
-  const p = item && "ground" in item ? groundPicture(item.ground) : spritePicture((item?.id ?? id.split("#")[0]) as SpriteKey, Number(id.split("#")[1] ?? 0));
+  const plan = planOf(id);
+  const p = plan ? plotPicture(plan, max) : item && "ground" in item ? groundPicture(item.ground) : spritePicture((item?.id ?? id.split("#")[0]) as SpriteKey, Number(id.split("#")[1] ?? 0));
   lut ??= buildLut({ hour: 12, season: "spring", tick: 0, snow: false, gloom: 0 });
   const step = Math.ceil(Math.max(p.w, p.h) / max);
   img = new ImageData(Math.floor(p.w / step), Math.floor(p.h / step));

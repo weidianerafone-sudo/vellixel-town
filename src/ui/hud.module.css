@@ -1023,6 +1023,20 @@
 }
 
 /* What waits on the island, with the tick and the cross. */
+.hud .size {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  margin: 0;
+  padding: 4px 10px;
+  background: var(--base);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
+}
+
 .draft {
   position: absolute;
   left: 0;

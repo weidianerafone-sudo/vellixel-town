@@ -53,6 +53,8 @@ export interface Hand extends Tool {
   discard(): void;
   /** World pixel under which the buttons for what waits belong. */
   pin(): Point | null;
+  /** World pixel beside which the size of a drag is told. */
+  tip?(): Point | null;
   removePicked(): void;
   clear(what: "mine" | "all"): void;
   step(back: boolean): void;

@@ -5,7 +5,7 @@ import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edi
 import { shiftOf } from "../world/generate";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { boost, gradeOf, reachOf, shareOf, upkeepAt } from "./upgrades";
-import { capOfKey, charm, cityItem, CROSSING, DAYS, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
+import { capOfKey, charm, cityItem, CROSSING, DAYS, LEAST, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
 import { remember, reward } from "./annals";
 import { active, circlePay, lift, serve } from "./circle";
 import { labour, storeOf } from "./market";
@@ -76,6 +76,12 @@ export interface Deal {
 
 /** What the player gets for finishing the guide. */
 export const GUIDE_GIFT = 300;
+
+/** What grows on tiles that are too narrow for a building. The first is for farms. */
+const GARDEN: Record<"home" | "moon", SpriteKey[]> = {
+  home: ["nature.vegetables", "nature.flowers", "nature.azalea", "nature.bush"],
+  moon: ["nature.stargrass", "nature.moonflower", "nature.glowcap", "nature.starbloom"],
+};
 
 export const noDeal = (): Deal => ({ tiles: [], tilePrice: [], add: [], addPrice: 0, remove: [], removePrice: 0, zones: [], zonePrice: 0, lots: [] });
 export const flip = (d: Deal): Deal => ({
@@ -818,23 +824,97 @@ export class Town {
   sketch(zone: Land, tiles: number[]): Spot[] {
     this.fresh();
     const { n, world, city } = this;
-    const [key] = this.tiers[zone][0].keys;
-    const left = new Set(tiles.filter((k) => !this.full[k] && !isRoad(world.mat[k]) && !isWet(world.mat[k]) && world.mat[k] !== Mat.Paddy && this.door[k] >= 0));
-    const out: Spot[] = [];
+    const left = new Set(tiles.filter((k) => !this.full[k] && !isRoad(world.mat[k]) && !isWet(world.mat[k]) && world.mat[k] !== Mat.Paddy));
     const rows = [...left].sort((a, b) => this.doorFar[a] - this.doorFar[b] || a - b);
+    return city.money < 0 && !city.sandbox ? [] : this.settle(zone, left, rows, n, (k) => world.level[k], (k) => this.door[k] >= 0 && this.sideRoad(k), (k) => this.door[k] >= 0);
+  }
+
+  /** Puts small buildings side by side on free tiles, in this order. */
+  private settle(zone: Land, left: Set<number>, rows: number[], n: number, level: (k: number) => number, side: (k: number) => boolean, road: (k: number) => boolean): Spot[] {
+    const { keys } = this.tiers[zone][0];
+    const out: Spot[] = [];
     for (const k of rows) {
       if (out.length >= 80) break;
-      for (const facing of this.sideRoad(k) ? [1, 0] : [0, 1]) {
-        const [w, d] = footprintOf(key, facing);
-        const here: number[] = [];
-        for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) here.push(k + j * n + i);
-        if (!here.every((q) => left.has(q) && world.level[q] === world.level[k])) continue;
-        for (const q of here) left.delete(q);
-        out.push({ key, variant: 0, facing, x: (k % n) + w, y: Math.floor(k / n) + d });
-        break;
-      }
+      if (!left.has(k)) continue;
+      // How far the free ground goes on, so that no strip of one tile is left.
+      const run = (step: number) => {
+        let q = 1;
+        while (q < 6 && left.has(k + q * step)) q++;
+        return q;
+      };
+      const [long, deep] = [run(1), run(n)];
+      let best: { spot: Spot; here: number[]; strips: number } | null = null;
+      for (const facing of side(k) ? [1, 0] : [0, 1])
+        for (const key of keys) {
+          const [w, d] = footprintOf(key, facing);
+          const strips = +(long - w === 1) + +(deep - d === 1);
+          if (best && strips >= best.strips) continue;
+          const here: number[] = [];
+          for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) here.push(k + j * n + i);
+          if (here.every((q) => left.has(q) && level(q) === level(k)) && here.some(road)) best = { spot: { key, variant: 0, facing, x: (k % n) + w, y: Math.floor(k / n) + d }, here, strips };
+        }
+      if (!best) continue;
+      for (const q of best.here) left.delete(q);
+      out.push(best.spot);
     }
-    return city.money < 0 && !city.sandbox ? [] : out;
+    return out;
+  }
+
+  /** The first buildings on a ready-made plot that lies there. */
+  sketchPlot(q: Quarter, x: number, y: number): Spot[] {
+    const { n } = this;
+    return ZONES.flatMap((zone) => {
+      const tiles = q.ground.flatMap((id, i) => (zoneOf(id) === zone ? [(y + Math.floor(i / q.w)) * n + x + (i % q.w)] : []));
+      return tiles.length ? this.settle(zone, new Set(tiles), tiles, n, () => 0, () => false, () => true) : [];
+    });
+  }
+
+  /** A building on this tile of a zone can still have a road near it. */
+  reaches(k: number, zone: Land): boolean {
+    this.fresh();
+    const r = LEAST[zone] - 1;
+    for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (this.door[k + b * this.n + a] >= 0) return true;
+    return false;
+  }
+
+  private narrow: { at: number; tiles: Set<number> } = { at: -1, tiles: new Set() };
+  /** Zoned tiles near a road where even the smallest building finds no room. They become gardens. */
+  leftovers(): Set<number> {
+    this.fresh();
+    if (this.narrow.at === this.surveys) return this.narrow.tiles;
+    const { n } = this;
+    const tiles = new Set<number>();
+    for (const zone of ZONES) {
+      const sizes = [...new Set(this.tiers[zone][0].keys.flatMap((key) => [0, 1].map((f) => footprintOf(key, f).join())))].map((s) => s.split(",").map(Number));
+      const roomy = new Set<number>();
+      const open: number[] = [];
+      this.city.zones.forEach((z, k) => z === zone && !this.full[k] && this.reaches(k, zone) && open.push(k));
+      for (const k of open)
+        if (!roomy.has(k))
+          search: for (const [w, d] of sizes)
+            for (let b = 0; b < d; b++)
+              for (let a = 0; a < w; a++) {
+                const spot = this.fits(zone, (k % n) - a, Math.floor(k / n) - b, w, d, null);
+                if (!spot) continue;
+                for (const q of spot.tiles) roomy.add(q);
+                break search;
+              }
+      for (const k of open) if (!roomy.has(k)) tiles.add(k);
+    }
+    this.narrow = { at: this.surveys, tiles };
+    return tiles;
+  }
+
+  /** Why nothing stands on a zoned tile yet, or null where that is no question. */
+  whyEmpty(k: number): string | null {
+    this.fresh();
+    const zone = this.city.zones[k] as Zone;
+    if (!zone || this.full[k]) return null;
+    if (!this.reaches(k, zone)) return "Too far from a road. Buildings stand within 3 tiles of one.";
+    if (this.leftovers().has(k)) return "Too narrow or uneven for a building, so it becomes a garden.";
+    if (this.city.money < 0 && !this.city.sandbox) return "The town is in debt, so nobody builds.";
+    if (this.demand[zone] <= 0.02) return zone === Zone.Home ? "This plot waits for new residents. They come when there is more work." : "This plot waits until more people live here.";
+    return "This plot is ready. Builders come little by little.";
   }
 
   /** The nearest road runs along x and not along y. */
@@ -1589,9 +1669,12 @@ export class Town {
       const open = tries > 0 ? this.openTiles(zone) : [];
       const [tier] = this.tiers[zone];
       for (; tries > 0 && open.length; tries--) {
-        const key = tier.keys[Math.floor(this.random() * tier.keys.length)];
-        let best: { score: number; x: number; y: number; facing: number; tiles: number[] } | null = null;
-        for (let q = 0; q < 30; q++) {
+        const first = Math.floor(this.random() * tier.keys.length);
+        let best: { key: SpriteKey; score: number; strip: number; x: number; y: number; facing: number; tiles: number[] } | null = null;
+        // Another kind of house takes the place when this one finds none, or would leave a strip where nothing fits.
+        for (let q = 0; q < 30 * tier.keys.length; q++) {
+          const key = tier.keys[(first + Math.floor(q / 30)) % tier.keys.length];
+          if (q % 30 === 0 && best && !best.strip) break;
           const k = open[Math.floor(this.random() * open.length)];
           const facing = this.random() < 0.5 ? 1 : 0;
           const [w, d] = footprintOf(key, facing);
@@ -1602,9 +1685,14 @@ export class Town {
           let score = -Math.min(...spot.tiles.map((t) => this.doorFar[t])) * 0.8 + this.random();
           for (let i = -1; i <= w; i++) for (const j of [-1, d]) score += this.edge(zone, (y + j) * n + x + i) ? 0.7 : 0;
           for (let j = 0; j < d; j++) for (const i of [-1, w]) score += this.edge(zone, (y + j) * n + x + i) ? 0.7 : 0;
-          if (!best || score > best.score) best = { score, x, y, facing: w === d ? this.faceOf(x, y, w, d) : facing, tiles: spot.tiles };
+          let strip = 0;
+          const gap = (a: number, b: number) => !this.edge(zone, a) && !taken.has(a) && (this.edge(zone, b) || taken.has(b));
+          for (let i = 0; i < w; i++) strip += +gap((y - 1) * n + x + i, (y - 2) * n + x + i) + +gap((y + d) * n + x + i, (y + d + 1) * n + x + i);
+          for (let j = 0; j < d; j++) strip += +gap((y + j) * n + x - 1, (y + j) * n + x - 2) + +gap((y + j) * n + x + w, (y + j) * n + x + w + 1);
+          score -= strip * 1.1;
+          if (!best || score > best.score) best = { key, score, strip, x, y, facing: w === d ? this.faceOf(x, y, w, d) : facing, tiles: spot.tiles };
         }
-        if (best) put(key, zone, 1, best.x, best.y, best.facing, best.tiles, [], zone === Zone.Home ? 1 : 0, 50);
+        if (best) put(best.key, zone, 1, best.x, best.y, best.facing, best.tiles, [], zone === Zone.Home ? 1 : 0, 50);
       }
     }
 
@@ -1641,6 +1729,8 @@ export class Town {
       if (best) put(best.key, l.zone, tier, best.x, best.y, best.facing, best.tiles, best.gives, l.zone === Zone.Home ? Math.min(capOfKey(next, best.key), best.gives.reduce((s, g) => s + g.pop, 0)) : 0, l.happy);
     }
 
+    this.garden(add, taken);
+
     // Houses that nobody wants fall down after a while.
     for (const l of city.lots.values()) {
       if (l.empty < (l.zone === Zone.Home ? 45 : 90) || l.age < 60) continue;
@@ -1651,6 +1741,21 @@ export class Town {
     this.commit({ tiles: [], add, remove });
     for (const l of fresh) city.lots.set(l.id, l);
     this.stale = true;
+  }
+
+  /** Neighbours plant flowers where no building fits. */
+  private garden(add: Placed[], taken: Set<number>): void {
+    const { n, world, city } = this;
+    const beside = (k: number) => [1, -1, n, -n].some((d) => city.lots.has(this.full[k + d] - 1));
+    const bare = [...this.leftovers()].filter((k) => !taken.has(k) && !isRoad(world.mat[k]) && beside(k));
+    if (!bare.length) return;
+    const grown = new Set(world.objects.filter((o) => isPlant(o.key)).map((o) => Math.floor(o.y) * n + Math.floor(o.x)));
+    const free = bare.filter((k) => !grown.has(k));
+    for (let q = 0; q < 3 && free.length; q++) {
+      const [k] = free.splice(Math.floor(this.random() * free.length), 1);
+      const key = GARDEN[city.place === "moon" ? "moon" : "home"][city.zones[k] === Zone.Farm ? 0 : Math.floor(this.random() * 4)];
+      add.push({ id: this.id(), key, variant: Math.floor(this.random() * defOf(key).variants), facing: 0, x: (k % n) + 0.5, y: Math.floor(k / n) + 0.5 });
+    }
   }
 
   private edge(zone: Zone, k: number): boolean {

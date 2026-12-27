@@ -89,6 +89,7 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `node scripts/heaven.mjs laptop` | Roket dan Negeri Awan di kota. Juga `phone`, `small`, `side` |
 | `node scripts/abyss.mjs laptop` | Kapal selam, Abyssal Dome, festival, koleksi, dan monster di kota. Juga `phone`, `small`, `side` |
 | `node scripts/portal.mjs laptop` | Inventaris Jepang dan Sihir (gambar tiap kartu, jumlah sama), portal dan roket di Membangun bebas, jalan pulang, dan simpanan. Juga `phone` |
+| `node scripts/plots.mjs laptop` | Tarikan 2 x 2 yang mudah, petak tanpa sisa kosong, petak siap pakai, sawah. Juga `phone`, `small`, `side` |
 | `node scripts/zones.mjs laptop` | Zona, tombol jeda dan kecepatan, bangunan yang naik bertahap, peta kecil. Juga `phone` |
 | `node scripts/settings.mjs laptop` | Semua pilihan di menu Pengaturan bekerja dan diingat. Juga `phone`, `small` dan `side` |
 | `node scripts/loading.mjs` | Layar pembuka |

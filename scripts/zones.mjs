@@ -53,7 +53,7 @@ await up();
 await page.waitForTimeout(300);
 check("a dropped card waits for the green tick", (await zonesOf(2)) === shops && (await state("draft"))?.ok === true, await state("draft"));
 await agree(page, touch);
-check("a card that is dropped paints a whole plot", (await zonesOf(2)) - shops >= 6, (await zonesOf(2)) - shops);
+check("a card that is dropped paints room for a building", (await zonesOf(2)) - shops === 4, (await zonesOf(2)) - shops);
 check("the hand is empty then and the menu is back", (await state("item")) === null && (await page.locator("#cards").isVisible()), [await state("item"), await state("panel")]);
 await press(page.locator('[data-item="zone.shop"]'));
 await page.waitForTimeout(200);

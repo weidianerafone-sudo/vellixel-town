@@ -1,3 +1,6 @@
+import type { Plan } from "../world/plans";
+import { PLOTS } from "../world/plots";
+import { quarterOf } from "../world/quarter";
 import { isHouse, ITEMS, itemOf, OUTING, PORTALS, type Item } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
 import { Mat } from "../world/types";
@@ -269,8 +272,8 @@ export const TRACK: Partial<Record<Mat, { price: number }>> = { [Mat.Rail]: { pr
 export const CROSSING = { bare: 0.8, post: 1.5 };
 export const TOLL = { each: 0.14, most: 260 };
 export const ZONE_PRICE = 3;
-/** Tiles that one click paints: room for the first building and for a better one later. */
-export const PLOT: Record<Land, [number, number]> = { [Zone.Home]: [4, 4], [Zone.Shop]: [3, 3], [Zone.Work]: [3, 3], [Zone.Farm]: [4, 4] };
+/** The side of the smallest zone for each kind: one small building fits. */
+export const LEAST: Record<Land, number> = { [Zone.Home]: 2, [Zone.Shop]: 2, [Zone.Work]: 2, [Zone.Farm]: 3 };
 
 export const RICE = {
   /** Meals for a month from one paddy tile. */
@@ -387,6 +390,14 @@ const ABOUT: Partial<Record<SpriteKey, string>> = {
   "building.pylon": "A dome against monsters and dragons. Needs mana",
 };
 
+export const zoneOf = (id: string | null): Zone | null => ({ "zone.home": Zone.Home, "zone.shop": Zone.Shop, "zone.work": Zone.Work, "zone.farm": Zone.Farm, "zone.none": Zone.None })[id ?? ""] ?? null;
+
+/** What a ready-made plot costs on level ground. */
+function plotPrice(p: Plan): number {
+  const sum = quarterOf(p, true).ground.reduce((s, id) => s + (id === null ? 0 : zoneOf(id) ? ZONE_PRICE : id === "ground.paddy" ? RICE.price : ROAD[Mat.Path]!.price), 0);
+  return Math.round(sum);
+}
+
 export const CITY_ITEMS: CityItem[] = [
   ground("ground.path", "Roads", ROAD[Mat.Path]!.price, 0, undefined, "Carries few people"),
   ground("ground.flag", "Roads", ROAD[Mat.Flag]!.price, 1, "Stone road", "Carries many people"),
@@ -399,6 +410,7 @@ export const CITY_ITEMS: CityItem[] = [
   { id: "zone.work", label: "Workshops", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Work for many" },
   { id: "zone.farm", label: "Farms", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Food and some work" },
   { id: "zone.none", label: "Clear zone", tab: "Zones", price: 0, rank: 0, each: true, about: "Empty tiles only" },
+  ...PLOTS.map((p): CityItem => ({ id: `plan.${p.id}`, label: p.label, tab: "Zones", price: plotPrice(p), rank: 0, about: p.about })),
   ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Portals", PORTALS], ["Trade", TRADES], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id], ...(ERA_OF[id] ? { era: ERA_OF[id] } : {}) }))),
   ...PRIZES.map((id, i): CityItem => ({ id, label: defOf(id).label, tab: "Story", price: 250, rank: 0, chapter: i + 1, about: "Everybody around it is proud" })),
   { id: "building.sunaltar", label: defOf("building.sunaltar").label, tab: "Story", price: 30000, rank: 5, sun: true, about: "Brings the sun back above the clouds" },
@@ -416,7 +428,6 @@ export const CITY_ITEMS: CityItem[] = [
 
 const byId = new Map(CITY_ITEMS.map((i) => [i.id, i]));
 export const cityItem = (id: string | null) => (id ? byId.get(id) : undefined);
-export const zoneOf = (id: string | null): Zone | null => ({ "zone.home": Zone.Home, "zone.shop": Zone.Shop, "zone.work": Zone.Work, "zone.farm": Zone.Farm, "zone.none": Zone.None })[id ?? ""] ?? null;
 
 /** How much nicer a thing makes the homes around it. */
 export function charm(key: SpriteKey): number {

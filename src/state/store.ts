@@ -299,7 +299,9 @@ export interface IslandState {
   speed: Speed;
   layer: Layer | null;
   /** What the drag under way would cost, or why it does not work. */
-  quote: { cost: number; why: string | null; builds?: number; warn?: string } | null;
+  quote: { cost: number; why: string | null; builds?: number; warn?: string; far?: number } | null;
+  /** How large the drag in hand is, such as "2 x 2". */
+  size: string | null;
   /** What lies on the island and waits for the green tick, or why it cannot stay there. */
   draft: Draft | null;
   /** Rank that was just reached. */
@@ -381,6 +383,7 @@ export const useIsland = create<IslandState>((set) => ({
   speed: 1,
   layer: null,
   quote: null,
+  size: null,
   draft: null,
   promoted: null,
   dawn: null,

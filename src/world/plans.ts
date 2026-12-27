@@ -1,4 +1,5 @@
 import type { Realm } from "../art/catalog";
+import { PLOTS } from "./plots";
 
 /** Ready-made quarters to put down in one go, or to learn from. Tiles count from the top corner of the quarter. */
 
@@ -226,6 +227,6 @@ export const PLANS: Plan[] = [
   ...everywhere(3, "Cloud", "ground.ribbon", "ground.feather"), ...everywhere(4, "Abyss", "ground.porthole", "ground.nacre"),
 ];
 
-const byId = new Map(PLANS.map((p) => [`plan.${p.id}`, p]));
+const byId = new Map([...PLANS, ...PLOTS].map((p) => [`plan.${p.id}`, p]));
 /** The quarter in hand, if that is what the item is. */
 export const planOf = (item: string | null) => (item ? byId.get(item) : undefined);

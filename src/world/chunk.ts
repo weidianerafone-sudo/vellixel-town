@@ -122,6 +122,11 @@ export const bakeChunk = (world: World, cx: number, cy: number) => bakeRegion(wo
 
 /** Bakes the ground of any rectangle in world pixels. Two bakes that overlap agree on every shared pixel. */
 export function bakeRegion(world: World, left: number, top: number, wide: number, high: number): BakeResult {
+  let [lastI, lastJ, last] = [-1, -1, [] as number[]];
+  const dykesAt = (i: number, j: number) => {
+    if (i !== lastI || j !== lastJ) [lastI, lastJ, last] = [i, j, dykes(world, i, j)];
+    return last;
+  };
   const n = world.size;
   const full = worldSize(n);
   const X0 = left - PAD;
@@ -419,14 +424,18 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
         return [R.earth[3], R.sand[1], R.sand[1], R.sand[2]][quant((t - 0.22) * 6.4 + th * 0.3, 4)];
       }
       case Mat.Paddy: {
-        const fu = (((u - 104) % 8) + 8) % 8;
-        const fv = (((v - 106) % 5) + 5) % 5;
-        const edge = Math.min(fu, 8 - fu, fv, 5 - fv);
-        if (edge < 0.17) return R.grass[fu < 0.17 || fv < 0.17 ? 4 : 3];
-        // The bank below each dyke that faces the viewer shows bare earth.
-        if (fu < 0.27 || fv < 0.27) return R.earth[1];
-        const t = fbm(u * 0.5 - v * 0.2, v * 0.8 + u * 0.3, 57, 2) + th * 0.05;
-        return t > 0.62 ? R.water[3] : t > 0.42 ? R.water[2] : R.water[1];
+        const [i, j] = [Math.floor(u), Math.floor(v)];
+        const [fu, fv] = [u - i, v - j];
+        const [west, east, north, south] = dykesAt(i, j).map((w, q) => (w ? [fu, 1 - fu, fv, 1 - fv][q] / w : 9));
+        const edge = Math.min(west, east, north, south);
+        // A grass dyke on every side, lighter where the sun falls on it.
+        if (edge < DYKE - 0.06) return R.grass[Math.min(west, north) < DYKE ? 4 : 3];
+        if (edge < DYKE) return R.earth[2];
+        // The bank below the dykes at the back shows bare earth, and its shade lies on the water.
+        if (Math.min(west, north) < DYKE + 0.08) return R.earth[2];
+        if (Math.min(west, north) < DYKE + 0.17) return R.water[1];
+        const t = fbm(u * 0.4 - v * 0.2, v * 0.6 + u * 0.2, 57, 2) + th * 0.04;
+        return t > 0.6 ? R.water[3] : R.water[2];
       }
       case Mat.Sand: {
         const wet = toWater[k];
@@ -659,27 +668,51 @@ function stampGround(s: Stamp): void {
     }
 }
 
-/** Rice in straight rows. Every fourth field is left as open water. */
+/** Half the width of a dyke around a field, in tiles. */
+const DYKE = 0.17;
+/** A long field is cut into beds along lines this many tiles apart. */
+const BED = 8;
+
+/** How wide the dyke is on the west, east, north and south side of a paddy tile: whole around a field, and half between two beds. */
+function dykes(world: World, i: number, j: number): number[] {
+  const n = world.size;
+  const field = (x: number, y: number) => x >= 0 && y >= 0 && x < n && y < n && world.mat[y * n + x] === Mat.Paddy && world.level[y * n + x] === world.level[j * n + i];
+  // No bed is narrower than three tiles.
+  const cut = (x: number, y: number, a: number, b: number) => (a ? x : y) % BED === 0 && [-3, -2, -1, 1, 2].every((q) => field(x + q * a, y + q * b));
+  const side = (a: number, b: number) => {
+    if (!field(i + a, j + b)) return 1;
+    const [x, y] = [i + Math.max(a, 0), j + Math.max(b, 0)];
+    return cut(x, y, Math.abs(a), Math.abs(b)) ? 0.6 : 0;
+  };
+  return [side(-1, 0), side(1, 0), side(0, -1), side(0, 1)];
+}
+
+/** Rice in even rows, a clump at a time, on every tile that is a paddy. */
 function stampPaddies(world: World, s: Stamp, full: { ox: number; oy: number }): void {
   const n = world.size;
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       if (world.mat[j * n + i] !== Mat.Paddy) continue;
-      if (hash(Math.floor((i - 104) / 8), Math.floor((j - 106) / 5), 66) < 0.25) continue;
       const lift = world.level[j * n + i] * LEVEL_H;
       const bx = (i - j) * UNIT + full.ox - s.X0;
       if (bx < -40 || bx > s.w + 40) continue;
-      for (let b = 2; b < UNIT; b += 5)
-        for (let a = 1; a < UNIT; a += 3) {
-          const fu = (((i + a / UNIT - 104) % 8) + 8) % 8;
-          const fv = (((j + b / UNIT - 106) % 5) + 5) % 5;
-          if (fu < 0.5 || fu > 7.6 || fv < 0.5 || fv > 4.6) continue;
+      const [west, east, north, south] = dykes(world, i, j).map((w) => (w ? 4 : 0));
+      // Along a strip of one tile the rows run its whole length.
+      const strip = !!west && !!east && !(north && south);
+      for (let q = 4; q < UNIT; q += 8)
+        for (let r = 2; r < UNIT; r += 4) {
+          const [a, b] = strip ? [q === 4 ? 6 : 12, r] : [r, q];
+          if (a < west || a > UNIT - east || b < north || b > UNIT - south) continue;
           const x = bx + a - b;
           const y = Math.floor(((i + j) * UNIT + a + b) / 2) + full.oy - s.Y0 - lift;
           if (!onTop(s, x, y, Mat.Paddy)) continue;
-          s.slot[y * s.w + x] = R.crop[0];
-          s.slot[(y - 1) * s.w + x] = R.crop[1];
-          if ((a + b) % 2) s.slot[(y - 2) * s.w + x] = R.crop[2];
+          // A clump: its shade on the water, the stems, and leaves that lean out to both sides.
+          const dot = (dx: number, dy: number, c: number) => (s.slot[(y + dy) * s.w + x + dx] = c);
+          dot(-1, 1, R.water[1]), dot(0, 1, R.water[1]), dot(1, 1, R.water[1]);
+          dot(-1, 0, R.crop[0]), dot(0, 0, R.crop[0]), dot(1, 0, R.crop[0]);
+          dot(-2, -1, R.crop[1]), dot(-1, -1, R.crop[0]), dot(0, -1, R.crop[1]), dot(1, -1, R.crop[0]);
+          dot(-2, -2, R.crop[1]), dot(0, -2, R.crop[1]), dot(1, -2, R.crop[1]);
+          dot(-1, -3, R.crop[2]), dot(1, -3, R.crop[2]);
         }
     }
 }

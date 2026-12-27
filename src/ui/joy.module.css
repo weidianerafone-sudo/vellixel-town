@@ -367,3 +367,35 @@
   font-size: 20px;
   touch-action: manipulation;
 }
+
+/* The beast breathes and sways slowly while it waits for the next stroke. */
+.monster canvas {
+  transform-origin: 50% 100%;
+  animation: sway 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+.arena[data-realm="3"] .monster canvas,
+.arena[data-realm="4"] .monster canvas {
+  animation-name: hover;
+}
+
+@keyframes sway {
+  0%, 100% { transform: translate3d(-9px, 0, 0) scaleY(1); }
+  25% { transform: translate3d(0, 0, 0) scaleY(1.035); }
+  50% { transform: translate3d(9px, 0, 0) scaleY(1); }
+  75% { transform: translate3d(0, 0, 0) scaleY(1.035); }
+}
+
+@keyframes hover {
+  0%, 100% { transform: translate3d(-9px, 3px, 0); }
+  25% { transform: translate3d(0, -5px, 0); }
+  50% { transform: translate3d(9px, 3px, 0); }
+  75% { transform: translate3d(0, -5px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .monster canvas {
+    animation: none;
+  }
+}

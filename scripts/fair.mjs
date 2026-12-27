@@ -116,11 +116,16 @@ await send({ do: "wake" });
 await page.waitForTimeout(500);
 await press(page.locator('[data-opens="hunt"]'));
 await press(page.locator("[data-face]"));
+const sways = () => page.evaluate(() => { const b = document.querySelector("dialog[data-hunt] canvas[role=img]").getBoundingClientRect(); return b.x; });
+const x0 = await sways();
+await page.waitForTimeout(500);
+const x1 = await sways();
+check("the beast sways, and slowly", x0 !== x1 && Math.abs(x1 - x0) < 8, [x0, x1]);
 const end = await page.evaluate(() => new Promise((then) => {
   const start = performance.now();
   const look = () => {
     const d = document.querySelector("dialog[data-hunt]");
-    if (!d || d.dataset.hunt !== "play" || performance.now() - start > 40000) return then(d?.dataset.hunt);
+    if (!d || d.dataset.hunt !== "play" || performance.now() - start > 60000) return then(d?.dataset.hunt);
     const middle = (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
     const [x, y] = middle(d.querySelector("[data-light]"));
     const near = [...d.querySelector("svg g").children].map((r) => [Math.hypot(middle(r)[0] - x, middle(r)[1] - y), r.getAttribute("fill")]).sort((p, q) => p[0] - q[0])[0];

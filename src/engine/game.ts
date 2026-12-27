@@ -1414,6 +1414,16 @@ export class Game implements Stage {
 
   /** The tick and the cross stay beside what waits, and inside the screen. */
   private placeDraft(): void {
+    const tip = document.querySelector<HTMLElement>("[data-size]");
+    const q = tip && this.editor?.tip?.();
+    if (tip && q) {
+      const k = this.cam.scale / (window.devicePixelRatio || 1);
+      const ui = tip.getBoundingClientRect().width / (tip.offsetWidth || 1) || 1;
+      const x = Math.max(8, Math.min(innerWidth - tip.offsetWidth * ui - 8, (q.x - this.cam.left) * k - (tip.offsetWidth * ui) / 2));
+      const y = Math.max(72, (q.y - this.cam.top) * k - tip.offsetHeight * ui - (matchMedia("(pointer: coarse)").matches ? 52 : 26));
+      tip.style.transform = `translate(${Math.round(x / ui)}px, ${Math.round(y / ui)}px)`;
+      tip.style.visibility = "visible";
+    }
     const el = document.querySelector<HTMLElement>("[data-draft]");
     const p = el && this.editor?.pin();
     if (!el || !p) return;
