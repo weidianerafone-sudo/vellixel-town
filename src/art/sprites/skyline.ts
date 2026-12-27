@@ -8,6 +8,7 @@ import * as hv from "./heavens";
 import { step, type Ramp } from "./homes";
 import type { Family, Kind } from "./leisure";
 import { cap, crystal, GEMS } from "./moon";
+import { GIANTS, type Giant } from "./tomorrow";
 import { GLOW, GOLD, hue, light, MANA, part, plant, WHITE, type World } from "./worlds";
 
 /**
@@ -21,7 +22,7 @@ const shine = (w: World, k: Tower) => (w === 1 && k.age === 5 ? MINT : GLOW[w]);
 const { sin, cos, PI, floor, round, max, min, abs, sqrt } = Math;
 const MINT = MARK[3];
 type Shelf = "Homes" | "Shops" | "Work" | "Farms" | "Public" | "Leisure";
-type Plan = "slab" | "steps" | "round" | "twin" | "trio" | "twist" | "pyramid" | "arch" | "needle" | "ring" | "terrace" | "stack";
+type Plan = "slab" | "steps" | "round" | "twin" | "trio" | "twist" | "pyramid" | "arch" | "needle" | "ring" | "terrace" | "stack" | Giant;
 type Crown = "flat" | "garden" | "mast" | "dome" | "spire" | "pad" | "sun" | "cap" | "sign" | "hoop";
 export interface Tower { name: string; size: [number, number]; plan: Plan; floors: number; crown: Crown; skin: Skin; age: Age; shelf: Shelf }
 const t = (name: string, size: [number, number], plan: Plan, floors: number, crown: Crown, age: Age, skin: Skin, shelf: Shelf): Tower => ({ name, size, plan, floors, crown, age, skin, shelf });
@@ -47,11 +48,19 @@ export const TOWERS: Record<string, Tower> = {
   steps: t("stepped skyscraper", [4, 4], "steps", 27, "spire", 4, "curtain", "Shops"),
   trio: t("triple towers", [5, 4], "trio", 23, "garden", 4, "grid", "Homes"),
   needle: t("space needle", [3, 3], "needle", 30, "hoop", 5, "shell", "Leisure"),
-  rings: t("ring tower", [4, 4], "ring", 28, "hoop", 5, "shell", "Leisure"),
-  spiral: t("spiral tower", [4, 4], "twist", 30, "spire", 5, "neo", "Homes"),
+  rings: t("ring tower", [4, 4], "orbit", 40, "hoop", 5, "shell", "Leisure"),
+  spiral: t("spiral tower", [4, 4], "helix", 42, "spire", 5, "neo", "Homes"),
   gateway: t("gate tower", [6, 3], "arch", 24, "garden", 5, "shell", "Shops"),
   pyramid: t("city pyramid", [6, 6], "pyramid", 22, "spire", 5, "neo", "Work"),
   farm: t("farm skyscraper", [4, 4], "stack", 18, "sun", 5, "green", "Farms"),
+  sail: t("sail tower", [4, 4], "sail", 46, "spire", 5, "shell", "Homes"),
+  eye: t("eye tower", [5, 4], "eye", 46, "spire", 5, "shell", "Work"),
+  grove: t("hanging garden", [5, 5], "grove", 34, "garden", 5, "green", "Leisure"),
+  lift: t("lift to the stars", [4, 4], "lift", 64, "hoop", 5, "shell", "Public"),
+  isle: t("floating island", [5, 5], "isle", 38, "garden", 5, "shell", "Leisure"),
+  neon: t("neon pagoda", [5, 5], "neon", 44, "sign", 5, "neo", "Shops"),
+  wave: t("wave tower", [4, 4], "wave", 42, "garden", 5, "shell", "Homes"),
+  pods: t("pod tower", [3, 3], "pods", 34, "spire", 5, "shell", "Homes"),
 };
 /** Beyond Japan, where houses know no ages, there are more of them. */
 export const FARTHER: Record<string, Tower> = {
@@ -190,6 +199,7 @@ function crown(p: Pen, w: World, k: Tower, x0: number, y0: number, x1: number, y
 }
 const GILT_: Ramp = hv.GILT;
 
+const giant = (id: Giant) => (p: Pen, w: World, k: Tower, v: number, W: number, D: number, z: number) => GIANTS[id](p, w, k.floors, v, W, D, z);
 const PLANS: Record<Plan, (p: Pen, w: World, k: Tower, v: number, W: number, D: number, z: number) => void> = {
   slab(p, w, k, v, W, D, z) {
     let q = mass(p, w, k, 4, 4, W - 4, D - 7, z, 1 + +(k.floors > 14), v, true);
@@ -333,17 +343,22 @@ const PLANS: Record<Plan, (p: Pen, w: World, k: Tower, v: number, W: number, D: 
     }
     crown(p, w, k, 9, 9, W - 9, D - 11, q, v);
   },
+  sail: giant("sail"), helix: giant("helix"), eye: giant("eye"), grove: giant("grove"), orbit: giant("orbit"), lift: giant("lift"), isle: giant("isle"), neon: giant("neon"), wave: giant("wave"), pods: giant("pods"),
 };
 
-/** What grows on the plots of a town in the future: one of six plans, as tall as the building asks for. */
+export const PEAKS = [1, 0.7, 1.3, 0.85, 1.12, 1.5, 0.75, 1.05, 1.2, 0.6];
+/** What grows on the plots of a town in the future: every design another giant, as tall as the building asks for. */
 export function future(p: Pen, W: number, D: number, floors: number, v: number, shelf: Shelf): void {
-  const wide = W >= 64 && D >= 48;
-  const [plan, crown, skin] = ([["ring", "hoop", "shell"], ["steps", "spire", "neo"], ["round", "dome", "shell"], [wide ? "twin" : "slab", "spire", "neo"], ["terrace", "garden", "shell"], ["twist", "spire", "neo"]] as [Plan, Crown, Skin][])[v % 6];
-  PLANS[plan](p, 1, { name: "", size: [W / 16, D / 16], plan, crown, skin, floors, age: 5, shelf }, v, W, D, 2);
+  const wide = W >= 64 && D >= 56;
+  const plans: Giant[] = shelf === "Shops" ? ["neon", "wave", "orbit", "eye", "sail", "neon", "helix", "pods", "isle", "wave"] : ["wave", "sail", "pods", "helix", "eye", "wave", "grove", "sail", "orbit", "pods"];
+  const plan = plans[v % plans.length];
+  // A skyline needs peaks and valleys.
+  floors = Math.round(floors * PEAKS[v % PEAKS.length]);
+  GIANTS[(plan === "eye" || plan === "isle" || plan === "grove") && !wide ? "sail" : plan](p, 1, floors, v, W, D, 2);
 }
 
 export const skylineOf = (w: World): Family =>
   Object.fromEntries(Object.entries(towersIn(w)).map(([id, k]): [string, Kind] => [id, {
-    name: k.name, size: k.size, high: k.floors * F + 130, still: true,
+    name: k.name, size: k.size, high: k.floors * F + (k.plan === "neon" ? 190 : 130), still: true,
     draw: (p, _w, v, _f, W, D, z) => PLANS[k.plan](p, w, k, v, W, D, z),
   }]));

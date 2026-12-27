@@ -537,7 +537,7 @@ export class Parade {
     if (now === this.feast) return;
     this.feast = now;
     const old = new Set(this.stalls);
-    for (let q = this.all.length - 1; q >= 0; q--) if (old.has(this.all[q]) || (!revel && this.all[q].air)) this.all.splice(q, 1);
+    for (let q = this.all.length - 1; q >= 0; q--) if (old.has(this.all[q]) || (!revel && this.all[q].key.startsWith("fx."))) this.all.splice(q, 1);
     this.stalls = [];
     const kept = plan && isWay(this.world.mat[plan.at]) ? plan.at : -1;
     this.hub = revel || soon ? (kept >= 0 ? kept : this.middle()) : -1;
@@ -628,6 +628,7 @@ export class Parade {
       p.frame = p.key === "fx.burst" ? Math.min(7, Math.floor((1.1 - p.life) * 7.3)) : Math.floor(p.run * 4);
     }
     this.summer(dt, s);
+    this.lanes(dt, s);
     if (!s.revel || this.hub < 0 || !dt || !s.amount) return;
     this.sparkle -= dt;
     if (this.sparkle > 0) return;
@@ -649,7 +650,40 @@ export class Parade {
     else fly("fx.bits", 6, 6, 14, 4, 0.15);
   }
 
+  /** In the future cars also fly between the towers, in rows that keep to a height and a way of their own. */
+  private lanes(dt: number, s: Scene): void {
+    if (s.age !== 5 || s.realm !== 1 || !dt || !s.amount || this.doors.length < 4) return;
+    this.lane -= dt;
+    if (this.lane > 0) return;
+    this.lane = 0.5 + Math.random() * 0.8;
+    if (this.all.reduce((c, p) => c + (p.air ? 1 : 0), 0) > 44) return;
+    const n = this.world.size;
+    let k = any(this.doors);
+    for (let q = 0; q < 40 && !s.near(k); q++) k = any(this.doors);
+    // Towers at the edge of the town stand far from its streets.
+    for (let q = 0; q < 300 && !(s.near(k) && this.full[k]) && (q || !s.near(k)); q++) k = Math.floor(Math.random() * n * n);
+    if (!s.near(k)) return;
+    // Four ways, each at its own height, so that rows cross above each other.
+    const way = Math.floor(Math.random() * 4);
+    const [facing, back] = [way & 1, way > 1];
+    const lift = 74 + way * 44 + Math.floor(Math.random() * 3) * 12;
+    const pace = 4 + Math.random() * 1.5;
+    const key = "people.ride5" as SpriteKey;
+    const designs = Math.floor(defOf(key).variants / 2);
+    const cars = 2 + Math.floor(Math.random() * 4);
+    const step = back ? -pace : pace;
+    const side = Math.floor(Math.random() * 5) - 2 + (back ? 0.75 : 0.25);
+    const far = (back ? 1 : -1) * 13;
+    for (let q = 0; q < cars; q++) {
+      const along = far - Math.sign(step) * q * 2.4;
+      const at: [number, number, number] = facing ? [(k % n) + side, Math.floor(k / n) + along, 0] : [(k % n) + along, Math.floor(k / n) + side, 0];
+      at[2] = this.world.level[k] * LEVEL_H + lift;
+      this.all.push({ ...blank, key, variant: Math.floor(Math.random() * designs) + (back ? designs : 0), pace: 0, gait: "air", facing, spot: at, air: true, life: 26 / pace + 1, drift: facing ? [0, step, 0] : [step, 0, 0] });
+    }
+  }
+
   /** Fireworks over the houses on summer nights, a dozen rockets at a time. */
+  private lane = 0;
   private summer(dt: number, s: Scene): void {
     if (s.revel?.glitter === "fireworks" || s.realm !== 1 || s.season !== "summer" || (s.hour > 4 && s.hour < 18.7) || this.doors.length < 6 || !dt) return;
     this.fuse -= dt;

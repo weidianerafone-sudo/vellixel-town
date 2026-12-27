@@ -115,7 +115,7 @@ export const MAT_COUNT = 86;
 
 /** What a road looks like in each age after Edo, then above the clouds and on the sea floor. */
 export const REPAVED: Partial<Record<Mat, [Mat, Mat, Mat, Mat, Mat, Mat, Mat]>> = {
-  [Mat.Path]: [Mat.Path, Mat.Path, Mat.Paver, Mat.Paver, Mat.Paver, Mat.Shell, Mat.Nacre],
+  [Mat.Path]: [Mat.Path, Mat.Path, Mat.Paver, Mat.Paver, Mat.Glide, Mat.Shell, Mat.Nacre],
   [Mat.Flag]: [Mat.Setts, Mat.Asphalt, Mat.Asphalt, Mat.Asphalt, Mat.Glide, Mat.Glide, Mat.Porthole],
   [Mat.Grand]: [Mat.Setts, Mat.Avenue, Mat.Avenue, Mat.Avenue, Mat.Glide, Mat.Rainbow, Mat.Pearled],
 };

@@ -1,7 +1,7 @@
 import { SHADOW_DIR } from "../art/canvas";
 import { LEVEL_H, UNIT } from "../art/iso";
 import { bayer, fbm, hash, rng, vnoise } from "../art/noise";
-import { foam, FOAM_FRAMES, glint, GLINT_PHASES, R } from "../art/palette";
+import { foam, FOAM_FRAMES, glint, GLINT_PHASES, MARK, R } from "../art/palette";
 import { findCovers } from "./covers";
 import { distance } from "./distance";
 import { levelUnder, toScreen } from "./place";
@@ -395,10 +395,10 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
         const rim = rimOf(i, j, fu, fv);
         const glide = m === Mat.Glide;
         if (rim < 0.14) return glide ? R.plaster[3] : R.stone[4];
-        if (rim < 0.19) return glide ? R.water[4] : R.stone[1];
+        if (rim < 0.19) return glide ? MARK[3] : R.stone[1];
         const way = (a: number, b: number) => isWay(tileMat(i + a, j + b));
         const [e, w, s, n] = [way(1, 0), way(-1, 0), way(0, 1), way(0, -1)];
-        const dash = glide ? R.water[5] : m === Mat.Avenue ? R.lamp[1] : R.plaster[3];
+        const dash = glide ? MARK[3] : m === Mat.Avenue ? R.lamp[1] : R.plaster[3];
         // A line along the middle wherever the road is one tile wide, and a crossing before a junction.
         const along = (e || w) && !s && !n ? [fu, fv] : (s || n) && !e && !w ? [fv, fu] : null;
         if (along) {
@@ -409,7 +409,8 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
           if (near && !glide) return (c * 6) % 1 < 0.5 ? R.plaster[3] : R.tile[2];
           if (Math.abs(c - 0.5) < (m === Mat.Avenue ? 0.05 : 0.04) && (glide || (a * 2) % 1 < 0.5)) return dash;
         }
-        if (glide) return hash(Math.floor(u * 2), Math.floor(v * 2), 183) > 0.8 ? R.stone[4] : R.plaster[2];
+        // Dark glass with light in its seams, so that the white towers stand out from it.
+        if (glide) return fu < 0.04 || fv < 0.04 ? R.tile[2] : hash(Math.floor(u * 2), Math.floor(v * 2), 183) > 0.82 ? R.tile[2] : R.tile[1];
         return hash(x >> 1, y, 182) > 0.93 ? R.tile[1] : R.tile[2];
       }
       case Mat.Paver: {

@@ -2,7 +2,7 @@ import type { Sprite } from "../canvas";
 import { hash } from "../noise";
 import { FIRE, MARK, PAPER_LIT, R } from "../palette";
 import type { Face, Pen, RoofKind } from "../piece";
-import { future } from "./skyline";
+import { future, PEAKS } from "./skyline";
 import { chimney, draw, fence, pot, roof, shrub, smoke, step, tree, type Ramp } from "./homes";
 
 /**
@@ -254,12 +254,12 @@ export function later(age: Age, role: Role, tier: number, [tw, td]: [number, num
   const skin = role === "work" && age === 2 ? (v % 2 ? "tin" : "mortar") : role === "work" && age === 1 ? "brick" : SKINS[age][v % 4];
   const area = tw * td;
   // Taller with every age, and with the level of the building.
-  const most = role === "home" ? [0, [1, 2, 3, 4], [2, 2, 4, 6], [2, 3, 7, 11], [2, 4, 11, 19], [2, 5, 13, 25]][age] : role === "shop" ? [0, [1, 2, 2, 3], [1, 2, 3, 5], [1, 3, 5, 8], [1, 3, 8, 14], [1, 4, 10, 19]][age] : [0, [1, 1, 2, 2], [1, 1, 2, 3], [1, 2, 3, 4], [1, 2, 4, 6], [1, 2, 4, 7]][age];
+  const most = role === "home" ? [0, [1, 2, 3, 4], [2, 2, 4, 6], [2, 3, 7, 11], [2, 4, 11, 19], [2, 5, 18, 38]][age] : role === "shop" ? [0, [1, 2, 2, 3], [1, 2, 3, 5], [1, 3, 5, 8], [1, 3, 8, 14], [1, 4, 14, 32]][age] : [0, [1, 1, 2, 2], [1, 1, 2, 3], [1, 2, 3, 4], [1, 2, 4, 6], [1, 2, 4, 7]][age];
   const floors = Math.max(1, (most as number[])[tier - 1] + (tier > 2 && age > 1 ? (v % 3) - 1 : 0));
   const floor = age === 1 ? 13 : role === "work" ? 13 : age === 2 ? 10 : 9;
   const slim = role === "home" && tier === 3 && area > 13;
   const lamps: [number, number, number, number][] = [[w * 0.3, d - 2, 10, 14 + area], ...(age > 1 && role === "shop" ? ([[w * 0.75, d - 2, floors * 6 + 8, 16]] as [number, number, number, number][]) : [])];
-  const high = floors * floor + (age === 5 ? 120 : 78);
+  const high = Math.round(floors * floor * (age === 5 && floors > 5 ? PEAKS[v % PEAKS.length] : 1)) + (age === 5 ? 190 : 78);
   const small = Math.min(tw, td) < 2;
   return draw(`ages.${age}.${role}.${tier}`, [tw, td], high, mirror, lamps, (p, f) => {
     const k: Look = { skin, floor, v, shop: role === "shop", door: true, rails: role === "home" && age === 2 && tier > 1 };
