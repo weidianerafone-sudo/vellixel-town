@@ -107,6 +107,31 @@ for (const mode of ["free", "city"]) {
   await page.evaluate(() => window.vellixel.state.getState().send({ do: "undo" }));
   await wait();
   check(`${tag}: undo still works`, (await ground()) !== g1);
+  if (free) {
+    // A drag only draws squares. The island changes when the pointer lets go, and nothing smokes.
+    const seen = () => page.evaluate(() => { const { game } = window.vellixel; return { marks: game.marks.children.filter((c) => c.visible).length, puffs: game.works.puffs.length, tracks: game.world.objects.filter((o) => o.key.startsWith("rail.")).length }; });
+    const rail = "rail.1";
+    for (const [what, o] of [["paving", { item: "ground.path", erasing: false }], ["tracks", { item: rail, erasing: false }], ["the eraser", { item: null, erasing: true }]]) {
+      await set({ item: null, erasing: false });
+      await set({ panel: null, brush: 1, ...o });
+      await wait();
+      const was = [await ground(), await count()];
+      const [p, q] = [await spot(page, 122, 151), await spot(page, 128, 151)];
+      await down(p);
+      for (let i = 1; i <= 8; i++) await move({ x: p.x + ((q.x - p.x) * i) / 8, y: p.y + ((q.y - p.y) * i) / 8 }), await wait(30);
+      const mid = await seen();
+      const same = (await ground()) === was[0] && (await count()) === was[1];
+      await shot(`squares-${what.replace("the ", "")}`);
+      await up();
+      await wait(60);
+      const after = await seen();
+      check(`free: ${what} show squares while they are dragged`, same && mid.marks >= 6 && !mid.puffs, [same, mid]);
+      check(`free: and ${what} are done when let go`, (await ground()) !== was[0] || (await count()) !== was[1], after);
+      if (what !== "the eraser") await page.keyboard.press("Enter");
+      await wait();
+    }
+    await set({ item: null, erasing: false });
+  }
   // Dragging a card out of the inventory.
   await press(page.locator('nav [data-opens="inventory"]'));
   await press(page.locator(`#tab-${tab}`));

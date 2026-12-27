@@ -807,7 +807,6 @@ export class Game implements Stage {
           const t = this.thumbs.get(chunkKey(cx, cy));
           if (t && !this.chunks.has(chunkKey(cx, cy))) t.old = true;
         }
-    if (seen && this.hasHand && e.tiles.length) this.dustOver(e.tiles.map((t) => t[0]));
     if (!this.hasHand) return;
     const s = useIsland.getState();
     s.set({ revision: s.revision + 1, cue: { kind: e.add.length ? "place" : e.remove.length ? "erase" : "ground", at: performance.now() } });
@@ -816,16 +815,6 @@ export class Game implements Stage {
   private inView(a: Actor): boolean {
     const { left, top, w, h } = this.cam;
     return a.x > left - 100 && a.x < left + w + 100 && a.y > top - 60 && a.y < top + h + 200;
-  }
-
-  /** A little dust where the ground was worked. */
-  private dustOver(tiles: number[]): void {
-    const n = this.world.size;
-    const step = Math.max(1, Math.ceil(tiles.length / 24));
-    for (let i = 0; i < tiles.length; i += step) {
-      const p = toScreen((tiles[i] % n) + 0.5, Math.floor(tiles[i] / n) + 0.5, this.terrain);
-      this.works.cloud(p.x, p.y - this.world.level[tiles[i]] * LEVEL_H, 1e6);
-    }
   }
 
   /** A building is ready. In a young town its name says what has come. */

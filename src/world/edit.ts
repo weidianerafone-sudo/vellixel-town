@@ -19,22 +19,6 @@ export interface Edit {
 
 export const invert = (e: Edit): Edit => ({ tiles: e.tiles.map(([k, a, b, c, d]) => [k, c, d, a, b]), add: e.remove, remove: e.add });
 
-/** Joins two edits made one after the other. */
-export function merge(a: Edit, b: Edit): Edit {
-  const tiles = new Map(a.tiles.map((t) => [t[0], t]));
-  for (const [k, m0, l0, m1, l1] of b.tiles) {
-    const was = tiles.get(k);
-    tiles.set(k, was ? [k, was[1], was[2], m1, l1] : [k, m0, l0, m1, l1]);
-  }
-  const fresh = new Set(a.add.map((o) => o.id));
-  const gone = new Set(b.remove.map((o) => o.id));
-  return {
-    tiles: [...tiles.values()].filter(([, m0, l0, m1, l1]) => m0 !== m1 || l0 !== l1),
-    add: [...a.add.filter((o) => !gone.has(o.id)), ...b.add],
-    remove: [...a.remove, ...b.remove.filter((o) => !fresh.has(o.id))],
-  };
-}
-
 export const isEmpty = (e: Edit) => !e.tiles.length && !e.add.length && !e.remove.length;
 
 /** Tiles that tufts of grass keep clear of. */

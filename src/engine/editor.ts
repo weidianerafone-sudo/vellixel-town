@@ -4,7 +4,7 @@ import type { Spot } from "../city/town";
 import { tr } from "../i18n";
 import { useOptions } from "../state/options";
 import { useIsland, type Draft, type IslandState } from "../state/store";
-import { brushTiles, canPlace, invert, isEmpty, merge, nextId, shapeGround, snap, tilesUnder, type Edit } from "../world/edit";
+import { brushTiles, canPlace, invert, isEmpty, nextId, shapeGround, snap, tilesUnder, type Edit } from "../world/edit";
 import { isWay, Mat, type Placed, type World } from "../world/types";
 import { lay } from "../world/quarter";
 import type { Point } from "./camera";
@@ -88,7 +88,8 @@ export class Editor implements Hand {
   private at: Point | null = null;
   private variant = 0;
   private facing = 0;
-  private stroke: { edit: Edit; done: Set<number>; last: Point; flat: number } | null = null;
+  /** What a drag has passed over so far. It is only outlined, and the work is done when the pointer lets go. */
+  private stroke: { tiles: Set<number>; objects: Set<number>; last: Point; flat: number } | null = null;
   /** Where the selected object was taken hold of. */
   private grip: Point = { x: 0, y: 0 };
   /** The selected object is being moved. */
@@ -187,7 +188,16 @@ export class Editor implements Hand {
     }
     const picked = this.picked();
     const key = this.moving ? picked?.key : this.key(s);
-    stage.redden(at && s.erasing ? this.victims(at, s.brush).objects.map((o) => o.id) : []);
+    const { stroke } = this;
+    stage.redden(at && s.erasing ? [...new Set([...(stroke?.objects ?? []), ...this.victims(at, s.brush).objects.map((o) => o.id)])] : []);
+    if (stroke) {
+      stage.preview(null);
+      const t = stage.tileAt(at ?? stroke.last);
+      const under = s.erasing ? this.victims(at ?? stroke.last, s.brush).tiles : key ? [] : brushTiles(world, t.x, t.y, s.brush);
+      const taken = world.objects.filter((o) => stroke.objects.has(o.id)).flatMap((o) => tilesUnder(world, o));
+      stage.outline([...new Set([...stroke.tiles, ...taken, ...under])], !s.erasing);
+      return;
+    }
     if (at && key) {
       const spot = this.moving && picked ? this.spot(key, picked.variant, picked.facing, at) : this.spot(key, this.variant, this.facing, at);
       const verdict = canPlace(world, spot, this.moving ? picked?.id : undefined);
@@ -248,9 +258,10 @@ export class Editor implements Hand {
       const t = this.stage.tileAt(p);
       const { world } = this.stage;
       const k = Math.floor(t.y) * world.size + Math.floor(t.x);
-      this.stroke = { edit: none(), done: new Set(), last: p, flat: world.level[k] ?? 0 };
+      this.stroke = { tiles: new Set(), objects: new Set(), last: p, flat: world.level[k] ?? 0 };
       this.at = p;
       this.dab(p);
+      this.refresh();
       return true;
     }
     if (!s.item && s.selected && this.stage.objectAt(p)?.id === s.selected.id) {
@@ -276,44 +287,56 @@ export class Editor implements Hand {
     this.refresh();
   }
 
-  /** One touch of a brush or the eraser. */
+  /** One touch of a brush or the eraser joins the stroke. */
   private dab(p: Point): void {
     const s = useIsland.getState();
     const { stage, stroke } = this;
     if (!stroke) return;
     const { world } = stage;
-    let edit: Edit;
     if (s.erasing) {
       const { objects, ground } = this.victims(p, s.brush);
-      // An object leaves its paving behind; the ground goes on the next pass.
-      const free = ground.filter((k) => !stroke.done.has(k));
-      edit = shapeGround(world, { op: "paint", mat: Mat.Grass }, free, 0);
-      const gone = new Set(edit.remove.map((o) => o.id));
-      edit = { ...edit, remove: [...edit.remove, ...objects.filter((o) => !gone.has(o.id))] };
-      for (const o of objects) for (const k of tilesUnder(world, o)) if (s.brush === 1) stroke.done.add(k);
-    } else {
-      const tool = this.ground(s);
-      const t = stage.tileAt(p);
-      const key = this.key(s);
-      if (key?.startsWith("rail.")) {
-        // Tracks are drawn in one go, like a road.
-        const spot = { key, variant: 0, facing: 0, x: Math.floor(t.x) + 0.5, y: Math.floor(t.y) + 0.5 };
-        const verdict = canPlace(world, spot);
-        if (!verdict.ok) return;
-        edit = { tiles: [], add: [{ ...spot, id: this.ids++ }], remove: verdict.clears };
-        stage.commit(edit);
-        stroke.edit = merge(stroke.edit, edit);
-        return this.report();
-      }
-      if (!tool) return;
-      const tiles = brushTiles(world, t.x, t.y, s.brush).filter((k) => !stroke.done.has(k));
-      for (const k of tiles) stroke.done.add(k);
-      edit = shapeGround(world, tool, tiles, stroke.flat);
+      for (const o of objects) stroke.objects.add(o.id);
+      for (const k of ground) stroke.tiles.add(k);
+      return;
     }
-    if (isEmpty(edit)) return;
-    stage.commit(edit);
-    stroke.edit = merge(stroke.edit, edit);
-    this.report();
+    const t = stage.tileAt(p);
+    const key = this.key(s);
+    if (key) {
+      const [x, y] = [Math.floor(t.x), Math.floor(t.y)];
+      if (canPlace(world, this.track(key, x, y)).ok) stroke.tiles.add(y * world.size + x);
+    } else for (const k of brushTiles(world, t.x, t.y, s.brush)) stroke.tiles.add(k);
+  }
+
+  private track(key: SpriteKey, x: number, y: number): Omit<Placed, "id"> {
+    return { key, variant: 0, facing: 0, x: x + 0.5, y: y + 0.5 };
+  }
+
+  /** Everything the stroke does to the island, as one change. */
+  private work({ tiles, objects, flat }: NonNullable<Editor["stroke"]>): Edit {
+    const s = useIsland.getState();
+    const { world } = this.stage;
+    const key = this.key(s);
+    const tool = this.ground(s);
+    if (s.erasing) {
+      const gone = world.objects.filter((o) => objects.has(o.id));
+      // With the small brush an object leaves its paving behind; the ground goes on the next pass.
+      const kept = new Set(s.brush === 1 ? gone.flatMap((o) => tilesUnder(world, o)) : []);
+      const edit = shapeGround(world, { op: "paint", mat: Mat.Grass }, [...tiles].filter((k) => !kept.has(k)), 0);
+      return { ...edit, remove: [...new Set([...edit.remove, ...gone])] };
+    }
+    if (key) {
+      const edit = none();
+      const clears = new Set<Placed>();
+      for (const k of tiles) {
+        const spot = this.track(key, k % world.size, Math.floor(k / world.size));
+        const verdict = canPlace(world, spot);
+        if (!verdict.ok) continue;
+        edit.add.push({ ...spot, id: this.ids++ });
+        for (const o of verdict.clears) clears.add(o);
+      }
+      return { ...edit, remove: [...clears] };
+    }
+    return tool ? shapeGround(world, tool, [...tiles], flat) : none();
   }
 
   release(p: Point): void {
@@ -325,10 +348,10 @@ export class Editor implements Hand {
     }
     this.at = p;
     if (this.stroke) {
-      const { edit } = this.stroke;
+      const edit = this.work(this.stroke);
       this.stroke = null;
       if (!isEmpty(edit)) {
-        this.remember(edit);
+        this.do(edit);
         if (!useIsland.getState().erasing && useOptions.getState().confirm) {
           this.strokes++;
           this.end = p;
@@ -349,7 +372,6 @@ export class Editor implements Hand {
 
   cancel(): void {
     this.layout.release();
-    if (this.stroke && !isEmpty(this.stroke.edit)) this.stage.commit(invert(this.stroke.edit));
     this.stroke = null;
     this.moving = false;
     this.hold = null;
