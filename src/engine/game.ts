@@ -1556,6 +1556,8 @@ export class Game implements Stage {
         return;
       }
       case "open":
+        // Changes from another device come in on the spot, without the picture that covers a journey.
+        if (c.stay) return this.open(c);
         // The work holds the page, so the picture that covers it is drawn first.
         useIsland.getState().set({ curtain: true, opening: true, drawn: 1 });
         setTimeout(() => !this.dead && this.open(c), 120);

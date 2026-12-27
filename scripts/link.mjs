@@ -96,10 +96,27 @@ if (!part || part === "ways") {
 await laptop.evaluate(() => (window.vellixel.game.cam.x += 200));
 await laptop.waitForTimeout(400);
 const x = (await state(laptop)).x;
+// How long the picture stands still, and whether the loading screen comes up.
+await laptop.evaluate(() => {
+  window.seen = { longest: 0, curtain: false, bare: 0 };
+  let last = performance.now();
+  const step = () => {
+    const now = performance.now();
+    window.seen.longest = Math.max(window.seen.longest, now - last);
+    last = now;
+    const s = window.vellixel.state.getState();
+    window.seen.curtain ||= s.curtain || !!document.querySelector("[data-loading]");
+    requestAnimationFrame(step);
+  };
+  step();
+});
 n = await change(phone, 3);
 t = await until(async () => (await count(laptop)) === n);
 check(`a change on the phone reaches the laptop (${t} s)`, t, [n, await count(laptop)]);
+await shot(laptop, "at-once");
 await steady(laptop);
+const seen = await laptop.evaluate(() => window.seen);
+check(`no loading screen on the laptop, longest stop ${Math.round(seen.longest)} ms`, !seen.curtain, seen);
 await shot(laptop, "arrived");
 a = await state(laptop);
 check("the laptop looks at the same place", Math.abs(a.x - x) < 5, [a.x, x]);
@@ -151,6 +168,8 @@ if (kind === "town" && (!part || part === "days")) {
     await new Promise((done) => setTimeout(done, 2500));
     Date.now = now;
     delete document.visibilityState;
+    // And opened again.
+    document.dispatchEvent(new Event("visibilitychange"));
     return true;
   });
   n = await change(phone, 2);

@@ -16,6 +16,9 @@ export interface Shelf {
   write(name: string, body: Uint8Array<ArrayBuffer>, tag: string | null): Promise<string | null>;
 }
 
+/** Reading may give the mark in its weak form, which a write would not accept. */
+const strong = (tag: string) => tag.replace(/^W\//, "");
+
 const TYPE = "application/octet-stream";
 
 const online: Shelf = {
@@ -24,11 +27,11 @@ const online: Shelf = {
     const r = await get(name, { access: "private", useCache: false, ...(known ? { ifNoneMatch: known } : {}) });
     if (!r) return null;
     if (r.statusCode === 304) return { tag: known!, body: null };
-    return { tag: r.blob.etag, body: new Uint8Array(await new Response(r.stream).arrayBuffer()) };
+    return { tag: strong(r.blob.etag), body: new Uint8Array(await new Response(r.stream).arrayBuffer()) };
   },
   async write(name, body, tag) {
     try {
-      return (await put(name, Buffer.from(body), { access: "private", contentType: TYPE, cacheControlMaxAge: 60, ...(tag ? { allowOverwrite: true, ifMatch: tag } : {}) })).etag;
+      return strong((await put(name, Buffer.from(body), { access: "private", contentType: TYPE, cacheControlMaxAge: 60, ...(tag ? { allowOverwrite: true, ifMatch: tag } : {}) })).etag);
     } catch (e) {
       if (e instanceof BlobPreconditionFailedError) return null;
       throw e;
