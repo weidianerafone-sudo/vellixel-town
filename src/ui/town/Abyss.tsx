@@ -65,7 +65,7 @@ export function AbyssPanel({ town }: { town: TownView }) {
           <div className={h.gauge} data-bad={v.strain > 70 || undefined}><span>{tr("Pressure on the hull")}</span><b>{v.strain}%</b><i><b style={{ width: `${v.strain}%` }} /></i></div>
           {v.breaches.length > 0 && (
             <div className={h.beast} data-breach="">
-              <span><b>{tr("{n} walls are leaking", { n: v.breaches.length })}</b> {tr("The repair team needs {n} more days.", { n: Math.max(...v.breaches.map((b) => b[2])) })}</span>
+              <span><b>{tr("Leaking walls: {n}.", { n: v.breaches.length })}</b> {tr("The repair team needs {n} more days.", { n: Math.max(...v.breaches.map((b) => b[2])) })}</span>
               <button type="button" data-goto-breach="" onClick={() => send({ do: "goto", x: v.breaches[0][0], y: v.breaches[0][1] })}>{tr("Show me")}</button>
               <button type="button" className={css.main} data-seal="" onClick={() => send({ do: "seal" })}>{tr("Seal now, {n} mon", { n: number(v.sealing) })}</button>
             </div>

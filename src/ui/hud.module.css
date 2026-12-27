@@ -857,6 +857,14 @@
 }
 
 @media (max-width: 480px) {
+  .hud .realms button[data-realm] {
+    padding: 0 4px;
+  }
+
+  .realms small {
+    display: none;
+  }
+
   .hud .extra {
     display: none;
   }

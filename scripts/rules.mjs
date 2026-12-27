@@ -562,7 +562,7 @@ for (const seed of [1, 2, 3].slice(0, Number(process.env.SEEDS ?? 3)))
     for (let i = 2; i < r.ranks.length; i++) assert.ok(r.ranks[i] >= r.ranks[i - 1]);
   });
 
-test("all three parts of the inventory are equally large, and every design can be drawn", async () => {
+test("all four parts of the inventory are equally large, and every design can be drawn", async () => {
   const { shelf, CATEGORIES } = await import(src("art/catalog"));
   const { defOf } = await import(src("art/registry"));
   for (const c of CATEGORIES) {

@@ -953,7 +953,7 @@ export class Game implements Stage {
       const head = this.headOf(a.node, () => this.passers.get(who) !== a);
       if (!mayor || this.marching.has(who)) {
         const wild = who.gait === "foe";
-        const { sign, lines } = any(IDLE[this.world.place ? "magic" : "people"]);
+        const { sign, lines } = any(IDLE[this.world.place === "deep" ? "deep" : this.world.place ? "magic" : "people"]);
         const fest = this.fair?.revel();
         const line = fest && Math.random() < 0.6 ? any(CHEERS) : lines.length ? any(lines) : undefined;
         return talk.say(who, head, wild ? 16 : fest ? 14 : sign, wild ? -1 : 1, aloud && !wild && who.gait !== "caravan" ? line : undefined);
@@ -972,7 +972,8 @@ export class Game implements Stage {
       return talk.say(who, head, v.sign, v.mood, aloud ? any(v.lines) : undefined, aloud ? names[(home.id + who.variant) % names.length] : undefined);
     }
     const { o } = who;
-    const kind = o.key.startsWith("animal.") ? "animal" : ["Magic", "Cloud"].includes(itemOf(o.key)?.realm ?? "") ? "magic" : "people";
+    const from = itemOf(o.key)?.realm;
+    const kind = o.key.startsWith("animal.") ? "animal" : from === "Abyss" ? "deep" : from === "Magic" || from === "Cloud" ? "magic" : "people";
     const { sign, lines } = any(IDLE[kind]);
     talk.say(who, this.headOf(who.node, () => this.actors.get(o.id) !== who), sign, sign === 15 ? -1 : 1, aloud && lines.length ? any(lines) : undefined);
   }

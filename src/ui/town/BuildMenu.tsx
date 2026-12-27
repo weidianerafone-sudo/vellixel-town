@@ -8,6 +8,7 @@ import css from "../hud.module.css";
 import Icon from "../Icon";
 import { Dragged, Thumb } from "../Inventory";
 import { ClosePanel } from "../PanelHead";
+import { Finder, FinderButton, FOUND, inGroup, matches, useFinder } from "../Finder";
 import { Scroller } from "../Scroller";
 import p from "../plans.module.css";
 import t from "./town.module.css";
@@ -26,8 +27,10 @@ function Card({ item, rank, money, chapter, era, sun }: { item: CityItem; rank: 
   const told = !item.chapter || item.chapter <= chapter;
   const early = !!item.era && item.era > era;
   const dark = !!item.sun && !sun;
-  const locked = item.rank > rank || !told || early || dark;
-  const why = dark ? tr("Needs all four pieces of the sun") : !told ? tr("Comes with chapter {n} of the main story", { n: item.chapter! }) : early ? tr("Comes with the age of {name}", { name: EPOCHS[item.era!].name }) : locked ? tr("Opens at {rank}", { rank: RANKS[item.rank].name }) : null;
+  const won = useIsland((s) => (item.realm && s.joy?.wins[item.realm]) || 0);
+  const beast = !!item.wins && rank < 99 && won < item.wins;
+  const locked = item.rank > rank || !told || early || dark || beast;
+  const why = beast ? tr("Win against the yearly beast {n} times ({m} so far)", { n: item.wins!, m: won }) : dark ? tr("Needs all four pieces of the sun") : !told ? tr("Comes with chapter {n} of the main story", { n: item.chapter! }) : early ? tr("Comes with the age of {name}", { name: EPOCHS[item.era!].name }) : locked ? tr("Opens at {rank}", { rank: RANKS[item.rank].name }) : null;
   const carries = !locked;
   const move = (e: PointerEvent) => {
     if (!carries || !from.current || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) < 7) return;
@@ -66,7 +69,7 @@ function Card({ item, rank, money, chapter, era, sun }: { item: CityItem; rank: 
     >
       <span className={css.picture}><Thumb id={item.id} /></span>
       <span className={css.label}>{COLOUR[item.id] && <i className={`${t.swatch} ${COLOUR[item.id]}`} />}{tr(item.label)}</span>
-      {locked ? <span className={t.locked}><Icon name="lock" size={16} />{dark ? tr("Cloud Kingdom") : early ? tr(EPOCHS[item.era!].name) : told ? tr(RANKS[item.rank].name) : tr("Chapter {n}", { n: item.chapter! })}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
+      {locked ? <span className={t.locked}><Icon name="lock" size={16} />{beast ? `${won} / ${item.wins}` : dark ? tr("Cloud Kingdom") : early ? tr(EPOCHS[item.era!].name) : told ? tr(RANKS[item.rank].name) : tr("Chapter {n}", { n: item.chapter! })}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
     </button>
   );
 }
@@ -79,6 +82,13 @@ export default function BuildMenu({ rank, money, sandbox, chapter, era, sun }: {
   const asked = useIsland((s) => s.item);
   const tabs = useRef<HTMLDivElement>(null);
   const open = (c: CityTab) => useTab.setState({ tab: c });
+  const world = useIsland((s) => s.joy?.realm ?? 1);
+  const { text, scope, group } = useFinder();
+  const items = CITY_ITEMS.filter((i) => (!i.realm || i.realm === world) && (scope === "all" || (scope === "every") === !i.realm) && inGroup(group, i.tab));
+  const kinds = CITY_TABS.filter((c) => items.some((i) => i.tab === c));
+  const shown = kinds.includes(tab) ? tab : (kinds[0] ?? tab);
+  const wish = text.trim();
+  const found = items.filter((i) => (wish ? matches(wish, i.label) : i.tab === shown));
   useEffect(() => {
     tabs.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [tab]);
@@ -90,23 +100,26 @@ export default function BuildMenu({ rank, money, sandbox, chapter, era, sun }: {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const i = (CITY_TABS.indexOf(tab) + step + CITY_TABS.length) % CITY_TABS.length;
-    open(CITY_TABS[i]);
+    const i = (kinds.indexOf(shown) + step + kinds.length) % kinds.length;
+    open(kinds[i]);
     (tabs.current!.children[i] as HTMLElement).focus();
   };
   return (
     <section data-menu="" data-away={held || undefined} className={`${css.panel} ${css.wide} ${t.menu}`} aria-label={tr("Build")}>
       <div className={css.shelf}>
         <div ref={tabs} className={css.tabs} role="tablist" aria-label={tr("Kinds of things")} onKeyDown={arrow}>
-          {CITY_TABS.map((c) => (
-            <button key={c} type="button" role="tab" id={`tab-${c}`} aria-selected={c === tab} aria-controls="cards" tabIndex={c === tab ? 0 : -1} onClick={() => open(c)}>{tr(c)}</button>
+          {kinds.map((c) => (
+            <button key={c} type="button" role="tab" id={`tab-${c}`} aria-selected={c === shown && !wish} aria-controls="cards" tabIndex={c === shown ? 0 : -1} onClick={() => { useFinder.setState({ text: "" }); open(c); }}>{tr(c)}</button>
           ))}
         </div>
+        <FinderButton />
         <button type="button" className={p.open} onClick={() => set({ panel: "plans", item: null, erasing: false, selected: null })}><Icon name="plan" size={16} /> {tr("Templates")}</button>
         <ClosePanel />
       </div>
-      <Scroller key={tab} className={`${css.cards} ${t.cards}`} id="cards" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {CITY_ITEMS.filter((i) => i.tab === tab).map((i) => <Card key={i.id} item={i} rank={sandbox ? 99 : rank} money={sandbox ? Infinity : money} chapter={sandbox ? 99 : chapter} era={sandbox ? 99 : era} sun={sandbox || sun} />)}
+      <Finder count={wish || group === "All" ? found.length : items.length} />
+      <Scroller key={`${shown}-${wish}-${scope}`} className={`${css.cards} ${t.cards}`} id="cards" role="tabpanel" aria-labelledby={`tab-${shown}`}>
+        {!found.length && <p className={css.aside}>{tr("Nothing fits. Try another word or filter.")}</p>}
+        {found.slice(0, wish ? FOUND : undefined).map((i) => <Card key={i.id} item={i} rank={sandbox ? 99 : rank} money={sandbox ? Infinity : money} chapter={sandbox ? 99 : chapter} era={sandbox ? 99 : era} sun={sandbox || sun} />)}
       </Scroller>
       {carried && <Dragged id={carried} />}
     </section>

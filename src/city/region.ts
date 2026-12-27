@@ -145,7 +145,7 @@ const FOLK: Record<Beyond, [key: SpriteKey, variant: number, x: number, y: numbe
 };
 /** What the first houses of a free island look like in the clouds and on the sea floor. */
 const IN_SKY: Partial<Record<SpriteKey, SpriteKey>> = { "building.hut": "kingdom.4.hut", "building.rowhouse": "kingdom.4.rowhouse", "building.market": "kingdom.4.market", "decor.rack": "kingdom.4.rack" };
-const IN_DEEP: Partial<Record<SpriteKey, SpriteKey>> = { "building.hut": "deep.1.hut", "building.rowhouse": "deep.2.rowhouse", "building.market": "deep.1.market", "decor.rack": "deep.1.rack" };
+const IN_DEEP: Partial<Record<SpriteKey, SpriteKey>> = { "decor.well": "decor.divebell", "decor.hokora": "decor.amphora", "building.hut": "deep.1.hut", "building.rowhouse": "deep.2.rowhouse", "building.market": "deep.1.market", "decor.rack": "deep.1.rack" };
 
 /** Steps through the gate of a free island: to the magic world, or back. Both islands stay as they were left. Throws when the other one cannot be read. */
 export function crossFree(world: World, to: Place): World {

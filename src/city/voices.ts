@@ -57,7 +57,7 @@ export const VOICES: Record<Feeling, Voice> = {
 VOICES.hurt.sign = VOICES.storm.sign = 21;
 
 /** Said by whoever stands on an island without a town. */
-export const IDLE: Record<"people" | "animal" | "magic", { sign: number; lines: string[] }[]> = {
+export const IDLE: Record<"people" | "animal" | "magic" | "deep", { sign: number; lines: string[] }[]> = {
   people: [
     { sign: 14, lines: ["What a lovely day!", "Nice to meet you!", "Did you build all of this?", "I like this place."] },
     { sign: 18, lines: ["La la la...", "I know a song about this island."] },
@@ -76,6 +76,14 @@ export const IDLE: Record<"people" | "animal" | "magic", { sign: number; lines: 
     { sign: 13, lines: ["The two moons are beautiful tonight.", "A wisp followed me home!"] },
     { sign: 20, lines: ["I slept for a hundred years.", "Dream with me..."] },
     { sign: 15, lines: ["My wand is broken again.", "I lost my hat in the woods."] },
+  ],
+  deep: [
+    { sign: 14, lines: ["Mind the airlock behind you!", "Welcome to the bottom of the sea!", "The glass hardly leaks at all."] },
+    { sign: 13, lines: ["A whale looked in at my window this morning.", "The jellyfish glow so nicely tonight."] },
+    { sign: 18, lines: ["Do you hear it? The whales are singing.", "Blub, blub, blub..."] },
+    { sign: 4, lines: ["How far down does the trench go?", "I found a map in a bottle."] },
+    { sign: 15, lines: ["My socks have been wet for a week.", "I miss the sun a little."] },
+    { sign: 20, lines: ["It is always dark enough for a nap here."] },
   ],
 };
 

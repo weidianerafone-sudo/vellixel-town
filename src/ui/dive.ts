@@ -93,7 +93,7 @@ export class Dive extends Opening {
     const { w, h } = this;
     const k = Math.max(1, size / 150);
     const cx = w * 0.5 + Math.sin(t * 0.9) * k * 3;
-    const cy = h * (0.2 + Math.min(1, down * 1.3) * 0.26) + Math.sin(t * 1.4) * k * 1.6;
+    const cy = h * (0.36 + Math.min(1, down * 1.3) * 0.16) + Math.sin(t * 1.4) * k * 1.6;
     // The beam of its lamp.
     for (let x = 0; x < 62 * k; x++) {
       const wide = (3 + x * 0.24) * (1 - x / (150 * k));

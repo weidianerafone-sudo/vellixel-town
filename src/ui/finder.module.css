@@ -1,0 +1,74 @@
+.finder {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 0;
+}
+
+.finder > div {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.finder button {
+  flex: none;
+}
+
+.finder input {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 280px;
+  min-height: 40px;
+  padding: 0 10px;
+  background: rgb(84 91 126 / 0.45);
+  box-shadow: inset 0 0 0 2px var(--line);
+  color: inherit;
+  color-scheme: dark;
+}
+
+.finder small {
+  color: var(--soft);
+  font-size: inherit;
+}
+
+.button.button {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  width: 44px;
+  padding: 0;
+}
+
+.button i {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  background: #ffe193;
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  .finder {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .finder > div {
+    flex: none;
+    max-width: none;
+  }
+
+  .finder input {
+    flex: 0 0 150px;
+  }
+
+  .finder small {
+    flex: none;
+  }
+}

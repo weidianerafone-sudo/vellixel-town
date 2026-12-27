@@ -40,7 +40,7 @@ function asks(plan: Plan): { price: number; rank: number } {
 /** The services in it, each once. */
 const inside = (plan: Plan) => [...new Set(quarterOf(plan, true).things.filter((o) => SERVICES[o.key]).map((o) => defOf(o.key).label))];
 
-const HOME: Record<string, Realm> = { moon: "Magic", sky: "Cloud" };
+const HOME: Record<string, Realm> = { moon: "Magic", sky: "Cloud", deep: "Abyss" };
 let last: Realm | null = null;
 
 /** Ready-made quarters to look at, to learn from, and to put down in one go. */

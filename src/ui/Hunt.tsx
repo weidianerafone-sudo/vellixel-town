@@ -6,6 +6,7 @@ import type { Realm } from "../joy/goods";
 import { useIsland } from "../state/store";
 import css from "./hud.module.css";
 import h from "./joy.module.css";
+import { paintScene, SCENE_H, SCENE_W } from "./huntScene";
 import { picture } from "./thumb";
 
 /** In every world the beast is met in another way, but the hand always needs the same thing: the right moment. */
@@ -29,10 +30,16 @@ function Beast({ realm, great }: { realm: Realm; great: boolean }) {
     const img = picture(`foe.${realm}`, 170);
     [el.width, el.height] = [img.width, img.height];
     el.getContext("2d")!.putImageData(img, 0, 0);
-    const scale = Math.min(great ? 1.7 : 1.4, 148 / img.height);
-    el.style.width = `${Math.round(img.width * scale)}px`;
+    // Whole steps keep the pixels square. The great beast is as large as the picture allows.
+    el.style.width = `${img.width * (img.height * 2 <= (great ? 170 : 150) ? 2 : 1)}px`;
   }, [realm, great]);
   return <canvas ref={ref} width={1} height={1} role="img" aria-label={tr(FOE_NAMES[realm])} />;
+}
+
+function Backdrop({ realm }: { realm: Realm }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => paintScene(ref.current!.getContext("2d")!, realm), [realm]);
+  return <canvas ref={ref} className={h.backdrop} width={SCENE_W} height={SCENE_H} aria-hidden="true" />;
 }
 
 type Phase = "ready" | "play" | "won" | "lost";
@@ -125,6 +132,7 @@ function Game({ realm, great, level, practice, done }: { realm: Realm; great: bo
         <span className={h.hearts} role="img" aria-label={tr("{n} hearts left", { n: hearts })}>{"♥".repeat(Math.max(0, hearts))}{"♡".repeat(rules.hearts - Math.max(0, hearts))}</span>
       </div>
       <div className={h.arena} data-realm={realm} onPointerDown={(e) => { e.preventDefault(); judge(); }}>
+        <Backdrop realm={realm} />
         <div className={h.monster} key={flash?.n ?? 0} data-hit={flash?.kind === "hit" || undefined} data-strike={flash?.kind === "strike" || undefined}><Beast realm={realm} great={great} /></div>
         <svg className={h.meter} viewBox="0 0 240 124" shapeRendering="crispEdges" aria-hidden="true">
           <g ref={arc}>
@@ -162,6 +170,13 @@ export default function Hunt() {
     const el = ref.current!;
     if (!el.open) el.showModal();
   }, []);
+  // A last press of Space must not reach the island, where it pauses the days.
+  useEffect(() => {
+    const quiet = (e: KeyboardEvent) => e.key === " " && e.stopPropagation();
+    const el = ref.current!;
+    el.addEventListener("keydown", quiet);
+    return () => el.removeEventListener("keydown", quiet);
+  }, []);
   const realm = hunt?.realm ?? joy?.realm ?? 1;
   const done = useCallback((won: boolean, clean: boolean) => {
     if (!practice) send({ do: "settle", won, clean });
@@ -182,7 +197,7 @@ export default function Hunt() {
           <Game key={round} realm={realm} great={!!hunt?.great} level={hunt?.level ?? 1} practice={practice} done={done} />
         ) : (
           <>
-            <div className={h.arena} data-realm={realm}><div className={h.monster}><Beast realm={realm} great={!!hunt?.great} /></div></div>
+            <div className={h.arena} data-realm={realm}><Backdrop realm={realm} /><div className={h.monster}><Beast realm={realm} great={!!hunt?.great} /></div></div>
             {phase === "ready" && <p>{tr(WAY[realm].about)} {tr("Stop the light in the green part of the arc. The golden part counts twice.")}</p>}
             {phase === "won" && <p><b>{tr(practice ? "Well done! The real beast is faster." : "The beast gives up and trots home. Its trophy waits in your inventory.")}</b></p>}
             {phase === "lost" && <p><b>{tr(practice ? "Not yet. Watch the light for a moment, then try again." : tries ? "It got away this time." : "The beast went home over the roofs. It will be back next year.")}</b></p>}

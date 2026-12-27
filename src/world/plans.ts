@@ -28,7 +28,41 @@ export interface Plan {
 const row = (n: number, key: string, x: number, y: number, dx: number, dy: number, facing = 0) => Array.from({ length: n }, (_, i) => `${key} ${x + dx * i} ${y + dy * i} ${facing} ${i}`).join("; ");
 const all = (...parts: string[]) => parts.join("; ");
 
-export const PLANS: Plan[] = [
+/** Quarters that every world builds in its own way: a park to have fun in, a station and a place for festivals. */
+const everywhere = (n: 1 | 2 | 3 | 4, realm: Realm, road: string, square: string): Plan[] => [
+  {
+    id: `funpark${n}`, label: "Amusement park", about: "A zoo, a water park, a ranch and restaurants around one crossing", tip: "Four kinds of fun, one for each corner. All of them bring things for the collection.",
+    realm, size: [20, 17], road, square, way: "ground.path", free: true,
+    ground: "+ 0 0 20 17; = 9 0 2 17; = 0 8 20 2",
+    things: all(`festival.${n}.banner 8 7`, `festival.${n}.banner 11 7`, `festival.${n}.banner 8 10`),
+    houses: all(
+      `zoo.${n}.pen1 0 0`, `zoo.${n}.pen2 3 0`, `zoo.${n}.pen3 6 0`, `zoo.${n}.pen4 0 3`, `zoo.${n}.petting 3 3`, `zoo.${n}.pen5 6 3`, `zoo.${n}.gate 3 7`, `zoo.${n}.booth 1 7`,
+      `waterpark.${n}.spiral 11 0`, `waterpark.${n}.funnel 14 0`, `waterpark.${n}.bucket 18 0`, `waterpark.${n}.pool 11 4`, `waterpark.${n}.jets 15 4`, `waterpark.${n}.sunbeds 18 3`, `waterpark.${n}.sunbeds 18 5 0 1`, `waterpark.${n}.gate 14 7`,
+      `ranch.${n}.barn 0 10`, `ranch.${n}.stable 4 10`, `ranch.${n}.paddock 0 14`, `ranch.${n}.coop 4 14`, `ranch.${n}.silo 6 14`,
+      `dining.${n}.sushi 11 10`, `dining.${n}.steak 14 10`, `dining.${n}.stew 17 10`, `dining.${n}.icecream 11 14`, `dining.${n}.coffee 14 14`, `dining.${n}.dessert 17 14`),
+  },
+  {
+    id: `ring${n}`, label: "Station square", about: "A train line above the streets runs around shops and a station", tip: "Track that closes into a ring never makes the train turn back. Two tiles of road below keep the way free.",
+    realm, size: [22, 16], road, square, way: "ground.path", free: true,
+    ground: "= 0 0 22 16; + 2 2 18 12; = 10 3 2 11; = 2 7 18 2",
+    things: all(row(8, `rail.${n}`, 1, 1, 1, 0), row(9, `rail.${n}`, 12, 1, 1, 0), row(12, `rail.${n}`, 1, 2, 0, 1), row(12, `rail.${n}`, 20, 2, 0, 1), row(20, `rail.${n}`, 1, 14, 1, 0), `transit.${n}.station 9 1`),
+    houses: all(
+      `transit.${n}.hall 3 3`, `transit.${n}.stand 6 4`, `transit.${n}.shelter 13 3`, `transit.${n}.tower 18 3`, `dining.${n}.cart 13 5`, `dining.${n}.tea 16 4`,
+      `dining.${n}.bakery 2 10`, `dining.${n}.ramen 6 10`, `dining.${n}.bento 13 10`, `dining.${n}.juice 17 10`, `dining.${n}.picnic 17 11`, `festival.${n}.flowers 3 13`, `festival.${n}.flowers 14 13`),
+  },
+  {
+    id: `fairground${n}`, label: "Festival ground", about: "Stalls, a stage and a fire for the nights of the festival", tip: "Leave the middle open, so that visitors can walk between the stalls.",
+    realm, size: [18, 14], road, square, way: "ground.path", free: true,
+    ground: "+ 0 0 18 14; = 8 3 2 10",
+    things: all(`festival.${n}.stage 7 0`, `festival.${n}.arch 7 13`, row(3, `festival.${n}.banner`, 7, 5, 0, 3), row(3, `festival.${n}.banner`, 10, 5, 0, 3)),
+    houses: all(
+      `festival.${n}.launcher 1 1`, `festival.${n}.rockets 4 1`, `festival.${n}.confetti 5 1`, `festival.${n}.launcher 15 1`, `festival.${n}.rockets 13 1`,
+      `festival.${n}.food 1 5`, `festival.${n}.mask 4 5`, `festival.${n}.game 1 8`, `festival.${n}.fish 4 8`, `festival.${n}.tent 1 10`, `festival.${n}.drum 5 11`,
+      `festival.${n}.costume 12 5`, `festival.${n}.photo 15 5`, `festival.${n}.wheel 12 8`, `festival.${n}.beast 15 8`, `festival.${n}.bonfire 11 11`, `festival.${n}.tent 14 10`),
+  },
+];
+
+const HAND_MADE: Plan[] = [
   {
     id: "village", label: "First village", about: "Homes, a field, rice and a small market around one crossing", tip: "Every plot touches the road, and the well stands where all homes reach it.",
     realm: "Japanese", size: [15, 13], road: "ground.path", square: "ground.step", way: "ground.path",
@@ -162,6 +196,34 @@ export const PLANS: Plan[] = [
     things: all(row(4, "decor.stormwall", 4, 1, 1, 0), row(4, "decor.stormwall", 12, 1, 1, 0), row(11, "decor.stormwall", 1, 4, 0, 1), row(11, "decor.stormwall", 18, 4, 0, 1), row(5, "decor.stormwall", 4, 16, 1, 0), row(5, "decor.stormwall", 11, 16, 1, 0), "cloud.4.pagoda 3 4", "cloud.4.pagoda 14 4", "cloud.4.statue 7 10", "cloud.4.statue 11 10", "light.skybowl4 8 13", "light.skybowl4 11 13", "light.boltjar 8 9", "light.boltjar 11 9", "light.skypost4 8 18", "light.skypost4 11 18", "decor.skydrum 7 3", "decor.skydrum 12 3", "tree.thundertree 0 0", "tree.thundertree 19 0", "tree.thundertree 0 18", "tree.thundertree 19 18", "nature.thunderthistle 5 18", "nature.thunderthistle 14 18", "decor.rainbarrel 3 13", "decor.weathervane 16 13"),
     houses: all("cloud.4.magistrate 7 4", "cloud.4.firetower 1 1", "cloud.4.firetower 17 1", "cloud.4.firetower 1 15", "cloud.4.firetower 17 15", "cloud.4.bell 9 1", "cloud.4.arena 3 8", "cloud.4.storehouse 13 11", "cloud.4.watchhouse 14 8"),
   },
+  {
+    id: "firstdome", label: "First dome", about: "Homes, shops and workshops under glass around one crossing", tip: "Down here the way to the dock should be short. Lamps make up for the missing sun.",
+    realm: "Abyss", size: [20, 13], road: "ground.porthole", square: "ground.nacre", way: "ground.path",
+    ground: "= 0 6 20 1; = 9 0 2 13; H 0 1 9 5; H 11 1 9 5; S 0 7 9 4; W 11 7 9 4",
+    things: all("light.seapost1 8 5", "light.seapost1 11 5", "light.seapost1 8 11", "light.seapost1 11 11", "light.seabowl1 0 5", "light.seabowl1 19 5", "tree.fancoral 0 0", "tree.kelptree 8 0", "tree.kelptree 11 0", "tree.fancoral 19 0", "tree.jellytree 0 12", "tree.pearltree 19 12", "nature.anemone 4 0", "nature.starfish 15 0", "nature.oyster 4 12", "nature.anemone 15 12"),
+    houses: all("deep.1.cottage 0 2", "deep.1.house 5 2 0 2", "deep.1.villa 11 1 0 1", "deep.1.house 16 2 0 3", "deep.1.teahouse 0 7", "deep.1.ramen 3 7", "deep.1.cafe 6 7", "deep.1.storehouse 11 7", "deep.1.workshop 15 7", "decor.divebell 4 10", "decor.subsign 7 10", "decor.anchor 12 11"),
+  },
+  {
+    id: "pearlpalace", label: "Pearl palace", about: "A palace of mother-of-pearl with whale fountains and two pools", tip: "Pale stone and warm lamps stand out best against dark water.",
+    realm: "Abyss", size: [20, 20], road: "ground.pearled", square: "ground.nacre", way: "ground.path", free: true,
+    ground: "+ 6 7 8 5; = 9 7 2 13; ~ 2 13 5 5; ~ 13 13 5 5",
+    things: all("decor.whalefountain 6 9", "decor.whalefountain 12 9", "deep.1.statue 7 7", "deep.1.statue 11 7", "decor.seabed1 3 9", "decor.seabed1 15 9", row(4, "light.seapost1", 8, 12, 0, 2), row(4, "light.seapost1", 11, 12, 0, 2), "tree.pearltree 0 0", "tree.pearltree 5 0", "tree.pearltree 14 0", "tree.pearltree 19 0", "tree.fancoral 0 12", "tree.fancoral 19 12", "tree.jellytree 0 19", "tree.jellytree 19 19", "decor.kelptopiary 7 12", "decor.kelptopiary 12 12"),
+    houses: all("deep.1.palace 7 1", "deep.1.pagoda 2 3", "deep.1.pagoda 15 3", "deep.1.gate 8 19", "deep.1.bell 0 8", "deep.1.bell 18 8"),
+  },
+  {
+    id: "deepstation", label: "Research station", about: "Laboratories, a dock and a whale skeleton in the trench", tip: "Dark metal floors, few lamps and one bright dome make the deep feel deep.",
+    realm: "Abyss", size: [20, 18], road: "ground.girder", square: "ground.basalt", way: "ground.path", free: true,
+    ground: "+ 0 0 20 18; = 9 0 2 18; = 0 8 20 2",
+    things: all("building.whalefall 12 11", "decor.anchor 8 7", "decor.gauge 11 7", "decor.airtank 8 10", "decor.airtank 7 10", "decor.periscope 11 10", "light.searchlight 0 7", "light.searchlight 19 7", "light.seapost4 8 17", "light.seapost4 11 17", "tree.blacksmoker 16 12", "tree.tubeworms 17 13", "tree.blacksmoker 18 15", "tree.tubeworms 15 15", "decor.divehelmet 0 10", "decor.bulkhead 0 17", "decor.bulkhead 19 17"),
+    houses: all("deep.4.school 0 0", "deep.4.clinic 5 0", "deep.4.station 0 4", "deep.4.watchhouse 5 4", "deep.3.academy 11 0", "deep.4.firetower 17 0", "deep.4.storehouse 11 4", "deep.4.workshop 15 4", "building.subdock 1 11", "deep.3.furnace 5 11"),
+  },
+];
+
+/** Quarters made for one world, then those that every world has. */
+export const PLANS: Plan[] = [
+  ...HAND_MADE,
+  ...everywhere(1, "Japanese", "ground.flag", "ground.gravel"), ...everywhere(2, "Magic", "ground.crystal", "ground.shell"),
+  ...everywhere(3, "Cloud", "ground.ribbon", "ground.feather"), ...everywhere(4, "Abyss", "ground.porthole", "ground.nacre"),
 ];
 
 const byId = new Map(PLANS.map((p) => [`plan.${p.id}`, p]));

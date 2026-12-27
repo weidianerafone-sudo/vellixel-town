@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { CATEGORIES, itemOf, nameOf, REALMS, shelf, type Category, type Item, type Realm } from "../art/catalog";
+import { CATEGORIES, ITEMS, itemOf, nameOf, REALMS, shelf, type Category, type Item, type Realm } from "../art/catalog";
 import { tr } from "../i18n";
 import { useIsland } from "../state/store";
 import css from "./hud.module.css";
 import { ClosePanel } from "./PanelHead";
+import { Finder, FinderButton, FOUND, inGroup, matches, useFinder } from "./Finder";
 import { Scroller } from "./Scroller";
 import p from "./plans.module.css";
 import Icon from "./Icon";
@@ -105,6 +106,13 @@ export default function Inventory() {
     lastRealm = r;
     redraw((n) => n + 1);
   };
+  const { text, scope, group } = useFinder();
+  const fits = (i: Item) => scope === "all" || (scope === "every") === (i.realm === null);
+  // With a filter on, only the kinds that still hold something are left.
+  const kinds = CATEGORIES.filter((c) => inGroup(group, c) && (scope === "all" || shelf(realm, c).some(fits)));
+  const shown = kinds.includes(tab) ? tab : (kinds[0] ?? tab);
+  const wish = text.trim();
+  const found = wish ? ITEMS.filter((i) => (i.realm === null || i.realm === realm) && inGroup(group, i.category) && fits(i) && matches(wish, i.label)) : kinds.length ? shelf(realm, shown).filter(fits) : [];
   const carried = useIsland((s) => (s.carrying ? s.item : null));
   const away = useIsland((s) => !!s.item);
   const tabs = useRef<HTMLDivElement>(null);
@@ -116,8 +124,8 @@ export default function Inventory() {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const i = (CATEGORIES.indexOf(tab) + step + CATEGORIES.length) % CATEGORIES.length;
-    open(CATEGORIES[i]);
+    const i = (kinds.indexOf(shown) + step + kinds.length) % kinds.length;
+    open(kinds[i]);
     (tabs.current!.children[i] as HTMLElement).focus();
   };
   return (
@@ -133,16 +141,19 @@ export default function Inventory() {
       </div>
       <div className={css.shelf}>
       <div ref={tabs} className={css.tabs} role="tablist" aria-label={tr("Kinds of things")} onKeyDown={arrow}>
-        {CATEGORIES.map((c) => (
-          <button key={c} type="button" role="tab" id={`tab-${c}`} aria-selected={c === tab} aria-controls="cards" tabIndex={c === tab ? 0 : -1} onClick={() => open(c)}>
+        {kinds.map((c) => (
+          <button key={c} type="button" role="tab" id={`tab-${c}`} aria-selected={c === shown && !wish} aria-controls="cards" tabIndex={c === shown ? 0 : -1} onClick={() => { useFinder.setState({ text: "" }); open(c); }}>
             {tr(nameOf(c, realm))}
           </button>
         ))}
       </div>
+        <FinderButton />
         <button type="button" className={p.open} onClick={() => useIsland.getState().set({ panel: "plans", item: null, erasing: false, selected: null })}><Icon name="plan" size={16} /> {tr("Templates")}</button>
       </div>
-      <Scroller key={`${realm}-${tab}`} className={css.cards} id="cards" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {shelf(realm, tab).map((i) => (
+      <Finder count={wish || group === "All" ? found.length : kinds.reduce((n, c) => n + shelf(realm, c).filter(fits).length, 0)} />
+      <Scroller key={`${realm}-${shown}-${wish}-${scope}`} className={css.cards} id="cards" role="tabpanel" aria-labelledby={`tab-${shown}`}>
+        {!found.length && <p className={css.aside}>{tr("Nothing fits. Try another word or filter.")}</p>}
+        {found.slice(0, wish ? FOUND : undefined).map((i) => (
           <Card key={i.id} item={i} />
         ))}
       </Scroller>

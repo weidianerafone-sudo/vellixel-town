@@ -190,12 +190,17 @@
 
 .beast {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin: 0 0 8px;
   padding: 8px;
   background: #95243b88;
+}
+
+.beast > span {
+  flex: 1 1 200px;
 }
 
 /* Depth of the domes. */
@@ -273,20 +278,18 @@
   background: #171c4f;
 }
 
-.arena[data-realm="1"] {
-  background: linear-gradient(#2f3a6b 0 60%, #447040 60%);
+.backdrop {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 500px;
+  height: 320px;
+  margin-left: -250px;
+  image-rendering: pixelated;
 }
 
-.arena[data-realm="2"] {
-  background: linear-gradient(#241a45 0 60%, #2f566f 60%);
-}
-
-.arena[data-realm="3"] {
-  background: linear-gradient(#5a7ab0 0 60%, #c8e0f3 60%);
-}
-
-.arena[data-realm="4"] {
-  background: linear-gradient(#101a45 0 60%, #1f4a66 60%);
+.arena > :not(.backdrop) {
+  position: relative;
 }
 
 .monster {
