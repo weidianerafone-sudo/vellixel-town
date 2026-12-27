@@ -45,6 +45,10 @@ Mulai peringkat Kota dagang, gerbang sihir bisa dibangun. Dari sana pemain mengi
 - **Layanan** (`src/city/upgrades.ts`): tombol di sisi kiri untuk meningkatkan sumur, klinik, sekolah, kuil, dan layanan lain sampai tingkat lima. Jangkauan dan kapasitasnya naik, dan bangunannya makin dihias (`src/art/adorn.ts`).
 - **Warga**: tombol di sisi kiri menunjukkan perasaan, misi, dan cerita. Warga bisa sakit dan dimakamkan, dan tempat sampah penuh lalu diangkut ke tempat pembuangan.
 - **Negeri Awan** (`src/city/heaven.ts`): dicapai dengan roket, di kota dan di Membangun bebas. Ada empat istana, permintaan yang tidak pernah habis, bintang jatuh, dan rasi bintang.
+- **Abyssal Dome** (`src/city/abyss.ts`): dunia bawah laut, dicapai dengan kapal selam. Ada tiga kedalaman, tekanan lambung, kebocoran, suhu reaktor, ruang kedap, dan mutiara.
+- **Festival, koleksi, tunggangan, medali, dan monster tahunan** (`src/joy/`): sama di kota dan di Membangun bebas, di keempat dunia. Permainan busurnya ada di `src/ui/Hunt.tsx`.
+- **Kendaraan dan kereta layang** (`src/engine/parade.ts`): kereta jalan sendiri di rel yang punya stasiun.
+- **Bentuk pulau** (`src/world/terrain.ts`): sepuluh pilihan saat mulai baru. Gambarnya dibuat oleh `scripts/lands.mjs`.
 - **Inventaris** Membangun bebas: 325 barang Jepang, 325 barang sihir, dan 325 barang awan dalam 16 kelompok yang sama banyak.
 
 **Musiknya** lofi santai: lima lagu yang dibuat langsung oleh kode (`src/audio/lofi.ts`), tanpa rekaman atau sampel orang lain.
@@ -79,6 +83,7 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `node scripts/link.mjs town` | Kode sambung antara laptop dan HP. Server perlu `SYNC_DIR=/folder/apa/saja next start`. Bagian `ways`, `both`, `days`, `after` bisa dijalankan sendiri, juga dengan `free` |
 | `node scripts/years.mjs laptop` | Hari dan zaman di Membangun bebas. Juga `phone`, `side` |
 | `node scripts/heaven.mjs laptop` | Roket dan Negeri Awan di kota. Juga `phone`, `small`, `side` |
+| `node scripts/abyss.mjs laptop` | Kapal selam, Abyssal Dome, festival, koleksi, dan monster di kota. Juga `phone`, `small`, `side` |
 | `node scripts/portal.mjs laptop` | Inventaris Jepang dan Sihir (gambar tiap kartu, jumlah sama), portal dan roket di Membangun bebas, jalan pulang, dan simpanan. Juga `phone` |
 | `node scripts/zones.mjs laptop` | Zona, tombol jeda dan kecepatan, bangunan yang naik bertahap, peta kecil. Juga `phone` |
 | `node scripts/settings.mjs laptop` | Semua pilihan di menu Pengaturan bekerja dan diingat. Juga `phone`, `small` dan `side` |

@@ -100,7 +100,6 @@ export const diningOf = (_w: World): Family => ({
     folk(p, w, v, 13, 14, z, f);
     board(p, FOOD.picnic, INK, 20, 21, z + 1);
     folk(p, w, v + 1, 27, 17, z, f, true);
-    void W; void D;
   }),
 });
 
@@ -197,9 +196,8 @@ export const festivalOf = (_w: World): Family => ({
     p.box(4, 25, z + 25, 27, 26, z + 26, GILT, 2);
     p.hip(16, 16, 16, 16, z + 44, 12, (["clay", "ink", "copper", "slate"] as const)[w - 1]);
     for (const [x, y] of [[4, 27], [27, 27], [27, 5]]) light(p, w, x, y, z + 32, v + x);
-    void W; void D;
   }),
-  launcher: kind("sky lantern square", [2, 2], 84, (p, w, v, f, W, D, z) => {
+  launcher: kind("floating lantern square", [2, 2], 84, (p, w, v, f, W, D, z) => {
     p.box(4, 4, z, W - 4, D - 4, z + 3, WOOD[w], 2, (q, i, j) => (q === "top" && hypot(i - W / 2, j - D / 2) % 6 < 1 ? GLOW[w] : 0));
     folk(p, w, v, 9, 12, z + 3, f);
     folk(p, w, v + 1, 24, 22, z + 3, f, true);

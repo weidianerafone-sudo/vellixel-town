@@ -41,7 +41,7 @@ check("and nothing of the town in the menus", (await state("town")) === null && 
 // The inventory has a Japanese part, a magic one and one from the clouds, with equally many things. The gate is among the wonders.
 await press(page.locator('nav [data-opens="inventory"]'));
 const parts = await page.locator("[data-realm] small").allTextContents();
-check("all three parts hold equally many things", parts.length === 3 && new Set(parts).size === 1 && +parts[0] >= 300, parts);
+check("all four parts hold equally many things", parts.length === 4 && new Set(parts).size === 1 && +parts[0] >= 300, parts);
 await shot("japanese");
 // Slow: PART=way leaves the shelves out, PART=shelves stops after them.
 for (const realm of process.env.PART === "way" ? ["Magic"] : ["Cloud", "Japanese", "Magic"]) {

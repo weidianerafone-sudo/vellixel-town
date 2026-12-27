@@ -16,6 +16,8 @@ export interface JoyView {
   boosts: { good: string; days: number }[];
   mounts: Partial<Record<Rider, SpriteKey>>;
   revel: { id: string; left: number } | null;
+  /** Tile in the middle of the festival, or -1 where no road leads past a building. */
+  square: number;
   next: { id: string; days: number }[];
   wins: Record<Realm, number>;
   hunt: (Hunt & { days: number }) | null;
@@ -223,7 +225,7 @@ export class Fair {
     const at = sourcesOf(world);
     return {
       realm, goods: { ...joy.goods }, found: [...joy.found], boosts: joy.boosts.map((b) => ({ good: b.good, days: b.until - day })), mounts: { ...joy.mounts }, revel: now && { id: now.revel.id, left: now.left },
-      next: comingUp(realm, day).map(({ revel, days }) => ({ id: revel.id, days })), wins: { ...joy.wins }, hunt: joy.hunt && { ...joy.hunt, days: Math.max(0, joy.hunt.until - day) },
+      next: comingUp(realm, day).map(({ revel, days }) => ({ id: revel.id, days })), wins: { ...joy.wins }, square: this.parade.square, hunt: joy.hunt && { ...joy.hunt, days: Math.max(0, joy.hunt.until - day) },
       medals: MEDALS.map((m) => {
         const [have, need] = m.at(joy, world);
         return { id: m.id, name: m.name, about: m.about, have: Math.min(have, need), need, done: hasMedal(joy, m.id) };

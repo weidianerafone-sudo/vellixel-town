@@ -138,9 +138,9 @@ for (const mode of ["free", "city"]) {
   if (free) {
     await press(page.locator('nav [data-opens="worlds"]'));
     await wait(500);
-    check("three worlds are listed", (await page.locator("[data-travel]").count()) === 3 && (await page.locator('[data-travel="home"]').isDisabled()));
+    check("four worlds are listed", (await page.locator("[data-travel]").count()) === 4 && (await page.locator('[data-travel="home"]').isDisabled()));
     await shot("worlds");
-    for (const to of ["sky", "moon", "home"]) {
+    for (const to of ["sky", "deep", "moon", "home"]) {
       if (to !== "sky") await press(page.locator('nav [data-opens="worlds"]'));
       await press(page.locator(`[data-travel="${to}"]`));
       const there = await page.waitForFunction((to) => { const s = window.vellixel.state.getState(); return s.realm === to && !s.curtain && !s.opening; }, to, { timeout: 45000 }).then(() => true, () => false);

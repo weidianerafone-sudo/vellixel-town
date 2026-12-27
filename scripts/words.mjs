@@ -16,8 +16,16 @@ const { PLANS } = await import(src("world/plans.ts").href);
 const { SONGS } = await import(src("audio/lofi.ts").href);
 const { PHRASE } = await import(src("city/town.ts").href);
 const { SPRITES } = await import(src("art/registry.ts").href);
+const { GOODS, SOURCES, RIDERS } = await import(src("joy/goods.ts").href);
+const { REVELS } = await import(src("joy/revels.ts").href);
+const { MEDALS } = await import(src("joy/joy.ts").href);
+const { LAYERS, PARTS } = await import(src("city/abyss.ts").href);
+const { TERRAINS } = await import(src("world/terrain.ts").href);
+const { FOE_NAMES } = await import(src("art/sprites/foes.ts").href);
+const { GROUPS } = await import(src("ui/Finder.tsx").href).catch(() => ({ GROUPS: { Ground: 1, Buildings: 1, Attractions: 1, Decoration: 1, Life: 1 } }));
 const words = new Set([...REALMS, ...REALMS.flatMap((r) => CATEGORIES.map((c) => nameOf(c, r))), ...CITY_TABS, ...ZONE_NAME.slice(1), ...Object.values(NEED_NAME), ...RANKS.map((r) => r.name), ...CLASSES, ...REP_NAME, ...Object.values(PHRASE)]);
-for (const x of [...DECREES, ...LOANS, ...COUNTRIES, ...Object.values(WAYS), ...EXPORTS, ...WARES, ...Object.values(KIN), ...DISASTERS]) words.add(x.name), x.about && words.add(x.about);
+for (const x of [...DECREES, ...LOANS, ...COUNTRIES, ...Object.values(WAYS), ...EXPORTS, ...WARES, ...GOODS, ...SOURCES, ...RIDERS, ...REVELS, ...MEDALS, ...Object.values(LAYERS), ...Object.values(PARTS), ...TERRAINS, ...Object.values(KIN), ...DISASTERS]) words.add(x.name), x.about && words.add(x.about);
+for (const w of [...Object.values(FOE_NAMES), ...Object.keys(GROUPS)]) words.add(w);
 for (const c of STORY) [c.title, ...[...c.intro, ...c.outro, ...c.goals].map((l) => l.text)].forEach((w) => words.add(w));
 for (const e of Object.values(ENDINGS)) [e.choice, e.about, ...e.lines.map((l) => l.text)].forEach((w) => words.add(w));
 for (const c of Object.values(CAST)) words.add(c.name), words.add(c.role);
@@ -56,7 +64,7 @@ for (const f of walk("./")) {
       else if (text[i] === "," && !deep) break;
     }
   }
-  if (/town\.ts|heaven\.ts|eras\.ts|life\.ts|favours\.ts|affairs\.ts|story\.ts|region\.ts|mayor\.ts|guide\.ts|builder\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|\\b(?:say|answer)\\(|close\\(t, e, |error: |what: |"water", |"faith", |"fire", |"fun", |need: |\\? |: )${S}`, "g"))) if (/^[A-Z{].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
+  if (/town\.ts|abyss\.ts|joy\.ts|goods\.ts|Hunt\.tsx|Joy\.tsx|Abyss\.tsx|Worlds\.tsx|Region\.tsx|parade\.ts|fair\.ts|heaven\.ts|eras\.ts|life\.ts|favours\.ts|affairs\.ts|story\.ts|region\.ts|mayor\.ts|guide\.ts|builder\.ts|edit\.ts|save\.ts|state\.ts|saves\.ts|game\.ts|IslandCanvas/.test(f)) for (const m of text.matchAll(new RegExp(`(?:why: |text: |return |new Error\\(|\\b(?:say|answer)\\(|close\\(t, e, |error: |what: |"water", |"faith", |"fire", |"fun", |need: |act: |about: |good: |best: |miss: |name: |cold: |good: |hot: |\\? |: )${S}`, "g"))) if (/^[A-Z{].*[a-z]/.test(m[1]) || /^(water|a place|a fire|entertainment)/.test(m[1])) add(m[1]);
   if (/sync\.ts/.test(f)) for (const m of text.matchAll(new RegExp(`^const [A-Z_]+ = ${S};$`, "gm"))) add(m[1]);
   if (/LoadingScreen/.test(f)) for (const m of text.matchAll(new RegExp(`^  ${S},$`, "gm"))) add(m[1]);
   if (/ui\//.test(f)) {
@@ -67,6 +75,8 @@ for (const f of walk("./")) {
 for (const w of ["On the way to {place}", "Dawn", "Noon", "Dusk", "Night", "Auto", "Clear", "Rain", "Snow", "Windy", "Spring", "Summer", "Autumn", "Winter", "Music", "Wind, sea and birds", "Building sounds", "high", "some", "none", "too many"]) words.add(w);
 for (const w of ["Jersey 10", "Ctrl+Z  Ctrl+Y", "Esc", "Bahasa Indonesia", "English", "Opens at ", "Escape", "Enter", "", ".lamp", "{what}", "gate", "Yukiha", "Hibari", "Minamo", "Soranji"]) words.delete(w);
 for (const w of words) if (w.startsWith("#")) words.delete(w);
+// Names of rooms and results that only stand in a condition.
+for (const w of ["waterpark", "abyss", "lost", "won"]) words.delete(w);
 const missing = [...words].filter((w) => !(w in ID));
 const spare = Object.keys(ID).filter((w) => !words.has(w));
 const holes = [...words].filter((w) => ID[w] && [...w.matchAll(/\{\w+\}/g)].map(String).sort().join() !== [...ID[w].matchAll(/\{\w+\}/g)].map(String).sort().join());

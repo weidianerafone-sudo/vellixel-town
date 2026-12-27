@@ -1654,6 +1654,8 @@ export class Game implements Stage {
         return this.flatten(c.what);
       case "zoom":
         return this.cam.zoomBy(c.by);
+      case "find":
+        return this.goTo(c.at);
       case "photo":
         return this.photo();
       case "goto":

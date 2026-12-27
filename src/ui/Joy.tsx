@@ -87,10 +87,10 @@ function Goods({ joy, town }: { joy: JoyView; town: boolean }) {
 }
 
 function Revels({ joy, town }: { joy: JoyView; town: boolean }) {
-  const { send } = useIsland.getState();
+  const { send, set } = useIsland.getState();
   return (
     <>
-      <p className={css.aside}>{tr("Stalls go up along the streets, people come in costume, and gifts lie on the roads. Tap a gift to keep it.")}</p>
+      <p className={css.aside}>{tr("Stalls go up along the streets, people come in costume, and gifts lie on the roads. Tap a gift to keep it.")}{joy.revel && joy.square < 0 && <> <b>{tr("The festival needs a road with buildings beside it.")}</b></>}</p>
       <ul className={h.revels}>
         {joy.next.map(({ id, days }) => {
           const r = revelOf(id)!;
@@ -99,7 +99,7 @@ function Revels({ joy, town }: { joy: JoyView; town: boolean }) {
             <li key={id} data-revel={id} data-on={on || undefined}>
               <span className={h.face} aria-hidden="true"><Thumb id={`festival.${r.realm}.${r.stalls[0]}`} /></span>
               <span><b>{tr(r.name)}</b><small>{tr(r.about)}</small><small>{on ? tr("Now, for {n} more days", { n: joy.revel!.left }) : tr("In {n} days", { n: days })}. {tr("Mood +{n}", { n: r.mood })}, {tr("Guests +{n}%", { n: r.guests })}</small></span>
-              <button type="button" disabled={!!joy.revel} onClick={() => send({ do: "revel", id })}>{town && joy.fee ? tr("Hold now, {n} mon", { n: number(joy.fee) }) : tr("Hold now")}</button>
+              {on && joy.square >= 0 ? <button type="button" data-show="" onClick={() => { send({ do: "find", at: joy.square }); set({ panel: null }); }}>{tr("Show me")}</button> : <button type="button" disabled={!!joy.revel} onClick={() => send({ do: "revel", id })}>{town && joy.fee ? tr("Hold now, {n} mon", { n: number(joy.fee) }) : tr("Hold now")}</button>}
             </li>
           );
         })}

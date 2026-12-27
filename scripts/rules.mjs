@@ -380,12 +380,12 @@ test("the player goes to every country and back, with one purse", () => {
     assert.ok(Math.abs(town.pop - pop) < 1);
     assert.equal(town.count("building.moongate"), 1);
   }
-  assert.equal(town.city.sisters.length, 4);
+  assert.equal(town.city.sisters.length, 5);
   town.city.money = 90000;
   const before = town.budget().region;
-  for (const { id, ways } of lands) for (const w of ways) if (w !== "gate") assert.equal(link(town, id, w), null, `${id} ${w}`);
+  for (const { id, ways } of lands) for (const w of ways) if (w !== "gate" && w !== "sub") assert.equal(link(town, id, w), null, `${id} ${w}`);
   assert.ok(town.budget().region > before);
-  assert.equal(regionOf(town, COUNTRIES.map((c) => c.id)).length, 6);
+  assert.equal(regionOf(town, COUNTRIES.map((c) => c.id)).length, 7);
 });
 
 test("the main story is told from the first light to the last choice, also across the gate and a save", async () => {
@@ -733,4 +733,91 @@ test("every ready-made quarter fits, any way round, on a free island and in a to
   const busy = lay(world, q, 10, 10);
   assert.equal(busy.why, "Something is already here");
   assert.equal(busy.bad.length, 4);
+});
+
+test("a new island can begin in ten shapes, and a town finds its place on each", async () => {
+  const { TERRAINS } = await import(src("world/terrain"));
+  const looks = new Set();
+  for (const { id } of TERRAINS.slice(1)) {
+    const world = makeIsland(undefined, id);
+    looks.add(createHash("sha1").update(world.mat).update(world.level).digest("hex"));
+    assert.equal(world.level.every((l) => l === 0), ["meadow", "plain", "dunes"].includes(id), id);
+    if (id === "plain") continue;
+    foundTown(world, 3);
+    const town = new Town(world);
+    buy(town, town.offerGround("ground.path", rect(118, 134, 118, 141), 1));
+    live(town, 10);
+    assert.ok(town.pop > 0, `${id} has people`);
+    assert.ok([...world.mat].filter((m) => m === Mat.Grass || m === Mat.Sand).length > 40000, `${id} has land`);
+  }
+  assert.equal(looks.size, TERRAINS.length - 1);
+});
+
+test("festivals, goods, mounts and the yearly beast work in every world and outlast a save", async () => {
+  const { GOODS, MOUNT_STATS, mountRealm } = await import(src("joy/goods"));
+  const { REVELS } = await import(src("joy/revels"));
+  const J = await import(src("joy/joy"));
+  for (const r of [1, 2, 3, 4]) {
+    assert.equal(REVELS.filter((q) => q.realm === r).length, 5);
+    assert.ok(GOODS.some((g) => g.realm === r));
+  }
+  // A year of 360 days sees each of the five festivals of its world.
+  const seen = new Set();
+  for (let d = 0; d < 360; d++) seen.add(J.revelNow(undefined, 1, d)?.revel.id);
+  seen.delete(undefined);
+  assert.equal(seen.size, 5);
+  const world = makeIsland();
+  const joy = J.joyOf(world);
+  const add = (key, x) => world.objects.push({ id: 90000 + x, key, variant: 0, facing: 0, x, y: 200, mine: true });
+  assert.ok(J.mount(world, "courier", "people.mount1horse"), "no barn yet");
+  add("ranch.1.stable", 180); add("zoo.1.pen1", 184); add("fishing.1.pier", 188); add("waterpark.1.pool", 192);
+  const own = Object.keys(MOUNT_STATS).find((k) => mountRealm(k) === 1) ?? Object.keys(MOUNT_STATS).find((k) => mountRealm(k) === null);
+  const other = Object.keys(MOUNT_STATS).find((k) => mountRealm(k) === 2);
+  assert.equal(J.mount(world, "courier", own), null);
+  assert.ok(J.mount(world, "guest", other), "bound to the magic world");
+  let n = 5;
+  const dice = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+  for (let d = 0; d < 300; d++) for (const f of J.yieldOf(world, d, dice)) J.gain(joy, f.good.id);
+  assert.ok(Object.keys(joy.goods).length > 4, Object.keys(joy.goods).join());
+  const meal = GOODS.find((g) => g.recipe && g.realm === null);
+  for (const [id, k] of meal.recipe) J.gain(joy, id, k);
+  assert.equal(J.cook(world, meal.id), "Build a restaurant first");
+  add("dining.1.ramen", 196);
+  assert.equal(J.cook(world, meal.id), null);
+  assert.equal(J.use(world, meal.id), null);
+  assert.ok(joy.boosts.length === 1);
+  const bound = GOODS.find((g) => g.realm === 2 && g.boost);
+  J.gain(joy, bound.id);
+  assert.ok(J.use(world, bound.id), "magic goods do nothing in Japan");
+  J.wake(world, 0);
+  assert.ok(joy.hunt.tries === 3);
+  assert.ok(J.settleHunt(world, true, true).length > 0);
+  assert.equal(joy.wins[1], 1);
+  assert.ok(J.challenge(9, false).zone < J.challenge(0, false).zone && J.challenge(9, false).pace > J.challenge(0, false).pace, "it gets harder");
+  const again = unpack(JSON.parse(JSON.stringify(pack(world)))).joy;
+  assert.deepEqual([again.goods, again.wins, again.mounts, [...again.found].sort()], [joy.goods, joy.wins, joy.mounts, [...joy.found].sort()]);
+  // Nonsense in a file does no harm.
+  J.unpackJoy({ goods: { nothing: 9, token: "x" }, found: 4, wins: null }, 100);
+});
+
+test("the domes hold the water out, if somebody looks after them", async () => {
+  const A = await import(src("city/abyss"));
+  const world = travel(gated(), "deep", 5);
+  const town = new Town(world);
+  assert.equal(town.city.place, "deep");
+  assert.equal(A.dive(town, 2), "The hull is not strong enough for this depth");
+  town.city.abyss.pearls = 5000;
+  town.city.money = 1e6;
+  while (A.strengthen(town, "hull") === null);
+  assert.equal(town.city.abyss.hull, A.PARTS.hull.most);
+  assert.equal(A.dive(town, 3), null);
+  assert.ok(A.harvestOf(town) > 0);
+  const calm = A.seaMood(town.city, town.pop);
+  town.city.abyss.breaches.push([town.tileOfId([...town.city.lots.keys()][0]), town.city.day]);
+  assert.ok(A.seaMood(town.city, town.pop) < calm);
+  town.city.disasters = false;
+  live(town, 16);
+  assert.equal(town.city.abyss.breaches.length, 0, "the team needs two weeks at most");
+  const again = new Town(unpack(JSON.parse(JSON.stringify(pack(town.world)))));
+  assert.deepEqual([again.city.abyss.hull, again.city.abyss.depth], [A.PARTS.hull.most, 3]);
 });

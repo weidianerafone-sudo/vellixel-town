@@ -142,6 +142,8 @@ export type Command =
   | { do: "dive"; depth: Depth }
   | { do: "strengthen"; part: Part }
   | { do: "warm"; heat: number }
+  /** Looks at a tile, on any island. */
+  | { do: "find"; at: number }
   | { do: "goto"; x: number; y: number };
 
 /** The calendar of an island for free building. */

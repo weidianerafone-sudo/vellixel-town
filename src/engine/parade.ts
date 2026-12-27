@@ -102,6 +102,8 @@ export class Parade {
   /** Road tiles at the feet of buildings, and those at stations. */
   private doors: number[] = [];
   private halls: number[] = [];
+  /** Tiles of road on the island: a small square never fills up. */
+  private roads = 0;
   private full = new Uint8Array(0);
   private back = new Int32Array(0);
   private seen = new Int32Array(0);
@@ -148,6 +150,8 @@ export class Parade {
   private learn(version: number): void {
     this.version = version;
     const { world } = this;
+    this.roads = 0;
+    for (const m of world.mat) if (isWay(m)) this.roads++;
     const n = world.size;
     if (this.full.length !== n * n) {
       this.full = new Uint8Array(n * n);
@@ -397,9 +401,9 @@ export class Parade {
     const wake = s.hour > 6 && s.hour < 21 ? 1 : 0.5;
     const { doors } = this;
     const want = {
-      walkers: s.town ? 0 : Math.min(90, doors.length * 0.7) * wake * s.amount,
-      wheels: Math.min(s.town ? 26 : 34, doors.length * 0.16) * s.amount * (0.6 + wake * 0.4),
-      guests: s.revel && this.hub >= 0 ? Math.min(64, 14 + doors.length * 0.4) * s.amount : 0,
+      walkers: s.town ? 0 : Math.min(90, doors.length * 0.7, this.roads * 0.07) * wake * s.amount,
+      wheels: Math.min(s.town ? 40 : 44, doors.length * 0.22, this.roads * 0.03) * s.amount * (0.6 + wake * 0.4),
+      guests: s.revel && this.hub >= 0 ? Math.min(64, 14 + doors.length * 0.4, 8 + this.roads * 0.06) * s.amount : 0,
     };
     if (doors.length > 1 && s.amount) {
       if (guests < want.guests && Math.random() < 0.5) this.invite(s);
