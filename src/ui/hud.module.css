@@ -872,8 +872,6 @@
   }
 
   .zoom {
-    top: max(12px, env(safe-area-inset-top));
-    bottom: auto;
     right: max(8px, env(safe-area-inset-right));
   }
 
@@ -925,10 +923,6 @@
 
 /* On a low, wide screen the panel needs the bottom corner. */
 @media (max-height: 520px) {
-  .zoom {
-    top: max(12px, env(safe-area-inset-top));
-    bottom: auto;
-  }
 }
 
 .failure {
@@ -993,11 +987,10 @@
 
 @media (max-width: 760px) {
   .zoom.under {
-    top: auto;
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 176px);
   }
 
-  .town[data-open] .zoom {
+  .hud[data-open] .zoom {
     display: none;
   }
 }
@@ -1034,12 +1027,11 @@
 }
 
 @media (max-height: 520px) {
-  .town[data-open] .zoom {
+  .hud[data-open] .zoom {
     display: none;
   }
 
   .zoom.under {
-    top: auto;
     bottom: max(12px, env(safe-area-inset-bottom));
   }
 

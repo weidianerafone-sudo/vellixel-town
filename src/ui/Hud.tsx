@@ -245,7 +245,7 @@ export default function Hud() {
           <Tool icon="island" label="Island menu" opens="island" on={panel === "island"} act={() => open("island")} />
         </nav>
       </div>
-      <div className={`${css.zoom} ${city ? css.under : ""}`} role="group" aria-label={tr("View")}>
+      <div className={`${css.zoom} ${css.under}`} role="group" aria-label={tr("View")}>
         <div className={css.rounds}>
           {city && !guided && <Jump town={city} />}
           {city && <button type="button" className={css.round} data-photo="" aria-label={tr("Take a photo")} title={tr("Take a photo")} onClick={() => send({ do: "photo" })}><Icon name="camera" size={24} /></button>}
