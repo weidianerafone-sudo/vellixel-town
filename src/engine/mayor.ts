@@ -71,6 +71,7 @@ export class Mayor {
   }
 
   /** True when a day went by. */
+  private due = false;
   tick(dt: number): boolean {
     const { town } = this;
     const s = useIsland.getState();
@@ -95,7 +96,10 @@ export class Mayor {
     }
     this.tell();
     const now = performance.now();
-    if (this.stale || (days && now - this.shownAt > 240)) {
+    // The numbers follow one frame after the day, which had enough to do.
+    const due = this.due;
+    this.due = days > 0 && now - this.shownAt > 240;
+    if (this.stale || due) {
       this.stale = false;
       this.shownAt = now;
       s.set({ town: this.view() });

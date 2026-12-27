@@ -12,7 +12,7 @@ import { labour, storeOf } from "./market";
 import { guestsOf, moodOf, worldRealm } from "../joy/joy";
 import { press, seaMood } from "./abyss";
 import { altarBarred, ALTAR, boon, shine } from "./heaven";
-import { appetite, dryOnes, farmsNow, farmTax, fieldsNow, homeTax, now as season, priceNow, thirst, turn } from "./seasons";
+import { appetite, dampness, dryOnes, farmsNow, farmTax, fieldsNow, homeTax, now as season, priceNow, thirst, turn } from "./seasons";
 import { bedPay, guestsIn } from "./procession";
 import { DIKE, DIKE_REACH, restore } from "./dikes";
 import { craftOf, ponder, roomOf, upkeepOf } from "./eras";
@@ -405,41 +405,21 @@ export class Town {
     for (const id of city.lots.keys()) if (!this.objects.has(id)) city.lots.delete(id);
     for (const id of city.closed) if (!this.objects.has(id)) city.closed.delete(id);
 
-    this.door.fill(-1);
-    this.doorFar.fill(255);
-    this.roads = this.roadUpkeep = this.paved = 0;
-    this.paddyTiles = [];
-    for (let k = 0; k < world.mat.length; k++) {
+    this.layRoads();
+    this.roadUpkeep = this.paved = 0;
+    for (let q = 0; q < this.roadTiles.length; q++) {
+      const k = this.roadTiles[q];
       const m = world.mat[k];
-      if (m === Mat.Paddy) this.paddyTiles.push(k);
-      this.shore[k] = isWet(m) ? 1 : 0;
-      const road = ROAD[m as Mat];
-      if (!road) continue;
-      this.roads++;
-      const [i, j] = [k % n, Math.floor(k / n)];
+      const road = ROAD[m as Mat]!;
       // The old paths over the hills are not the town's to keep.
       if (this.inTown(k)) {
         this.roadUpkeep += road.upkeep;
         if (m === Mat.Flag || m === Mat.Grand) this.paved++;
       }
-      // Where roads meet, people wait for each other, unless somebody waves them through.
-      const arms = m === Mat.Board ? 0 : WAYS4.reduce((c, [a, b]) => c + (isRoad(world.mat[k + a + b * n]) ? 1 : 0), 0);
-      const inner = arms === 4 && isRoad(world.mat[k + 1 + n]) && isRoad(world.mat[k - 1 - n]) && isRoad(world.mat[k + 1 - n]) && isRoad(world.mat[k - 1 + n]);
-      this.roadCap[k] = road.cap * (arms > 2 && !inner ? (this.cover.post[k] ? CROSSING.post : CROSSING.bare) : 1);
-      for (let b = -ROAD_REACH; b <= ROAD_REACH; b++)
-        for (let a = -ROAD_REACH; a <= ROAD_REACH; a++) {
-          const [x, y] = [i + a, j + b];
-          if (x < 0 || y < 0 || x >= n || y >= n) continue;
-          const q = y * n + x;
-          const far = Math.max(Math.abs(a), Math.abs(b)) * 2 + (a && b ? 1 : 0);
-          if (far < this.doorFar[q] && Math.abs(world.level[q] - world.level[k]) <= 1) {
-            this.doorFar[q] = far;
-            this.door[q] = k;
-          }
-        }
+      this.roadCap[k] = road.cap * (this.crossing[q] ? (this.cover.post[k] ? CROSSING.post : CROSSING.bare) : 1);
     }
     this.paddies = this.paddyTiles.length;
-    this.dryPaddies = this.paddies ? dryOnes(this, this.paddyTiles, isWet) : 0;
+    this.dryPaddies = this.paddies ? dryOnes(this, this.paddyTiles, this.damp) : 0;
     this.tolls = tollgates.map((o) => [this.doorOf(o), boost(gradeOf(city, o.id))]);
     this.gateDoor = gate ? this.doorOf(gate) : -1;
     this.laned = false;
@@ -451,6 +431,56 @@ export class Town {
   }
   /** Road at the gate, or -1. */
   private gateDoor = -1;
+
+  /** The ground as it was when its roads were last read. Most days nobody digs, and then all of this still holds. */
+  private ground: { mat: Uint8Array; level: Uint8Array } | null = null;
+  private roadTiles: number[] = [];
+  /** Where roads meet, by place in the list of roads. */
+  private crossing: boolean[] = [];
+
+  /** Finds the roads, the way from every tile to the nearest one, fields and shores. */
+  private layRoads(): void {
+    const { world, n } = this;
+    const { mat, level } = world;
+    const was = this.ground;
+    if (was && was.mat.length === mat.length) {
+      let k = 0;
+      while (k < mat.length && was.mat[k] === mat[k] && was.level[k] === level[k]) k++;
+      if (k === mat.length) return;
+    }
+    this.ground = { mat: Uint8Array.from(mat), level: Uint8Array.from(level) };
+    this.door.fill(-1);
+    this.doorFar.fill(255);
+    this.roadTiles = [];
+    this.crossing = [];
+    this.paddyTiles = [];
+    for (let k = 0; k < mat.length; k++) {
+      const m = mat[k];
+      if (m === Mat.Paddy) this.paddyTiles.push(k);
+      this.shore[k] = isWet(m) ? 1 : 0;
+      if (!ROAD[m as Mat]) continue;
+      this.roadTiles.push(k);
+      const [i, j] = [k % n, Math.floor(k / n)];
+      // Where roads meet, people wait for each other, unless somebody waves them through.
+      const arms = m === Mat.Board ? 0 : WAYS4.reduce((c, [a, b]) => c + (isRoad(mat[k + a + b * n]) ? 1 : 0), 0);
+      const inner = arms === 4 && isRoad(mat[k + 1 + n]) && isRoad(mat[k - 1 - n]) && isRoad(mat[k + 1 - n]) && isRoad(mat[k - 1 + n]);
+      this.crossing.push(arms > 2 && !inner);
+      for (let b = -ROAD_REACH; b <= ROAD_REACH; b++)
+        for (let a = -ROAD_REACH; a <= ROAD_REACH; a++) {
+          const [x, y] = [i + a, j + b];
+          if (x < 0 || y < 0 || x >= n || y >= n) continue;
+          const q = y * n + x;
+          const far = Math.max(Math.abs(a), Math.abs(b)) * 2 + (a && b ? 1 : 0);
+          if (far < this.doorFar[q] && Math.abs(level[q] - level[k]) <= 1) {
+            this.doorFar[q] = far;
+            this.door[q] = k;
+          }
+        }
+    }
+    this.roads = this.roadTiles.length;
+    this.damp = dampness(this, isWet);
+  }
+  private damp: Uint8Array = new Uint8Array(0);
 
   /** Workshops spread dirt, most of it close by. */
   private soil(at: number, much: number): void {
@@ -516,12 +546,17 @@ export class Town {
   /** Tiles around one, as far as a service reaches. */
   within(at: number, range: number, fn: (k: number) => void): void {
     const { n } = this;
-    const [i, j] = [at % n, Math.floor(at / n)];
-    for (let b = -range; b <= range; b++)
+    const i = at % n;
+    const j = Math.floor(at / n);
+    const far = (range + 0.5) ** 2;
+    for (let b = -range; b <= range; b++) {
+      const y = j + b;
+      if (y < 0 || y >= n) continue;
       for (let a = -range; a <= range; a++) {
-        const [x, y] = [i + a, j + b];
-        if (x >= 0 && y >= 0 && x < n && y < n && a * a + b * b <= (range + 0.5) ** 2) fn(y * n + x);
+        const x = i + a;
+        if (x >= 0 && x < n && a * a + b * b <= far) fn(y * n + x);
       }
+    }
   }
 
   covers(need: Reach, k: number): boolean {
@@ -1183,6 +1218,13 @@ export class Town {
     const trips: number[][] = [];
     const seen = new Int32Array(n * n).fill(-1);
     const from = new Int32Array(n * n);
+    // Each home looks along the roads, so this runs over the same tiles many hundred times and keeps to plain arrays.
+    const queue = new Int32Array(n * n);
+    const doors = new Uint8Array(n * n);
+    for (const k of at.keys()) doors[k] = 1;
+    const ways4 = WAYS4.map(([dx, dy]) => dx + dy * n);
+    const open = new Uint8Array(n * n);
+    for (const k of this.roadTiles) open[k] = 1;
     let [workers, placed, riders] = [0, 0, 0];
     const turn = homes.length ? city.day % homes.length : 0;
     const ways: { lot: number; path: number[]; people: number }[] = [];
@@ -1192,7 +1234,8 @@ export class Town {
       let left = seek;
       let shop = home.pop * 0.4;
       workers += seek;
-      const queue = [door];
+      queue[0] = door;
+      let end = 1;
       seen[door] = h;
       from[door] = -1;
       const ride = this.cover.ride[door] / 100;
@@ -1206,10 +1249,10 @@ export class Town {
         ways.push({ lot: home.id, path, people });
         if (path.length > 2) trips.push(path);
       };
-      for (let q = 0; q < queue.length && (left > 0.05 || shop > 0); q++) {
+      for (let q = 0; q < end && (left > 0.05 || shop > 0); q++) {
         const k = queue[q];
         let carried = 0;
-        for (const l of at.get(k) ?? []) {
+        if (doors[k]) for (const l of at.get(k)!) {
           const room = spare.get(l.id)!;
           const take = Math.min(left, room);
           if (take > 0) {
@@ -1223,12 +1266,12 @@ export class Town {
           }
         }
         if (carried) go(k, carried);
-        for (const [dx, dy] of WAYS4) {
-          const m = k + dx + dy * n;
-          if (seen[m] === h || !isRoad(mat[m]) || Math.abs(level[m] - level[k]) > 1) continue;
+        for (let w = 0; w < 4; w++) {
+          const m = k + ways4[w];
+          if (seen[m] === h || !open[m] || Math.abs(level[m] - level[k]) > 1) continue;
           seen[m] = h;
           from[m] = k;
-          queue.push(m);
+          queue[end++] = m;
         }
       }
       placed += seek - left;

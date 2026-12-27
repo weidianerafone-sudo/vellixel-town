@@ -50,8 +50,8 @@ export const thirst = (t: Town): number => (now(t) === "summer" ? 6 : 0);
 /** Seedlings are cheap in spring. */
 export const priceNow = (t: Town, id: string, price: number): number => (id === "ground.paddy" && now(t) === "spring" ? price / 2 : price);
 
-/** Counts the paddies that dry out in summer. Water means a well, a stream, a pond or the sea. */
-export function dryOnes(t: Town, paddies: number[], wet: (m: Mat) => boolean): number {
+/** Tiles close to a stream, a pond or the sea. */
+export function dampness(t: Town, wet: (m: Mat) => boolean): Uint8Array {
   const { mat } = t.world;
   const { n } = t;
   // How far each tile is from water, spread out step by step.
@@ -64,6 +64,11 @@ export function dryOnes(t: Town, paddies: number[], wet: (m: Mat) => boolean): n
     for (const k of edge) for (const d of [1, -1, n, -n]) if (near[k + d] === 0) (near[k + d] = 1), next.push(k + d);
     edge = next;
   }
+  return near;
+}
+
+/** Counts the paddies that dry out in summer. Water means a well, or damp ground. */
+export function dryOnes(t: Town, paddies: number[], near: Uint8Array): number {
   return paddies.reduce((c, k) => c + (near[k] || t.cover.water[k] ? 0 : 1), 0);
 }
 

@@ -76,6 +76,9 @@ interface Actor {
   walker?: Walker;
   /** Away from the place in the depth order. */
   away: boolean;
+  /** Where whoever walks belongs among the rest, and the art they walk in. */
+  z?: number;
+  garb?: { art: Art; facing: number; red: boolean; look: ArtId };
   x: number;
   y: number;
   red: boolean;
@@ -85,6 +88,9 @@ interface Actor {
   winter: boolean;
   turnAt: number;
 }
+
+/** Frames between two looks at who stands in front of whom. All change places in the same frame, because each time the whole picture is put in order again. */
+const BEAT = 5;
 
 /** A chunk seen from far away, at a quarter of its size. It stays when the chunk itself is dropped. */
 interface Thumb {
@@ -243,8 +249,8 @@ export class Game implements Stage {
   private ghostShadow = new PixiSprite(Texture.EMPTY);
   private red: number[] = [];
   private petals: Petal[] = [];
-  /** Places in the depth order that nobody stands on at the moment. */
-  private strays = new Set<number>();
+  /** How many walked away from their place in the depth order since it was made. */
+  private strays = 0;
   private walkers = new Walkers();
   private cam!: Camera;
   private controls: Controls | null = null;
@@ -352,6 +358,7 @@ export class Game implements Stage {
     new ResizeObserver((_e, ob) => (this.dead ? ob.disconnect() : this.resize())).observe(this.host);
     // The picture is drawn by the tick itself, so that a tick without anything new costs nothing.
     this.app.ticker.remove(this.app.render, this.app);
+    this.app.ticker.add((t) => this.weigh(t.elapsedMS));
     this.app.ticker.add((t) => this.tick(Math.min(0.05, t.deltaMS / 1000)) && this.app.render());
     this.app.ticker.start();
     this.app.stage.addChild(this.pass.mesh);
@@ -635,9 +642,6 @@ export class Game implements Stage {
     const node = new PixiSprite(art.frames[0]);
     const shadow = art.shadow && new PixiSprite(art.shadow);
     const glows = art.glows.map((g) => new PixiSprite(g));
-    this.objects.addChild(node);
-    if (shadow) this.shadows.addChild(shadow);
-    if (glows.length) this.halos.addChild(...glows);
     const a: Actor = { o, look, index: -1, art, worn: art, node, shadow, glows, stand: standing(this.world, o), lift: 0, winter: this.winter, turnAt: 0, walker: this.walkers.all.get(o.id), away: false, x: 0, y: 0, red: false, gone: false };
     this.actors.set(o.id, a);
     this.dress(a);
@@ -649,8 +653,11 @@ export class Game implements Stage {
     a.art = this.art.get(look);
     for (const g of a.glows) g.destroy();
     a.glows = a.art.glows.map((g) => new PixiSprite(g));
-    if (a.glows.length) this.halos.addChild(...a.glows);
-    if (!a.shadow && a.art.shadow) this.shadows.addChild((a.shadow = new PixiSprite(a.art.shadow)));
+    if (a.glows.length && a.node.parent) this.halos.addChild(...a.glows);
+    if (!a.shadow && a.art.shadow) {
+      a.shadow = new PixiSprite(a.art.shadow);
+      if (a.node.parent) this.shadows.addChild(a.shadow);
+    }
     if (!a.away) this.dress(a);
   }
 
@@ -693,40 +700,93 @@ export class Game implements Stage {
       if (w) walkers.halt(w);
     }
     if (dt) walkers.step(dt);
-    const out: { a: Actor; box: Standing["box"]; rect: Rect; z: number }[] = [];
-    for (const a of this.list) {
-      const w = a.walker;
-      if (!w?.away) continue;
-      // Finding the place in the order is the dear part, and who rests does not need it every time.
-      if (a.away && w.to === null && (this.frame + a.o.id) % 8) continue;
-      a.away = true;
+    if (this.moversOf !== this.list || this.moversAt !== this.list.length) {
+      [this.moversOf, this.moversAt] = [this.list, this.list.length];
+      this.movers = this.list.filter((a) => a.walker);
+    }
+    const { left, top, w: wide, h: high } = this.cam;
+    const beat = this.frame % BEAT === 0;
+    for (const a of this.movers) {
+      const w = a.walker!;
+      if (!w.away) continue;
+      const first = !a.away;
+      if (beat && a.z !== undefined && a.node.zIndex !== a.z) a.node.zIndex = a.z;
+      if (!first && w.to === null && (this.frame + a.o.id) % 8) continue;
       const [tx, ty] = walkers.at(w);
       const p = toScreen(tx, ty, this.terrain);
       const { lift } = a.stand;
-      const worn = this.art.get({ ...a.look, facing: w.facing, red: a.red });
-      const { sprite, reach } = worn;
-      if (worn !== a.worn) a.node.texture = worn.frames[0];
-      a.worn = worn;
       [a.x, a.y] = [p.x, p.y];
+      // Whoever is out of sight only has to be in the right place when they come back.
+      const turn = first || (this.frame + a.o.id) % BEAT === 0;
+      const seen = p.x > left - 60 && p.x < left + wide + 60 && p.y - lift > top - 40 && p.y - lift < top + high + 90;
+      if (!seen && !first) {
+        if (turn) a.stand = { ...a.stand, box: { x0: tx - 0.3, y0: ty - 0.3, x1: tx + 0.3, y1: ty + 0.3 } };
+        continue;
+      }
+      if (!a.garb || a.garb.art !== a.worn || a.garb.facing !== w.facing || a.garb.red !== a.red || a.garb.look !== a.look) {
+        const art = this.art.get({ ...a.look, facing: w.facing, red: a.red });
+        if (art !== a.worn) a.node.texture = art.frames[0];
+        a.worn = art;
+        a.garb = { art, facing: w.facing, red: a.red, look: a.look };
+      }
+      const { sprite, reach, shadow } = a.worn;
       a.node.position.set(p.x - sprite.frames[0].ox, p.y - sprite.frames[0].oy - lift);
-      if (a.shadow && sprite.shadow && worn.shadow) {
-        a.shadow.texture = worn.shadow;
+      if (a.shadow && sprite.shadow && shadow) {
+        if (a.shadow.texture !== shadow) a.shadow.texture = shadow;
         a.shadow.position.set(p.x - sprite.shadow.ox, p.y - sprite.shadow.oy - lift);
       }
-      for (const [i, g] of (sprite.glows ?? []).entries()) a.glows[i]?.position.set(p.x + g.x - g.r, p.y + g.y - g.r - lift);
-      const it = { box: { x0: tx - 0.3, y0: ty - 0.3, x1: tx + 0.3, y1: ty + 0.3 }, rect: { x: p.x + reach.x, y: p.y + reach.y - lift, w: reach.w, h: reach.h } };
-      a.stand = { ...a.stand, box: it.box };
-      out.push({ a, ...it, z: this.sorted.fit(it, (i) => i === a.index || this.strays.has(i)) });
+      if (sprite.glows) for (const [i, g] of sprite.glows.entries()) a.glows[i]?.position.set(p.x + g.x - g.r, p.y + g.y - g.r - lift);
+      if (!turn) continue;
+      // Finding the place in the order is the dear part, so they take turns. Among themselves the one further down stands in front.
+      const box = { x0: tx - 0.3, y0: ty - 0.3, x1: tx + 0.3, y1: ty + 0.3 };
+      a.stand = { ...a.stand, box };
+      if (first) {
+        a.away = true;
+        this.sorted.remove(a.index);
+        // Once many have left their first place, the order is made anew without them.
+        if (++this.strays > 40) this.sortAt ||= performance.now() + 400;
+      }
+      a.z = this.sorted.fit({ box, rect: { x: p.x + reach.x, y: p.y + reach.y - lift, w: reach.w, h: reach.h } }) + (tx + ty) * 0.0002;
+      if (first) a.node.zIndex = a.z;
     }
-    this.strays.clear();
-    for (const a of this.list) if (a.away) this.strays.add(a.index);
-    // Those who meet on the way are ordered among themselves, from the back.
-    out.sort((p, q) => p.box.x0 + p.box.y0 - q.box.x0 - q.box.y0);
-    out.forEach((q, i) => {
-      for (let k = 0; k < i; k++) if (touches(out[k].rect, q.rect)) q.z = Math.max(q.z, out[k].z + 0.0001);
-      if (q.a.node.zIndex !== q.z) q.a.node.zIndex = q.z;
-    });
   }
+
+  private movers: Actor[] = [];
+  private moversOf: Actor[] | null = null;
+  private moversAt = 0;
+
+  /**
+   * What stands in the view or close to it, and everybody who walks. A large town has thousands of things and shows a few hundred,
+   * so the rest is only looked through when the view has moved on or the island has changed.
+   */
+  private nearby(): Actor[] {
+    const { left, top, w, h } = this.cam;
+    const v = this.view;
+    if (v.list === this.list && v.count === this.list.length && v.version === this.version && this.frame - v.frame < 30 && left >= v.x0 && top >= v.y0 && left + w <= v.x1 && top + h <= v.y1) return v.near;
+    const [mx, my] = [Math.min(400, w * 0.25), Math.min(400, h * 0.25)];
+    const near: Actor[] = [];
+    const [x0, y0, x1, y1] = [left - mx, top - my, left + w + mx, top + h + my];
+    for (const a of this.list) {
+      const e = a.worn.extent;
+      const [x, y] = [a.x + e.x, a.y + e.y - a.stand.lift];
+      if (a.walker || (x < x1 && x + e.w > x0 && y < y1 && y + e.h > y0) || this.works.busy(a.o.id)) {
+        near.push(a);
+        if (a.node.parent) continue;
+        this.objects.addChild(a.node);
+        if (a.shadow) this.shadows.addChild(a.shadow);
+        if (a.glows.length) this.halos.addChild(...a.glows);
+      } else if (a.node.parent) {
+        // Pixi goes through everything it holds, so what is far away is not even in its list.
+        a.node.visible = false;
+        a.node.removeFromParent();
+        a.shadow?.removeFromParent();
+        for (const g of a.glows) g.removeFromParent();
+      }
+    }
+    this.view = { near, list: this.list, count: this.list.length, version: this.version, frame: this.frame, x0, y0, x1, y1 };
+    return near;
+  }
+  private view: { near: Actor[]; list: Actor[] | null; count: number; version: number; frame: number; x0: number; y0: number; x1: number; y1: number } = { near: [], list: null, count: 0, version: -1, frame: 0, x0: 0, y0: 0, x1: 0, y1: 0 };
 
   private sort(): void {
     this.sortAt = 0;
@@ -734,14 +794,14 @@ export class Game implements Stage {
     this.sorted = new DepthOrder(
       this.list.map((a) => {
         const { reach } = a.art;
-        return { box: a.stand.box, rect: { x: a.x + reach.x, y: a.y + reach.y - a.stand.lift, w: reach.w, h: reach.h } };
+        return { box: a.stand.box, rect: { x: a.x + reach.x, y: a.y + reach.y - a.stand.lift, w: reach.w, h: reach.h }, loose: a.away };
       }),
     );
     this.list.forEach((a, i) => {
       a.index = i;
       if (!a.away) a.node.zIndex = this.sorted.rank[i];
     });
-    this.strays = new Set(this.list.filter((a) => a.away).map((a) => a.index));
+    this.strays = 0;
     for (const c of this.chunks.values()) for (const k of c.covers) k.node.zIndex = this.rankOf(k.id) + 0.25;
   }
 
@@ -1163,7 +1223,7 @@ export class Game implements Stage {
     // The town enters a new building in its books after it is on the island.
     for (const o of this.begun.splice(0)) if (town.city.lots.has(o.id)) crowd.build(o.id, tilesUnder(this.world, o), town);
     // With motion off they stand where they are, but they are there.
-    crowd.step(dt, town, s.hour, near, (id) => this.works.busy(id), useOptions.getState().people);
+    crowd.step(dt, town, s.hour, near, (id) => this.works.busy(id), useOptions.getState().people * this.ease);
     const out = new Set(crowd.all);
     for (const p of passers.keys()) if (!out.has(p) && !this.marching.has(p)) this.dropPasser(p);
     crowd.all.forEach((p, i) => this.stand(p, crowd.at(p, town), dt, i));
@@ -1175,7 +1235,7 @@ export class Game implements Stage {
     const n = world.size;
     const age = (world.city ? ageOf(world.city) : placeOf(world) === "home" ? (world.time?.age ?? 0) : 0) as Age;
     parade.step(dt, this.version, {
-      realm: worldRealm(world), age, hour: s.hour, season: this.elsewhere() ? "spring" : s.season, amount: useOptions.getState().people, revel: this.fair?.revel() ?? null, town: !!world.city,
+      realm: worldRealm(world), age, hour: s.hour, season: this.elsewhere() ? "spring" : s.season, amount: useOptions.getState().people * this.ease, revel: this.fair?.revel() ?? null, town: !!world.city,
       near: (k) => {
         const p = toScreen(k % n, Math.floor(k / n), this.terrain);
         return Math.abs(p.x - cam.x) < cam.w * 0.65 && Math.abs(p.y - cam.y) < cam.h * 0.65;
@@ -1228,16 +1288,17 @@ export class Game implements Stage {
       return;
     }
     // Finding the place in the order is the dear part, so people take turns.
-    if (fresh || !a.z || (!still && (this.frame + i) % 4 === 0) || (still && (this.frame + i) % 90 === 0)) {
+    if (fresh || !a.z || (!still && (this.frame + i) % BEAT === 0) || (still && (this.frame + i) % 90 === 0)) {
       // A train lies above the track that is in front of its middle too.
       const train = e && p.gait === "tram";
       const [bx, by] = train ? [tx + (p.facing ? 0.3 : 1.1), ty + (p.facing ? 1.1 : 0.3)] : [tx, ty];
       const box = e?.box ?? { x0: bx - 0.25, y0: by - 0.25, x1: bx + 0.25, y1: by + 0.25 };
       // Whoever walks below a track is behind it.
       const roof = train || e?.box ? undefined : this.roofs.get(Math.floor(ty) * this.world.size + Math.floor(tx));
-      a.z = this.sorted.fit({ box, rect: { x: q.x + reach.x, y: y + reach.y, w: reach.w, h: reach.h } }, (k) => this.strays.has(k) || k === roof?.index) + (tx + ty) * 0.0002;
-      a.node.zIndex = a.z;
+      a.z = this.sorted.fit({ box, rect: { x: q.x + reach.x, y: y + reach.y, w: reach.w, h: reach.h } }, roof && ((k) => k === roof.index)) + (tx + ty) * 0.0002;
+      if (fresh) a.node.zIndex = a.z;
     }
+    if (this.frame % BEAT === 0 && a.node.zIndex !== a.z) a.node.zIndex = a.z;
   }
 
   /** Joins tracks to their neighbours, and notes where they run above the streets. */
@@ -1543,7 +1604,6 @@ export class Game implements Stage {
     const node = new PixiSprite(new Texture({ source: c.texture.source, frame: new Rectangle(rect.x - c.x, rect.y - c.y, rect.w, rect.h) }));
     node.position.set(rect.x, rect.y);
     node.zIndex = this.rankOf(id) + 0.25;
-    this.objects.addChild(node);
     c.covers.push({ id, node, rect });
   }
 
@@ -1595,7 +1655,7 @@ export class Game implements Stage {
         if (seen && !(wide ? thumb : chunk)) missing++;
         if (!chunk) continue;
         chunk.ground.visible = chunk.grass.visible = seen && !wide;
-        for (const k of chunk.covers) k.node.visible = seen && !wide;
+        for (const k of chunk.covers) if ((seen && !wide) !== !!k.node.parent) seen && !wide ? this.objects.addChild(k.node) : k.node.removeFromParent();
         if (!chunk.grass.visible) continue;
         for (let i = this.frame % turns; i < chunk.tufts.length; i += turns) {
           const g = chunk.tufts[i];
@@ -1851,6 +1911,34 @@ export class Game implements Stage {
     }, "image/png");
   }
 
+  /** Part of the usual crowd that this device can carry. The number of residents has nothing to do with it. */
+  private ease = 1;
+  private easeTop = 1;
+  private slow = 16;
+  private sinceEase = 0;
+  private raised = false;
+  /** The tests count people on machines without a graphics card. */
+  private readonly weighs = !/[?&]test\b/.test(location.search) || /[?&]ease\b/.test(location.search);
+  /** Fewer people come out while the picture stutters, and more when it has run smoothly for a while. */
+  private weigh(ms: number): void {
+    const { ready, steady, curtain } = useIsland.getState();
+    if (!this.weighs || !ready || steady || curtain || ms > 400) return;
+    const { rate } = useOptions.getState();
+    const goal = rate ? Math.max(1000 / 60, 1000 / rate) : 1000 / 60;
+    this.slow += (ms - this.slow) * 0.03;
+    this.sinceEase += ms / 1000;
+    if (this.slow > goal * 1.35 && this.sinceEase > 2 && this.ease > 0.4) {
+      this.ease = Math.max(0.4, this.ease - 0.15);
+      // What was too much a moment ago is not tried again.
+      if (this.raised) this.easeTop = this.ease;
+      [this.sinceEase, this.raised] = [0, false];
+    } else if (this.slow < goal * 1.12 && this.sinceEase > 12 && this.ease < this.easeTop) {
+      this.ease = Math.min(this.easeTop, this.ease + 0.1);
+      [this.sinceEase, this.raised] = [0, true];
+    } else if (this.sinceEase > 20) this.raised = false;
+    this.walkers.share = this.ease;
+  }
+
   private rested = 0;
   /** One step of the island. False when nothing has to be drawn. */
   private tick(dt: number): boolean {
@@ -1944,7 +2032,7 @@ export class Game implements Stage {
     const [sx, sy] = s.still || !useOptions.getState().shake ? [0, 0] : this.spectacle.shake();
     this.root.position.set(sx - ix, sy - iy);
     this.root.scale.set(1 / each);
-    for (const a of this.list) {
+    for (const a of this.nearby()) {
       const e = a.worn.extent;
       const [x, y] = [a.x + e.x, a.y + e.y - a.stand.lift];
       // From very far, small things are less than a pixel.
@@ -2031,7 +2119,7 @@ export class Game implements Stage {
   }
 
   private movePetals(dt: number, s: IslandState): void {
-    const trees = this.list.filter((a) => a.node.visible && (a.o.key === "tree.sakura" || (a.o.key === "tree.maple" && s.season === "autumn")));
+    const trees = this.view.near.filter((a) => a.node.visible && (a.o.key === "tree.sakura" || (a.o.key === "tree.maple" && s.season === "autumn")));
     const active = useOptions.getState().petals && (s.season === "spring" || s.season === "autumn");
     for (const p of this.petals) {
       p.node.visible = active && p.z >= 0;

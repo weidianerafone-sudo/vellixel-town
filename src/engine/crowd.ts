@@ -142,7 +142,7 @@ export class Crowd {
       if (p.t < 1) continue;
       p.t -= 1;
       p.i++;
-      if (p.gait === "walk") this.extend(p, town, near);
+      if (p.gait === "walk" && (p.kept || walkers <= want)) this.extend(p, town, near);
       const ok = (k: number) => (p.yard ? town.canWalk(k) : town.isWayAt(k));
       if (p.i < p.path.length - 1 && ok(p.path[p.i + 1]) && ok(p.path[p.i])) {
         this.face(p, town.world.size);

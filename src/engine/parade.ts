@@ -96,10 +96,27 @@ export function trackLook(world: World, tracks: Set<number>, o: { x: number; y: 
   return mask + ((x + y) % (isWay(world.mat[k]) ? 3 : 2) === 0 || !mask ? 16 : 0);
 }
 
+/** What a thing means to the streets. An island has thousands of things of a few hundred kinds, so each kind is looked at once. */
+const kinds = new Map<string, { alive: boolean; craft: boolean; plant: boolean; rail: Realm | 0; station: Realm | 0; house: boolean }>();
+function kindOf(key: string) {
+  let k = kinds.get(key);
+  if (!k)
+    kinds.set(key, (k = {
+      alive: /^(people|animal)\./.test(key),
+      craft: /^people\.sky\d\d$/.test(key),
+      plant: /^(tree|nature)\./.test(key),
+      rail: Number(/^rail\.([1-4])$/.exec(key)?.[1] ?? 0) as Realm | 0,
+      station: Number(STATION.exec(key)?.[1] ?? 0) as Realm | 0,
+      house: /^(building|ages|kingdom|cloud|deep|renew|zoo|waterpark|ranch|fishing|dining|transit)\./.test(key),
+    }));
+  return k;
+}
+
 export class Parade {
   readonly all: Extra[] = [];
   private world!: World;
   private version = -1;
+  private waited = 0;
   private trains: Train[] = [];
   private nets: Net[] = [];
   /** Road tiles at the feet of buildings, and those at stations. */
@@ -147,7 +164,8 @@ export class Parade {
   }
 
   step(dt: number, version: number, s: Scene): void {
-    if (version !== this.version) this.learn(version);
+    // Reading the whole island again waits a few frames, so that it does not fall together with the work of a new day.
+    if (version !== this.version && (this.version < 0 || ++this.waited > 4)) this.learn(version);
     this.party(s.revel, s.realm);
     this.rails(dt, s);
     this.streets(dt, s);
@@ -160,6 +178,7 @@ export class Parade {
   /** Reads roads, doors and tracks after the island changed. */
   private learn(version: number): void {
     this.version = version;
+    this.waited = 0;
     const { world } = this;
     this.roads = 0;
     for (const m of world.mat) if (isWay(m)) this.roads++;
@@ -178,28 +197,28 @@ export class Parade {
     const stops: number[] = [];
     const placed: Placed[] = [];
     for (const o of world.objects) {
-      if (/^(people|animal)\./.test(o.key)) {
-        if (/^people\.sky\d\d$/.test(o.key)) placed.push(o);
+      const kind = kindOf(o.key);
+      if (kind.alive) {
+        if (kind.craft) placed.push(o);
         continue;
       }
-      if (/^(tree|nature)\./.test(o.key)) this.grown.add(Math.floor(o.y) * n + Math.floor(o.x));
+      if (kind.plant) this.grown.add(Math.floor(o.y) * n + Math.floor(o.x));
       const under = tilesUnder(world, o);
-      const rail = /^rail\.([1-4])$/.exec(o.key);
-      if (rail) {
-        for (const k of under) track.set(k, Number(rail[1]) as Realm);
+      if (kind.rail) {
+        for (const k of under) track.set(k, kind.rail);
         for (const k of under) this.full[k] = 1;
         continue;
       }
       for (const k of under) this.full[k] = 1;
       const [w, d] = footprintOf(o.key, o.facing);
-      const station = STATION.exec(o.key);
+      const { station } = kind;
       if (station) {
         // The track runs along the back of the platform.
         const row = rowOf(world, o);
-        for (const k of row) track.set(k, Number(station[1]) as Realm);
+        for (const k of row) track.set(k, station);
         stops.push(row[row.length >> 1]);
       }
-      if (w * d < 4 || !/^(building|ages|kingdom|cloud|deep|renew|zoo|waterpark|ranch|fishing|dining|transit)\./.test(o.key)) continue;
+      if (w * d < 4 || !kind.house) continue;
       const first = under[0];
       if (first === undefined) continue;
       for (let i = 0; i < w; i++) for (const k of [first + i - n, first + i + d * n]) if (isWay(world.mat[k])) (station ? halls : doors).add(k);

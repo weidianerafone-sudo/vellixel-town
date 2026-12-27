@@ -113,6 +113,9 @@ export class Walkers {
     return along(n, w.from, w.here, w.to, w.on, w.t);
   }
 
+  /** Part of them that may set out. The others stay where they stand, which costs next to nothing. */
+  share = 1;
+
   step(dt: number): void {
     this.full ??= this.fill();
     for (const w of this.all.values()) {
@@ -155,6 +158,10 @@ export class Walkers {
   private rise(w: Walker, dt: number): boolean {
     w.wait -= dt;
     if (w.wait > 0 || this.held === w.o.id) return false;
+    if (w.o.id % 20 >= this.share * 20) {
+      w.wait = 3 + Math.random() * 3;
+      return false;
+    }
     // Somebody on a bridge or a boat has nowhere to go.
     const k = this.open(w.here, w) ? this.choose(w, w.here, null) : null;
     if (k === null) {

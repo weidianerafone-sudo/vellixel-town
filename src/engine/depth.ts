@@ -17,6 +17,8 @@ export interface Rect {
 export interface Sortable {
   box: Box;
   rect: Rect;
+  /** Walks about, and so has a number but no place in the order. */
+  loose?: boolean;
 }
 
 /**
@@ -100,7 +102,7 @@ export class DepthOrder {
     const placed = new Uint8Array(n);
     const waits = new Int32Array(n);
     const frees: number[][] = Array.from({ length: n }, () => []);
-    items.forEach((it, i) => this.grid.add(i, it.rect));
+    items.forEach((it, i) => (it.loose ? (this.gone[i] = 1) : this.grid.add(i, it.rect)));
     this.eachPair((back, front) => {
       frees[back].push(front);
       waits[front]++;
