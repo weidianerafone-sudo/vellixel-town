@@ -36,6 +36,12 @@ for (const v of Object.values(IDLE).flat()) v.lines.forEach((w) => words.add(w))
 for (const [, w] of Object.values(ON_DUTY)) words.add(w);
 for (const a of Object.values(ASKING)) [a.title, a.text, a.thanks, a.act].forEach((w) => w && words.add(w));
 for (const w of [...FAREWELLS, ...TITLES.map((q) => q[1]), ...Object.values(NEEDS_ASKED).map((q) => q.what), "Furious", "Sad", "So-so", "Happy", "Delighted", "Intelligence", "Health", "Safety"]) words.add(w);
+const { SEASON_FACTS } = await import(src("city/seasons.ts").href);
+const { LORDS, MINISTER } = await import(src("city/procession.ts").href);
+const { TRADES } = await import(src("city/person.ts").href);
+for (const f of SEASON_FACTS) [f.name, f.work, f.look, f.news, ...f.effects].forEach((w) => words.add(w));
+for (const l of [...Object.values(LORDS), MINISTER]) Object.values(l).forEach((w) => words.add(w));
+for (const [, list] of TRADES) list.forEach((w) => words.add(w));
 for (const e of EPOCHS) [e.name, e.years, e.tale, e.perk, ...e.finds.flatMap((f) => [f.name, f.about])].forEach((w) => w && words.add(w));
 for (const c of Object.values(COURTS)) [c.name, c.role, c.thanks, ...c.asks.map((a) => a.text)].forEach((w) => words.add(w));
 for (const q of EVER) words.add(q[1]);

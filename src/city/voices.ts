@@ -90,6 +90,8 @@ export const IDLE: Record<"people" | "animal" | "magic" | "deep", { sign: number
 /** What people on an errand show and say: picture, words. */
 export const ON_DUTY: Partial<Record<SpriteKey, [number, string]>> = {
   "people.trashcart": [11, "Make way! The rubbish has to go."], "people.healer": [5, "Somebody is ill. I am on my way!"], "people.fireman": [1, "Fire! Bring water!"],
+  "people.herald1": [22, "Bow your heads! His lordship is coming."], "people.lord1": [22, "Bow your heads! His lordship is coming."], "people.palanquin": [22, "Bow your heads! His lordship is coming."], "people.samurai": [6, "We guard the road for his lordship."],
+  "people.herald2": [22, "Make way for the queen!"], "people.herald3": [22, "Make way for the queen!"], "people.herald4": [22, "Make way for the king!"],
   "people.monk": [15, "May they rest in peace."], "people.coffin": [15, "Quiet, please. We carry a good friend."], "people.mourner": [15, "We will never forget you."],
 };
 

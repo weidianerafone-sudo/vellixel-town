@@ -3,6 +3,8 @@ import { isWet, Mat, type Placed } from "../world/types";
 import { Zone } from "./rules";
 import { FUEL, KIN, KIN_SHARE, KINS, MOST_REP, ORDERS, STOCK, WARES } from "./realm";
 import { tradeOf } from "./mana";
+import { DIG, drown, restore } from "./dikes";
+import { announce, escort } from "./procession";
 import { strikes, tend } from "./story";
 import type { EventKind, Happening, Lot } from "./state";
 import type { Town } from "./town";
@@ -38,6 +40,12 @@ export const threat = (t: Town) => 1 + Math.floor(t.pop / 1500);
 
 const tall = (t: Town, lots: Lot[]) => [...lots].sort((a, b) => b.tier - a.tier || a.id - b.id);
 
+/** Tells what storm and water did to the fields. */
+function mud(t: Town, fields: number[]): void {
+  if (fields.length) t.news.push({ kind: "bad", text: "Mud covers {n} paddies. A dike beside them would have kept it out.", with: { n: fields.length }, at: fields[0] });
+  else if (t.paddyTiles.some((k) => t.dike[k])) t.news.push({ kind: "good", text: "The dikes held. The paddies behind them are safe." });
+}
+
 const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
   fire(t, lots) {
     const open = lots.filter((l) => !t.cover.fire[placeOf(t, l)]);
@@ -51,7 +59,9 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
     const weak = lots.filter((l) => t.nearby(t.wood, placeOf(t, l), 4) < 2);
     const hit = some(t, weak, Math.min(12, Math.ceil(lots.length * 0.06)));
     for (const l of hit) l.hurt = 100;
-    begin(t, "typhoon", hit.length ? 100 : 6, hit, { handled: !hit.length });
+    const fields = drown(t, 0.25);
+    begin(t, "typhoon", hit.length || fields.length ? 100 : 6, hit, { handled: !hit.length && !fields.length, ...(fields.length ? { fields } : {}) });
+    mud(t, fields);
     t.news.push(hit.length ? { kind: "bad", text: "A typhoon has damaged {n} buildings. Trees nearby shelter them.", with: { n: hit.length }, at: placeOf(t, hit[0]) } : { kind: "info", text: "A typhoon passed. The trees sheltered every building." });
     return null;
   },
@@ -76,13 +86,15 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
     const { mat, level } = t.world;
     const low = lots.filter((l) => {
       const at = placeOf(t, l);
-      if (level[at] > 2) return false;
+      if (level[at] > 2 || t.dike[at]) return false;
       for (let b = -4; b <= 5; b++) for (let a = -4; a <= 5; a++) if (isWet(mat[at + a + b * t.n]) && level[at + a + b * t.n] >= level[at] - 1) return true;
       return false;
     });
     const hit = some(t, low, Math.ceil(lots.length * 0.1));
     for (const l of hit) l.hurt = 60;
-    begin(t, "flood", hit.length ? 60 : 8, hit, { handled: !hit.length });
+    const fields = drown(t, 0.5, (k) => level[k] <= 2 && t.nearby(t.shore, k, 5) > 0);
+    begin(t, "flood", hit.length || fields.length ? 60 : 8, hit, { handled: !hit.length && !fields.length, ...(fields.length ? { fields } : {}) });
+    mud(t, fields);
     t.news.push(hit.length ? { kind: "bad", text: "The water rose and flooded {n} buildings.", with: { n: hit.length }, at: placeOf(t, hit[0]) } : { kind: "info", text: "The water rose, but no building stands close to it." });
     return null;
   },
@@ -144,6 +156,7 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
     }
     return "There is no open ground for a rift";
   },
+  lord: (t) => announce(t, 10),
   storm(t) {
     begin(t, "storm", 18);
     t.stale = true;
@@ -170,7 +183,7 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
 /** Which rank opens each disaster of the menu. The gate brings its own. */
 export const DISASTERS: { kind: EventKind; name: string; magic?: boolean }[] = [
   { kind: "fire", name: "Fire" }, { kind: "quake", name: "Earthquake" }, { kind: "flood", name: "Flood" }, { kind: "typhoon", name: "Typhoon" }, { kind: "meteor", name: "Falling star" }, { kind: "visitor", name: "Hollow ship" },
-  { kind: "sick", name: "Illness" }, { kind: "harvest", name: "Poor harvest" }, { kind: "thief", name: "Thieves" }, { kind: "rift", name: "Rift with monsters", magic: true }, { kind: "storm", name: "Mana storm", magic: true }, { kind: "dragon", name: "Wild dragon", magic: true }, { kind: "leak", name: "Mana leak", magic: true },
+  { kind: "sick", name: "Illness" }, { kind: "harvest", name: "Poor harvest" }, { kind: "thief", name: "Thieves" }, { kind: "lord", name: "Great guests" }, { kind: "rift", name: "Rift with monsters", magic: true }, { kind: "storm", name: "Mana storm", magic: true }, { kind: "dragon", name: "Wild dragon", magic: true }, { kind: "leak", name: "Mana leak", magic: true },
 ];
 
 export function unleash(t: Town, kind: EventKind): string | null {
@@ -189,7 +202,7 @@ export function fixPriceOf(t: Town, e: Happening): number {
     case "quake":
     case "flood":
     case "meteor":
-      return 30 * lots * (1 + rank * 0.5);
+      return Math.round((30 * lots + DIG * (e.fields?.length ?? 0)) * (1 + rank * 0.5));
     case "harvest":
       return Math.round((80 + t.pop * 1.1) / 10) * 10;
     case "sick":
@@ -213,6 +226,7 @@ export function settleEvent(t: Town, e: Happening): void {
       const l = city.lots.get(id);
       if (l) l.hurt = 0;
     }
+    restore(t, e);
     e.until = city.day;
   };
   const say = (text: string) => t.news.push({ kind: "good", text });
@@ -272,6 +286,7 @@ export function daily(t: Town): void {
   for (const e of [...city.events]) {
     const age = city.day - (e.from ?? city.day);
     const lots = () => [...city.lots.values()];
+    if (e.kind === "lord") escort(t, e);
     if (e.kind === "rift" && !e.handled) {
       const brave = strength(t) >= threat(t);
       if (brave && age >= 12) {
@@ -368,10 +383,11 @@ function chance(t: Town): void {
   const { city } = t;
   const m = t.monthOfYear;
   if (m === 7 && t.happy >= 60 && t.month - city.feast >= 10 && t.pop > 60) t.feast(45);
+  if (city.rank >= 2 && [3, 4, 9, 10].includes(m) && t.month - city.lord >= 10 && !t.hasEvent("lord") && t.random() < 0.6) announce(t);
   if (!city.disasters) return;
   const [asked, there] = t.flow.mana;
   if (asked > there && there > 0 && !t.hasEvent("leak") && t.random() < 0.35) START.leak(t, []);
-  if (t.month < city.calm || city.events.some((e) => e.kind !== "festival" && e.kind !== "thief")) return;
+  if (t.month < city.calm || city.events.some((e) => !["festival", "thief", "lord"].includes(e.kind))) return;
   const lots = [...city.lots.values()].filter((l) => !l.burn);
   if (lots.length < 12) return;
   const roll = t.random();

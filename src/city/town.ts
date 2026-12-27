@@ -9,6 +9,9 @@ import { capOfKey, charm, cityItem, CROSSING, DAYS, DECREE_SLOTS, DECREES, DIRT,
 import { guestsOf, moodOf, worldRealm } from "../joy/joy";
 import { press, seaMood } from "./abyss";
 import { altarBarred, ALTAR, boon, shine } from "./heaven";
+import { appetite, dryOnes, farmsNow, farmTax, fieldsNow, homeTax, now as season, priceNow, thirst, turn } from "./seasons";
+import { bedPay, guestsIn } from "./procession";
+import { DIKE, DIKE_REACH, restore } from "./dikes";
 import { craftOf, ponder, roomOf, upkeepOf } from "./eras";
 import { daily, fixPriceOf, monthly, settleEvent, unleash } from "./affairs";
 import { KINS, ORE, WAYS } from "./realm";
@@ -138,6 +141,8 @@ export class Town {
   classes: [number, number, number] = [0, 0, 0];
   /** Meals that a month brings. */
   harvest = 0;
+  /** The same without the season. */
+  usual = 0;
   /** Trips that leave the roads for palanquins, boats, trams and warp stones. */
   riders = 0;
   /** Mana and turning power: what there is and what is asked for. */
@@ -184,6 +189,14 @@ export class Town {
   private roads = 0;
   private roadUpkeep = 0;
   paddies = 0;
+  /** Those far from any water, which suffer in summer. */
+  dryPaddies = 0;
+  /** All tiles of paddies, for whoever works on them. */
+  paddyTiles: number[] = [];
+  /** Tiles that a dike keeps from storm and flood. */
+  dike: Uint8Array;
+  /** Open water. */
+  shore: Uint8Array;
   /** Freshly painted zones, whose first building comes at once. */
   private eager = new Set<Zone>();
   /** What the player has seen or done since the island was opened. Only the guide asks. */
@@ -213,6 +226,8 @@ export class Town {
     this.charm = new Float32Array(n2);
     this.wood = new Uint8Array(n2);
     this.dirt = new Float32Array(n2);
+    this.dike = new Uint8Array(n2);
+    this.shore = new Uint8Array(n2);
     this.roadCap = new Float32Array(n2);
     this.cover = Object.fromEntries(REACHES.map((q) => [q, new Uint8Array(n2)])) as Record<Reach, Uint8Array>;
     this.ids = nextId(world);
@@ -331,6 +346,7 @@ export class Town {
     this.objects.clear();
     for (const q of REACHES) this.cover[q].fill(0);
     this.dirt.fill(0);
+    this.dike.fill(0);
     this.opened.clear();
     this.weighed.clear();
     const stations: number[] = [];
@@ -345,6 +361,7 @@ export class Town {
       if (nice) this.charm[at] += nice;
       if (o.key.startsWith("tree.")) this.wood[at]++;
       if (!isPlant(o.key)) for (const k of tilesUnder(world, o)) this.full[k] = o.id + 1;
+      if (o.key === DIKE) this.within(at, DIKE_REACH, (k) => (this.dike[k] = 1));
       const s = SERVICES[o.key];
       const lot = city.lots.get(o.id);
       if (lot?.zone === Zone.Work) this.soil(at, DIRT[lot.tier]);
@@ -376,10 +393,12 @@ export class Town {
 
     this.door.fill(-1);
     this.doorFar.fill(255);
-    this.roads = this.roadUpkeep = this.paddies = this.paved = 0;
+    this.roads = this.roadUpkeep = this.paved = 0;
+    this.paddyTiles = [];
     for (let k = 0; k < world.mat.length; k++) {
       const m = world.mat[k];
-      if (m === Mat.Paddy) this.paddies++;
+      if (m === Mat.Paddy) this.paddyTiles.push(k);
+      this.shore[k] = isWet(m) ? 1 : 0;
       const road = ROAD[m as Mat];
       if (!road) continue;
       this.roads++;
@@ -405,6 +424,8 @@ export class Town {
           }
         }
     }
+    this.paddies = this.paddyTiles.length;
+    this.dryPaddies = this.paddies ? dryOnes(this, this.paddyTiles, isWet) : 0;
     this.tolls = tollgates.map((o) => [this.doorOf(o), boost(gradeOf(city, o.id))]);
     this.gateDoor = gate ? this.doorOf(gate) : -1;
     this.laned = false;
@@ -705,7 +726,7 @@ export class Town {
     const usable = "mat" in tool && !road ? dry.filter((k) => !isWet(world.mat[k])) : dry;
     // A road that is already good enough stays as it is.
     const fresh = road && tool.mat === Mat.Path ? usable.filter((k) => !isRoad(world.mat[k])) : usable;
-    if (fresh.length) parts.push([shapeGround(world, tool, fresh, flat), card.price]);
+    if (fresh.length) parts.push([shapeGround(world, tool, fresh, flat), priceNow(this, id, card.price)]);
     if (road && dry.length < free.length) parts.push([shapeGround(world, { op: "paint", mat: Mat.Board }, free.filter((k) => isWet(world.mat[k])), flat), ROAD[Mat.Board]!.price]);
     const d = noDeal();
     for (const [e, price] of parts) {
@@ -772,6 +793,7 @@ export class Town {
     if (card.realm && card.realm !== worldRealm(this.world)) return "It only stands in its own world";
     if (card.wins && !this.city.sandbox && (this.world.joy?.wins[card.realm!] ?? 0) < card.wins) return "Win against the yearly beast first";
     if (!this.allows(card.rank)) return "Still locked";
+    if (card.keep && !this.city.sandbox && !this.city.keeps.has(card.keep)) return "A mission or a festival brings this";
     if (card.chapter && !this.city.sandbox && this.city.tale.at < card.chapter) return "The main story brings this";
     if (card.era && !this.city.sandbox && this.city.eras.length < card.era) return "A later age brings this";
     return null;
@@ -1061,7 +1083,9 @@ export class Town {
   /** One day. */
   step(): void {
     const { city } = this;
+    const before = season(this);
     city.day++;
+    turn(this, before);
     this.fresh();
     // Mana follows the crystals and the mages, not only what stands on the island.
     if (city.day % 5 === 0 && this.flow.linked.size) this.stale = true;
@@ -1077,6 +1101,7 @@ export class Town {
     press(this);
     city.events = city.events.filter((e) => {
       if (e.until > city.day) return true;
+      restore(this, e);
       if (e.kind === "harvest") this.news.push({ kind: "good", text: "The fields give a full harvest again." });
       return false;
     });
@@ -1275,6 +1300,11 @@ export class Town {
     return (o ? capOfKey(tier, o.key) : tier.cap) * (l.hurt ? 0.5 : 1) * (l.zone === Zone.Home ? roomOf(this.city) : 1);
   }
 
+  /** Rice that the town can keep: a jar in every kitchen, and the granaries. */
+  get store(): number {
+    return RICE.store + this.pop * RICE.kitchen + this.granaries * RICE.granary;
+  }
+
   hasEvent(kind: EventKind): boolean {
     return this.city.events.some((e) => e.kind === kind);
   }
@@ -1292,7 +1322,7 @@ export class Town {
     const [fire, faith, fun] = [cover.fire[at], cover.faith[at], cover.fun[at]];
     const work = this.employedOf.get(l.id) ?? 1;
     let h = 36;
-    h += water ? 12 : l.tier === 1 ? -4 : -14;
+    h += water ? 12 : (l.tier === 1 ? -4 : -14) - thirst(this);
     h += this.fed >= 1 ? 8 : 8 - (1 - this.fed) * 34;
     h += fire ? 5 : 0;
     // People in better homes expect more.
@@ -1317,6 +1347,7 @@ export class Town {
     h -= over > 0 ? over * 2.5 + over * over * 0.45 : over * 1.6;
     h -= Math.min(22, (this.crowdOf.get(l.id) ?? 0) * 30);
     if (this.hasEvent("festival")) h += 9;
+    if (guestsIn(this)) h += 4;
     if (city.shame > city.day) h -= 9;
     if (l.hurt) h -= 12;
     h -= gloom(this, l);
@@ -1369,15 +1400,19 @@ export class Town {
     this.staff = staff;
     this.classes = classes;
     const poor = this.hasEvent("harvest") ? (this.rules("store") ? 0.68 : 0.35) : 1;
-    const paddies = (this.paddies * RICE.yield + staff.farm * FARM_FOOD * (1 + this.kinShare("beast") * 1.5)) * poor * (city.place === "valley" ? 1.33 : 1) * (1 + boon(city, "carp") / 100) + this.might("building.fishery") * FISH_FOOD * (city.place === "bay" ? 1.5 : 1);
+    // What the land gives in a year, by the month, and what it gives in this season.
+    const crop = (fields: number, farms: number) => (this.paddies * RICE.yield * fields + staff.farm * FARM_FOOD * farms * (1 + this.kinShare("beast") * 1.5)) * poor * (city.place === "valley" ? 1.33 : 1) * (1 + boon(city, "carp") / 100) + this.might("building.fishery") * FISH_FOOD * (city.place === "bay" ? 1.5 : 1);
+    const usual = crop(1, 1);
+    const paddies = crop(fieldsNow(this), farmsNow(this));
     this.harvest = paddies;
+    this.usual = usual;
     // Rice: what the fields give goes to the people first, and the rest into the store.
-    const eat = pop || 1;
+    const needs = pop * appetite(this);
+    const eat = needs || 1;
     if (days) {
-      const store = RICE.store + this.granaries * RICE.granary;
-      city.rice = clamp(city.rice + ((paddies - pop) * days) / DAYS, 0, Math.max(store, Math.min(city.rice, pop * 3)));
+      city.rice = clamp(city.rice + ((paddies - needs) * days) / DAYS, 0, Math.max(this.store, Math.min(city.rice, pop * 3)));
     }
-    this.fed = paddies >= pop || city.rice > pop * 0.1 ? 1 : clamp(paddies / eat, 0, 1);
+    this.fed = paddies >= needs || city.rice > pop * 0.1 ? 1 : clamp(paddies / eat, 0, 1);
     const workers = pop * WORKERS;
     const room = homes - pop;
     const full = clamp(1 - (room - 6) / (homes * 0.2 + 10), -1, 1);
@@ -1390,7 +1425,7 @@ export class Town {
       clamp((pop * SHOP_SHARE + 2.5 - shop) / (3 + pop * 0.03) - tax(city.shopTax), -1, 1),
       clamp((pop * WORK_SHARE + 3 - work - farm * 0.5) / (4 + pop * 0.035) - tax(city.workTax), -1, 1),
       // Farms are wanted while food is short and there are hands to work them.
-      pop < 12 ? 0 : clamp(Math.min((pop * 1.2 - paddies) / (8 + pop * 0.1), (workers - (shop + work + farm) * 0.8) / (4 + workers * 0.1) + 0.4) - tax(city.workTax), -1, 1),
+      pop < 12 ? 0 : clamp(Math.min((pop * 1.2 - usual) / (8 + pop * 0.1), (workers - (shop + work + farm) * 0.8) / (4 + workers * 0.1) + 0.4) - tax(city.workTax), -1, 1),
     ];
   }
 
@@ -1644,9 +1679,14 @@ export class Town {
       l.burn++;
       const o = this.objects.get(l.id)!;
       const at = this.tileOf(o);
-      if ((this.cover.fire[at] || (this.rules("drill") && l.burn > 7)) && l.burn > 4) {
+      // A better brigade is there sooner, and less burns. Without one nearby, the others come late.
+      const watch = this.cover.fire[at];
+      const far = !watch && this.might("building.bell") + this.might("building.firetower") > 0;
+      const out = watch ? Math.max(2, 6 - watch) : this.rules("drill") ? 8 : far ? 11 : 99;
+      if (l.burn >= out) {
         l.burn = 0;
-        this.news.push({ kind: "good", text: "The fire watch has put the fire out.", at });
+        l.hurt = Math.max(l.hurt, watch ? Math.max(6, 30 - 6 * watch) : 60);
+        this.news.push(watch ? { kind: "good", text: "The hikeshi have put the fire out. Only the roof needs repair.", at } : { kind: "info", text: "The fire is out, but it took long. A watchtower nearby would have saved more.", at });
       } else if (l.burn === 9 && !this.rules("drill") && this.random() < 0.6) {
         const next = [...city.lots.values()].find((q) => !q.burn && Math.abs(this.objects.get(q.id)!.x - o.x) < 5 && Math.abs(this.objects.get(q.id)!.y - o.y) < 5 && !this.cover.fire[this.tileOf(this.objects.get(q.id)!)]);
         if (next && fire.lots.length < 4) {
@@ -1655,7 +1695,7 @@ export class Town {
         }
       } else if (l.burn > 14) {
         this.ruin(o);
-        this.news.push({ kind: "bad", text: "A building has burnt down. A bell tower nearby would have saved it.", at });
+        this.news.push({ kind: "bad", text: "A building has burnt down. A fire tower nearby would have saved it.", at });
       }
     }
     if (!burning.some((l) => l.burn && city.lots.has(l.id))) fire.until = city.day;
@@ -1688,9 +1728,9 @@ export class Town {
     const craft = (this.rules("guild") ? 1.15 : 1) * (1 + Math.min(0.5, this.kinShare("dwarf") * 2));
     for (const l of city.lots.values()) {
       const t = l.pop * this.tiers[l.zone][l.tier - 1].tax;
-      if (l.zone === Zone.Home) b.homes += t * home;
+      if (l.zone === Zone.Home) b.homes += t * home * homeTax(this);
       else if (l.zone === Zone.Shop) b.shops += t * shop * market * clever * (l.tier > 2 ? lift : 1);
-      else if (l.zone === Zone.Farm) b.farms += t * work;
+      else if (l.zone === Zone.Farm) b.farms += t * work * farmTax(this);
       else b.works += t * work * craft * clever * (l.tier > 2 ? lift : 1);
     }
     for (const o of this.world.objects) {
@@ -1706,6 +1746,8 @@ export class Town {
       b.trade += (VISITS[o.key] ?? 0) * boost(grade) * this.pop * (city.place === "snow" ? 2 : 1);
       if (o.key === "building.moonmarket") b.trade += Math.min(400, KINS.reduce((c, q) => c + city.gate.kin[q], 0) * 1.6 + this.staff.shop * 0.2) * boost(grade);
     }
+    // Travellers fill the beds of the inns as far as the town has something to show.
+    b.trade += bedPay(this);
     // Festivals, good meals and fast couriers bring guests, who spend money.
     b.trade += (this.pop * 0.22 * guestsOf(this.world, city.day)) / 100;
     for (const [k, more] of this.tolls) if (k >= 0) b.trade += Math.min(TOLL.most, this.load[k] * TOLL.each) * more;
@@ -1773,7 +1815,9 @@ export class Town {
     if (!homes.length && !this.hasRoom(Zone.Home)) return { text: "Paint a home zone beside a road.", item: "zone.home" };
     const dry = lacks("water");
     if (most(dry, 0.25)) return { text: "Homes have no water. Build a well near them.", item: "decor.well", at: spot(dry[0]) };
-    if (this.fed < 1 || (this.harvest < this.pop && city.rice < this.pop)) return { text: "Rice is running short. Lay out {n} more paddies.", with: { n: Math.max(4, Math.ceil((this.pop * 1.1 - this.harvest) / RICE.yield)) }, item: "ground.paddy" };
+    if (this.fed < 1 || (this.usual < this.pop && city.rice < this.pop)) return { text: "Rice is running short. Lay out {n} more paddies.", with: { n: Math.max(4, Math.ceil((this.pop * 1.1 - this.usual) / RICE.yield)) }, item: "ground.paddy" };
+    if (season(this) === "autumn" && this.pop > 60 && this.store < this.pop * 0.6 && city.rice < this.pop * 0.6) return { text: "Winter is near. A granary keeps the harvest until spring.", item: "building.granary" };
+    if (season(this) === "summer" && this.dryPaddies > Math.max(8, this.paddies * 0.4)) return { text: "{n} paddies are drying out. A well beside them helps.", with: { n: this.dryPaddies }, item: "decor.well" };
     if (b.net < 0 && city.money < -b.net * 12) return { text: "The town spends more than it earns. Look at the money book.", open: "money" };
     if (this.employed < 0.85) {
       const zone = demand[Zone.Work] >= demand[Zone.Shop] ? Zone.Work : Zone.Shop;

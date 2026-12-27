@@ -102,12 +102,17 @@ const LOOKS = new Map<SpriteKey, Aged>((Object.keys(AGED) as Aged[]).map((k) => 
 /** Everything else that the ages change, by what it turns into. */
 const ONES: Partial<Record<Renewed, string[]>> = { well: ["decor.well"], hokora: ["decor.hokora"], cart: ["decor.cart"], boat: ["decor.boat"], sign: ["decor.sign"], rice: ["decor.rice"], sake: ["decor.sake"], firewood: ["decor.firewood"], fence: ["decor.fence", "decor.planks", "decor.redfence"], wall: ["decor.wall", "decor.plaster"] };
 const RENEW = new Map((Object.keys(RENEWED) as Renewed[]).flatMap((k) => (ONES[k] ?? [`building.${k}`]).map((q) => [q as SpriteKey, k] as const)));
+/** Inns and workshops take over the houses of the day. A quarry stays a quarry. */
+const CRAFTED: Partial<Record<SpriteKey, (age: 1 | 2 | 3 | 4) => SpriteKey>> = {
+  "craft.1.inn": (a) => `ages.${a}.villa`, "craft.1.lumber": (a) => `ages.${a}.workshop`, "craft.1.brew": (a) => `ages.${a}.storehouse`, "craft.1.weave": (a) => `ages.${a}.storehouse`, "craft.1.kiln": (a) => `renew.${a}.kiln`,
+  "craft.1.tea": (a) => `ages.${a}.plot`, "craft.1.smoke": (a) => `ages.${a}.workshop`, "craft.1.smith": (a) => `ages.${a}.workshop`,
+};
 const LAMPS: SpriteKey[] = ["light.post", "light.street", "decor.lantern", "light.garden", "light.andon", "light.bamboo", "light.torch"];
 /** Who somebody becomes: on foot, or on wheels. */
 const FOLK: Record<1 | 2 | 3 | 4, SpriteKey[]> = { 1: ["people.gent", "people.dame"], 2: ["people.clerk", "people.office", "people.youth"], 3: ["people.office", "people.youth", "people.clerk"], 4: ["people.nova", "people.robot", "people.youth"] };
 const WALKERS: SpriteKey[] = ["people.samurai", "people.guard", "people.lady", "people.maiden", "people.farmer", "people.carpenter", "people.peddler", "people.fisher", "people.ninja"];
 const RIDERS: SpriteKey[] = ["people.rider", "people.rickshaw", "people.palanquin", "people.packhorse", "people.carter"];
-const changes = (key: SpriteKey) => LOOKS.has(key) || RENEW.has(key) || LAMPS.includes(key) || WALKERS.includes(key) || RIDERS.includes(key);
+const changes = (key: SpriteKey) => LOOKS.has(key) || RENEW.has(key) || LAMPS.includes(key) || WALKERS.includes(key) || RIDERS.includes(key) || !!CRAFTED[key];
 
 /** Everything follows the age, one after the other. Only what the player wants to stay as it is stays. */
 export function dressAge(c: City, o: Pick<Placed, "key" | "x" | "y"> & { id?: number }): Age {
@@ -127,7 +132,7 @@ export function renewedLook(o: Pick<Placed, "key" | "variant" | "x" | "y">, age:
   if (!age || !changes(o.key)) return null;
   const dice = Math.floor(mix(o.x, o.y, 5) * 60);
   const [aged, renewed] = [LOOKS.get(o.key), RENEW.get(o.key)];
-  const key: SpriteKey = aged ? `ages.${age}.${aged}` : renewed ? `renew.${age}.${renewed}` : LAMPS.includes(o.key) ? `ages.${age}.lamp` : RIDERS.includes(o.key) ? `people.ride${age}` : FOLK[age][dice % FOLK[age].length];
+  const key: SpriteKey = CRAFTED[o.key] ? CRAFTED[o.key]!(age) : aged ? `ages.${age}.${aged}` : renewed ? `renew.${age}.${renewed}` : LAMPS.includes(o.key) ? `ages.${age}.lamp` : RIDERS.includes(o.key) ? `people.ride${age}` : FOLK[age][dice % FOLK[age].length];
   return { key, variant: (o.variant * 5 + dice) % defOf(key).variants };
 }
 

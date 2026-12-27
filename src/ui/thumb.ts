@@ -40,8 +40,8 @@ function groundPicture(tool: GroundTool): Picture {
   return { w, h, slot: (x, y) => (Math.abs(x - w / 2 + 0.5) / 2 + Math.abs(y - h / 2 + 0.5) > h / 2 - 4 ? 0 : data[(y * w + x) * 4]) };
 }
 
-function spritePicture(id: Parameters<typeof getSprite>[0]): Picture {
-  const f = getSprite(id).frames[0];
+function spritePicture(id: SpriteKey, variant = 0): Picture {
+  const f = getSprite(id, variant).frames[0];
   let [x0, y0, x1, y1] = [f.w, f.h, 0, 0];
   f.px.forEach((slot, i) => {
     if (!slot) return;
@@ -56,7 +56,7 @@ export function picture(id: string, max: number): ImageData {
   let img = known.get(id);
   if (img) return img;
   const item = itemOf(ZONE_PICTURE[id] ?? id);
-  const p = item && "ground" in item ? groundPicture(item.ground) : spritePicture((item?.id ?? id) as SpriteKey);
+  const p = item && "ground" in item ? groundPicture(item.ground) : spritePicture((item?.id ?? id.split("#")[0]) as SpriteKey, Number(id.split("#")[1] ?? 0));
   lut ??= buildLut({ hour: 12, season: "spring", tick: 0, snow: false, gloom: 0 });
   const step = Math.ceil(Math.max(p.w, p.h) / max);
   img = new ImageData(Math.floor(p.w / step), Math.floor(p.h / step));

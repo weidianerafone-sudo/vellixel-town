@@ -4,6 +4,8 @@ import { KINS, type Kin } from "../city/realm";
 import { ageOf, type Age } from "../city/eras";
 import { SEAFOLK } from "../art/sprites/seafolk";
 import type { Errand } from "../city/life";
+import { columnOf } from "../city/procession";
+import { realmOf } from "../joy/goods";
 import type { Town } from "../city/town";
 import { LEVEL_H } from "../art/iso";
 import { along } from "./way";
@@ -17,7 +19,7 @@ const GOODS: [key: SpriteKey, variants: number, pace: number][] = [["people.cart
 const PEOPLE: Record<Kin, [key: SpriteKey, variants: number, pace: number]> = { elf: ["people.elf", 6, 13], dwarf: ["people.dwarf", 3, 9], mage: ["people.mage", 3, 10], beast: ["people.beast", 3, 14] };
 const BUILDER: [key: SpriteKey, variants: number, pace: number] = ["people.carpenter", 3, 12];
 /** Who goes on each errand, the first in front, and how fast. */
-const ERRANDS: Record<Errand["kind"], { pace: number; who: [key: SpriteKey, variants: number][] }> = {
+const ERRANDS: Record<Exclude<Errand["kind"], "lord">, { pace: number; who: [key: SpriteKey, variants: number][] }> = {
   trash: { pace: 10, who: [["people.trashcart", 3]] },
   doctor: { pace: 19, who: [["people.healer", 2]] },
   fire: { pace: 26, who: [["people.fireman", 2], ["people.fireman", 2], ["people.fireman", 2]] },
@@ -39,22 +41,25 @@ const CLOUDS: [key: SpriteKey, variants: number, pace: number][] = [["people.ang
 const COURTIERS: Record<Court, [key: SpriteKey, variants: number, pace: number]> = { 1: ["people.frostling", 3, 12], 2: ["people.emberkin", 3, 14], 3: ["people.mermaid", 3, 10], 4: ["people.puppet", 3, 11] };
 /** Folk of the domes on the sea floor. */
 const DIVERS: [key: SpriteKey, variants: number, pace: number][] = (Object.keys(SEAFOLK) as (keyof typeof SEAFOLK)[]).filter((k) => k !== "seaking" && k !== "seaqueen").map((k) => [`people.${k}`, 2, 11]);
+const NIGHT = { 1: ["people.night1", 3, 10], 2: ["people.night2", 3, 10], 3: ["people.night3", 3, 10], 4: ["people.night4", 3, 10] } satisfies Record<number, [SpriteKey, number, number]>;
+/** Part of the people who carry a light: after dark, and until the streets have lamps of their own. */
+const lit = (realm: 1 | 2 | 3 | 4, age: Age, hour: number) => (hour > 6 && hour < 18 ? 0 : realm === 1 ? [0.5, 0.35, 0.08, 0, 0][age] : 0.45);
 /** Somebody who fits the world and its age. */
-export const folkOf = (realm: 1 | 2 | 3 | 4, age: Age): [SpriteKey, number, number] =>
-  realm === 2 ? PEOPLE[any(KINS)] : realm === 3 ? (Math.random() < 0.6 ? any(CLOUDS) : COURTIERS[any([1, 2, 3, 4] as const)]) : realm === 4 ? any(DIVERS) : age && Math.random() < KEEN[age] ? any(LATER[age]) : any(KINDS);
+export const folkOf = (realm: 1 | 2 | 3 | 4, age: Age, hour = 12): [SpriteKey, number, number] =>
+  Math.random() < lit(realm, age, hour) ? NIGHT[realm] : realm === 2 ? PEOPLE[any(KINS)] : realm === 3 ? (Math.random() < 0.6 ? any(CLOUDS) : COURTIERS[any([1, 2, 3, 4] as const)]) : realm === 4 ? any(DIVERS) : age && Math.random() < KEEN[age] ? any(LATER[age]) : any(KINDS);
 /** Lies along its way. Most designs count twice: towards the viewer and away. */
 const rolls = (key: SpriteKey) => /^people\.(tram|ride|rail|craft)/.test(key);
 const PUPIL: [key: SpriteKey, variants: number, pace: number] = ["people.pupil", 4, 16];
 const PETS: SpriteKey[] = ["animal.cat", "animal.shiba", "animal.rabbit"];
 /** Everybody who may turn up, so that their pictures are ready. */
-export const FACES: [key: SpriteKey, variants: number][] = [...[...KINDS, ...GOODS.slice(0, 2), BUILDER, PUPIL].map(([k, v]): [SpriteKey, number] => [k, v]), ...Object.values(ERRANDS).flatMap((e) => e.who), ...PETS.map((k): [SpriteKey, number] => [k, 1])];
+export const FACES: [key: SpriteKey, variants: number][] = [...[...KINDS, ...GOODS.slice(0, 2), BUILDER, PUPIL].map(([k, v]): [SpriteKey, number] => [k, v]), ...Object.values(ERRANDS).flatMap((e) => e.who), ...Object.values(NIGHT).slice(0, 1).map(([k, v]): [SpriteKey, number] => [k, v]), ["people.planter", 4], ["people.temari", 4], ...PETS.map((k): [SpriteKey, number] => [k, 1])];
 const TILE = 18;
 /** Tiles beside the middle of the road, so those who meet pass each other. */
 const LANE = 0.2;
 export const MOST = 150;
 
 /** On foot, looking over a plot, in a caravan, on rails, or something that came out of a rift. */
-type Gait = "walk" | "plan" | "caravan" | "tram" | "haunt" | "errand" | "pet" | "stall" | "air" | "gift" | "foe";
+type Gait = "field" | "play" | "walk" | "plan" | "caravan" | "tram" | "haunt" | "errand" | "pet" | "stall" | "air" | "gift" | "foe";
 
 export interface Passer {
   key: SpriteKey;
@@ -75,6 +80,11 @@ export interface Passer {
   led?: boolean;
   /** Side quest that this pet belongs to. */
   favour?: number;
+  /** What makes them the same person whenever they are asked, and where they live. */
+  soul?: number;
+  home?: number;
+  /** The camera follows them, so they do not go home yet. */
+  kept?: boolean;
   /** Building that goes up here, while it does. */
   site?: number;
 }
@@ -86,10 +96,12 @@ export class Crowd {
   readonly all: Passer[] = [];
   private since = 0;
   private amount = 1;
+  private hour = 12;
 
   /** Walks everybody. Returns false for somebody whose road is gone. */
   step(dt: number, town: Town, hour: number, near: (k: number) => boolean, busy: (id: number) => boolean, amount = 1): void {
     this.amount = amount;
+    this.hour = hour;
     const awake = hour > 6 && hour < 20 ? 1 : 0.5;
     const want = town.pop >= 1 ? Math.ceil(Math.min(MOST, (11 + town.pop * 0.28) * awake) * amount) : 0;
     if (!amount) for (let q = this.all.length - 1; q >= 0; q--) if (this.all[q].gait === "walk" || this.all[q].gait === "plan") this.all.splice(q, 1);
@@ -155,7 +167,7 @@ export class Crowd {
   /** Whoever is still in view gets a new way before the old one ends, and so does not stop or vanish. */
   private extend(p: Passer, town: Town, near: (k: number) => boolean): void {
     const last = p.path.length - 1;
-    if (p.i !== last - 1 || !near(p.path[last]) || Math.random() < 0.08) return;
+    if (p.i !== last - 1 || (!p.kept && !near(p.path[last])) || (!p.kept && Math.random() < 0.08)) return;
     const goods = GOODS.some(([k]) => k === p.key) || rolls(p.key) || p.key === "people.palanquin";
     const more = (!goods && town.canWalk(p.path[last]) && town.stroll(p.path[last], p.path[last - 1])) || p.path.slice(-9).reverse();
     if (!goods) p.yard = true;
@@ -201,14 +213,14 @@ export class Crowd {
     for (const e of town.errands.splice(0)) {
       if (count("errand") > 24) break;
       const path = town.route(e.from, e.to);
-      if (!path || path.length < 3 || !path.some(near)) continue;
-      const { pace, who } = ERRANDS[e.kind];
+      if (!path || path.length < 3 || (e.kind !== "lord" && !path.some(near))) continue;
+      const { pace, who } = e.kind === "lord" ? { pace: 8, who: columnOf(town) } : ERRANDS[e.kind];
       who.forEach(([key, variants], q) => {
         const p = this.born("errand", [key, variants, pace], path, town);
         // One behind the other: whoever is further back leaves a little later.
         p.pace = pace;
         p.t = 0;
-        p.late = q * 0.8;
+        p.late = q * (e.kind === "lord" ? 1.15 : 0.8);
         this.all.push(p);
       });
     }
@@ -276,6 +288,8 @@ export class Crowd {
 
   /** One of the townsfolk, from this world or the other. */
   private who(town: Town): [SpriteKey, number, number] {
+    const realm = realmOf(town.city.place);
+    if (Math.random() < lit(realm, ageOf(town.city), this.hour)) return NIGHT[realm];
     if (town.city.place === "moon" && Math.random() < 0.75) return PEOPLE[any(KINS)];
     if (town.city.place === "deep") return any(DIVERS);
     if (town.city.place === "sky" && Math.random() < 0.85) return Math.random() < 0.5 ? any(CLOUDS) : COURTIERS[any(settled(town.city.heaven))];

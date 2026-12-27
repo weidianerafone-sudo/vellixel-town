@@ -27,9 +27,9 @@ export default function LotCard() {
   const grown = v.upgrade;
   const about = cityItem(key)?.about;
   // Lamps, people and what has no name of its own keep the first one.
-  const own = later && /^(ages\.\d\.(?!lamp)|cloud|kingdom)/.test(later) ? later : null;
+  const own = later && !key.startsWith("craft.") && /^(ages\.\d\.(?!lamp)|cloud|kingdom)/.test(later) ? later : null;
   const kind = tr(own ? defOf(own).label : (check?.name ?? defOf(key).label));
-  const building = key.startsWith("building.") || !!check;
+  const building = /^(building|craft)\./.test(key) || !!check;
   return (
     <section className={`${css.panel} ${t.lot}`} aria-label={tr("Building")}>
       <div className={css.top}>

@@ -1,4 +1,5 @@
 import { illOf } from "./eras";
+import { BEDS, bedPay, bedsOf } from "./procession";
 import type { SpriteKey } from "../art/registry";
 import { Zone, type Need } from "./rules";
 import type { Lot } from "./state";
@@ -9,7 +10,7 @@ import { boost, gradeOf } from "./upgrades";
 
 /** Something that people carry through the town, for the picture only. */
 export interface Errand {
-  kind: "trash" | "funeral" | "doctor" | "fire";
+  kind: "trash" | "funeral" | "doctor" | "fire" | "lord";
   from: number;
   to: number;
 }
@@ -417,6 +418,11 @@ export function duty(t: Town, id: number): { text: string; with?: Record<string,
       return [{ text: "Leads two more families a day to the graveyard. {n} people have died in this town so far.", with: { n: Math.round(life.died) } }];
     case "decor.trashbin":
       return [{ text: "The bin is {n}% full.", with: { n: Math.round(life.bins.get(id) ?? 0) } }];
+    case "craft.1.inn":
+    case "craft.2.inn":
+    case "craft.3.inn":
+    case "craft.4.inn":
+      return [{ text: "Beds in this inn: {n}. All open inns together: {m}.", with: { n: Math.round(BEDS * more), m: bedsOf(t) } }, { text: "Travellers bring {n} mon a month to the inns.", with: { n: Math.round(bedPay(t)) } }];
     default:
       return range && pop ? [{ text: "{n} people live in reach.", with: { n } }] : [];
   }

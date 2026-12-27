@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DAYS, RANKS } from "../../city/rules";
 import { number, tr } from "../../i18n";
 import { togglePause, useIsland, type Speed, type TownView } from "../../state/store";
 import Icon, { type IconName } from "../Icon";
+import { SEASON_FACTS } from "../../city/seasons";
+import { SEASON_ICON } from "./Seasons";
 import t from "./town.module.css";
 
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -49,16 +51,19 @@ function Rolling({ value }: { value: number }) {
 const PACE: [Speed, string, string][] = [[1, "Normal speed", "1x"], [2, "Double speed", "2x"], [3, "Four times as fast", "4x"]];
 
 /** The calendar with one large button to stop and start it. */
-export function Clock({ of: town }: { of: { day: number; month: number; year: number } }) {
+export function Clock({ of: town, children }: { of: { day: number; month: number; year: number }; children?: ReactNode }) {
   const speed = useIsland((s) => s.speed);
   const { set } = useIsland.getState();
+  const short = `${town.day} ${tr(MONTHS[town.month]).slice(0, 3)}`;
   const date = tr("{day} {month}, year {year}", { day: town.day, month: MONTHS[town.month], year: town.year });
   return (
     <div className={t.clock} role="group" aria-label={tr("Speed")} data-paused={!speed || undefined}>
+      {children}
       <button type="button" className={t.halt} data-speed="0" title={`${tr(speed ? "Pause" : "Go on")} (${tr("Space")})`} aria-label={tr(speed ? "Pause" : "Go on")} onClick={togglePause}>
         <Icon name={speed ? "pause" : "play"} />
         <span className={t.when}>
-          <b>{speed ? date : `${tr("Paused")}: ${town.day} ${tr(MONTHS[town.month])}`}</b>
+          <b className={t.brief} aria-hidden="true">{speed ? `${short}, ${tr("y{n}", { n: town.year })}` : `${tr("Paused")} ${short}`}</b>
+          <b className={t.whole}>{speed ? date : `${tr("Paused")}: ${town.day} ${tr(MONTHS[town.month])}`}</b>
           <span className={t.month}><i style={{ transform: `scaleX(${town.day / DAYS})`, transition: town.day === 1 ? "none" : undefined }} /></span>
         </span>
       </button>
@@ -92,7 +97,13 @@ export default function TopBar({ town }: { town: TownView }) {
         <span className={t.fact} role="img" title={tr("Residents")} aria-label={tr("Residents: {n}", { n: town.pop })}><Icon name="people" size={16} /><b><Rolling value={town.pop} /></b></span>
         <span className={t.fact} role="img" title={tr("Happiness")} aria-label={tr("Happiness: {n} of 100", { n: town.happy })}><Icon name="mood" size={16} /><b><Rolling value={town.happy} /></b></span>
         <Demand town={town} />
-        <Clock of={town} />
+        <Clock of={town}>
+          {town.season && (
+            <button type="button" className={t.season} data-opens="season" aria-pressed={panel === "season"} aria-label={`${tr("Seasons")}: ${tr(SEASON_FACTS.find((f) => f.id === town.season)!.name)}`} title={`${tr(SEASON_FACTS.find((f) => f.id === town.season)!.name)}: ${tr(SEASON_FACTS.find((f) => f.id === town.season)!.work)}`} onClick={() => set({ panel: panel === "season" ? null : "season", item: null, erasing: false, selected: null })}>
+              <Icon name={SEASON_ICON[town.season]} />
+            </button>
+          )}
+        </Clock>
       </header>
     </>
   );

@@ -62,6 +62,22 @@ export const plasterWall = fence("decor.plaster", (p) => {
   p.box(-8, -2, 5, 8, 2, 15, R.plaster, 3);
   p.field(-8, 8, -5, 6, (_x, y) => 19 - Math.abs(y) * 0.8, 2, (x, y, d) => (d ? R.tile[0] : Math.abs(y) < 1 ? R.tile[4] : (x + 65) % 5 === 0 ? R.tile[1] : R.tile[2]));
 });
+/** Bank of earth against high water: a stone foot on both sides and grass on top. Two designs: turf, and sandbags. */
+export const dike = (v: number, mirror: boolean): Sprite =>
+  piece({
+    key: "decor.dike", size: [1, 1], height: 18, mirror,
+    draw: (p) => {
+      p.field(-8, 8, -8, 8, (_x, y) => Math.min(11, 2.5 + (8 - Math.abs(y + 0.5)) * 2.1), 3, (x, y, down) => {
+        const [a, q] = [Math.abs(y + 0.5), hash((x + 64) >> 1, (y + 64) >> 1, 17 + v)];
+        const lit = y < 0 === !mirror ? 0 : 1;
+        if (v && a < 5.5) return (x + (y & 4 ? 4 : 0) + 64) % 8 === 0 || (y + 64) % 4 === 0 ? R.sand[1] : R.sand[3 - lit];
+        if (a > 5) return q > 0.72 || (x + 64) % 5 === 0 ? R.stone[1] : R.stone[3 - lit];
+        return down > 1 ? R.earth[1] : R.foliage[(q > 0.7 ? 3 : 2) + (a < 3 && !lit ? 1 : 0)];
+      });
+      p.cast(-8, -6, 0, 8, 6, 6);
+      p.cast(-8, -3, 6, 8, 3, 11);
+    },
+  });
 export const hedge = fence("decor.hedge", (p) =>
   p.box(-8, -4, 0, 8, 4, 12, R.foliage, 2, (f, a, z) => {
     const q = hash((a + 64) >> 1, (z + 64) >> 1, 31);

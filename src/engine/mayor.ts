@@ -1,9 +1,10 @@
-import type { Season } from "../art/palette";
+import { bedsOf, wayOf } from "../city/procession";
 import { GUIDE, QUESTS } from "../city/guide";
-import { DAYS, DAY_SECONDS, PACES, SERVICES } from "../city/rules";
+import { DAYS, DAY_SECONDS, PACES, RICE, SERVICES } from "../city/rules";
 import { strength, threat } from "../city/affairs";
 import { tradeOf } from "../city/mana";
-import { COUNTRIES, isElsewhere, MANA_USE, type Land } from "../city/realm";
+import { COUNTRIES, MANA_USE } from "../city/realm";
+import { appetite, now as seasonNow, priceNow, seasonOf } from "../city/seasons";
 import { barred, link, regionOf } from "../city/region";
 import { accept, favourView, thank } from "../city/favours";
 import { advance, eraView, lookOf } from "../city/eras";
@@ -17,10 +18,6 @@ import { upgrade, upgradeOf, upgradesOf } from "../city/upgrades";
 import { zoneOfBuilding } from "../city/zones";
 import { number, tr } from "../i18n";
 import { SUNRISE, useIsland, type Command, type LotView, type TownView, type Weather } from "../state/store";
-
-const SEASON: Season[] = ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"];
-/** Winter lasts for eight months in the Snow Country, and never comes to the magic world. */
-export const seasonOf = (place: Land, month: number): Season => (isElsewhere(place) ? "spring" : place === "snow" ? (month < 5 || month > 8 ? "winter" : month < 6 ? "spring" : month < 8 ? "summer" : "autumn") : SEASON[month]);
 
 /** Reasons that name a rank carry it in their text. */
 export const whyText = (why: string) => {
@@ -143,9 +140,9 @@ export class Mayor {
     check(town);
     const { city } = town;
     return {
-      upgrades: upgradesOf(town), money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, fed: town.fed, crowded: town.crowded, rice: city.rice,
+      upgrades: upgradesOf(town), money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, fed: town.fed, season: seasonNow(town), eats: Math.round(town.pop * appetite(town)), paddyPrice: priceNow(town, "ground.paddy", RICE.price), dryPaddies: town.dryPaddies, paddies: town.paddies, crowded: town.crowded, beds: bedsOf(town), rice: city.rice,
       demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide, quests: town.quests(), questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
-      events: city.events.map((e) => ({ kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, boss: !!e.boss, days: Math.max(0, e.until - city.day), lots: e.lots.length, at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
+      events: city.events.map((e) => ({ kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, boss: !!e.boss, days: Math.max(0, e.until - city.day), lots: e.lots.length, fields: e.fields?.length, ...(e.kind === "lord" ? { need: e.need, way: e.stays ? 0 : wayOf(town, e) } : {}), at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, power: town.flow.power, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],

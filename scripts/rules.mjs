@@ -821,3 +821,102 @@ test("the domes hold the water out, if somebody looks after them", async () => {
   const again = new Town(unpack(JSON.parse(JSON.stringify(pack(town.world)))));
   assert.deepEqual([again.city.abyss.hull, again.city.abyss.depth], [A.PARTS.hull.most, 3]);
 });
+
+test("the seasons change planting, thirst, harvest, tax and hunger", async () => {
+  const { appetite, farmTax, fieldsNow, homeTax, priceNow, thirst } = await import("../src/city/seasons.ts");
+  const { DAYS, FIRST_MONTH } = await import("../src/city/rules.ts");
+  const town = begin();
+  settle(town);
+  const at = (month) => {
+    town.city.day = ((month - FIRST_MONTH + 12) % 12) * DAYS;
+    town.stale = true;
+    town.fresh();
+    return { plant: priceNow(town, "ground.paddy", 10), fields: fieldsNow(town), eats: appetite(town), home: homeTax(town), farm: farmTax(town), thirst: thirst(town) };
+  };
+  const [spring, summer, autumn, winter] = [3, 6, 9, 0].map(at);
+  assert.equal(spring.plant, 5);
+  assert.equal(summer.plant, 10);
+  assert.ok(summer.thirst > 0 && !spring.thirst);
+  assert.ok(summer.fields <= 1);
+  assert.ok(autumn.fields > 1.3 && autumn.farm > 1 && autumn.home > 1);
+  assert.ok(winter.eats > 1.1 && spring.eats === 1);
+});
+
+test("dikes keep the mud off the fields, and mud is dug out again", async () => {
+  const { drown, restore } = await import("../src/city/dikes.ts");
+  const { Mat } = await import("../src/world/types.ts");
+  const make = (dike) => {
+    const town = begin();
+    settle(town);
+    town.city.money = 90000;
+    const n = town.world.size;
+    let k = -1;
+    const free = (q) => town.canWalk(q) && !town.isWayAt(q) && town.world.level[q] === 1;
+    for (let q = 0; q < n * n && k < 0; q++) {
+      let ok = true;
+      for (let b = -1; b < 5 && ok; b++) for (let a = 0; a < 4 && ok; a++) ok = free(q + a + b * n);
+      if (ok) k = q;
+    }
+    assert.ok(k > 0, "open ground");
+    const tiles = [];
+    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) tiles.push([k + a + b * n, town.world.mat[k + a + b * n], 1, Mat.Paddy, 1]);
+    town.commit({ tiles, add: dike ? [{ id: 90001, key: "decor.dike", variant: 0, facing: 0, x: (k % n) + 1.5, y: Math.floor(k / n) - 0.5, mine: true }] : [], remove: [] });
+    town.stale = true;
+    town.fresh();
+    return { town, field: (q) => tiles.some(([p]) => p === q) };
+  };
+  const open = make(false);
+  const e = { kind: "flood", until: 0, lots: [], fields: drown(open.town, 1, open.field) };
+  assert.equal(e.fields.length, 16);
+  assert.ok(e.fields.every((q) => open.town.world.mat[q] === Mat.Dry));
+  restore(open.town, e);
+  open.town.fresh();
+  assert.equal(open.town.paddyTiles.filter(open.field).length, 16);
+  const safe = make(true);
+  assert.equal(drown(safe.town, 1, safe.field).length, 0);
+});
+
+test("a great guest stays where there are beds, passes by where there are none, and both outlast a save", async () => {
+  const { bedsOf, wantOf } = await import("../src/city/procession.ts");
+  const visit = (inn) => {
+    const town = begin();
+    settle(town);
+    town.city.money = 90000;
+    town.city.rank = 2;
+    town.city.disasters = false;
+    if (inn) near(town, "craft.1.inn");
+    town.fresh();
+    assert.equal(bedsOf(town) >= wantOf(town), inn);
+    assert.equal(town.unleash("lord"), null);
+    live(town, 5);
+    const again = unpack(JSON.parse(JSON.stringify(pack(town.world))));
+    const e = again.city.events.find((q) => q.kind === "lord");
+    assert.ok(e && e.need > 0, "saved");
+    assert.equal(again.city.lord, town.city.lord);
+    const said = [];
+    for (let d = 0; d < 40; d++) {
+      live(town, 1);
+      said.push(...town.news.splice(0).map((q) => q.text));
+    }
+    assert.ok(!town.hasEvent("lord"));
+    return said;
+  };
+  assert.ok(visit(true).some((q) => /travels on/.test(q)));
+  assert.ok(visit(false).some((q) => /passed by/.test(q)));
+});
+
+test("everybody on the street has a name, a trade and something on their mind", async () => {
+  const { residentOf, strangerOf } = await import("../src/city/person.ts");
+  const town = begin();
+  settle(town);
+  live(town, 40);
+  const lot = [...town.city.lots.values()].find((l) => l.pop > 0.5);
+  assert.ok(lot);
+  const k = town.tileOf(town.objects.get(lot.id));
+  for (const key of ["people.lady", "people.planter", "people.night1", "people.temari", "people.samurai"]) {
+    const p = residentOf(town, key, 0, k, 1234);
+    assert.ok(p.name && p.job && p.line && p.home && p.mood >= 0, key);
+    assert.deepEqual(residentOf(town, key, 0, k + 50, 1234, p.homeId).name, p.name);
+  }
+  for (const realm of [1, 2, 3, 4]) assert.ok(strangerOf(realm, "people.child", 0, 77).name);
+});

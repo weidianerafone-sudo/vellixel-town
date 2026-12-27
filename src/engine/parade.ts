@@ -1,5 +1,6 @@
 import { COSTUMED, defOf, footprintOf, MOVERS, type SpriteKey } from "../art/registry";
 import { LEVEL_H } from "../art/iso";
+import type { Season } from "../art/palette";
 import type { Age } from "../city/eras";
 import { MOUNT_STATS, type Realm } from "../joy/goods";
 import { joyOf, riding } from "../joy/joy";
@@ -8,6 +9,7 @@ import { tilesUnder } from "../world/edit";
 import { standing } from "../world/place";
 import { isWay, isWet, Mat, type Placed, type World } from "../world/types";
 import { folkOf, type Passer } from "./crowd";
+import { Hands } from "./hands";
 import { along } from "./way";
 
 /**
@@ -38,6 +40,7 @@ export interface Scene {
   realm: Realm;
   age: Age;
   hour: number;
+  season: Season;
   /** 0 for nobody, 1 for the usual crowd. */
   amount: number;
   revel: Revel | null;
@@ -113,6 +116,12 @@ export class Parade {
   private far = new Int32Array(0);
   private feast = "";
   private stalls: Extra[] = [];
+  private hands = new Hands(this.all);
+  /** Tiles where something grows. */
+  private grown = new Set<number>();
+  /** Seconds until the next rocket of a summer night, and how many are left of this show. */
+  private fuse = 6;
+  private rockets = 0;
   private since = 0;
   private sparkle = 0;
   /** Trains on the island that run instead of standing still. */
@@ -127,6 +136,7 @@ export class Parade {
     this.trains = [];
     this.nets = [];
     this.stalls = [];
+    this.hands.clear();
     this.adopted.clear();
     this.feast = "";
     this.version = -1;
@@ -142,6 +152,7 @@ export class Parade {
     this.rails(dt, s);
     this.streets(dt, s);
     this.air(dt, s);
+    if (dt) this.hands.step(dt, this.world, this.doors, s);
     this.presents();
     this.beast(s.realm);
   }
@@ -160,6 +171,7 @@ export class Parade {
       this.far = new Int32Array(n * n);
       this.stamp = 0;
     } else this.full.fill(0);
+    this.grown.clear();
     const doors = new Set<number>();
     const halls = new Set<number>();
     const track = new Map<number, Realm>();
@@ -170,6 +182,7 @@ export class Parade {
         if (/^people\.sky\d\d$/.test(o.key)) placed.push(o);
         continue;
       }
+      if (/^(tree|nature)\./.test(o.key)) this.grown.add(Math.floor(o.y) * n + Math.floor(o.x));
       const under = tilesUnder(world, o);
       const rail = /^rail\.([1-4])$/.exec(o.key);
       if (rail) {
@@ -194,6 +207,7 @@ export class Parade {
     }
     this.doors = [...doors];
     this.halls = [...halls];
+    this.hands.learn(world, (k) => !this.full[k] && !this.grown.has(k) && !isWet(world.mat[k]) && !isWay(world.mat[k]) && world.mat[k] !== Mat.Paddy);
     this.link(track, stops);
     this.plant(placed);
     // Whoever walks on a road that is gone leaves.
@@ -367,7 +381,7 @@ export class Parade {
       const key = any(COSTUMED);
       return [key, defOf(key).variants, 11];
     }
-    return folkOf(s.realm, s.age);
+    return folkOf(s.realm, s.age, s.hour);
   }
 
   private walker([key, variants, pace]: [SpriteKey, number, number], path: number[]): Extra {
@@ -454,6 +468,12 @@ export class Parade {
       if (p.i >= p.path.length - 1) {
         p.t = 0;
         if (p.stay !== undefined) continue;
+        const on = p.kept ? (this.route(p.path[p.i], any(doors)) ?? this.route(p.path[p.i], any(doors))) : null;
+        if (on) {
+          Object.assign(p, { path: on, i: 0 });
+          this.look(p);
+          continue;
+        }
         this.all.splice(q, 1);
         continue;
       }
@@ -575,6 +595,7 @@ export class Parade {
       p.run += dt;
       p.frame = p.key === "fx.burst" ? Math.min(7, Math.floor((1.1 - p.life) * 7.3)) : Math.floor(p.run * 4);
     }
+    this.summer(dt, s);
     if (!s.revel || this.hub < 0 || !dt || !s.amount) return;
     this.sparkle -= dt;
     if (this.sparkle > 0) return;
@@ -594,6 +615,20 @@ export class Parade {
     else if (g === "mana") fly("fx.bits", 4, 5, 13, 4, 0.1);
     else if (g === "stars") fly("fx.bits", 5, 4, -22, 95, 0.9);
     else fly("fx.bits", 6, 6, 14, 4, 0.15);
+  }
+
+  /** Fireworks over the houses on summer nights, a dozen rockets at a time. */
+  private summer(dt: number, s: Scene): void {
+    if (s.revel?.glitter === "fireworks" || s.realm !== 1 || s.season !== "summer" || (s.hour > 4 && s.hour < 18.7) || this.doors.length < 6 || !dt) return;
+    this.fuse -= dt;
+    if (this.fuse > 0) return;
+    if (!this.rockets) this.rockets = 12;
+    this.rockets--;
+    this.fuse = this.rockets ? 0.35 + Math.random() * 0.8 : 16 + Math.random() * 18;
+    let k = any(this.doors);
+    for (let q = 0; q < 8 && !s.near(k); q++) k = any(this.doors);
+    const n = this.world.size;
+    this.all.push({ ...blank, key: "fx.burst", variant: Math.floor(Math.random() * 5), pace: 0, gait: "air", facing: 0, spot: [(k % n) + Math.random() * 5, Math.floor(k / n) + Math.random() * 5, this.world.level[k] * LEVEL_H + 80 + Math.random() * 60], air: true, life: 1.08, drift: [0, 0, -4] });
   }
 
   // Gifts and beasts

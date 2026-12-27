@@ -1,0 +1,63 @@
+.person {
+  width: min(400px, calc(calc(100vw / var(--ui, 1)) - 16px));
+}
+
+.who {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.face {
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+  background: rgb(84 91 126 / 0.45);
+}
+
+.face canvas {
+  image-rendering: pixelated;
+}
+
+.who dl {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.who dl div {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 8px;
+}
+
+.who dt {
+  color: var(--soft);
+}
+
+.who dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.person .says {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 !important;
+  padding: 8px 10px;
+  background: #fbf0d8;
+  color: #232241;
+  line-height: 1.1;
+}
+
+.says svg {
+  flex: none;
+}
+
+.says[data-mood="bad"] {
+  background: #ffd9bd;
+}

@@ -237,6 +237,7 @@ export class Controls {
       if (s.draft) s.send({ do: "discard" });
       else if (s.carrying || s.item) s.set({ item: null, carrying: false });
       else if (s.selected) s.set({ selected: null });
+      else if (s.person) s.set({ person: null });
       else if (s.erasing) s.set({ erasing: false });
       else if (s.layer) s.set({ layer: null });
       else s.set({ panel: null });

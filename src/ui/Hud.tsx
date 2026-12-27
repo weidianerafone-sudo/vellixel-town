@@ -1,5 +1,7 @@
 import Hunt from "./Hunt";
 import Joy from "./Joy";
+import PersonCard from "./PersonCard";
+import Seasons from "./town/Seasons";
 import { AbyssPanel, FreeSub } from "./town/Abyss";
 import { useEffect, useState, type CSSProperties } from "react";
 import { itemOf } from "../art/catalog";
@@ -132,6 +134,7 @@ export default function Hud() {
   const ui = roomy() ? size : Math.min(1, size);
   const [starting, setStarting] = useState(false);
   const time = useIsland((s) => s.time);
+  const person = useIsland((s) => s.person);
   const city = mode === "city" && town;
   const [question, setQuestion] = useState<Question | null>(null);
   const open = (p: Panel) => {
@@ -164,7 +167,7 @@ export default function Hud() {
     });
   const askNew = () => setStarting(true);
   return (
-    <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected ? "" : undefined}>
+    <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected || person ? "" : undefined}>
       {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}</> : time ? <FreeBar time={time} open={() => open("eras")} /> : null}
       {!curtain && !welcome && <Side town={city || null} open={open} />}
       <div className={css.stack}>
@@ -195,6 +198,8 @@ export default function Hud() {
         {!city && time && panel === "eras" && <FreeEras time={time} />}
         {city && panel === "favours" && <Favours town={city} />}
         {city && selected && !panel && (zoning ? <ZoneBar /> : <LotCard />)}
+        {!panel && !selected && <PersonCard />}
+        {city && panel === "season" && <Seasons town={city} />}
         {panel === "sky" && <SkyPanel />}
         {panel === "sound" && <SoundPanel />}
         {panel === "settings" && <Settings />}

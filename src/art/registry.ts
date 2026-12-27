@@ -19,6 +19,8 @@ import * as pl from "./sprites/plenty";
 import * as now from "./sprites/now";
 import * as b from "./sprites/buildings";
 import { bush, cedar } from "./sprites/cedar";
+import * as lv from "./sprites/living";
+import * as cr from "./sprites/crafts";
 import * as d from "./sprites/decor";
 import { lantern, torii } from "./sprites/gate";
 import * as h from "./sprites/homes";
@@ -403,17 +405,24 @@ const street = Object.fromEntries(AGES.flatMap((a) => [
 ])) as Record<`ages.${e.Age}.lamp` | `people.ride${e.Age}` | `people.rail${e.Age}`, SpriteDef>;
 
 // What every world has in a dress of its own: zoos, water parks, ranches, the shore, restaurants, festivals and trains.
-const FAMILIES = { zoo: le.zooOf, waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf } as const;
+const FAMILIES = { zoo: le.zooOf, waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf, craft: cr.craftOf, keep: cr.keepOf, garden: cr.gardenOf } as const;
 export type FamilyName = keyof typeof FAMILIES;
+/** Families whose things have a name of their own in each world. */
+const OWN_NAME = new Set<FamilyName>(["craft", "keep", "garden"]);
 /** How a thing is called in each world. */
 const DRESS: Record<World, string> = { 1: "", 2: "Enchanted ", 3: "Sky ", 4: "Undersea " };
 const called = (w: World, name: string) => { const full = DRESS[w] + name; return full[0].toUpperCase() + full.slice(1); };
 const outings = Object.fromEntries((Object.keys(FAMILIES) as FamilyName[]).flatMap((of) => WORLDS.flatMap((w) =>
   Object.entries(FAMILIES[of](w)).map(([id, it]) => [
     `${of}.${w}.${id}`,
-    def(id.startsWith("pen") ? it.name : of === "trophy" ? `${fo.FOE_NAMES[w]}: ${it.name}` : called(w, it.name), 4, 2, [it.size[0], it.size[1]], le.build(of, w, id, it)),
+    def(id.startsWith("pen") || OWN_NAME.has(of) ? it.name : of === "trophy" ? `${fo.FOE_NAMES[w]}: ${it.name}` : called(w, it.name), 4, 2, [it.size[0], it.size[1]], le.build(of, w, id, it)),
   ]),
 ))) as Record<`${FamilyName}.${World}.${string}`, SpriteDef>;
+const living = Object.fromEntries(WORLDS.flatMap((w) => [
+  [`people.night${w}`, turns(["Lantern walker", "Wisp walker", "Star lamp walker", "Jelly lamp walker"][w - 1], 3, lv.nightWalker(w))],
+  [`people.herald${w}`, turns("Standard bearer", 2, lv.herald(w))],
+  [`people.lord${w}`, turns(["Daimyo", "Elf queen", "Cloud queen", "Sea king"][w - 1], 2, lv.sovereign(w))],
+])) as Record<`people.night${World}` | `people.herald${World}` | `people.lord${World}`, SpriteDef>;
 const movers = Object.fromEntries(WORLDS.flatMap((w) => [
   [`rail.${w}`, def(called(w, "elevated track"), 32, 1, [1, 1], tr.track(w))],
   [`foe.${w}`, def(fo.FOE_NAMES[w], 2, 2, [3, 3], fo.foe(w))],
@@ -692,6 +701,10 @@ export const SPRITES = {
   "people.monk": turns("Monk", 2, p.monk),
   "people.ninja": turns("Ninja", 2, p.ninja),
   "people.sumo": turns("Sumo wrestler", 1, p.sumo),
+  "people.planter": turns("Rice planter", 4, lv.planter),
+  "people.temari": turns("Child with a ball", 4, lv.ballChild),
+  "decor.dike": turns("Dike", 2, d.dike),
+  ...living,
   "people.farmer": turns("Farmer", 2, p.farmer),
   "people.carpenter": turns("Carpenter", 3, p.carpenter),
   "people.peddler": turns("Peddler", 2, p.peddler),

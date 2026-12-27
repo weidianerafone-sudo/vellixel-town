@@ -60,7 +60,7 @@ export const isPlant = (key: SpriteKey) => key.startsWith("tree.") || key.starts
 export const PORTALS: SpriteKey[] = ["building.moongate", "building.rocket", "building.subdock"];
 
 /** Zoos, water parks, ranches, piers, restaurants, festival stalls, tracks and trophies: every world has its own. */
-export const OUTING = /^(zoo|waterpark|ranch|fishing|dining|festival|transit|trophy|rail)\.([1-4])/;
+export const OUTING = /^(zoo|waterpark|ranch|fishing|dining|festival|transit|trophy|rail|craft|keep|garden)\.([1-4])/;
 /** The name on a card. Where a shelf holds one world only, its things need not say which. */
 export const shortName = (id: string, label: string): string => {
   const plain = OUTING.test(id) ? id.replace(/\.[2-4]/, ".1") : id;
@@ -227,11 +227,15 @@ export const ITEMS: Item[] = [
       ...own("Festival", ...of("festival")),
       ...own("Transit", `rail.${w}`, ...of("transit"), ...moving("sky")),
       ...own("Shrines", ...of("trophy")),
+      ...own("Work", ...of("craft")),
+      ...own("Decor", ...of("keep")),
+      ...own("Garden", ...of("garden")),
       ...own("Vehicles", ...moving("fleet")),
     ];
   }),
   // Costumes know no borders.
   ...stock(null)("People", ...COSTUMED),
+  ...stock(null)("Garden", "decor.dike"),
   // So are the ways from one world to the next.
   ...stock(null)("Portals", ...PORTALS),
 ];

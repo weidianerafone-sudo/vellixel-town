@@ -4,6 +4,7 @@ import type { EventKind } from "../../city/state";
 import { cityItem } from "../../city/rules";
 import { CAST, STORY } from "../../city/story";
 import { tr } from "../../i18n";
+import { realmOf } from "../../joy/goods";
 import { useOptions } from "../../state/options";
 import { useIsland, type TownView } from "../../state/store";
 import Icon, { type IconName } from "../Icon";
@@ -39,10 +40,11 @@ const TEXT: Partial<Record<EventKind, [text: string, act: string]>> = {
   rift: ["A rift is open and monsters come out.", "Pay mages"],
   storm: ["Mana storm: mills and the gate stand still for {d} days.", ""],
   dragon: ["A wild dragon circles over the great houses.", "Give it gold"],
+  lord: ["Great guests come in {d} days: {b} of {m} beds are ready.", ""],
   leak: ["Mana leaks, and things float in the air.", "Seal it"],
 };
 const MENDED: EventKind[] = ["typhoon", "quake", "flood", "meteor"];
-const SIGN: Partial<Record<EventKind, IconName>> = { fire: "fire", festival: "note", typhoon: "storm", quake: "storm", flood: "storm", storm: "storm", meteor: "storm", rift: "gate", leak: "gate", dragon: "fire" };
+const SIGN: Partial<Record<EventKind, IconName>> = { fire: "fire", festival: "note", typhoon: "storm", quake: "storm", flood: "storm", storm: "storm", meteor: "storm", rift: "gate", leak: "gate", dragon: "fire", lord: "people" };
 
 const showMe = (item?: string, open?: "money" | "gate") => {
   const { set } = useIsland.getState();
@@ -112,7 +114,7 @@ export default function Advice({ town }: { town: TownView }) {
   const guided = town.guide >= 0 && town.guide < GUIDE.length;
   const { advice } = town;
   // The newest first, and only two of them, so that a bad day does not hide the town.
-  const events = town.events.filter((e) => TEXT[e.kind] && !(MENDED.includes(e.kind) && !e.lots) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
+  const events = town.events.filter((e) => TEXT[e.kind] && !(MENDED.includes(e.kind) && !e.lots && !e.fields) && !(e.kind === "lord" && e.handled) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
   return (
     <div className={t.news} data-news="">
       {!guided && tips && (
@@ -141,11 +143,15 @@ export default function Advice({ town }: { town: TownView }) {
               {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
             </div>
           );
-        const [text, act] = TEXT[e.kind]!;
+        const [first, act] = TEXT[e.kind]!;
+        const lord = e.kind === "lord";
+        const beds = lord && !!e.way && town.beds < (e.need ?? 0);
+        const text = lord && !e.way ? "The great guests stay {d} more days." : e.fields ? (e.lots ? "{n} buildings are damaged, and {f} fields lie under mud." : "{f} fields lie under mud.") : first;
         return (
-          <div key={e.kind} className={`${t.line} ${e.kind === "festival" || e.kind === "visitor" ? "" : t.alarm}`} role="status">
+          <div key={e.kind} className={`${t.line} ${e.kind === "festival" || e.kind === "visitor" || (lord && !beds) ? "" : t.alarm}`} role="status">
             <Icon name={SIGN[e.kind] ?? "sun"} size={16} />
-            <span>{tr(text, { n: e.lots, d: e.days })}</span>
+            <span>{tr(text, { n: e.lots, d: e.way || e.days, f: e.fields ?? 0, b: town.beds, m: e.need ?? 0 })}</span>
+            {beds && <button type="button" className={t.go} onClick={() => help(`craft.${realmOf(town.place)}.inn`)}>{tr("Build an inn")}</button>}
             {act && !e.handled && <button type="button" className={t.go} disabled={!town.sandbox && town.money < e.price} onClick={() => send({ do: "fix", what: e.kind })}>{tr(act)}{!town.sandbox && ` (${tr("{n} mon", { n: e.price })})`}</button>}
             {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
           </div>

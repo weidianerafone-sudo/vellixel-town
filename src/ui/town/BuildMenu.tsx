@@ -85,7 +85,9 @@ export default function BuildMenu({ rank, money, sandbox, chapter, era, sun }: {
   const open = (c: CityTab) => useTab.setState({ tab: c });
   const world = useIsland((s) => s.joy?.realm ?? 1);
   const { text, scope, group } = useFinder();
-  const items = CITY_ITEMS.filter((i) => (!i.realm || i.realm === world) && (scope === "all" || (scope === "every") === !i.realm) && inGroup(group, i.tab));
+  const paddy = useIsland((s) => s.town?.paddyPrice);
+  // Seedlings are cheap in spring.
+  const items = CITY_ITEMS.map((i) => (i.id === "ground.paddy" && paddy ? { ...i, price: paddy } : i)).filter((i) => (!i.realm || i.realm === world) && (scope === "all" || (scope === "every") === !i.realm) && inGroup(group, i.tab));
   const kinds = CITY_TABS.filter((c) => items.some((i) => i.tab === c));
   const shown = kinds.includes(tab) ? tab : (kinds[0] ?? tab);
   const wish = text.trim();
@@ -138,5 +140,7 @@ export function Price({ item }: { item: CityItem }) {
     if (why || warn) return <b className={t.minus}>{tr((why ?? warn)!)}</b>;
     return <b>{tr("{n} mon", { n: cost })}{builds ? `, ${tr("room for {n}", { n: builds })}` : ""}</b>;
   }
+  const now = item.id === "ground.paddy" ? useIsland.getState().town?.paddyPrice : undefined;
+  if (now) return <b>{tr("{n} a tile", { n: number(now) })}</b>;
   return <b>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: number(item.price) }) : tr("Free")}</b>;
 }

@@ -7,6 +7,7 @@ import { defOf, type SpriteKey } from "../art/registry";
 import { Zone } from "../city/rules";
 import type { Land } from "../city/realm";
 import { crossFree, heartOf, travel } from "../city/region";
+import { residentOf, strangerOf, type Person } from "../city/person";
 import { ageOf, lookOf, roadsOf, type Age } from "../city/eras";
 import { fillOf, MAGIC_NAMES, NAMES } from "../city/life";
 import { feel, IDLE, ON_DUTY, VOICES } from "../city/voices";
@@ -266,7 +267,7 @@ export class Game implements Stage {
   private spectacle = new Spectacle(this.art, this.objects, this.shadows, (x, y) => this.works.cloud(x, y, 1e6));
   /** What a mana leak keeps in the air. */
   private floats = new Set<number>();
-  private passers = new Map<Passer, { node: PixiSprite; shadow: PixiSprite; z: number }>();
+  private passers = new Map<Passer, { node: PixiSprite; shadow: PixiSprite; glow?: PixiSprite; z: number }>();
   private fires = new Map<number, { node: PixiSprite; glow: PixiSprite }>();
   /** Goes up with every change, also those that the town makes itself. */
   private version = 0;
@@ -925,7 +926,9 @@ export class Game implements Stage {
     const a = this.passers.get(p)!;
     a.node.destroy();
     a.shadow.destroy();
+    a.glow?.destroy();
     this.passers.delete(p);
+    if (p === this.friend) this.part();
   }
 
   private dropFire(id: number): void {
@@ -1005,6 +1008,8 @@ export class Game implements Stage {
   }
 
   chat(p: Point): boolean {
+    useIsland.getState().set({ person: null });
+    this.part();
     let best: Passer | null = null;
     let top = -1;
     for (const [w, a] of this.passers) {
@@ -1033,11 +1038,57 @@ export class Game implements Stage {
       return true;
     }
     if (best && !(o && this.actors.get(o.id)!.node.zIndex > top)) {
-      this.speak(best, true);
+      this.meet(best);
       return true;
     }
-    if (o && /^(people|animal)\./.test(o.key)) this.speak(this.actors.get(o.id)!, true);
+    if (o && /^(people|animal)\./.test(o.key)) {
+      const a = this.actors.get(o.id)!;
+      if (o.key.startsWith("animal.") || this.mayor) this.speak(a, true);
+      else {
+        const person = strangerOf(worldRealm(this.world), a.look.key, a.look.variant, o.id * 7);
+        useIsland.getState().set({ person, walks: false, panel: null, selected: null });
+        this.talk.say(a, this.headOf(a.node, () => this.actors.get(o.id) !== a), person.sign, person.feels, person.line, person.name);
+      }
+    }
     return false;
+  }
+
+  /** Somebody of the streets tells who they are. */
+  private meet(p: Passer): void {
+    const s = useIsland.getState();
+    const a = this.passers.get(p)!;
+    p.soul ??= Math.floor(Math.random() * 1e6);
+    const { spot } = p as Extra;
+    const k = spot ? Math.floor(spot[1]) * this.world.size + Math.floor(spot[0]) : p.path[p.i];
+    const animal = p.gait === "pet" || p.gait === "haunt" || p.key.startsWith("animal.");
+    if (animal) return this.speak(p, true);
+    let person: Person;
+    if (this.mayor) {
+      const full = residentOf(this.mayor.town, p.key, p.variant, k, p.soul, p.home, p.gait === "errand");
+      p.home = full.homeId;
+      person = full;
+    } else person = strangerOf(worldRealm(this.world), p.key, p.variant, p.soul, this.fair?.revel() ? CHEERS[p.soul % CHEERS.length] : undefined);
+    this.friend = p;
+    s.set({ person, walks: p.gait === "walk" || p.gait === "errand" || p.gait === "caravan", panel: null, selected: null });
+    this.talk.say(p, this.headOf(a.node, () => this.passers.get(p) !== a), person.sign, person.feels, person.line, person.name);
+  }
+
+  /** Whoever is on the card, and lets the camera walk along with them. */
+  private friend: Passer | null = null;
+  private part(): void {
+    if (this.friend) this.friend.kept = false;
+    this.friend = null;
+    if (useIsland.getState().follow) useIsland.getState().set({ follow: false });
+  }
+  private follows(s: IslandState): void {
+    const p = this.friend;
+    if (!p) return;
+    if (!s.person) return this.part();
+    p.kept = s.follow;
+    const a = s.follow ? this.passers.get(p) : undefined;
+    if (!a) return;
+    if (this.cam.grabbed || this.controls!.arrows.x || this.controls!.arrows.y) return s.set({ follow: false });
+    this.glide = { x: a.node.x + 8, y: a.node.y + 8 };
   }
 
   /** The town: its calendar, zones on the ground, people on the roads and flames. */
@@ -1132,7 +1183,7 @@ export class Game implements Stage {
     const n = world.size;
     const age = (world.city ? ageOf(world.city) : placeOf(world) === "home" ? (world.time?.age ?? 0) : 0) as Age;
     parade.step(dt, this.version, {
-      realm: worldRealm(world), age, hour: s.hour, amount: useOptions.getState().people, revel: this.fair?.revel() ?? null, town: !!world.city,
+      realm: worldRealm(world), age, hour: s.hour, season: this.elsewhere() ? "spring" : s.season, amount: useOptions.getState().people, revel: this.fair?.revel() ?? null, town: !!world.city,
       near: (k) => {
         const p = toScreen(k % n, Math.floor(k / n), this.terrain);
         return Math.abs(p.x - cam.x) < cam.w * 0.65 && Math.abs(p.y - cam.y) < cam.h * 0.65;
@@ -1160,6 +1211,7 @@ export class Game implements Stage {
     const wide = e?.box ? 90 : 34;
     const seen = q.x > cam.left - wide && q.x < cam.left + cam.w + wide && y > cam.top - 10 && y < cam.top + cam.h + (e?.box ? 160 : 60);
     a.node.visible = a.shadow.visible = seen;
+    if (a.glow) a.glow.visible = seen;
     if (!seen) return;
     const art = this.art.get({ key: p.key, variant: p.variant, facing: p.facing });
     const { sprite, reach, frames } = art;
@@ -1169,6 +1221,12 @@ export class Game implements Stage {
     const f = frames[at];
     if (a.node.texture !== f) a.node.texture = f;
     a.node.position.set(Math.round(q.x) - sprite.frames[0].ox, Math.round(y) - sprite.frames[0].oy);
+    const g = sprite.glows?.[0];
+    if (g && art.glows[0]) {
+      if (!a.glow) this.halos.addChild((a.glow = new PixiSprite(art.glows[0])));
+      a.glow.texture = art.glows[0];
+      a.glow.position.set(Math.round(q.x) + g.x - g.r, Math.round(y) + g.y - g.r);
+    }
     if (sprite.shadow && art.shadow) {
       a.shadow.texture = art.shadow;
       a.shadow.position.set(q.x - sprite.shadow.ox, y + (e && p.gait === "tram" ? lift - this.footAt(tx, ty) : 0) - sprite.shadow.oy);
@@ -1658,6 +1716,11 @@ export class Game implements Stage {
         return this.goTo(c.at);
       case "photo":
         return this.photo();
+      case "follow": {
+        const s = useIsland.getState();
+        s.set({ follow: c.on && !!this.friend, zoom: c.on ? Math.max(s.zoom, 2) : s.zoom });
+        return;
+      }
       case "goto":
         this.glide = { x: c.x, y: c.y };
         return;
@@ -1795,6 +1858,7 @@ export class Game implements Stage {
     const [kx, ky] = [arrows.x + edge.x, arrows.y + edge.y];
     if (this.mayor && (this.controls!.moved || arrows.x || arrows.y || (this.lastZoom && this.lastZoom !== s.zoom && s.ready))) this.mayor.town.seen.moved = true;
     this.lastZoom = s.zoom;
+    this.follows(s);
     if (this.glide) {
       const t = s.still ? 1 : 1 - Math.exp(-5 * dt);
       const [dx, dy] = [this.glide.x - cam.x, this.glide.y - cam.y];

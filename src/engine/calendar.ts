@@ -4,7 +4,7 @@ import { tr } from "../i18n";
 import { useIsland, type Command, type TimeView } from "../state/store";
 import { AGE_DAYS, leapTo, newTime, nextDay } from "../world/time";
 import { placeOf, type World } from "../world/types";
-import { seasonOf } from "./mayor";
+import { seasonOf } from "../city/seasons";
 
 /** Runs the days of an island for free building, and tells the interface about them. */
 export class Calendar {
