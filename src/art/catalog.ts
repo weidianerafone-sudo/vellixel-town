@@ -1,5 +1,6 @@
 import { Mat } from "../world/types";
-import { COSTUMED, defOf, familyOf, MOVERS, type FamilyName, type Aged, type SkySeat, type SpriteKey } from "./registry";
+import { towersIn } from "./sprites/skyline";
+import { COSTUMED, defOf, isSpriteKey, familyOf, MOVERS, type FamilyName, type Aged, type SkySeat, type SpriteKey } from "./registry";
 import { SEAFOLK } from "./sprites/seafolk";
 import { FOLK } from "./sprites/skyfolk";
 
@@ -33,8 +34,9 @@ const wonders = stock("Magic");
 const clouds = stock("Cloud");
 const sea = stock("Abyss");
 const EACH = [1, 2, 3, 4] as const;
-/** The same kinds of building in all four later ages, or in all four corners of the magic world. */
-const ages = (...of: Aged[]): SpriteKey[] => of.flatMap((k) => EACH.map((a): SpriteKey => `ages.${a}.${k}`));
+const AGES = [1, 2, 3, 4, 5] as const;
+/** The same kinds of building in all later ages, or in all four corners of the magic world. */
+const ages = (...of: Aged[]): SpriteKey[] => of.flatMap((k) => AGES.map((a): SpriteKey => `ages.${a}.${k}`));
 const corners = (...of: Aged[]): SpriteKey[] => EACH.flatMap((a) => of.map((k): SpriteKey => `kingdom.${a}.${k}`));
 
 /** The same kinds of building in all four provinces above the clouds. */
@@ -63,11 +65,15 @@ export const isCrop = (key: string) => key.startsWith("crop.");
 export const PORTALS: SpriteKey[] = ["building.moongate", "building.rocket", "building.subdock"];
 
 /** Zoos, water parks, ranches, piers, restaurants, festival stalls, tracks and trophies: every world has its own. */
-export const OUTING = /^(zoo|waterpark|ranch|fishing|dining|festival|transit|trophy|rail|craft|keep|garden|rides|crop)\.([1-4])/;
+export const OUTING = /^(zoo|waterpark|ranch|fishing|dining|festival|transit|trophy|rail|craft|keep|garden|rides|crop|tower|street)\.([1-4])/;
 /** The name on a card. Where a shelf holds one world only, its things need not say which. */
 export const shortName = (id: string, label: string): string => {
   const plain = OUTING.test(id) && !id.startsWith("crop.") ? id.replace(/\.[2-4]/, ".1") : id;
-  return plain === id ? label : defOf(plain as SpriteKey).label;
+  if (plain === id) return label;
+  if (isSpriteKey(plain)) return defOf(plain).label;
+  // Towers that do not stand in Japan.
+  const bare = label.replace(/^(Enchanted|Sky|Undersea) /, "");
+  return bare[0].toUpperCase() + bare.slice(1);
 };
 
 /** Single pens of older games. They still stand and can be moved, but a zoo is now one large place. */
@@ -105,13 +111,13 @@ export const ITEMS: Item[] = [
   ...things("Work", "building.storehouse", "building.workshop", "building.mill", "building.kiln", "building.granary", "building.jetty", "building.fishery", ...ages("rack", "workshop", "storehouse", "mill")),
   ...things("Farms", "building.plot", "building.farm", "building.estate", "building.watermill", "building.windmill", ...ages("plot", "farm", "estate", "windmill")),
   ...things("Public", "building.school", "building.academy", "building.clinic", "building.hospital", "building.watchhouse", "building.magistrate", "building.firetower", "building.wasteyard", "building.dump", "building.funeral", "building.cornerpost", "building.mound", "building.tollgate", "building.relay", ...ages("school", "hospital", "firetower")),
-  ...things("Leisure", "building.bathhouse", "building.theatre", "building.sumo", "building.hotspring", "building.goldhall", "building.observatory", "building.castle", "building.harbor", "building.kago", "building.landing", "building.station", "building.expo", "building.radiotower", "building.wheel", ...ages("theatre", "station", "bathhouse"), "ages.1.bell", "ages.4.bell"),
+  ...things("Leisure", "building.bathhouse", "building.theatre", "building.sumo", "building.hotspring", "building.goldhall", "building.observatory", "building.castle", "building.harbor", "building.kago", "building.landing", "building.station", "building.expo", "building.radiotower", "building.wheel", ...ages("theatre", "station", "bathhouse"), "ages.1.bell", "ages.5.bell"),
   ...things("Shrines", "building.shrine", "building.temple", "building.pagoda", "building.gate", "building.bell", "building.torii", "building.smalltorii", "building.seatorii", "decor.hokora", "decor.kitsune", "decor.jizo", "decor.buddha", "decor.offering", "decor.basin", "decor.ema", "decor.taiko", "building.graveyard", "building.konstatue", "building.storystone", "building.heroes", "building.worldbell"),
   ...things("Decor", "decor.bench", "decor.trashbin", "decor.parasol", "decor.well", "decor.banner", "decor.koinobori", "decor.chimes", "decor.cart", "decor.sake", "decor.rice", "decor.firewood", "decor.rack", "decor.sign", "decor.postbox", "decor.scarecrow", "decor.daruma", "decor.kadomatsu", "decor.snowman", "decor.vending", "decor.phonebox"),
   ...things("Garden", "decor.bridge", "decor.plankbridge", "building.gazebo", "building.park", "decor.shishi", "decor.bonsai", "decor.cairn", "nature.vegetables", "decor.fence", "decor.planks", "decor.redfence", "decor.wall", "decor.plaster", "decor.hedge", "decor.fountain", "decor.playground", "decor.flowerbed", "decor.topiary"),
-  ...things("Lights", "decor.lantern", "light.post", "light.string", "light.rack", "light.shrine", "light.garden", "light.andon", "light.street", "light.bamboo", "light.torch", "light.campfire", "light.floating", "ages.1.lamp", "ages.2.lamp", "ages.3.lamp", "ages.4.lamp", "light.signal", "light.neon"),
+  ...things("Lights", "decor.lantern", "light.post", "light.string", "light.rack", "light.shrine", "light.garden", "light.andon", "light.street", "light.bamboo", "light.torch", "light.campfire", "light.floating", "ages.1.lamp", "ages.2.lamp", "ages.3.lamp", "ages.5.lamp", "light.signal", "light.neon"),
   ...things("People", "people.samurai", "people.guard", "people.lady", "people.maiden", "people.monk", "people.ninja", "people.sumo", "people.farmer", "people.peddler", "people.fisher", "people.child", "people.pupil", "people.healer", "people.fireman", "people.trashcart", "people.coffin", "people.mourner", "people.gent", "people.dame", "people.clerk", "people.office", "people.youth", "people.nova", "people.robot"),
-  ...things("Vehicles", "people.palanquin", "people.packhorse", "people.carter", "people.rickshaw", "people.rider", "decor.boat", "decor.ship", "people.tram", ...EACH.flatMap((a): SpriteKey[] => [`people.ride${a}`, `people.rail${a}`])),
+  ...things("Vehicles", "people.palanquin", "people.packhorse", "people.carter", "people.rickshaw", "people.rider", "decor.boat", "decor.ship", "people.tram", ...([1, 2, 3, 5] as const).flatMap((a): SpriteKey[] => [`people.ride${a}`, `people.rail${a}`])),
   ...things("Animals", "animal.shiba", "animal.cat", "animal.deer", "animal.fox", "animal.tanuki", "animal.macaque", "animal.horse", "animal.rabbit", "animal.crane", "animal.chicken", "animal.turtle", "animal.duck", "animal.koi", "animal.boar", "animal.bear", "animal.squirrel", "animal.frog", "animal.crow"),
   paint("ground.crystal", "Crystal path", "Paths", Mat.Crystal, "Magic"),
   paint("ground.rune", "Rune path", "Paths", Mat.Rune, "Magic"),
@@ -237,6 +243,8 @@ export const ITEMS: Item[] = [
       ...own("Work", ...of("craft")),
       ...own("Decor", ...of("keep")),
       ...own("Garden", ...of("garden")),
+      ...own("Decor", ...of("street")),
+      ...Object.entries(towersIn(w)).flatMap(([id, k]) => own(k.shelf, `tower.${w}.${id}`)),
       ...own("Vehicles", ...moving("fleet")),
     ];
   }),

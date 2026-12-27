@@ -17,7 +17,7 @@ const spot = await page.evaluate(() => {
   const { game } = window.vellixel;
   const { town } = game.mayor;
   town.city.guide = -1;
-  Object.assign(town.city, { money: 1e7, rank: 6 });
+  Object.assign(town.city, { money: 1e7, rank: 6, eras: Array(5).fill(0) });
   const n = town.n;
   const [W, D] = [22, 26];
   let best = null;
@@ -47,6 +47,8 @@ const spot = await page.evaluate(() => {
   const crops = ["melon", "carrot", "potato", "corn", "cabbage", "pumpkin", "eggplant", "tomato", "chilli", "strawberry", "sunflower"];
   crops.forEach((c, q) => buy(town.offerField(`crop.1.${c}`, [0, 1, 2, 3, 4].flatMap((j) => [0, 1].map((i) => (y + 15 + j) * n + x + q * 2 + i))), c));
   buy(town.offerGround("ground.paddy", [21, 22, 23, 24, 25].flatMap((j) => Array.from({ length: 10 }, (_, i) => (y + j) * n + x + i)), 0), "paddy");
+  // The age only lent its things: dressing the whole town in it would slow the rest down.
+  town.city.eras = [];
   window.vellixel.state.getState().send({ do: "look", at: (y + 9) * n + x + 10 });
   return { x, y, n, why, fed: town.greens };
 });
@@ -60,10 +62,16 @@ await shot("fields");
 const touch = size !== "laptop";
 // The helpers count tiles as on the first, smaller island.
 const [sx, sy] = [spot.x - 72, spot.y - 52];
-await lookAt(page, sx + 15, sy + 23, touch ? 1 : 2);
+// On a small phone only the ground below the news is free.
+await (size === "small" ? lookAt(page, sx + 9, sy + 15, 1) : lookAt(page, sx + 15, sy + 23, touch ? 1 : 2));
 await set({ item: "crop.1.tea", panel: null });
-await wait(300);
-await wait(900);
+// The view glides there, slowly on a slow machine.
+for (let was = "", i = 0; i < 20; i++) {
+  await wait(500);
+  const is = await page.evaluate(() => { const { cam } = window.vellixel.game; return [cam.x, cam.y].map(Math.round).join(); });
+  if (is === was) break;
+  was = is;
+}
 await sweep(page, [sx + 12, sy + 22], [sx + 16, sy + 24], touch);
 await wait(300);
 const teas = () => page.evaluate(() => window.vellixel.game.world.objects.filter((o) => o.key === "crop.1.tea").length);

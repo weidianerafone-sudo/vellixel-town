@@ -78,7 +78,7 @@ const s = (item: string | null, need: number, have: LessonStep["have"], text: st
 export const LESSONS: Lesson[] = [
   { id: "treats", name: "A street of treats", about: "Small places to eat that lure people out of their houses", face: "dining.{r}.cart", rank: 1, gift: 200, steps: [
     s("dining.{r}.cart", 1, kinds("dining"), "People who only work and sleep get bored. A cart with dumplings beside a road is a good start."),
-    s("dining.{r}.icecream", 2, kinds("dining"), "Something sweet next! Each kind of kitchen makes its own dishes for your collection."),
+    s("dining.{r}.dessert", 2, kinds("dining"), "Something sweet next! Each kind of kitchen makes its own dishes for your collection."),
     s("dining.{r}.bento", 3, kinds("dining"), "Three different kinds side by side make a street of treats. People walk there from far away."),
   ] },
   { id: "party", name: "Getting ready for a festival", about: "What a festival needs, and how the calendar helps", face: "festival.{r}.stage", rank: 1, gift: 250, steps: [
@@ -124,7 +124,7 @@ export const LESSONS: Lesson[] = [
   { id: "funfair", name: "A funfair", about: "Rides that make a whole town laugh", face: "rides.{r}.wheel", rank: 2, gift: 700, steps: [
     s("rides.{r}.carousel", 1, kinds("rides"), "A carousel is where every funfair begins. Put it beside a road."),
     s("rides.{r}.floss", 3, kinds("rides"), "Now a stand with candy floss, and one more ride. Visitors pay more when there is much to see."),
-    s("rides.{r}.ship", 6, kinds("rides"), "Six different things, and people come from the next town. From rank three there are the Ferris wheel and the roller coaster."),
+    s("rides.{r}.swings", 6, kinds("rides"), "Six different things, and people come from the next town. From rank three there are the Ferris wheel and the roller coaster."),
   ] },
   { id: "splash", name: "Slides and pools", about: "A water park for hot summers", face: "waterpark.{r}.spiral", rank: 2, gift: 500, steps: [
     s("waterpark.{r}.pool", 1, built("waterpark.{r}.pool"), "It gets hot in summer. A pool cools a whole district down."),

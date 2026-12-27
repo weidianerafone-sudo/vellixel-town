@@ -28,16 +28,17 @@ const ERRANDS: Record<Exclude<Errand["kind"], "lord">, { pace: number; who: [key
   funeral: { pace: 7, who: [["people.monk", 2], ["people.coffin", 2], ["people.mourner", 3], ["people.mourner", 3], ["people.mourner", 3]] },
 };
 /** Who walks the streets once the age of samurai is over, and what rolls there. */
-const LATER: Record<1 | 2 | 3 | 4, [key: SpriteKey, variants: number, pace: number][]> = {
+const LATER: Record<1 | 2 | 3 | 4 | 5, [key: SpriteKey, variants: number, pace: number][]> = {
   1: [["people.gent", 3, 11], ["people.dame", 4, 9]],
   2: [["people.clerk", 4, 14], ["people.office", 6, 13], ["people.gent", 3, 11], ["people.youth", 6, 13]],
   3: [["people.clerk", 4, 14], ["people.office", 6, 13], ["people.youth", 6, 14], ["people.youth", 6, 12]],
-  4: [["people.nova", 6, 13], ["people.nova", 6, 11], ["people.youth", 6, 13], ["people.robot", 3, 12], ["people.clerk", 4, 13]],
+  4: [["people.youth", 6, 13], ["people.youth", 6, 14], ["people.office", 6, 13], ["people.clerk", 4, 14]],
+  5: [["people.nova", 6, 13], ["people.nova", 6, 11], ["people.youth", 6, 13], ["people.robot", 3, 12], ["people.clerk", 4, 13]],
 };
 /** Part of the people who dress in the way of the day. In the end everybody does. */
-const KEEN = [0, 0.6, 0.92, 1, 1];
-const RIDES = { 1: ["people.ride1", 4, 22], 2: ["people.ride2", 4, 32], 3: ["people.ride3", 4, 36], 4: ["people.ride4", 4, 42] } as const satisfies Record<number, [SpriteKey, number, number]>;
-const RAILS = { 1: ["people.rail1", 3, 24], 2: ["people.rail2", 3, 30], 3: ["people.rail3", 3, 36], 4: ["people.rail4", 3, 46] } as const satisfies Record<number, [SpriteKey, number, number]>;
+const KEEN = [0, 0.6, 0.92, 1, 1, 1];
+const RIDES = { 1: ["people.ride1", 4, 22], 2: ["people.ride2", 4, 32], 3: ["people.ride3", 4, 36], 4: ["people.ride4", 4, 38], 5: ["people.ride5", 4, 42] } as const satisfies Record<number, [SpriteKey, number, number]>;
+const RAILS = { 1: ["people.rail1", 3, 24], 2: ["people.rail2", 3, 30], 3: ["people.rail3", 3, 36], 4: ["people.rail4", 3, 40], 5: ["people.rail5", 3, 46] } as const satisfies Record<number, [SpriteKey, number, number]>;
 /** Folk of the clouds, and those who come with each court. */
 const CLOUDS: [key: SpriteKey, variants: number, pace: number][] = [["people.angel", 3, 11], ["people.cloudsailor", 3, 13], ["people.moonrabbit", 3, 15], ["people.starkeeper", 3, 10], ["people.angel", 3, 12]];
 const COURTIERS: Record<Court, [key: SpriteKey, variants: number, pace: number]> = { 1: ["people.frostling", 3, 12], 2: ["people.emberkin", 3, 14], 3: ["people.mermaid", 3, 10], 4: ["people.puppet", 3, 11] };
@@ -45,7 +46,7 @@ const COURTIERS: Record<Court, [key: SpriteKey, variants: number, pace: number]>
 const DIVERS: [key: SpriteKey, variants: number, pace: number][] = (Object.keys(SEAFOLK) as (keyof typeof SEAFOLK)[]).filter((k) => k !== "seaking" && k !== "seaqueen").map((k) => [`people.${k}`, 2, 11]);
 const NIGHT = { 1: ["people.night1", 3, 10], 2: ["people.night2", 3, 10], 3: ["people.night3", 3, 10], 4: ["people.night4", 3, 10] } satisfies Record<number, [SpriteKey, number, number]>;
 /** Part of the people who carry a light: after dark, and until the streets have lamps of their own. */
-const lit = (realm: 1 | 2 | 3 | 4, age: Age, hour: number) => (hour > 6 && hour < 18 ? 0 : realm === 1 ? [0.5, 0.35, 0.08, 0, 0][age] : 0.45);
+const lit = (realm: 1 | 2 | 3 | 4, age: Age, hour: number) => (hour > 6 && hour < 18 ? 0 : realm === 1 ? [0.5, 0.35, 0.08, 0, 0, 0][age] : 0.45);
 /** Somebody who fits the world and its age. */
 export const folkOf = (realm: 1 | 2 | 3 | 4, age: Age, hour = 12): [SpriteKey, number, number] =>
   Math.random() < lit(realm, age, hour) ? NIGHT[realm] : realm === 2 ? PEOPLE[any(KINS)] : realm === 3 ? (Math.random() < 0.6 ? any(CLOUDS) : COURTIERS[any([1, 2, 3, 4] as const)]) : realm === 4 ? any(DIVERS) : age && Math.random() < KEEN[age] ? any(LATER[age]) : any(KINDS);

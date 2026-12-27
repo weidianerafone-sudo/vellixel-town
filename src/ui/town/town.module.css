@@ -730,7 +730,8 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .gifts canvas {

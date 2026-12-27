@@ -10,7 +10,9 @@ import type { Town } from "./town";
 
 /** The town grows out of the age of samurai: brick and steam, neon, glass, and what may come after. The rules stay the same, but the town changes its looks and earns more. */
 
-export type Age = 0 | 1 | 2 | 3 | 4;
+export type Age = 0 | 1 | 2 | 3 | 4 | 5;
+/** The age that nothing comes after. */
+export const LAST = 5;
 
 export interface Finding {
   id: string;
@@ -32,7 +34,7 @@ export interface Epoch {
   finds: Finding[];
 }
 
-export const EPOCHS: [Epoch, Epoch, Epoch, Epoch, Epoch] = [
+export const EPOCHS: [Epoch, Epoch, Epoch, Epoch, Epoch, Epoch] = [
   { name: "Edo", years: "1603 to 1868", tale: "", perk: "Where everything begins", price: 0, pop: 0, wits: 0, builds: [], finds: [] },
   {
     name: "Meiji", years: "1868 to 1912", price: 8000, pop: 700, wits: 30, builds: [["building.school", 1], ["building.clinic", 1]],
@@ -68,9 +70,20 @@ export const EPOCHS: [Epoch, Epoch, Epoch, Epoch, Epoch] = [
     ],
   },
   {
-    name: "Reiwa and beyond", years: "2019 and later", price: 100000, pop: 4500, wits: 75, builds: [["building.theatre", 1], ["building.magistrate", 1], ["building.wheel", 1]],
-    tale: "White towers grow with trees on every floor. Cars float a hand above the road, robots sweep under the cherry trees, and at the edge of the town engineers look up and ask what lies above the clouds.",
-    perk: "Robots: services cost 30% less",
+    name: "Reiwa", years: "2019 to 2026", price: 100000, pop: 4500, wits: 75, builds: [["building.theatre", 1], ["building.magistrate", 1], ["building.wheel", 1]],
+    tale: "Towers of steel and glass stand shoulder to shoulder, with small helicopters on their roofs. Electric cars hum along the avenues, parcels arrive before you have ordered them, and between two skyscrapers the old shrine still has its fox.",
+    perk: "Digital services: services cost 30% less",
+    finds: [
+      { id: "watch", name: "Clever watch", about: "It says you should stand up. You were just getting comfortable." },
+      { id: "courier", name: "Delivery robot", about: "It waits politely at every red light, and at the green ones too." },
+      { id: "class", name: "Lessons by screen", about: "Everybody can hear the cat of the teacher." },
+      { id: "boba", name: "Bubble tea", about: "The queue is longer than the straw." },
+    ],
+  },
+  {
+    name: "The Future", years: "2027 and later", price: 180000, pop: 6000, wits: 80, builds: [["building.rocket", 1], ["building.radiotower", 1], ["building.academy", 1]],
+    tale: "White towers climb through the clouds with trees on every floor. Cars float a hand above the road, robots sweep under the cherry trees, and at night the whole town glows. Nobody knows what comes next, so you may decide.",
+    perk: "Towers above the clouds: homes hold another 25% more people",
     finds: [
       { id: "robotcat", name: "Robot cat", about: "It ignores you just like the real one." },
       { id: "cloudtea", name: "Tea grown in the clouds", about: "Tastes a little of rain." },
@@ -84,7 +97,7 @@ export const EPOCHS: [Epoch, Epoch, Epoch, Epoch, Epoch] = [
 export const ageOf = (c: City): Age => (isElsewhere(c.place) ? 0 : (c.eras.length as Age));
 
 /** How the roads are paved: by the age, or in the way of the clouds. */
-export const roadsOf = (c: City): number => (c.place === "sky" ? 5 : c.place === "deep" ? 6 : ageOf(c));
+export const roadsOf = (c: City): number => (c.place === "sky" ? 6 : c.place === "deep" ? 7 : ageOf(c));
 
 /** Days in an age before the next can begin. */
 const LEAST = 4 * DAYS;
@@ -103,13 +116,13 @@ const LOOKS = new Map<SpriteKey, Aged>((Object.keys(AGED) as Aged[]).map((k) => 
 const ONES: Partial<Record<Renewed, string[]>> = { well: ["decor.well"], hokora: ["decor.hokora"], cart: ["decor.cart"], boat: ["decor.boat"], sign: ["decor.sign"], rice: ["decor.rice"], sake: ["decor.sake"], firewood: ["decor.firewood"], fence: ["decor.fence", "decor.planks", "decor.redfence"], wall: ["decor.wall", "decor.plaster"] };
 const RENEW = new Map((Object.keys(RENEWED) as Renewed[]).flatMap((k) => (ONES[k] ?? [`building.${k}`]).map((q) => [q as SpriteKey, k] as const)));
 /** Inns and workshops take over the houses of the day. A quarry stays a quarry. */
-const CRAFTED: Partial<Record<SpriteKey, (age: 1 | 2 | 3 | 4) => SpriteKey>> = {
-  "craft.1.inn": (a) => `ages.${a}.villa`, "craft.1.lumber": (a) => `ages.${a}.workshop`, "craft.1.brew": (a) => `ages.${a}.storehouse`, "craft.1.weave": (a) => `ages.${a}.storehouse`, "craft.1.kiln": (a) => `renew.${a}.kiln`,
+const CRAFTED: Partial<Record<SpriteKey, (age: 1 | 2 | 3 | 4 | 5) => SpriteKey>> = {
+  "craft.1.inn": (a) => `ages.${a}.villa`, "craft.1.lumber": (a) => `ages.${a}.workshop`, "craft.1.brew": (a) => `ages.${a}.storehouse`, "craft.1.weave": (a) => `ages.${a}.storehouse`, "craft.1.kiln": (a) => `renew.${a}.kiln` as SpriteKey,
   "craft.1.tea": (a) => `ages.${a}.plot`, "craft.1.smoke": (a) => `ages.${a}.workshop`, "craft.1.smith": (a) => `ages.${a}.workshop`,
 };
 const LAMPS: SpriteKey[] = ["light.post", "light.street", "decor.lantern", "light.garden", "light.andon", "light.bamboo", "light.torch"];
 /** Who somebody becomes: on foot, or on wheels. */
-const FOLK: Record<1 | 2 | 3 | 4, SpriteKey[]> = { 1: ["people.gent", "people.dame"], 2: ["people.clerk", "people.office", "people.youth"], 3: ["people.office", "people.youth", "people.clerk"], 4: ["people.nova", "people.robot", "people.youth"] };
+const FOLK: Record<1 | 2 | 3 | 4 | 5, SpriteKey[]> = { 1: ["people.gent", "people.dame"], 2: ["people.clerk", "people.office", "people.youth"], 3: ["people.office", "people.youth", "people.clerk"], 4: ["people.youth", "people.office", "people.youth", "people.clerk"], 5: ["people.nova", "people.robot", "people.youth"] };
 const WALKERS: SpriteKey[] = ["people.samurai", "people.guard", "people.lady", "people.maiden", "people.farmer", "people.carpenter", "people.peddler", "people.fisher", "people.ninja"];
 const RIDERS: SpriteKey[] = ["people.rider", "people.rickshaw", "people.palanquin", "people.packhorse", "people.carter"];
 const changes = (key: SpriteKey) => LOOKS.has(key) || RENEW.has(key) || LAMPS.includes(key) || WALKERS.includes(key) || RIDERS.includes(key) || !!CRAFTED[key];
@@ -132,7 +145,7 @@ export function renewedLook(o: Pick<Placed, "key" | "variant" | "x" | "y">, age:
   if (!age || !changes(o.key)) return null;
   const dice = Math.floor(mix(o.x, o.y, 5) * 60);
   const [aged, renewed] = [LOOKS.get(o.key), RENEW.get(o.key)];
-  const key: SpriteKey = CRAFTED[o.key] ? CRAFTED[o.key]!(age) : aged ? `ages.${age}.${aged}` : renewed ? `renew.${age}.${renewed}` : LAMPS.includes(o.key) ? `ages.${age}.lamp` : RIDERS.includes(o.key) ? `people.ride${age}` : FOLK[age][dice % FOLK[age].length];
+  const key: SpriteKey = CRAFTED[o.key] ? CRAFTED[o.key]!(age) : aged ? `ages.${age}.${aged}` : renewed ? (`renew.${age}.${renewed}` as SpriteKey) : LAMPS.includes(o.key) ? `ages.${age}.lamp` : RIDERS.includes(o.key) ? `people.ride${age}` : FOLK[age][dice % FOLK[age].length];
   return { key, variant: (o.variant * 5 + dice) % defOf(key).variants };
 }
 
@@ -155,7 +168,7 @@ export function lookOf(c: City, o: Pick<Placed, "key" | "variant" | "x" | "y"> &
 /** Shops and workshops earn more with steam, and with everything that was found since. */
 export const craftOf = (c: City) => 1 + (c.eras.length > 0 ? 0.12 : 0) + c.finds.size * 0.01 + boon(c, "crane") / 100;
 export const illOf = (c: City) => (c.eras.length > 1 ? 0.5 : 1) * (1 - boon(c, "phoenix") / 100);
-export const roomOf = (c: City) => (c.eras.length > 2 && !isElsewhere(c.place) ? 1.25 : 1) * (1 + boon(c, "whale") / 100);
+export const roomOf = (c: City) => (isElsewhere(c.place) ? 1 : c.eras.length > 4 ? 1.5 : c.eras.length > 2 ? 1.25 : 1) * (1 + boon(c, "whale") / 100);
 export const upkeepOf = (c: City) => (c.eras.length > 3 ? 0.7 : 1) * (1 - boon(c, "turtle") / 100);
 
 export interface EraNeed {

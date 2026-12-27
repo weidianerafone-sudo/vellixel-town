@@ -9,9 +9,9 @@ export type Group = "All" | "Ground" | "Buildings" | "Attractions" | "Decoration
 
 export const GROUPS: Record<Exclude<Group, "All">, readonly string[]> = {
   Ground: ["Paths", "Terrain", "Nature", "Roads", "Traffic", "Transit", "Zones", "Fields"],
-  Buildings: ["Homes", "Shops", "Work", "Farms", "Public", "Portals", "Shrines", "Services", "Trade", "Magic", "Story"],
+  Buildings: ["Homes", "Shops", "Work", "Farms", "Public", "Skyline", "Portals", "Shrines", "Services", "Trade", "Magic", "Story"],
   Attractions: ["Leisure", "Zoo", "Rides", "Ranch", "Fishing", "Dining", "Festival", "Attractions", "Restaurants"],
-  Decoration: ["Decor", "Garden", "Lights", "Magic decor", "Cloud decor", "Undersea decor", "Nature"],
+  Decoration: ["Decor", "Garden", "Lights", "Magic decor", "Far decor", "Nature"],
   Life: ["People", "Vehicles", "Animals", "Transit", "Ranch"],
 };
 export const inGroup = (group: Group, tab: string) => group === "All" || GROUPS[group].includes(tab);

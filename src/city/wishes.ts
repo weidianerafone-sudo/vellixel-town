@@ -79,6 +79,12 @@ export const WISHES: Wish[] = [
   w("floss", "child", "Candy floss", "My friend ate a pink cloud! Where can I get one?", "My hair is pink now too.", "rides.{r}.floss", "^rides\\.\\d\\.floss$|candycart", 500, 1),
   w("claw", "youth", "A hall of claw machines", "There is one toy bear in the world that belongs to me. I only have to win it!", "Forty tries. But look at that face!", "rides.{r}.arcade", "^rides\\.\\d\\.(arcade|prizes)$", 700, 1),
   w("lost", "youth", "A maze", "I never get lost. Build a garden maze and I will show you.", "I was in there for three hours. It was very nice.", "rides.{r}.maze", "^rides\\.\\d\\.maze$", 900, 1),
+  w("view", "parent", "A lookout tower", "They say you can see the sea from up high. We want a tower to climb!", "Two hundred steps, and I counted every one of them.", "tower.{r}.lookout", "^tower\\.\\d\\.(lookout|clock|dish|needle|watch|star)$", 1200, 1),
+  w("store", "worker", "A tall department store", "A shop with nine floors, and a different surprise on each! Please build one.", "I went in for socks. I came out with a canoe.", "tower.{r}.depart", "^tower\\.\\d\\.(depart|grand|twins|harbour|market|bazaar)$", 1600, 1),
+  w("highlife", "worker", "A home in the clouds", "I want to wake up above the birds. Can somebody build a really high house?", "The lift takes a while. I read a whole book.", "tower.{r}.white", "^tower\\.\\d\\.(white|forest|trio|spiral|flats|family|crowned)$", 2500, 1),
+  w("screen", "youth", "A giant screen", "All our friends want to watch the final together. We need a really big screen!", "We lost. But in very large pictures.", "street.{r}.screen", "^street\\.\\d\\.(screen|telly)$", 900, 1),
+  w("bikes", "youth", "A bicycle stand", "Somebody leaned their bicycle against a cow again. We need a stand for them.", "The cow says thank you too.", "street.{r}.bikes", "^street\\.\\d\\.bikes$", 500, 1),
+  w("hologram", "child", "A picture made of light", "I put my hand through a fish that was not there! Can we have one here?", "I waved at it, and I think it waved back.", "street.{r}.hologram", "^street\\.\\d\\.(hologram|watcher|floater)$", 1500, 1),
   w("bigzoo", "parent", "A real zoo", "The children only know animals from books. A zoo with everything in one place, that would be something!", "We stayed until the gate closed, and then we went back for the hat.", "zoo.{r}.zoo", "^zoo\\.\\d\\.(zoo|great|safari)$", 1500, 1),
   w("bread", "parent", "A bakery", "Nothing wakes children up like the smell of bread. We need a bakery!", "They are at the table before I call them.", "dining.{r}.bakery", "\\.bakery$", 520, 1),
   w("noodles", "worker", "A noodle cart", "After work I want noodles, right on the street, standing up. Is that too much to ask?", "Two bowls, and my day is saved.", "dining.{r}.cart", "^dining\\.\\d\\.(cart|ramen)$", 320, 1),
@@ -155,7 +161,7 @@ export function wishesFor(t: Town): Wish[] {
   return WISHES.filter((q) => {
     if (q.realms && !q.realms.includes(realm)) return false;
     const item = cityItem(itemFor(q, realm));
-    return !!item && (t.city.sandbox || item.rank <= t.city.rank);
+    return !!item && (t.city.sandbox || (item.rank <= t.city.rank && t.reached(item.id)));
   });
 }
 

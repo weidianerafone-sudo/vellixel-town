@@ -2,6 +2,7 @@ import type { Sprite } from "../canvas";
 import { hash } from "../noise";
 import { FIRE, MARK, PAPER_LIT, R } from "../palette";
 import type { Face, Pen, RoofKind } from "../piece";
+import { future } from "./skyline";
 import { chimney, draw, fence, pot, roof, shrub, smoke, step, tree, type Ramp } from "./homes";
 
 /**
@@ -9,12 +10,12 @@ import { chimney, draw, fence, pot, roof, shrub, smoke, step, tree, type Ramp } 
  * Like the houses of Edo they are put together from parts, and a design is named by its number and never changes.
  */
 
-/** 1 Meiji, 2 Showa, 3 today, 4 tomorrow. */
-export type Age = 1 | 2 | 3 | 4;
+/** 1 Meiji, 2 Showa, 3 Heisei, 4 Reiwa, 5 the future. */
+export type Age = 1 | 2 | 3 | 4 | 5;
 type Role = "home" | "shop" | "work";
-export type Skin = "brick" | "cream" | "boards" | "mortar" | "tiled" | "tin" | "glass" | "panel" | "dark" | "shell" | "green";
+export type Skin = "brick" | "cream" | "boards" | "mortar" | "tiled" | "tin" | "glass" | "panel" | "dark" | "shell" | "green" | "curtain" | "grid" | "ribs" | "band" | "neo";
 
-const SKINS: Record<Age, Skin[]> = { 1: ["brick", "cream", "boards", "brick"], 2: ["mortar", "tiled", "cream", "mortar"], 3: ["glass", "panel", "dark", "tiled"], 4: ["shell", "glass", "shell", "green"] };
+const SKINS: Record<Age, Skin[]> = { 1: ["brick", "cream", "boards", "brick"], 2: ["mortar", "tiled", "cream", "mortar"], 3: ["glass", "panel", "dark", "tiled"], 4: ["curtain", "grid", "band", "ribs"], 5: ["shell", "neo", "shell", "green"] };
 const [PINK, , , MINT] = MARK;
 const NEON = [PINK, FIRE[1], MINT, FIRE[0], FIRE[2]];
 
@@ -51,6 +52,16 @@ function skinOf(kind: Skin, f: Face, u: number, z: number): number {
       return u % 12 === 0 ? step(R.plaster, 2, f) : step(R.plaster, 3, f);
     case "dark":
       return u % 6 === 0 ? step(R.tile, 0, f) : step(R.tile, 1, f);
+    case "curtain":
+      return step(R.water, 2, f);
+    case "grid":
+      return step(R.plaster, 3, f);
+    case "ribs":
+      return step(R.sand, u % 4 === 0 ? 2 : 1, f);
+    case "band":
+      return step(R.plaster, 3, f);
+    case "neo":
+      return step(R.tile, 1, f);
     case "shell":
       return step(R.plaster, 3, f);
     default:
@@ -63,7 +74,7 @@ export function block(p: Pen, x0: number, y0: number, x1: number, y1: number, z0
   // Walls are only drawn on whole pixels.
   [x0, y0, x1, y1] = [x0, y0, x1, y1].map(Math.round);
   const h = floors * k.floor + 2;
-  const trim: Ramp = k.skin === "brick" || k.skin === "boards" ? R.plaster : k.skin === "dark" ? R.tile : k.skin === "glass" ? R.tile : R.stone;
+  const trim: Ramp = k.skin === "brick" || k.skin === "boards" ? R.plaster : k.skin === "dark" || k.skin === "neo" || k.skin === "curtain" ? R.tile : k.skin === "ribs" ? R.sand : k.skin === "glass" ? R.tile : R.stone;
   p.box(x0, y0, z0, x1, y1, z0 + h, R.stone, 3, (f, a, zz) => {
     if (f === "top") return 0;
     const isFront = (f === "left") !== p.mirror;
@@ -96,6 +107,20 @@ export function block(p: Pen, x0: number, y0: number, x1: number, y1: number, z0
       if (q === 0) return MINT;
       if (q < 3 || u < 2 || u > long - 3) return wall;
       return (u + n * 5) % 17 === 0 ? wall : lit > 0.6 ? PAPER_LIT[1] : step(R.water, (u + z) % 19 < 4 ? 4 : 2, f);
+    }
+    // Tall houses of steel: a net of panes, a grid of concrete, ribs from top to bottom, or bands of glass.
+    if (k.skin === "curtain") {
+      if (q === 0) return step(R.tile, n % 5 === 0 ? 4 : 2, f);
+      if (s === 0) return step(R.water, 4, f);
+      return lit > 0.93 ? PAPER_LIT[1] : (u * 2 + z) % 47 < 9 ? step(R.water, 5, f) : step(R.water, z > h * 0.55 ? 3 : 2, f);
+    }
+    if (k.skin === "grid") return q < 3 || s < 2 || u > long - 3 ? wall : lit > 0.7 ? PAPER_LIT[1] : step(R.tile, q === k.floor - 1 ? 0 : 1, f);
+    if (k.skin === "ribs") return u % 4 < 2 || n % 8 === 7 ? wall : q < 2 ? step(R.bark, 1, f) : hash(u >> 2, n, k.v) > 0.8 ? PAPER_LIT[1] : step(R.bark, 0, f);
+    if (k.skin === "band") return q < k.floor * 0.45 || u < 2 || u > long - 3 ? wall : u % 9 === 0 ? step(R.stone, 2, f) : lit > 0.74 ? PAPER_LIT[1] : step(R.water, (u + z) % 21 < 5 ? 4 : 2, f);
+    if (k.skin === "neo") {
+      if (n % 4 === 3 && q === 0) return MINT;
+      if ((u + 2) % 16 === 0) return z > h * 0.12 ? PINK : wall;
+      return q === 0 ? step(R.tile, 0, f) : lit > 0.72 ? PAPER_LIT[1] : (u + z) % 29 < 5 ? step(R.water, 4, f) : step(R.water, 1, f);
     }
     const open = s > w * 0.22 && s < w * 0.86;
     if (k.rails && isFront && n > 0) {
@@ -154,7 +179,7 @@ export const garden = (p: Pen, x0: number, y0: number, x1: number, y1: number, z
 export const streetLamp = (p: Pen, x: number, y: number, age: Age) => {
   p.post(x, y, 0, age === 1 ? 17 : 21, age === 1 ? R.bark : R.tile, age === 1 ? 0 : 2);
   if (age === 1) p.turn(x, y, 17, 23, (t) => (t < 0.8 ? 1.4 + t * 1.6 : 2.4 - (t - 0.8) * 8), PAPER_LIT, 1.3, (t) => (t > 0.8 || t < 0.1 ? R.bark[0] : 0));
-  else p.box(x - 1, y - 1, 21, x + 4, y + 2, 23, PAPER_LIT, 1, (f) => (f === "top" ? R.tile[2] : age === 4 ? MINT : 0));
+  else p.box(x - 1, y - 1, 21, x + 4, y + 2, 23, PAPER_LIT, 1, (f) => (f === "top" ? R.tile[2] : age === 5 ? MINT : 0));
 };
 /** Vending machines stand at every corner. */
 export const vending = (p: Pen, x: number, y: number, v: number) => {
@@ -165,15 +190,18 @@ export const vending = (p: Pen, x: number, y: number, v: number) => {
 export const car = (p: Pen, x: number, y: number, v: number, age: Age) => {
   const r = [R.lacquer, R.plaster, R.tile, R.water, R.lamp, R.foliage][v % 6];
   const s = r.length > 3 ? 2 : 1;
-  if (age < 4) for (const [a, b] of [[3, 0], [13, 0], [3, 7], [13, 7]]) p.box(x + a - 1, y + b, 0, x + a + 2, y + b + 1, 3, R.bark, 0);
-  const lift = age === 4 ? 3 : 1;
+  if (age < 5) for (const [a, b] of [[3, 0], [13, 0], [3, 7], [13, 7]]) p.box(x + a - 1, y + b, 0, x + a + 2, y + b + 1, 3, R.bark, 0);
+  const lift = age === 5 ? 3 : 1;
   [x, y] = [Math.round(x), Math.round(y)];
-  p.box(x, y, lift, x + 17, y + 8, lift + 4, r, s, (f, a, z) => (f === "top" ? 0 : a === x || a === y ? 0 : f !== (p.mirror ? "right" : "left") && z === lift + 2 && (a === y + 1 || a === y + 6) ? FIRE[2] : age === 4 && z === lift ? MINT : 0));
+  p.box(x, y, lift, x + 17, y + 8, lift + 4, r, s, (f, a, z) => (f === "top" ? 0 : a === x || a === y ? 0 : f !== (p.mirror ? "right" : "left") && z === lift + 2 && (a === y + 1 || a === y + 6) ? FIRE[2] : age === 5 && z === lift ? MINT : 0));
   p.box(x + 4, y + 1, lift + 4, x + 13, y + 7, lift + 8, r, s, (f, a, z) => (f === "top" ? 0 : z < lift + 7 ? (a % 5 === 0 ? 0 : R.water[4]) : 0));
 };
 export const slab = (p: Pen, w: number, d: number, age: Age, green: boolean) => {
   p.box(1, 1, 0, w - 1, d - 1, 2, R.stone, age === 1 ? 2 : 3, (f, a, z) => (f === "top" ? (green ? R.grass[hash(a >> 1, z >> 1, 4) > 0.75 ? 4 : 3] : (a % 8 === 0 || z % 8 === 0) ? R.stone[2] : 0) : 0));
 };
+
+/** A place for a helicopter to land. */
+export const helipad = (p: Pen, x: number, y: number, z: number) => p.turn(x, y, z, z + 3, () => 12, R.tile, 2, (t, q) => (t < 0.8 ? 0 : Math.abs(q) > 0.86 ? R.lamp[2] : 0));
 
 /** What covers a block: a sloping roof in the older ages, and things on a flat one later. */
 export function top(p: Pen, x0: number, y0: number, x1: number, y1: number, z: number, age: Age, v: number, role: Role): void {
@@ -186,11 +214,11 @@ export function top(p: Pen, x0: number, y0: number, x1: number, y1: number, z: n
     return;
   }
   // The rim of a flat roof.
-  p.box(x0, y0, z, x1, y1, z + 3, R.stone, age === 2 ? 3 : 4, (f, a, b) => (f === "top" ? (a < x0 + 2 || a > x1 - 3 || b < y0 + 2 || b > y1 - 3 ? 0 : R.stone[(a + b) % 13 ? 2 : 1]) : age === 4 && b === z + 1 ? MINT : 0));
+  p.box(x0, y0, z, x1, y1, z + 3, R.stone, age === 2 ? 3 : 4, (f, a, b) => (f === "top" ? (a < x0 + 2 || a > x1 - 3 || b < y0 + 2 || b > y1 - 3 ? 0 : R.stone[(a + b) % 13 ? 2 : 1]) : age === 5 && b === z + 1 ? MINT : 0));
   const q = z + 2;
   if (w < 22 || d < 22) {
-    if (age === 4) solar(p, x0 + 3, x1 - 3, y0 + 3, y1 - 3, q);
-    else if (age === 3) cooler(p, x0 + 5, y0 + 5, q);
+    if (age === 5) solar(p, x0 + 3, x1 - 3, y0 + 3, y1 - 3, q);
+    else if (age > 2) cooler(p, x0 + 5, y0 + 5, q);
     else mast(p, x0 + 7, y0 + 7, q, 10);
     return;
   }
@@ -199,7 +227,8 @@ export function top(p: Pen, x0: number, y0: number, x1: number, y1: number, z: n
     cooler(p, x1 - 12, y0 + 6, q);
     if (v % 2) mast(p, x0 + w * 0.6, y0 + d * 0.5, q, 12);
     else for (let i = 0; i < 3; i++) p.cloth(y1 - 8, x0 + 5 + i * 8, x0 + 11 + i * 8, q + 2, q + 9, (u) => [R.plaster, R.sakura, R.water][i][u ? 3 : 2]);
-  } else if (age === 3) {
+  } else if (age === 3 || age === 4) {
+    if (age === 4 && v % 4 === 1 && w > 30 && d > 30) return helipad(p, x0 + w / 2, y0 + d / 2, q);
     if (v % 3 === 0) garden(p, x0 + 4, y0 + 4, x1 - 4, y1 - 4, q, v);
     else {
       p.box(Math.round(x0 + w * 0.25), y0 + 5, q, Math.round(x0 + w * 0.7), Math.round(y0 + d * 0.6), q + 8, R.plaster, 2, (f, _a, b) => (f !== "top" && b % 2 ? R.stone[2] : 0));
@@ -225,12 +254,12 @@ export function later(age: Age, role: Role, tier: number, [tw, td]: [number, num
   const skin = role === "work" && age === 2 ? (v % 2 ? "tin" : "mortar") : role === "work" && age === 1 ? "brick" : SKINS[age][v % 4];
   const area = tw * td;
   // Taller with every age, and with the level of the building.
-  const most = role === "home" ? [0, [1, 2, 3, 4], [2, 2, 4, 6], [2, 3, 7, 11], [2, 4, 9, 13]][age] : role === "shop" ? [0, [1, 2, 2, 3], [1, 2, 3, 5], [1, 3, 5, 8], [1, 3, 6, 10]][age] : [0, [1, 1, 2, 2], [1, 1, 2, 3], [1, 2, 3, 4], [1, 2, 3, 5]][age];
+  const most = role === "home" ? [0, [1, 2, 3, 4], [2, 2, 4, 6], [2, 3, 7, 11], [2, 4, 11, 19], [2, 5, 13, 25]][age] : role === "shop" ? [0, [1, 2, 2, 3], [1, 2, 3, 5], [1, 3, 5, 8], [1, 3, 8, 14], [1, 4, 10, 19]][age] : [0, [1, 1, 2, 2], [1, 1, 2, 3], [1, 2, 3, 4], [1, 2, 4, 6], [1, 2, 4, 7]][age];
   const floors = Math.max(1, (most as number[])[tier - 1] + (tier > 2 && age > 1 ? (v % 3) - 1 : 0));
   const floor = age === 1 ? 13 : role === "work" ? 13 : age === 2 ? 10 : 9;
   const slim = role === "home" && tier === 3 && area > 13;
   const lamps: [number, number, number, number][] = [[w * 0.3, d - 2, 10, 14 + area], ...(age > 1 && role === "shop" ? ([[w * 0.75, d - 2, floors * 6 + 8, 16]] as [number, number, number, number][]) : [])];
-  const high = floors * floor + 78;
+  const high = floors * floor + (age === 5 ? 120 : 78);
   const small = Math.min(tw, td) < 2;
   return draw(`ages.${age}.${role}.${tier}`, [tw, td], high, mirror, lamps, (p, f) => {
     const k: Look = { skin, floor, v, shop: role === "shop", door: true, rails: role === "home" && age === 2 && tier > 1 };
@@ -239,7 +268,7 @@ export function later(age: Age, role: Role, tier: number, [tw, td]: [number, num
       if (role === "shop") {
         const z = block(p, 2, 1, w - 2, d - 6, 0, 1, { ...k, floor: 14 });
         if (age === 1) awning(p, 1, w - 1, d - 6, z - 6, CLOTH[v % 4]);
-        p.box(1, 0, z, w - 1, d - 5, z + 2, age === 4 ? R.plaster : R.tile, age === 4 ? 3 : 2);
+        p.box(1, 0, z, w - 1, d - 5, z + 2, age === 5 ? R.plaster : R.tile, age === 5 ? 3 : 2);
         if (age > 1) board(p, 4, w - 4, d - 6, z, z + 6, v);
         if (age > 2) vending(p, w - 8, d - 6, v);
       } else {
@@ -252,8 +281,14 @@ export function later(age: Age, role: Role, tier: number, [tw, td]: [number, num
       }
       return;
     }
-    slab(p, w, d, age, role === "home" && (slim || age === 4));
+    slab(p, w, d, age, role === "home" && (slim || age === 5));
     if (role === "work") return plant(p, w, d, age, tier, floors, k, f);
+    if (age === 5 && floors > 5 && !slim) {
+      future(p, w, d, floors, v, role === "shop" ? "Shops" : "Homes");
+      if (role === "shop") board(p, 7, w - 7, d - 6, floor + 1, floor + 8, v);
+      for (const x of [5, w - 5]) streetLamp(p, x, d - 4, age);
+      return;
+    }
     const plan = v % 4;
     // Villas keep a garden, and large plots a court in front.
     const [x1, y1] = slim ? [w * 0.72, d * 0.68] : [w - 4, d - (area > 7 ? 10 : 6)];
@@ -269,7 +304,7 @@ export function later(age: Age, role: Role, tier: number, [tw, td]: [number, num
         tree(p, w - 9, 14, v);
         tree(p, w - 10, d * 0.55, v + 1);
         if (age > 1) car(p, w - 24, d - 15, v, age);
-        fence(p, age === 1 ? "white" : age === 4 ? "hedge" : v % 2 ? "stone" : "hedge", "x", d - 5, 3, w * 0.45);
+        fence(p, age === 1 ? "white" : age === 5 ? "hedge" : v % 2 ? "stone" : "hedge", "x", d - 5, 3, w * 0.45);
       } else pot(p, w - 5, d - 5, v);
     } else if (floors > 5 && plan !== 2) {
       // A tower on a broad foot.
@@ -300,7 +335,7 @@ export function later(age: Age, role: Role, tier: number, [tw, td]: [number, num
         board(p, 7, w - 7, y, floor + 1, floor + 8, v);
         for (let i = 0; i < Math.min(3, floors - 1); i++) if (floors > 1) sign(p, i % 2 ? 6 : w - 11, y + 1, floor * (i + 1) + 9, floor * (i + 1) + 9 + Math.min(18, floor * 1.7), v + i);
       }
-      if (age === 2 || age === 3) vending(p, 6, d - 6, v);
+      if (age > 1 && age < 5) vending(p, 6, d - 6, v);
     }
     if (area > 7) {
       streetLamp(p, w - 5, d - 4, age);
@@ -336,8 +371,8 @@ function plant(p: Pen, w: number, d: number, age: Age, tier: number, floors: num
       smoke(p, x, 13, z + 31, f);
       tank(p, x, d * 0.5, 2);
     } else {
-      p.turn(x, 14, 2, 26, (t) => (t > 0.85 ? 7 - (t - 0.85) * 34 : 7), age === 4 ? R.plaster : R.tile, 3.4, (t) => (age === 4 && Math.abs(t - 0.5) < 0.04 ? MINT : Math.floor(t * 12) % 4 === 0 ? R.stone[2] : 0));
-      if (age === 4) p.turn(x, d * 0.55, 2, 18, (t) => 6 * Math.sqrt(Math.max(0.05, 1 - (t * 1.4 - 0.5) ** 2)), [MINT, R.water[4], R.water[5]], 2);
+      p.turn(x, 14, 2, 26, (t) => (t > 0.85 ? 7 - (t - 0.85) * 34 : 7), age === 5 ? R.plaster : R.tile, 3.4, (t) => (age === 5 && Math.abs(t - 0.5) < 0.04 ? MINT : Math.floor(t * 12) % 4 === 0 ? R.stone[2] : 0));
+      if (age === 5) p.turn(x, d * 0.55, 2, 18, (t) => 6 * Math.sqrt(Math.max(0.05, 1 - (t * 1.4 - 0.5) ** 2)), [MINT, R.water[4], R.water[5]], 2);
       else p.turn(x, d * 0.55, 2, 18, () => 5, R.plaster, 3.2);
     }
   }
@@ -359,7 +394,7 @@ export function laterFarm(age: Age, tier: number, [tw, td]: [number, number], v:
     p.field(1, w - 1, 1, d - 1, () => 2, 2, (x, y, down) => (down ? R.earth[0] : Math.floor(y) % 6 < 2 ? R.earth[1] : hash(x >> 1, y >> 1, v) > 0.7 ? CROPS[v % 4][1] : R.foliage[3]));
     const barn = tier > 1;
     if (barn) {
-      const z = block(p, 4, 4, w * 0.46, d * 0.5, 2, 1, { skin: age === 1 ? "boards" : age === 2 ? "tin" : age === 3 ? "panel" : "shell", floor: 15, v, door: true });
+      const z = block(p, 4, 4, w * 0.46, d * 0.5, 2, 1, { skin: age === 1 ? "boards" : age === 2 ? "tin" : age < 5 ? "panel" : "shell", floor: 15, v, door: true });
       if (age < 3) roof(p, "along", 4, 4, w * 0.46, d * 0.5, z, 11, age === 1 ? "red" : "clay", age === 1 ? "red" : "grey", 2);
       else top(p, 4, 4, w * 0.46, d * 0.5, z, age, v, "home");
       const x = w * 0.46 + 8;
@@ -370,7 +405,7 @@ export function laterFarm(age: Age, tier: number, [tw, td]: [number, number], v:
     const wide = (w - 8) / Math.max(1, houses);
     for (let i = 0; i < houses; i++) {
       const [a, b] = [4 + i * wide + 1, 4 + (i + 1) * wide - 1];
-      if (age === 4) {
+      if (age === 5) {
         // Shelves of green under purple light.
         const n = barn ? 3 : 4;
         for (let q = 0; q < n; q++) {
@@ -395,7 +430,7 @@ export function laterFarm(age: Age, tier: number, [tw, td]: [number, number], v:
       for (const q of [2, 11]) p.turn(x + q, d - 7, 2, 6, () => 2.4, R.lacquer, 1);
       smoke(p, x + 3, d - 13, 19, f);
       for (let i = 0; i < 4; i++) shrub(p, 8 + i * 6, d - 8, 2.6, CROPS[(v + i) % 4] as Ramp, 2);
-    } else if (barn && age < 4) car(p, w - 24, 8, v, age);
+    } else if (barn && age < 5) car(p, w - 24, 8, v, age);
     fence(p, age < 3 ? "board" : "hedge", "x", d - 3, 2, w * 0.4);
   }, age === 1 ? { frames: 4, fps: 6 } : {});
 }
@@ -420,20 +455,20 @@ const flag = (p: Pen, x: number, y: number, z: number, f: number) => {
 /** What serves the town, in the dress of a later age. */
 export function laterCivic(age: Age, kind: Civic, [tw, td]: [number, number], v: number, mirror: boolean): Sprite {
   const [w, d] = [tw * 16, td * 16];
-  const skin: Skin = ({ 1: "brick", 2: "mortar", 3: "panel", 4: "shell" } as const)[age];
+  const skin: Skin = ({ 1: "brick", 2: "mortar", 3: "panel", 4: "band", 5: "shell" } as const)[age];
   const floor = age === 1 ? 13 : 10;
   const moving = kind === "windmill" || kind === "bathhouse" || kind === "school" || kind === "station";
-  return draw(`ages.${age}.${kind}`, [tw, td], 150, mirror, [[w * 0.4, d - 2, 12, 16 + tw * td]], (p, f) => {
+  return draw(`ages.${age}.${kind}`, [tw, td], 170, mirror, [[w * 0.4, d - 2, 12, 16 + tw * td]], (p, f) => {
     const k: Look = { skin, floor, v, door: true };
     if (kind === "windmill") {
       p.box(4, 4, 0, w - 4, d - 4, 2, R.grass, 3);
       const [x, y, h] = [w / 2, d / 2, age === 1 ? 44 : age === 2 ? 56 : 82];
       if (age < 3) for (const [a, b] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) for (let i = 0; i < 6; i++) p.line([x + a * (1 - i / 7), y + b * (1 - i / 7), 2 + (i * h) / 6], [x + a * (1 - (i + 1) / 7), y + b * (1 - (i + 1) / 7), 2 + ((i + 1) * h) / 6], age === 1 ? R.wood[1] : R.stone[3]);
       p.turn(x, y, 2, h, (t) => (age < 3 ? 0.8 : 3 - t * 1.6), R.plaster, 3);
-      if (age === 4) p.turn(x, y, h - 30, h, () => 9, R.plaster, 3, (t, q) => (Math.floor(q * 5 + t * 12 + f) % 4 === 0 ? MINT : Math.floor(q * 5 + t * 12 + f) % 4 < 3 ? R.plaster[3] : R.water[4]));
+      if (age === 5) p.turn(x, y, h - 30, h, () => 9, R.plaster, 3, (t, q) => (Math.floor(q * 5 + t * 12 + f) % 4 === 0 ? MINT : Math.floor(q * 5 + t * 12 + f) % 4 < 3 ? R.plaster[3] : R.water[4]));
       else {
         const blades = age === 1 ? 8 : 3;
-        const r = age === 3 ? 30 : 17;
+        const r = age > 2 ? 30 : 17;
         for (let i = 0; i < blades; i++) {
           const a = ((i + f / 4) / blades) * Math.PI * 2;
           for (const o of [0, 0.7]) p.line([x, y + 4, h + o], [x + Math.cos(a) * r, y + 4, h + Math.sin(a) * r + o], age === 1 ? R.wood[3] : R.plaster[3]);
@@ -456,7 +491,7 @@ export function laterCivic(age: Age, kind: Civic, [tw, td]: [number, number], v:
         if (kind === "bell") {
           clock(p, w / 2 - 2, d - 8, z - 7, 6);
           if (age < 3) roof(p, "hip", 5, 5, w - 9, d - 9, z, 14, "copper", "red", 1);
-          else p.turn(w / 2 - 2, d / 2 - 2, z, z + 20, (t) => 7 * (1 - t) + 0.6, age === 4 ? R.plaster : R.water, 3);
+          else p.turn(w / 2 - 2, d / 2 - 2, z, z + 20, (t) => 7 * (1 - t) + 0.6, age === 5 ? R.plaster : R.water, 3);
         } else {
           p.box(3, 3, z, w - 7, d - 7, z + 3, R.lacquer, 2);
           for (const [a, b] of [[5, 5], [w - 10, 5], [5, d - 10], [w - 10, d - 10]]) p.post(a, b, z + 3, z + 13, R.stone, 3);
@@ -469,15 +504,15 @@ export function laterCivic(age: Age, kind: Civic, [tw, td]: [number, number], v:
       return;
     }
     if (kind === "station") {
-      const z = block(p, 4, 4, w - 4, d * 0.45, 2, age < 3 ? 1 : 2, { ...k, skin: age === 3 ? "glass" : skin });
+      const z = block(p, 4, 4, w - 4, d * 0.45, 2, age < 3 ? 1 : 2, { ...k, skin: age === 3 ? "glass" : age === 4 ? "curtain" : skin });
       if (age === 1) top(p, 4, 4, w - 4, d * 0.45, z, 1, 1, "shop");
-      else p.box(2, 2, z, w - 2, d * 0.5, z + 3, age === 4 ? R.plaster : R.tile, 3);
+      else p.box(2, 2, z, w - 2, d * 0.5, z + 3, age === 5 ? R.plaster : R.tile, 3);
       clock(p, w / 2, d * 0.45 + 2, z + 5, 5);
       board(p, 8, w / 2 - 8, d * 0.5, z - 6, z, 1);
       // The platform with its train.
       const x = 6 + (f % 2);
-      const [r, c] = [[R.bark, 1], [R.lacquer, 2], [R.plaster, 3], [R.plaster, 3]][age - 1] as [Ramp, number];
-      p.box(x, d - 18, age === 4 ? 6 : 4, w - 6, d - 8, 18, r, c, (g, a, q) => (g === "top" ? 0 : q > 10 && q < 15 ? (a % 7 === 0 ? 0 : PAPER_LIT[1]) : q === 8 ? (age === 1 ? FIRE[1] : age === 4 ? MINT : R.water[3]) : 0));
+      const [r, c] = [[R.bark, 1], [R.lacquer, 2], [R.plaster, 3], [R.foliage, 3], [R.plaster, 3]][age - 1] as [Ramp, number];
+      p.box(x, d - 18, age === 5 ? 6 : 4, w - 6, d - 8, 18, r, c, (g, a, q) => (g === "top" ? 0 : q > 10 && q < 15 ? (a % 7 === 0 ? 0 : PAPER_LIT[1]) : q === 8 ? (age === 1 ? FIRE[1] : age === 5 ? MINT : R.water[3]) : 0));
       for (let q = 0; q < 5; q++) p.box(9 + q * 10, d - 8, 2, 14 + q * 10, d - 7, 5, R.bark, 0);
       if (age === 1) {
         p.post(12, d - 13, 18, 25, R.bark, 0);
@@ -487,7 +522,7 @@ export function laterCivic(age: Age, kind: Civic, [tw, td]: [number, number], v:
       return;
     }
     if (kind === "bathhouse") {
-      const z = block(p, 4, 4, w - 4, d - 8, 2, 1, { ...k, floor: 14, skin: age === 4 ? "shell" : "tiled" });
+      const z = block(p, 4, 4, w - 4, d - 8, 2, 1, { ...k, floor: 14, skin: age === 5 ? "shell" : "tiled" });
       if (age < 3) roof(p, "fine", 4, 4, w - 4, d - 8, z, 14, age === 1 ? "slate" : "tile", "plaster", 3);
       else p.turn(w / 2, d / 2 - 3, z, z + 15, (t) => 17 * Math.sqrt(Math.max(0, 1 - t * t)) + 0.4, R.water, 4.4, (t, q) => (Math.abs((q * 4) % 1) < 0.1 || Math.abs(t - 0.5) < 0.05 ? R.plaster[3] : 0));
       p.turn(w - 9, 9, z - 4, z + 34, () => 2.6, R.stone, 3.2, (t) => (t > 0.94 ? R.lacquer[2] : 0));
@@ -498,7 +533,7 @@ export function laterCivic(age: Age, kind: Civic, [tw, td]: [number, number], v:
     }
     // Larger houses: wings, a middle, and what tells them apart.
     const big = tw > 4;
-    const floors = (big ? [0, 2, 3, 5, 6] : [0, 2, 2, 3, 3])[age];
+    const floors = (big ? [0, 2, 3, 5, 7, 8] : [0, 2, 2, 3, 3, 4])[age];
     const z = block(p, 4, 5, w - 4, d - 14, 2, floors, { ...k, skin: kind === "theatre" ? (age === 1 ? "cream" : age === 2 ? "dark" : "glass") : skin, shop: kind === "theatre" });
     top(p, 4, 5, w - 4, d - 14, z, age, kind === "hospital" ? 1 : v + 1, "home");
     const m = w / 2;
@@ -510,7 +545,7 @@ export function laterCivic(age: Age, kind: Civic, [tw, td]: [number, number], v:
     } else if (kind === "school" || kind === "academy") {
       clock(p, m, d - 8, mid - 8, 5);
       if (age < 3) roof(p, "hip", m - 9, d - 16, m + 9, d - 9, mid, 10, age === 1 ? "copper" : "slate", "red", 2);
-      if (kind === "academy") p.turn(m, d - 20, mid, mid + 15, (t) => 9 * Math.sqrt(Math.max(0, 1 - t * t)) + 0.3, age === 1 ? R.water : age === 4 ? R.water : R.stone, 3.6, (_t, q) => (Math.abs((q * 3) % 1) < 0.1 ? R.plaster[2] : 0));
+      if (kind === "academy") p.turn(m, d - 20, mid, mid + 15, (t) => 9 * Math.sqrt(Math.max(0, 1 - t * t)) + 0.3, age === 1 ? R.water : age === 5 ? R.water : R.stone, 3.6, (_t, q) => (Math.abs((q * 3) % 1) < 0.1 ? R.plaster[2] : 0));
       flag(p, 9, d - 7, 2, f);
       tree(p, w - 9, d - 8, 2);
       shrub(p, w * 0.3, d - 6, 3.4);
@@ -526,7 +561,7 @@ export function laterCivic(age: Age, kind: Civic, [tw, td]: [number, number], v:
         if (g !== (mirror ? "right" : "left")) return R.tile[1];
         if (a < 10 || a > w - 11 || q < 18 || q > 15 + floor * 2) return (a + q) % 3 ? FIRE[1] : FIRE[2];
         const s = (a + v * 9) / 9;
-        return q < 24 + Math.sin(s) * 4 ? R.water[2] : Math.hypot(a - w * 0.62, q - 28) < 6 ? FIRE[0] : age === 4 ? MINT : R.sakura[4];
+        return q < 24 + Math.sin(s) * 4 ? R.water[2] : Math.hypot(a - w * 0.62, q - 28) < 6 ? FIRE[0] : age === 5 ? MINT : R.sakura[4];
       });
       sign(p, w - 12, d - 9, 20, 46, v);
       sign(p, 7, d - 9, 20, 40, v + 2);

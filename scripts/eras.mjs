@@ -53,12 +53,14 @@ check("the next age is still barred", await page.locator("[data-advance]").isDis
 await life("(t) => { t.city.sandbox = true; window.vellixel.game.mayor.touch(); }");
 await page.waitForTimeout(700);
 await life("(t) => { let q = null; const n = t.world.size; for (let d = 0; d < 60 && !q; d++) for (let a = 0; a < d * 8 && !q; a++) { const at = t.yardOf(); const [x, y] = [at % n, Math.floor(at / n)]; const o = t.offerThing({ key: 'light.post', variant: 0, facing: 0, x: x + 0.5, y: y + 0.5 }); if (o.ok) { t.buy(o.deal ?? o); q = 1; } } }");
-for (const age of [1, 2, 3, 4]) {
+for (const age of [1, 2, 3, 4, 5]) {
   if (!(await page.locator("[data-eras]").count())) await press(side.locator('[data-opens="eras"]'));
   await press(page.locator("[data-advance]"));
   await page.locator("#dawn-title").waitFor();
   await page.waitForTimeout(400);
   if (age === 2) await shot("dawn");
+  const spills = await page.evaluate(() => { const d = document.querySelector("dialog[open]"); return d.scrollWidth - d.clientWidth; });
+  check(`the news of age ${age} fits its frame`, spills <= 0, spills);
   const box = await page.locator("dialog[open]").boundingBox();
   check(`announcement ${age} fits`, box.x >= 0 && box.y >= 0 && box.x + box.width <= SIZES[size].width + 1 && box.y + box.height <= SIZES[size].height + 1, box);
   await press(page.locator("dialog[open] button"));
@@ -66,14 +68,14 @@ for (const age of [1, 2, 3, 4]) {
   await life("(t) => { for (let q = 0; q < 280; q++) t.step(); t.news.length = 0; window.vellixel.game.mayor.touch(); }");
   await set({ speed: 3, panel: null });
   await page.waitForTimeout(5000);
-  const is = await life("(t, a, g) => { const keys = [...g.actors.values()].map((q) => q.look.key); return { age: t.world.age, now: keys.filter((k) => k.startsWith(`ages.${a}.`)).length, old: keys.filter((k) => /^building\\.(?!torii|jetty)/.test(k)), on: g.list.every((q, i, l) => q.index >= 0), list: g.list.length === g.actors.size, crowd: g.crowd.all.map((p) => p.key) }; }", age);
+  const is = await life("(t, a, g) => { const keys = [...g.actors.values()].map((q) => q.look.key); return { age: t.world.age, now: keys.filter((k) => k.startsWith(`ages.${a}.`)).length, old: keys.filter((k) => /^building\\.(?!torii|jetty|moongate|guild)/.test(k)), on: g.list.every((q, i, l) => q.index >= 0), list: g.list.length === g.actors.size, crowd: g.crowd.all.map((p) => p.key) }; }", age);
   check(`the town looks like age ${age}`, is.age === age && is.now > 8 && !is.old.length && is.on && is.list, { ...is, crowd: is.crowd.length });
   check(`people and traffic of age ${age}`, is.crowd.some((k) => /gent|dame|clerk|office|youth|nova|robot/.test(k)) && is.crowd.some((k) => k === `people.ride${age}`), is.crowd);
   await shot(`age${age}`);
 }
 await press(side.locator('[data-opens="eras"]'));
 await fits("end");
-check("no fifth age", !(await page.locator("[data-advance]").count()));
+check("no sixth age", !(await page.locator("[data-advance]").count()));
 const wrong = problems;
 check("no errors in the console", !wrong.length, wrong);
 await browser.close();

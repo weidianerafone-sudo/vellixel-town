@@ -188,12 +188,12 @@ export const ride = (age: Age, v: number, mirror: boolean): Sprite =>
       }
       return;
     }
-    const lift = age === 4 ? 4 + (f % 2) : 2;
-    if (age < 4) wheels(p, kind === 3 ? [-10, 10] : [-7, 7], 6, age === 2 ? 3 : 2);
+    const lift = age === 5 ? 4 + (f % 2) : 2;
+    if (age < 5) wheels(p, kind === 3 ? [-10, 10] : [-7, 7], 6, age === 2 ? 3 : 2);
     else p.box(-9, -4, lift - 2, 9, 4, lift, [MINT, MINT, MINT, MINT], 1);
     if (kind === 3) {
       // Bus.
-      const [r, s] = age === 2 ? [R.lamp, 1] : age === 3 ? [R.foliage, 3] : [R.plaster, 3];
+      const [r, s] = age === 2 ? [R.lamp, 1] : age < 5 ? [age === 3 ? R.foliage : R.water, 3] : [R.plaster, 3];
       box(-18, -6, lift, 18, 6, lift + 7, r as Ramp, s as number, lights(lift + 2));
       box(-18, -6, lift + 7, 18, 6, lift + 15, age === 2 ? R.lacquer : R.plaster, age === 2 ? 2 : 3, windows(lift + 8, lift + 13));
       box(-16, -5, lift + 15, 15, 5, lift + 17, R.plaster, 3);
@@ -207,10 +207,10 @@ export const ride = (age: Age, v: number, mirror: boolean): Sprite =>
       return;
     }
     const [r, s] = ([[R.lacquer, 2], 0, [R.plaster, 3]] as [Ramp, number][])[kind];
-    box(-12, -5, lift, 12, 5, lift + 5, age === 3 && !kind ? R.water : r, s, lights(lift + 3));
-    if (age === 4) p.field(-9, 8, -4, 4, (x, y) => lift + 5 + 6 * Math.sqrt(Math.max(0, 1 - ((x + 0.5) / 9) ** 2 - ((y + 0.5) / 6) ** 2)), lift + 5, (_x, _y, d) => (d ? R.water[3] : R.water[4]));
+    box(-12, -5, lift, 12, 5, lift + 5, age > 2 && age < 5 && !kind ? (age === 3 ? R.water : R.tile) : r, s, lights(lift + 3));
+    if (age === 5) p.field(-9, 8, -4, 4, (x, y) => lift + 5 + 6 * Math.sqrt(Math.max(0, 1 - ((x + 0.5) / 9) ** 2 - ((y + 0.5) / 6) ** 2)), lift + 5, (_x, _y, d) => (d ? R.water[3] : R.water[4]));
     else {
-      box(-8, -4, lift + 5, 6, 4, lift + 10, age === 3 && !kind ? R.water : r, s, windows(lift + 5, lift + 9, 6));
+      box(-8, -4, lift + 5, 6, 4, lift + 10, age > 2 && age < 5 && !kind ? (age === 3 ? R.water : R.tile) : r, s, windows(lift + 5, lift + 9, 6));
       if (kind === 2) box(-2, -1, lift + 10, 1, 1, lift + 12, PAPER_LIT, 1);
     }
   }, { frames: 4, fps: 6, room: 24 });
@@ -221,7 +221,7 @@ export const railcar = (age: Age, v: number, mirror: boolean): Sprite =>
     const nose = v > 2 ? -1 : 1;
     const c = [R.lacquer, R.water, R.foliage][v % 3];
     const box = (a: number, y0: number, z0: number, b: number, y1: number, z1: number, r: Ramp, s: number, paint?: Parameters<Pen["box"]>[8]) => p.box(Math.min(a * nose, b * nose), y0, z0, Math.max(a * nose, b * nose), y1, z1, r, s, paint);
-    const pane = (from: number, to: number, w: number): Parameters<Pen["box"]>[8] => (q, a, z) => (q === "top" ? 0 : z >= from && z < to && (a + 90) % w > 0 ? (age > 2 ? R.water[(a >> 2) % 4 ? 2 : 3] : PAPER_LIT[a % 3 ? 1 : 2]) : z === from - 2 && age > 2 ? (age === 4 ? MINT : c[2]) : 0);
+    const pane = (from: number, to: number, w: number): Parameters<Pen["box"]>[8] => (q, a, z) => (q === "top" ? 0 : z >= from && z < to && (a + 90) % w > 0 ? (age > 2 ? R.water[(a >> 2) % 4 ? 2 : 3] : PAPER_LIT[a % 3 ? 1 : 2]) : z === from - 2 && age > 2 ? (age === 5 ? MINT : c[2]) : 0);
     if (age === 1) {
       const engine = () => {
         wheels(p, [11 * nose, 20 * nose], 6, 3);
@@ -247,14 +247,14 @@ export const railcar = (age: Age, v: number, mirror: boolean): Sprite =>
       }
       return;
     }
-    const lift = age === 4 ? 4 : 3;
-    if (age < 4) wheels(p, [-14, 14], 6, 2);
+    const lift = age === 5 ? 4 : 3;
+    if (age < 5) wheels(p, [-14, 14], 6, 2);
     else p.box(-22, -4, 1, 22, 4, 3, [MINT, MINT, MINT, MINT], 1);
     const [r, s] = age === 2 ? [R.plaster, 2] : [R.plaster, 3];
-    box(-24, -6, lift, 24, 6, lift + 6, age < 4 ? c : r, age === 2 ? 1 : age === 3 ? 2 : s);
-    box(-24, -6, lift + 6, age === 4 ? 21 : 24, 6, lift + 16, r, s, pane(lift + 8, lift + 14, age === 2 ? 5 : 9));
+    box(-24, -6, lift, 24, 6, lift + 6, age < 5 ? c : r, age === 2 ? 1 : age < 5 ? 2 : s);
+    box(-24, -6, lift + 6, age === 5 ? 21 : 24, 6, lift + 16, r, s, pane(lift + 8, lift + 14, age === 2 ? 5 : 9));
     box(-23, -5, lift + 16, 20, 5, lift + 18, age === 2 ? c : R.stone, age === 2 ? 1 : 3);
-    if (age < 4) {
+    if (age < 5) {
       p.line([0, 0, lift + 18], [-5, 0, lift + 24], R.bark[1]);
       p.line([-5, 0, lift + 24], [2, 0, lift + 29], R.bark[1]);
       p.line([2, -4, lift + 29], [2, 4, lift + 29], R.bark[1]);
@@ -275,10 +275,10 @@ export const lantern = (age: Age, _v: number, mirror: boolean): Sprite =>
       p.box(x - 1, y - 1, 28, x + 7, y + 2, 30, R.water, 2);
       p.turn(x + 5, y, 25, 28, () => 2, PAPER_LIT, 2);
     } else {
-      p.post(x, y, 0, 33, age === 3 ? R.tile : R.plaster, 3);
-      p.box(x - 1, y - 1, 33, x + 9, y + 3, 35, age === 3 ? R.tile : R.plaster, 3);
+      p.post(x, y, 0, 33, age < 5 ? R.tile : R.plaster, 3);
+      p.box(x - 1, y - 1, 33, x + 9, y + 3, 35, age < 5 ? R.tile : R.plaster, 3);
       p.box(x + 1, y - 1, 32, x + 9, y + 3, 33, PAPER_LIT, 2);
-      if (age === 4) p.turn(x, y, 10, 13, () => 1.8, [MINT, MINT, MINT, MINT], 1);
+      if (age === 5) p.turn(x, y, 10, 13, () => 1.8, [MINT, MINT, MINT, MINT], 1);
       else p.box(x - 3, y + 1, 15, x + 4, y + 2, 25, R.lacquer, 2, (_q, _a, z) => (z % 4 === 0 ? R.plaster[3] : 0));
     }
   });

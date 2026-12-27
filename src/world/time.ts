@@ -1,6 +1,6 @@
 import type { SpriteKey } from "../art/registry";
 import { defOf } from "../art/registry";
-import { mix, renewedLook, type Age } from "../city/eras";
+import { mix, renewedLook, LAST, type Age } from "../city/eras";
 import { DAYS } from "../city/rules";
 import { placeOf, type Placed, type World } from "./types";
 
@@ -31,7 +31,7 @@ export function nextDay(t: Time, elsewhere: boolean): boolean {
   t.day++;
   if (!t.change) return false;
   t.aged++;
-  if (elsewhere || t.age === 4 || t.aged - t.since < AGE_DAYS) return false;
+  if (elsewhere || t.age === LAST || t.aged - t.since < AGE_DAYS) return false;
   t.age++;
   t.since = t.aged;
   t.leap = false;
@@ -49,7 +49,7 @@ export function leapTo(t: Time, age: Age): void {
 export function stageOf(t: Time, o: Pick<Placed, "x" | "y" | "born">): number {
   const own = Math.max(0, t.aged - (o.born ?? 0));
   const stage = Math.floor(own / GROW + mix(o.x, o.y, 5) * 0.7);
-  return t.leap && t.aged - t.since >= mix(o.x, o.y, 6) * LEAP ? 4 : stage;
+  return t.leap && t.aged - t.since >= mix(o.x, o.y, 6) * LEAP ? LAST : stage;
 }
 
 /** Houses of the magic world and of the clouds, which know no ages. They are done up instead. */
@@ -87,7 +87,7 @@ export function unpackTime(d: unknown, list: Placed[], places: (number | undefin
   const t = newTime();
   const s = d as Partial<TimeData> | null | undefined;
   const ok = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e7;
-  if (!s || typeof s !== "object" || !ok(s.day) || !ok(s.aged) || !ok(s.since) || !ok(s.age) || s.age > 4) return t;
+  if (!s || typeof s !== "object" || !ok(s.day) || !ok(s.aged) || !ok(s.since) || !ok(s.age) || s.age > LAST) return t;
   Object.assign(t, { day: s.day, aged: s.aged, since: Math.min(s.since, s.aged), age: s.age, leap: s.leap === true, change: s.change !== false, seasons: s.seasons !== false });
   const born = Array.isArray(s.born) ? s.born : [];
   for (let i = 0; i + 1 < born.length; i += 2) {

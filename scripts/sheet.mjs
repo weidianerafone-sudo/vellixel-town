@@ -6,21 +6,21 @@ const { SPRITES, getSprite, defOf } = await import(at("registry"));
 const { buildLut, LUT_W, R } = await import(at("palette"));
 const { bayer } = await import(at("noise"));
 const [out, filter, hour = "13", season = "spring", all] = process.argv.slice(2);
-const Z = 3;
+const Z = Number(process.env.Z ?? 3);
 const lut = buildLut({ hour: Number(hour), season, tick: 0, snow: false, gloom: 0 });
 const night = Number(hour) < 5.6 || Number(hour) >= 17.8;
 const tests = filter.split(",").map((f) => new RegExp("^" + f.replaceAll(".", "\\.").replaceAll("*", ".*") + "$"));
 const list = [];
 for (const key of Object.keys(SPRITES).filter((k) => tests.some((t) => t.test(k)))) {
   const d = defOf(key);
-  for (let v = 0; v < (all ? d.variants : 1); v++) for (let f = 0; f < d.facings; f++) list.push(getSprite(key, v, f));
+  for (let v = 0; v < (all ? d.variants : 1); v++) for (let f = 0; f < (process.env.ONE ? 1 : d.facings); f++) list.push(getSprite(key, v, f));
 }
 const cells = list.map((s) => {
   const f = s.frames[0];
   const [l, t] = [Math.max(f.ox, s.shadow?.ox ?? 0), Math.max(f.oy, s.shadow?.oy ?? 0)];
   return { s, f, l, t, w: l + Math.max(f.w - f.ox, s.shadow ? s.shadow.w - s.shadow.ox : 0) + 2, h: t + Math.max(f.h - f.oy, s.shadow ? s.shadow.h - s.shadow.oy : 0) + 2 };
 });
-const W = 520;
+const W = Number(process.env.WIDE ?? 520);
 let [x, y, row] = [0, 0, 0];
 for (const c of cells) {
   if (x + c.w > W) [x, y, row] = [0, y + row, 0];

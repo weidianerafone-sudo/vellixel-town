@@ -16,8 +16,8 @@ export const RENEWED = {
 export type Renewed = keyof typeof RENEWED;
 
 const [, , , MINT] = MARK;
-const SKIN: Record<Age, Skin> = { 1: "brick", 2: "mortar", 3: "panel", 4: "shell" };
-const steel = (age: Age): Ramp => (age === 1 ? R.wood : age === 4 ? R.plaster : R.stone);
+const SKIN: Record<Age, Skin> = { 1: "brick", 2: "mortar", 3: "panel", 4: "band", 5: "shell" };
+const steel = (age: Age): Ramp => (age === 1 ? R.wood : age === 5 ? R.plaster : R.stone);
 const BOXES: Ramp[] = [R.lacquer, R.water, R.lamp, R.foliage, R.tile];
 
 /** Box of steel with ribs. */
@@ -43,8 +43,8 @@ const torii = (p: Pen, x0: number, x1: number, y: number, h: number) => {
 /** Roof over a holy hall: copper at first, then a thin wing of metal, and at last a line of light. */
 const crown = (p: Pen, x0: number, y0: number, x1: number, y1: number, z: number, rise: number, age: Age) => {
   if (age < 3) return roof(p, "fine", x0, y0, x1, y1, z, rise, "copper", age === 1 ? "red" : "plaster", 4);
-  roof(p, "hip", x0, y0, x1, y1, z, rise * 0.8, age === 3 ? "slate" : "copper", "plaster", 5);
-  if (age === 4) p.box(x0 - 3, y1 + 2, z - 1, x1 + 3, y1 + 4, z, R.plaster, 3, () => MINT);
+  roof(p, "hip", x0, y0, x1, y1, z, rise * 0.8, age > 2 && age < 5 ? "slate" : "copper", "plaster", 5);
+  if (age === 5) p.box(x0 - 3, y1 + 2, z - 1, x1 + 3, y1 + 4, z, R.plaster, 3, () => MINT);
 };
 
 type Draw = (p: Pen, age: Age, w: number, d: number, v: number, f: number, k: Look) => void;
@@ -56,7 +56,7 @@ const DRAW: Record<Renewed, Draw> = {
       return roof(p, "along", 4, 4, w - 5, d - 6, z, 10, "slate", "red", 2);
     }
     for (const [x, y, h] of [[9, 10, 34], [22, 10, 38], [15, 22, 30]])
-      p.turn(x, y, 2, h + age * 3, (t) => (t > 0.86 ? 6.4 - (t - 0.86) * 34 : 6.4), age === 2 ? R.stone : R.plaster, 3, (t) => (Math.floor(t * 18) % 5 === 0 ? (age === 4 ? MINT : R.stone[age === 2 ? 1 : 2]) : 0));
+      p.turn(x, y, 2, h + age * 3, (t) => (t > 0.86 ? 6.4 - (t - 0.86) * 34 : 6.4), age === 2 ? R.stone : R.plaster, 3, (t) => (Math.floor(t * 18) % 5 === 0 ? (age === 5 ? MINT : R.stone[age === 2 ? 1 : 2]) : 0));
   },
   watermill(p, age, w, d, v, f) {
     slab(p, w, d, age, age > 2);
@@ -75,7 +75,7 @@ const DRAW: Record<Renewed, Draw> = {
         p.turn(x, d * 0.45, 2, 44 + age * 4, (t) => 3.4 - t, age === 1 ? R.earth : R.plaster, 3, (t) => (age === 2 && Math.floor(t * 9) % 3 === 2 && t > 0.5 ? R.lacquer[2] : 0));
         smoke(p, x, d * 0.45, 46 + age * 4, f, age === 1);
       }
-    } else if (age === 3) {
+    } else if (age > 2 && age < 5) {
       solar(p, 4, Math.round(w * 0.62) - 1, 5, d - 6, z);
       p.turn(w * 0.8, d * 0.45, 2, 36, (t) => 8 - Math.sin(t * Math.PI) * 2.4, R.plaster, 3);
       smoke(p, w * 0.8, d * 0.45, 37, f);
@@ -115,7 +115,7 @@ const DRAW: Record<Renewed, Draw> = {
     p.line([12, 26, 7], [w - 12, 26, 7], R.lacquer[2]);
     for (let i = 14; i < w - 12; i += 5) p.line([i, 26, 7], [i + 2, 26, 7], R.plaster[3]);
     for (const x of [4, w - 5]) p.post(x, 16, 1, 22, steel(age), 2);
-    p.box(1, 6, 22, w - 1, 26, 25, age === 1 ? R.lacquer : age === 4 ? R.plaster : R.tile, 3, (f, a, z) => (f !== "top" && z === 23 ? (age === 4 ? MINT : a % 4 ? PAPER_LIT[2] : 0) : 0));
+    p.box(1, 6, 22, w - 1, 26, 25, age === 1 ? R.lacquer : age === 5 ? R.plaster : R.tile, 3, (f, a, z) => (f !== "top" && z === 23 ? (age === 5 ? MINT : a % 4 ? PAPER_LIT[2] : 0) : 0));
     board(p, 16, w - 16, 26, 25, 31, v + 1);
   },
   relay(p, age, w, d, v) {
@@ -131,7 +131,7 @@ const DRAW: Record<Renewed, Draw> = {
   sumo(p, age, w, d, v, f) {
     slab(p, w, d, age, false);
     const z = block(p, 6, 6, w - 6, d - 10, 2, age === 1 ? 1 : 2, { skin: age === 1 ? "cream" : SKIN[age], floor: 11, v, door: true });
-    if (age === 4) dome(p, w / 2, d / 2 - 2, z, 25, 22, R.water);
+    if (age === 5) dome(p, w / 2, d / 2 - 2, z, 25, 22, R.water);
     else {
       p.hipped(2, w - 2, 2, d - 6, z, 17, "copper", 0.7);
       p.hipped(Math.round(w * 0.36), Math.round(w * 0.64), Math.round(d * 0.28), Math.round(d * 0.6), z + 11, 8, "copper");
@@ -164,15 +164,15 @@ const DRAW: Record<Renewed, Draw> = {
     for (let i = 0; i < 9; i++) crate(p, 6 + (i % 3) * 13, Math.round(d * 0.56) + Math.floor((i % 6) / 3) * 11, 2 + (i > 5 ? 8 : 0), 12, 9, 8, (i * 3 + v) % 5);
     // The crane that lifts them on board.
     const x = w * 0.78;
-    for (const [a, b] of [[-7, 12], [7, 12], [-7, d - 12], [7, d - 12]]) p.post(x + a, b, 2, 40, age === 4 ? R.plaster : R.lacquer, 2);
-    p.box(Math.round(x) - 8, 6, 40, Math.round(x) + 9, d - 4, 44, age === 4 ? R.plaster : R.lacquer, 2, (f, _a, q) => (age === 4 && f !== "top" && q === 41 ? MINT : 0));
+    for (const [a, b] of [[-7, 12], [7, 12], [-7, d - 12], [7, d - 12]]) p.post(x + a, b, 2, 40, age === 5 ? R.plaster : R.lacquer, 2);
+    p.box(Math.round(x) - 8, 6, 40, Math.round(x) + 9, d - 4, 44, age === 5 ? R.plaster : R.lacquer, 2, (f, _a, q) => (age === 5 && f !== "top" && q === 41 ? MINT : 0));
     p.line([x, d * 0.6, 40], [x, d * 0.6, 24], R.tile[1]);
     crate(p, Math.round(x) - 5, Math.round(d * 0.6) - 4, 15, 11, 8, 8, v + 1);
   },
   kago(p, age, w, d, v) {
     slab(p, w, d, age, false);
     for (const x of [4, w - 5]) p.post(x, 9, 2, 17, steel(age), 2);
-    p.box(1, 2, 17, w - 1, 13, 20, age === 4 ? R.plaster : R.lamp, age === 4 ? 3 : 1, (f, a) => (f !== "top" && age === 4 && a % 2 ? MINT : 0));
+    p.box(1, 2, 17, w - 1, 13, 20, age === 5 ? R.plaster : R.lamp, age === 5 ? 3 : 1, (f, a) => (f !== "top" && age === 5 && a % 2 ? MINT : 0));
     bench(p, 9, 6);
     car(p, 8, 19, 4, age);
     if (v % 2) vending(p, w - 9, 13, 0);
@@ -181,14 +181,14 @@ const DRAW: Record<Renewed, Draw> = {
     p.box(1, 1, 0, w - 1, d - 1, 4, age === 1 ? R.wood : R.stone, 2, (f, a) => (f === "top" && a % 5 === 0 ? (age === 1 ? R.wood[1] : R.stone[2]) : 0));
     for (const x of [5, 21]) p.post(x, 8, 4, 17, steel(age), 2);
     p.box(2, 3, 17, 24, 13, 19, age === 1 ? R.lacquer : R.tile, 3);
-    p.box(26, 6, 4, w - 3, 24, 10, R.plaster, 3, (f, _a, z) => (f !== "top" && z === 5 ? (age === 4 ? MINT : R.lacquer[2]) : 0));
+    p.box(26, 6, 4, w - 3, 24, 10, R.plaster, 3, (f, _a, z) => (f !== "top" && z === 5 ? (age === 5 ? MINT : R.lacquer[2]) : 0));
     p.box(29, 9, 10, w - 7, 21, 17, R.plaster, 3, (f, a, z) => (f !== "top" && z > 11 && z < 15 && a % 4 ? R.water[2] : 0));
     if (age < 3) p.turn(w - 12, 15, 17, 25, () => 2.4, R.lacquer, 2, (t) => (t > 0.7 ? R.bark[0] : 0));
     else mast(p, w - 12, 15, 17, 9);
   },
   shrine(p, age, w, d, _v, _f, k) {
     slab(p, w, d, age, true);
-    const z = block(p, 14, 5, w - 14, d - 17, 2, 1, { ...k, skin: age === 1 ? "boards" : age === 3 ? "glass" : k.skin, floor: 14 });
+    const z = block(p, 14, 5, w - 14, d - 17, 2, 1, { ...k, skin: age === 1 ? "boards" : age === 3 ? "glass" : age === 4 ? "curtain" : k.skin, floor: 14 });
     crown(p, 14, 5, w - 14, d - 17, z, 13, age);
     for (const x of [6, w - 7]) tree(p, x, 14, 2);
     torii(p, w * 0.3, w * 0.7, d - 5, 24);
@@ -196,7 +196,7 @@ const DRAW: Record<Renewed, Draw> = {
   temple(p, age, w, d, _v, _f, k) {
     slab(p, w, d, age, true);
     p.box(8, 6, 2, w - 8, d - 14, 6, R.stone, 3);
-    const z = block(p, 14, 11, w - 14, d - 20, 6, age === 1 ? 1 : 2, { ...k, skin: age === 1 ? "cream" : age === 3 ? "glass" : k.skin, floor: age === 1 ? 20 : 12 });
+    const z = block(p, 14, 11, w - 14, d - 20, 6, age === 1 ? 1 : 2, { ...k, skin: age === 1 ? "cream" : age === 3 ? "glass" : age === 4 ? "curtain" : k.skin, floor: age === 1 ? 20 : 12 });
     crown(p, 14, 11, w - 14, d - 20, z, 24, age);
     for (let i = 0; i < 4; i++) p.box(w / 2 - 8, d - 14 + i * 3, 2, w / 2 + 8, d - 11 + i * 3, 5 - i, R.stone, 3);
     garden(p, 4, d - 12, w * 0.36, d - 3, 1, 1);
@@ -208,10 +208,10 @@ const DRAW: Record<Renewed, Draw> = {
     let z = 2;
     for (let i = 0; i < 5; i++) {
       const o = 10 + i * 2.6;
-      z = block(p, o, o, w - o, d - o, z, 1, { skin: age === 1 ? "brick" : age === 2 ? "tiled" : age === 3 ? "glass" : "shell", floor: 11, v: v + i, door: i === 0 });
+      z = block(p, o, o, w - o, d - o, z, 1, { skin: age === 1 ? "brick" : age === 2 ? "tiled" : age === 3 ? "glass" : age === 4 ? "grid" : "shell", floor: 11, v: v + i, door: i === 0 });
       const e = Math.round(o) - 5;
       if (age < 3) p.hipped(e, w - e, e, d - e, z - 1, 7, "copper", 0.6);
-      else p.box(e, e, z - 1, w - e, d - e, z + 1, age === 3 ? R.tile : R.plaster, 3, (f) => (age === 4 && f !== "top" ? MINT : 0));
+      else p.box(e, e, z - 1, w - e, d - e, z + 1, age > 2 && age < 5 ? R.tile : R.plaster, 3, (f) => (age === 5 && f !== "top" ? MINT : 0));
       z += age < 3 ? 4 : 1;
     }
     p.post(w / 2, d / 2, z, z + 18, R.lamp, 1);
@@ -221,7 +221,7 @@ const DRAW: Record<Renewed, Draw> = {
     slab(p, w, d, age, true);
     p.field(8, w - 8, 8, d - 14, (x, y) => Math.min(16, 2 + 3 * Math.min(x - 7, w - 8 - x, y - 7, d - 14 - y)), 1, (x, y, down) => (down || hash(x >> 2, y >> 2, 3) > 0.7 ? R.stone[2] : R.stone[3]));
     p.cast(10, 10, 0, w - 10, d - 16, 16);
-    const skin: Skin = age === 1 ? "cream" : age === 2 ? "mortar" : age === 3 ? "glass" : "shell";
+    const skin: Skin = age === 1 ? "cream" : age === 2 ? "mortar" : age === 3 ? "glass" : age === 4 ? "grid" : "shell";
     let z = 16;
     const n = age === 1 ? 3 : 4;
     for (let i = 0; i < n; i++) {
@@ -230,7 +230,7 @@ const DRAW: Record<Renewed, Draw> = {
       if (age < 3) {
         p.hipped(o - 5, w - o + 5, o - 5, d - o - 1, z - 1, 9, age === 1 ? "slate" : "copper", i === n - 1 ? 1 : 0.6);
         z += i === n - 1 ? 9 : 5;
-      } else p.box(o - 3, o - 3, z, w - o + 3, d - o - 3, z + 2, age === 3 ? R.tile : R.plaster, 3, (f) => (age === 4 && f !== "top" ? MINT : 0));
+      } else p.box(o - 3, o - 3, z, w - o + 3, d - o - 3, z + 2, age > 2 && age < 5 ? R.tile : R.plaster, 3, (f) => (age === 5 && f !== "top" ? MINT : 0));
     }
     // Golden fish still look down from the top.
     for (const x of [w / 2 - 6, w / 2 + 6]) p.turn(x, d / 2 - 3, z, z + 9, (t) => 2.4 * (1 - t) + 0.4, R.lamp, 1.4);
@@ -240,7 +240,7 @@ const DRAW: Record<Renewed, Draw> = {
   },
   gate(p, age, w, d, v) {
     for (const x of [3, w - 13]) block(p, x, 6, x + 10, d - 6, 0, 2, { skin: SKIN[age], floor: 13, v });
-    p.box(0, 4, 28, w, d - 4, 36, age === 1 ? R.earth : age === 4 ? R.plaster : R.tile, age === 1 ? 2 : 3, (f, _a, z) => (f !== "top" && age === 4 && z === 29 ? MINT : 0));
+    p.box(0, 4, 28, w, d - 4, 36, age === 1 ? R.earth : age === 5 ? R.plaster : R.tile, age === 1 ? 2 : 3, (f, _a, z) => (f !== "top" && age === 5 && z === 29 ? MINT : 0));
     board(p, 12, w - 12, d - 4, 29, 35, v + (age === 1 ? 3 : 0));
     if (age === 1) p.turn(w / 2, d / 2, 36, 46, (t) => 5 * (1 - t) + 0.5, R.water, 3);
   },
@@ -249,7 +249,7 @@ const DRAW: Record<Renewed, Draw> = {
     for (const [x, y] of [[5, 5], [w - 6, 5], [5, d - 6], [w - 6, d - 6]]) p.post(x, y, 2, 17, steel(age), 3);
     bench(p, 11, 13);
     if (age === 1) p.hip(w / 2, d / 2, 15, 15, 17, 12, "copper");
-    else if (age === 4) dome(p, w / 2, d / 2, 17, 13, 9, R.water);
+    else if (age === 5) dome(p, w / 2, d / 2, 17, 13, 9, R.water);
     else p.box(2, 2, 17, w - 2, d - 2, 20, age === 2 ? R.lacquer : R.plaster, 3);
   },
   park(p, age, w, d, v, f) {
@@ -260,7 +260,7 @@ const DRAW: Record<Renewed, Draw> = {
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
       const t = (i + f) % 3;
-      p.dot(w / 2 + Math.cos(a) * (2 + t * 2), d / 2 + Math.sin(a) * (2 + t * 2), 17 - t * t, age === 4 ? MINT : R.water[5]);
+      p.dot(w / 2 + Math.cos(a) * (2 + t * 2), d / 2 + Math.sin(a) * (2 + t * 2), 17 - t * t, age === 5 ? MINT : R.water[5]);
     }
     bench(p, 12, d - 20);
     bench(p, w - 26, d - 9);
@@ -279,7 +279,7 @@ const DRAW: Record<Renewed, Draw> = {
     p.box(5, 5, z, w - 5, d - 7, z + 2, R.stone, 4);
     dome(p, w / 2, d / 2 - 1, z + 2, 16, 16, age === 1 ? R.water : R.plaster, 3.6, age !== 3);
     p.line([w / 2, d / 2 + 6, z + 9], [w / 2 + 4, d / 2 + 14, z + 22], R.tile[1]);
-    p.line([w / 2 + 1, d / 2 + 6, z + 9], [w / 2 + 5, d / 2 + 14, z + 22], age === 4 ? MINT : R.tile[3]);
+    p.line([w / 2 + 1, d / 2 + 6, z + 9], [w / 2 + 5, d / 2 + 14, z + 22], age === 5 ? MINT : R.tile[3]);
   },
   mound(p, age, w, d) {
     p.turn(w / 2, d / 2, 0, 5, (t) => 21 - t * 6, R.grass, 3);
@@ -317,21 +317,21 @@ const DRAW: Record<Renewed, Draw> = {
       p.box(-5, -1, 7, 6, 2, 10, R.lacquer, 2);
       return p.turn(0, 0, 13, 15, () => 1.4, R.lamp, 1.4);
     }
-    p.turn(0, 0, 2, 11, (t) => (t < 0.75 ? 2 : 5), age === 3 ? R.stone : R.plaster, 3.4, (t) => (age === 4 && t > 0.7 && t < 0.8 ? MINT : 0));
+    p.turn(0, 0, 2, 11, (t) => (t < 0.75 ? 2 : 5), age > 2 && age < 5 ? R.stone : R.plaster, 3.4, (t) => (age === 5 && t > 0.7 && t < 0.8 ? MINT : 0));
     p.turn(0, 0, 11, 12, () => 3.6, R.water, 3.6);
     p.line([0, 0, 12], [2, 2, 16], R.water[5]);
   },
   hokora(p, age) {
     p.box(-6, -6, 0, 7, 7, 4, R.stone, 3);
-    p.box(-4, -4, 4, 5, 4, 14, age === 1 ? R.earth : age === 2 ? R.stone : R.plaster, 3, (f, a, z) => (f === (p.mirror ? "right" : "left") && Math.abs(a) < 3 && z < 12 ? (age === 4 ? MINT : PAPER_LIT[1]) : 0));
-    p.hipped(-7, 8, -7, 7, 14, 8, age === 3 ? "slate" : "copper");
+    p.box(-4, -4, 4, 5, 4, 14, age === 1 ? R.earth : age === 2 ? R.stone : R.plaster, 3, (f, a, z) => (f === (p.mirror ? "right" : "left") && Math.abs(a) < 3 && z < 12 ? (age === 5 ? MINT : PAPER_LIT[1]) : 0));
+    p.hipped(-7, 8, -7, 7, 14, 8, age > 2 && age < 5 ? "slate" : "copper");
   },
   cart(p, age, _w, _d, v) {
     car(p, 7, 4, v + 1, age);
   },
   boat(p, age, w, d, v) {
     const r = [R.plaster, R.lacquer, R.water][v % 3];
-    p.field(2, w - 2, 3, d - 3, (x, y) => (Math.abs(y - d / 2) > (x > w * 0.7 ? ((w - 2 - x) / (w * 0.3)) * 5 : 5) ? NaN : 6), 5, (_x, _y, down) => (down ? (down === 4 ? (age === 4 ? MINT : R.tile[0]) : r[2]) : r[r.length > 3 ? 3 : 1]));
+    p.field(2, w - 2, 3, d - 3, (x, y) => (Math.abs(y - d / 2) > (x > w * 0.7 ? ((w - 2 - x) / (w * 0.3)) * 5 : 5) ? NaN : 6), 5, (_x, _y, down) => (down ? (down === 4 ? (age === 5 ? MINT : R.tile[0]) : r[2]) : r[r.length > 3 ? 3 : 1]));
     p.cast(3, 4, 0, w - 8, d - 4, 6);
     p.box(10, 4, 6, 24, d - 4, 13, R.plaster, 3, (f, a, z) => (f !== "top" && z > 8 && z < 12 && a % 5 ? R.water[2] : 0));
     if (age < 3) p.post(13, d / 2, 13, 19, R.lacquer, 2);
@@ -354,11 +354,11 @@ const DRAW: Record<Renewed, Draw> = {
     for (let i = 0; i < 5; i++) crate(p, 4 + (i % 3) * 8, 4 + (i % 2), i > 2 ? 7 : 0, 7, 7, 7, age === 1 ? 2 : i + v);
   },
   fence(p, age) {
-    p.box(-8, 0, 0, 8, 1, 9, steel(age), 2, (f, a, z) => (f === "top" ? 0 : z === 8 || z === 2 ? (age === 4 ? MINT : 0) : (a + 8) % 4 === 0 ? 0 : 0));
+    p.box(-8, 0, 0, 8, 1, 9, steel(age), 2, (f, a, z) => (f === "top" ? 0 : z === 8 || z === 2 ? (age === 5 ? MINT : 0) : (a + 8) % 4 === 0 ? 0 : 0));
     for (const x of [-7, 0]) p.post(x, 0, 0, 11, age === 1 ? R.bark : R.tile, 2);
   },
   wall(p, age, _w, _d, v) {
-    p.box(-8, -2, 0, 8, 2, 12, age === 1 ? R.earth : age === 2 ? R.stone : R.plaster, age === 1 ? 2 : 3, (f, a, z) => (f === "top" ? 0 : age === 1 ? (z % 3 === 0 || (a + 8 + (Math.floor(z / 3) % 2) * 2) % 5 === 0 ? step(R.earth, 1, f) : 0) : age === 2 ? (z % 4 === 0 || (a + 8 + (z >> 2) * 4) % 8 === 0 ? step(R.stone, 2, f) : 0) : age === 4 && z === 9 ? MINT : hash(a, z, v) > 0.95 ? step(R.plaster, 2, f) : 0));
+    p.box(-8, -2, 0, 8, 2, 12, age === 1 ? R.earth : age === 2 ? R.stone : R.plaster, age === 1 ? 2 : 3, (f, a, z) => (f === "top" ? 0 : age === 1 ? (z % 3 === 0 || (a + 8 + (Math.floor(z / 3) % 2) * 2) % 5 === 0 ? step(R.earth, 1, f) : 0) : age === 2 ? (z % 4 === 0 || (a + 8 + (z >> 2) * 4) % 8 === 0 ? step(R.stone, 2, f) : 0) : age === 5 && z === 9 ? MINT : hash(a, z, v) > 0.95 ? step(R.plaster, 2, f) : 0));
     p.box(-8, -3, 12, 8, 3, 14, age === 1 ? R.stone : R.tile, 3);
   },
 };

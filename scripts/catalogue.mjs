@@ -44,7 +44,7 @@ const fits = async (name) => {
 await page.locator('input[type="file"]').first().setInputFiles(`${process.env.FILES ?? "/tmp"}/big.json`);
 await page.waitForFunction(() => window.vellixel.game.world?.city && window.vellixel.state.getState().town?.pop > 100, null, { timeout: 40000 });
 await opened(page);
-await town("(t) => { t.city.guide = -1; t.city.disasters = false; t.city.money = 90000; t.city.rank = 4; t.city.events = []; t.city.day = 360 + 30 * 2 + 9; t.city.market.rest = 1e6; window.vellixel.game.mayor.touch(); }");
+await town("(t) => { t.city.guide = -1; t.city.disasters = false; t.city.money = 90000; t.city.rank = 6; t.city.events = []; t.city.day = 360 + 30 * 2 + 9; t.city.market.rest = 1e6; window.vellixel.game.mayor.touch(); }");
 await set({ panel: null, welcome: false, promoted: null, speed: 1, zoom: 2, hour: 11, flow: false, scene: null });
 await page.waitForTimeout(700);
 

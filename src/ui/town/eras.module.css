@@ -1,6 +1,6 @@
 .line {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   margin: 0;
   padding: 0;
@@ -10,7 +10,7 @@
 .line li {
   display: grid;
   justify-items: center;
-  align-content: end;
+  align-content: start;
   padding: 4px;
   background: #0003;
   text-align: center;
@@ -29,12 +29,14 @@
   display: flex;
   align-items: end;
   justify-content: center;
+  width: 100%;
   height: 52px;
 }
 
 .faces canvas,
 .faces img {
-  max-width: 44px;
+  min-width: 0;
+  max-width: min(44px, 34%);
   max-height: 52px;
   object-fit: contain;
 }
@@ -61,6 +63,7 @@
 .pick.pick {
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: 4px;
   width: 100%;
   height: 100%;

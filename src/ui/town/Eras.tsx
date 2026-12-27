@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { SpriteKey } from "../../art/registry";
 import { EPOCHS } from "../../city/eras";
-import { CITY_ITEMS, cityItem } from "../../city/rules";
+import { CITY_ITEMS, cityItem, type CityItem } from "../../city/rules";
 import { number, tr } from "../../i18n";
 import { useIsland, type TownView } from "../../state/store";
 import css from "../hud.module.css";
@@ -18,8 +18,14 @@ export const FACES: SpriteKey[][] = [
   ["people.dame", "ages.1.townhouse", "people.ride1"],
   ["people.office", "ages.2.store", "people.ride2"],
   ["people.youth", "ages.3.store", "people.rail3"],
-  ["people.robot", "ages.4.townhouse", "people.ride4"],
+  ["people.office", "ages.4.compound", "people.ride4"],
+  ["people.robot", "ages.5.townhouse", "people.ride5"],
 ];
+
+/** What an age unlocks in the build menu. */
+const broughtBy = (age: number) => CITY_ITEMS.filter((i) => i.era === age);
+/** Some of them, spread over the whole list. */
+const samples = (list: CityItem[], most: number) => Array.from({ length: Math.min(most, list.length) }, (_, i) => list[Math.floor((i * list.length) / Math.min(most, list.length))].id as SpriteKey);
 
 /** The ages of the town: where it stands, what the next one asks for, and what was invented on the way. */
 export function Eras({ town }: { town: TownView }) {
@@ -46,6 +52,8 @@ export function Eras({ town }: { town: TownView }) {
         <>
           <h3>{tr("The next age: {name}", { name: next.name })}</h3>
           <p className={css.aside}>{tr(next.perk)}</p>
+          <p className={css.aside}><Icon name="lock" size={16} /> {tr("Unlocks {n} things in the build menu", { n: broughtBy(era.now + 1).length })}</p>
+          <div className={t.gifts} aria-hidden="true">{samples(broughtBy(era.now + 1), 6).map((k) => <Thumb key={k} id={k} />)}</div>
           <ul className={t.quests}>
             {era.needs.map((q) => (
               <li key={q.text + (q.item ?? "")} data-done={q.have >= q.need || undefined}>
@@ -84,15 +92,15 @@ export function Dawn({ age }: { age: number }) {
     if (!el.open) el.showModal();
   }, []);
   const q = EPOCHS[age];
-  const fresh = CITY_ITEMS.filter((i) => i.era === age);
+  const fresh = broughtBy(age);
   return (
     <dialog ref={ref} className={css.ask} aria-labelledby="dawn-title" onClose={() => useIsland.getState().set({ dawn: null })}>
       <div>
         <h2 id="dawn-title">{tr("A new age begins: {name}!", { name: q.name })}</h2>
-        <div className={t.gifts} aria-hidden="true">{[...FACES[age], ...fresh.map((i) => i.id as SpriteKey)].map((k) => <Thumb key={k} id={k} />)}</div>
+        <div className={t.gifts} aria-hidden="true">{[...FACES[age], ...samples(fresh, 7)].map((k) => <Thumb key={k} id={k} />)}</div>
         <p>{tr(q.tale)}</p>
         <p><b>{tr(q.perk)}</b></p>
-        {fresh.length > 0 && <p>{tr("New to build")}: {fresh.map((i) => tr(i.label)).join(", ")}.</p>}
+        {fresh.length > 0 && <p>{tr("{n} new things to build: {list} and more.", { n: fresh.length, list: samples(fresh, 7).map((k) => tr(fresh.find((i) => i.id === k)!.label)).join(", ") })}</p>}
         <button type="button" autoFocus onClick={() => ref.current!.close()}>{tr("Go on")}</button>
       </div>
     </dialog>

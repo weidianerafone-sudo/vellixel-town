@@ -2,7 +2,8 @@ import { useState } from "react";
 import { realmOf, type Realm } from "../../joy/goods";
 import { QUESTS } from "../../city/guide";
 import { forWorld, lessonKey, lessonsOf } from "../../city/lessons";
-import { RANKS } from "../../city/rules";
+import { EPOCHS } from "../../city/eras";
+import { cityItem, RANKS } from "../../city/rules";
 import { number, tr } from "../../i18n";
 import { useIsland, type TownView } from "../../state/store";
 import css from "../hud.module.css";
@@ -25,15 +26,18 @@ function School({ town, world }: { town: TownView; world: Realm }) {
         const done = town.lessons.includes(lessonKey(q.id, world));
         const now = here && town.lesson?.id === q.id;
         const small = town.rank < q.rank;
+        // An age can hold back what the lesson builds.
+        const age = Math.max(...q.steps.map((s) => (s.item && cityItem(forWorld(s.item, world))?.era) || 0));
+        const early = !town.sandbox && here && age > (town.era?.now ?? 0);
         return (
           <li key={q.id} data-lesson-card={q.id} data-done={done || undefined} data-on={now || undefined}>
             <span className={t.slate} aria-hidden="true"><Thumb id={forWorld(q.face, world)} /></span>
-            <span><b>{tr(q.name)}</b><small>{tr(q.about)}</small><small>{done ? tr("Learned") : small ? tr("From rank: {rank}", { rank: RANKS[q.rank].name }) : tr("{n} steps, {m} mon", { n: q.steps.length, m: q.gift })}</small></span>
+            <span><b>{tr(q.name)}</b><small>{tr(q.about)}</small><small>{done ? tr("Learned") : small ? tr("From rank: {rank}", { rank: RANKS[q.rank].name }) : early ? tr("Comes with the age of {name}", { name: EPOCHS[age].name }) : tr("{n} steps, {m} mon", { n: q.steps.length, m: q.gift })}</small></span>
             {!here
               ? <button type="button" onClick={() => set({ panel: "worlds" })}>{tr("Change worlds")}</button>
               : now
                 ? <button type="button" onClick={() => teachMe(town)}>{tr("Go on")}</button>
-                : <button type="button" data-begin={q.id} disabled={small} onClick={() => { send({ do: "learn", id: q.id }); set({ panel: null }); }}>{tr(done ? "Again" : "Learn")}</button>}
+                : <button type="button" data-begin={q.id} disabled={small || early} onClick={() => { send({ do: "learn", id: q.id }); set({ panel: null }); }}>{tr(done ? "Again" : "Learn")}</button>}
           </li>
         );
       })}

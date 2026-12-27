@@ -69,12 +69,13 @@ const JAPAN: Record<Age, SpriteKey[]> = {
   1: [...fleet(1, "bicycle", "oxcart"), "people.rickshaw", "people.ride1"],
   2: [...fleet(1, "bicycle", "trike", "scooter", "taxi"), "people.ride2"],
   3: [...fleet(1, "scooter", "taxi", "decker", "bicycle"), "people.ride3"],
-  4: [...fleet(1, "pod", "taxi", "decker"), "people.ride4"],
+  4: [...fleet(1, "scooter", "taxi", "decker", "bicycle"), "people.ride4"],
+  5: [...fleet(1, "pod", "taxi", "decker"), "people.ride5"],
 };
 const BEYOND: Record<2 | 3 | 4, SpriteKey[]> = {
   2: MOVERS.filter((k) => k.startsWith("people.fleet2")), 3: MOVERS.filter((k) => k.startsWith("people.fleet3")), 4: MOVERS.filter((k) => k.startsWith("people.fleet4")),
 };
-const paceOf = (key: SpriteKey) => (/oxcart|norimono|palanquin|snail|treant|whalebus|skychair|gondola/.test(key) ? 11 : /rickshaw|packhorse|frog|balloon|capsule/.test(key) ? 16 : /ride[1-4]|taxi|decker|pod|scooter|thunder|broom/.test(key) ? 32 : 23);
+const paceOf = (key: SpriteKey) => (/oxcart|norimono|palanquin|snail|treant|whalebus|skychair|gondola/.test(key) ? 11 : /rickshaw|packhorse|frog|balloon|capsule/.test(key) ? 16 : /ride[1-5]|taxi|decker|pod|scooter|thunder|broom/.test(key) ? 32 : 23);
 export const vehiclesOf = (realm: Realm, age: Age) => (realm === 1 ? JAPAN[age] : BEYOND[realm]);
 
 /** What a thing means to the streets. An island has thousands of things of a few hundred kinds, so each kind is looked at once. */
@@ -291,7 +292,7 @@ export class Parade {
     for (const t of this.trains) {
       const net = this.nets.find((q) => q.deep === t.deep && q.tiles.has(t.trail[0]));
       if (!net) continue;
-      const type = t.type >= 0 ? t.type : t.w === 1 ? [0, 0, 1, 2, 3][s.age] : net.tiles.size < 16 ? 0 : net.tiles.size < 30 ? 1 : net.tiles.size < 60 ? 2 : 3;
+      const type = t.type >= 0 ? t.type : t.w === 1 ? [0, 0, 1, 2, 2, 3][s.age] : net.tiles.size < 16 ? 0 : net.tiles.size < 30 ? 1 : net.tiles.size < 60 ? 2 : 3;
       const cars = Math.max(1, Math.min(CARS[type], Math.floor(net.tiles.size / 4)));
       const key = `people.sky${t.w}${type}` as SpriteKey;
       while (t.cars.length > cars) this.all.splice(this.all.indexOf(t.cars.pop()!), 1);
@@ -418,7 +419,7 @@ export class Parade {
     const n = this.world.size;
     const d = p.path[p.i + 1] - p.path[p.i];
     if (!d) return;
-    if (/^people\.ride[1-4]/.test(p.key)) {
+    if (/^people\.ride[1-5]/.test(p.key)) {
       p.facing = Math.abs(d) === 1 ? 0 : 1;
       p.variant = (p.variant % 4) + (d < 0 ? 4 : 0);
     } else if (/^people\.(fleet|craft|seacoach|seasled)/.test(p.key)) p.facing = Math.abs(d) === 1 ? 0 : 1;
@@ -453,7 +454,7 @@ export class Parade {
         if (path) {
           // Vehicles show their front, so they rather come towards the viewer.
           const up = path.reduce((c, k, i) => c + (i ? Math.sign(k - path[i - 1]) : 0), 0) < 0;
-          const p = this.walker([key, defOf(key).variants, paceOf(key)], up && !/ride[1-4]/.test(key) ? path.reverse() : path);
+          const p = this.walker([key, defOf(key).variants, paceOf(key)], up && !/ride[1-5]/.test(key) ? path.reverse() : path);
           p.gait = "caravan";
           this.all.push(p);
         }

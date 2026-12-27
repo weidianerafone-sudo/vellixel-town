@@ -2,6 +2,7 @@ import { defOf, isSpriteKey } from "../art/registry";
 import { packCity, unpackCity, type CityData } from "../city/state";
 import { claimed } from "./edit";
 import { OLD_SIZE, SIZE } from "./generate";
+import { LAST } from "../city/eras";
 import { packTime, unpackTime, type TimeData } from "./time";
 import { packJoy, unpackJoy, type JoyData } from "../joy/joy";
 import { BEYOND, MAT_COUNT, MAX_LEVEL, type Beyond, type Placed, type World } from "./types";
@@ -10,6 +11,8 @@ import { BEYOND, MAT_COUNT, MAX_LEVEL, type Beyond, type Placed, type World } fr
 export interface Snapshot {
   app: "vellixel";
   version: 1;
+  /** Ages that the keys of this save know. Older saves have none, and call the future 4. */
+  ages?: number;
   size: number;
   /** Runs of equal tiles: material + 16 * level, length, and so on. */
   ground: number[];
@@ -39,7 +42,7 @@ export function pack(world: World): Snapshot {
   const keys = [...new Set(world.objects.map((o) => o.key))];
   const index = new Map(keys.map((k, i) => [k, i]));
   const objects = world.objects.flatMap((o) => [index.get(o.key)!, o.variant, o.facing, Math.round(o.x * 100), Math.round(o.y * 100), o.mine ? 1 : 0]);
-  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.turn ? { turn: world.turn } : {}), ...(world.place ? { place: world.place } : {}), ...(world.joy ? { joy: packJoy(world.joy) } : {}), ...(world.city ? { city: packCity(world, world.city) } : world.time ? { time: packTime(world) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
+  return { app: "vellixel", version: 1, ages: LAST, size: world.size, ground, keys, objects, ...(world.turn ? { turn: world.turn } : {}), ...(world.place ? { place: world.place } : {}), ...(world.joy ? { joy: packJoy(world.joy) } : {}), ...(world.city ? { city: packCity(world, world.city) } : world.time ? { time: packTime(world) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
 }
 
 const whole = (v: unknown, below: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < below;
@@ -68,11 +71,13 @@ export function unpack(data: unknown): World {
     k += run;
   }
   if (k !== mat.length) throw damaged;
+  // Reiwa came between Heisei and the future, so what an older save calls 4 is now 5.
+  const known = s.ages ? keys : keys.map((k) => (typeof k === "string" ? k.replace(/^((?:ages|renew)\.)4(?=\.)|^(people\.r(?:ide|ail))4$/, "$1$25") : k));
   const list: Placed[] = [];
   const places: (number | undefined)[] = [];
   for (let i = 0; i < objects.length; i += 6) {
     const [q, variant, facing, x, y, mine] = objects.slice(i, i + 6);
-    const key = keys[q];
+    const key = known[q];
     // An item that no longer exists is left out; the rest of the island still opens.
     places.push(isSpriteKey(key) ? list.length : undefined);
     if (!isSpriteKey(key)) continue;

@@ -1,4 +1,4 @@
-import { EPOCHS, type Age } from "../city/eras";
+import { EPOCHS, type Age, LAST } from "../city/eras";
 import { DAYS, DAY_SECONDS, FEAST_PACE, FIRST_MONTH, PACES } from "../city/rules";
 import { tr } from "../i18n";
 import { useIsland, type Command, type TimeView } from "../state/store";
@@ -23,7 +23,7 @@ export class Calendar {
     const t = this.world.time!;
     const month = Math.floor(t.day / DAYS) + FIRST_MONTH;
     const elsewhere = placeOf(this.world) !== "home";
-    return { day: (t.day % DAYS) + 1, month: month % 12, year: 1 + Math.floor(month / 12), age: t.age, left: elsewhere || t.age === 4 ? null : AGE_DAYS - (t.aged - t.since), change: t.change, seasons: t.seasons, elsewhere };
+    return { day: (t.day % DAYS) + 1, month: month % 12, year: 1 + Math.floor(month / 12), age: t.age, left: elsewhere || t.age === LAST ? null : AGE_DAYS - (t.aged - t.since), change: t.change, seasons: t.seasons, elsewhere };
   }
 
   tick(dt: number): void {

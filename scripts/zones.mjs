@@ -170,7 +170,7 @@ const jobs = () => page.evaluate(() => window.vellixel.game.works.jobs.size);
 await set({ speed: 3 });
 const seen = await page.waitForFunction(() => window.vellixel.game.works.jobs.size > 0, null, { timeout: 30000, polling: 50 }).then(() => true, () => false);
 check("a new building goes up step by step", seen);
-check("with builders beside it", await page.evaluate(() => window.vellixel.game.crowd.all.some((p) => p.site !== undefined && p.key === "people.carpenter")));
+check("with builders beside it", await page.waitForFunction(() => window.vellixel.game.crowd.all.some((p) => p.site !== undefined && p.key === "people.carpenter"), null, { timeout: 6000, polling: 50 }).then(() => true, () => false));
 await page.waitForTimeout(700);
 await shot("works");
 await set({ speed: 0 });

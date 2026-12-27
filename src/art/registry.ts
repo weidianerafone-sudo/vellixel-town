@@ -27,6 +27,8 @@ import * as h from "./sprites/homes";
 import * as c from "./sprites/civic";
 import * as cp from "./sprites/crops";
 import * as f from "./sprites/farms";
+import * as st from "./sprites/street";
+import * as sl from "./sprites/skyline";
 import * as rd from "./sprites/rides";
 import { GREAT_ZOOS } from "./sprites/zoo";
 import { farmhouse, storehouse } from "./sprites/house";
@@ -77,19 +79,20 @@ export const AGED = {
 } as const;
 export type Aged = keyof typeof AGED;
 export type AgeKey = `ages.${e.Age}.${Aged}`;
-const AGE_NAMES: Record<Aged, [string, string, string, string]> = {
-  hut: ["Brick cottage", "Small tin-roof house", "Slim city house", "Smart cabin"], rowhouse: ["Brick row houses", "Wooden flats", "Row of studios", "Module homes"],
-  house: ["Western house", "Mortar house", "Modern house", "Glow house"], cottage: ["Merchant's residence", "Family house with garden", "House with solar roof", "Garden shell house"],
-  townhouse: ["Brick mansion", "Concrete flats", "City apartments", "Sky apartments"], villa: ["Foreigner's villa", "Showa villa", "Designer villa", "Floating-light villa"], compound: ["Brick quarter", "Great housing block", "Apartment tower", "Living tower"],
-  market: ["Awning stall", "Street kiosk", "Snack kiosk", "Drone kiosk"], ramen: ["Beef-pot restaurant", "Neon ramen shop", "Convenience store", "Robot kitchen"], teahouse: ["Milk hall", "Shopping arcade", "Shopping centre", "Hologram mall"], store: ["Ginza store", "Department store", "Shopping tower", "Sky mall"],
-  rack: ["Smithy yard", "Bicycle workshop", "Parcel point", "Print kiosk"], workshop: ["Brick workshop", "Backstreet factory", "Maker studio", "Robot workshop"], storehouse: ["Silk mill", "Assembly hall", "Office and depot", "Drone depot"], mill: ["Steam factory", "Chemical plant", "Chip factory", "Fusion works"],
-  plot: ["Steam field", "Greenhouse field", "Smart greenhouse", "Light garden"], farm: ["Barn farm", "Cooperative farm", "High-tech farm", "Stacked farm"], estate: ["Pioneer estate", "Machine estate", "Greenhouse estate", "Farm tower"],
-  school: ["Brick school", "Showa school", "Modern school", "Future school"], academy: ["Imperial college", "State university", "City university", "Mind institute"], clinic: ["Western doctor", "Town clinic", "Medical centre", "Med pod"], hospital: ["Red Brick hospital", "General hospital", "City hospital", "Life centre"],
-  watchhouse: ["Police box", "Showa police box", "Police station", "Guard hub"], magistrate: ["Court of law", "City hall", "Government office", "Civic crown"], firetower: ["Steam pump house", "Fire station", "Fire brigade", "Rescue tower"], bell: ["Clock tower", "Siren tower", "Digital clock tower", "Chime needle"],
-  bathhouse: ["Tiled bath", "Chimney bath", "Spa", "Steam dome"], theatre: ["Opera house", "Cinema", "Film palace", "Hologram stage"], station: ["Steam railway station", "Electric railway station", "Express station", "Maglev station"], windmill: ["Wind pump", "Steel wind wheel", "Wind turbine", "Spiral turbine"],
+const AGE_NAMES: Record<Aged, [string, string, string, string, string]> = {
+  hut: ["Brick cottage", "Small tin-roof house", "Slim city house", "City cabin", "Smart cabin"], rowhouse: ["Brick row houses", "Wooden flats", "Row of studios", "Terrace homes", "Module homes"],
+  house: ["Western house", "Mortar house", "Modern house", "Architect's house", "Glow house"], cottage: ["Merchant's residence", "Family house with garden", "House with solar roof", "Eco house", "Garden shell house"],
+  townhouse: ["Brick mansion", "Concrete flats", "City apartments", "High-rise flats", "Sky apartments"], villa: ["Foreigner's villa", "Showa villa", "Designer villa", "Glass villa", "Floating-light villa"], compound: ["Brick quarter", "Great housing block", "Apartment tower", "Skyline apartments", "Living tower"],
+  market: ["Awning stall", "Street kiosk", "Snack kiosk", "Food truck corner", "Drone kiosk"], ramen: ["Beef-pot restaurant", "Neon ramen shop", "Convenience store", "Self-service diner", "Robot kitchen"], teahouse: ["Milk hall", "Shopping arcade", "Shopping centre", "Lifestyle mall", "Hologram mall"], store: ["Ginza store", "Department store", "Shopping tower", "Flagship store", "Sky mall"],
+  rack: ["Smithy yard", "Bicycle workshop", "Parcel point", "Parcel lockers", "Print kiosk"], workshop: ["Brick workshop", "Backstreet factory", "Maker studio", "Print studio", "Robot workshop"], storehouse: ["Silk mill", "Assembly hall", "Office and depot", "Logistics centre", "Drone depot"], mill: ["Steam factory", "Chemical plant", "Chip factory", "Battery factory", "Fusion works"],
+  plot: ["Steam field", "Greenhouse field", "Smart greenhouse", "Hydro greenhouse", "Light garden"], farm: ["Barn farm", "Cooperative farm", "High-tech farm", "Sensor farm", "Stacked farm"], estate: ["Pioneer estate", "Machine estate", "Greenhouse estate", "Glass farm", "Farm tower"],
+  school: ["Brick school", "Showa school", "Modern school", "Digital school", "Future school"], academy: ["Imperial college", "State university", "City university", "Tech university", "Mind institute"], clinic: ["Western doctor", "Town clinic", "Medical centre", "Health centre", "Med pod"], hospital: ["Red Brick hospital", "General hospital", "City hospital", "Medical tower", "Life centre"],
+  watchhouse: ["Police box", "Showa police box", "Police station", "Safety centre", "Guard hub"], magistrate: ["Court of law", "City hall", "Government office", "City hall tower", "Civic crown"], firetower: ["Steam pump house", "Fire station", "Fire brigade", "Rescue centre", "Rescue tower"], bell: ["Clock tower", "Siren tower", "Digital clock tower", "Display clock", "Chime needle"],
+  bathhouse: ["Tiled bath", "Chimney bath", "Spa", "Wellness spa", "Steam dome"], theatre: ["Opera house", "Cinema", "Film palace", "Giant screen cinema", "Hologram stage"], station: ["Steam railway station", "Electric railway station", "Express station", "Central station", "Maglev station"], windmill: ["Wind pump", "Steel wind wheel", "Wind turbine", "Great wind turbine", "Spiral turbine"],
 };
+const AGES = [1, 2, 3, 4, 5] as const;
 const aged = Object.fromEntries(
-  ([1, 2, 3, 4] as const).flatMap((age) =>
+  AGES.flatMap((age) =>
     (Object.keys(AGED) as Aged[]).map((base) => {
       const [role, tier, [w, d]] = AGED[base];
       const size: [number, number] = [w, d];
@@ -100,9 +103,9 @@ const aged = Object.fromEntries(
 ) as Record<AgeKey, SpriteDef>;
 
 /** Later looks of what has no design of its own in the inventory. Nobody builds these: they grow out of the old ones. */
-export type RenewKey = `renew.${e.Age}.${Renewed}`;
+export type RenewKey = `renew.${e.Age}.${string}`;
 const renewed = Object.fromEntries(
-  ([1, 2, 3, 4] as const).flatMap((age) => (Object.keys(RENEWED) as Renewed[]).map((k) => [`renew.${age}.${k}`, def("Renewed", 2, 2, [...RENEWED[k]], (v, m) => renew(age, k, v, m))])),
+  AGES.flatMap((age) => (Object.keys(RENEWED) as Renewed[]).map((k) => [`renew.${age}.${k}`, def("Renewed", 2, 2, [...RENEWED[k]], (v, m) => renew(age, k, v, m))])),
 ) as Record<RenewKey, SpriteDef>;
 
 /** What the four corners of the magic world call their buildings: ice, embers, sea and sky. */
@@ -397,10 +400,9 @@ const aloft = {
 } as const satisfies Record<string, SpriteDef>;
 const skyfolk = Object.fromEntries(Object.entries(sf.FOLK).map(([k, [label, make]]) => [`people.${k}`, turns(label, 3, make)])) as Record<`people.${keyof typeof sf.FOLK}`, SpriteDef>;
 
-const LAMPS = ["Gas lamp", "Neon street light", "Banner street light", "Light needle"] as const;
-const RIDES = ["Carriage", "Old-time car", "Car", "Hover car"] as const;
-const RAILS = ["Steam tram", "Electric tram", "City tram", "Maglev tram"] as const;
-const AGES = [1, 2, 3, 4] as const;
+const LAMPS = ["Gas lamp", "Neon street light", "Banner street light", "Slim street light", "Light needle"] as const;
+const RIDES = ["Carriage", "Old-time car", "Car", "Electric car", "Hover car"] as const;
+const RAILS = ["Steam tram", "Electric tram", "City tram", "Low-floor tram", "Maglev tram"] as const;
 const street = Object.fromEntries(AGES.flatMap((a) => [
   [`ages.${a}.lamp`, turns(LAMPS[a - 1], 1, (v, m) => now.lantern(a, v, m))],
   [`people.ride${a}`, turns(RIDES[a - 1], 8, (v, m) => now.ride(a, v, m))],
@@ -408,7 +410,7 @@ const street = Object.fromEntries(AGES.flatMap((a) => [
 ])) as Record<`ages.${e.Age}.lamp` | `people.ride${e.Age}` | `people.rail${e.Age}`, SpriteDef>;
 
 // What every world has in a dress of its own: zoos, water parks, ranches, the shore, restaurants, festivals and trains.
-const FAMILIES = { zoo: (w: World) => ({ ...GREAT_ZOOS, ...le.zooOf(w) }), waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf, craft: cr.craftOf, keep: cr.keepOf, garden: cr.gardenOf, rides: rd.ridesOf, crop: cp.cropsOf } as const;
+const FAMILIES = { zoo: (w: World) => ({ ...GREAT_ZOOS, ...le.zooOf(w) }), waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf, craft: cr.craftOf, keep: cr.keepOf, garden: cr.gardenOf, rides: rd.ridesOf, crop: cp.cropsOf, tower: sl.skylineOf, street: st.streetOf } as const;
 export type FamilyName = keyof typeof FAMILIES;
 /** Families whose things have a name of their own in each world. */
 const OWN_NAME = new Set<FamilyName>(["craft", "keep", "garden", "crop"]);

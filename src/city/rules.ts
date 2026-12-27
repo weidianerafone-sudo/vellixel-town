@@ -1,4 +1,5 @@
 import type { Plan } from "../world/plans";
+import { towersIn } from "../art/sprites/skyline";
 import { PLOTS } from "../world/plots";
 import { quarterOf } from "../world/quarter";
 import { isHouse, ITEMS, itemOf, OUTING, PORTALS, type Item } from "../art/catalog";
@@ -191,6 +192,13 @@ for (const { id } of ITEMS) {
   } else if (size >= 4) SERVICES[id as SpriteKey] = { need: "fun", range: Math.min(24, 7 + w + d), price: 130 * size, upkeep: 5 + size * 3, rank: GREAT[m[2]] ?? (size > 9 ? 3 : size > 4 ? 2 : 1) };
 }
 
+// Towers are landmarks: the higher they are, the farther they are seen.
+for (const w of [1, 2, 3, 4] as const)
+  for (const [id, k] of Object.entries(towersIn(w))) {
+    const worth = k.floors * Math.sqrt(k.size[0] * k.size[1]);
+    SERVICES[`tower.${w}.${id}`] = { need: "fun", range: Math.min(24, 8 + Math.round(k.floors / 2)), price: Math.round(worth * 9) * 10, upkeep: Math.round(5 + worth), rank: w === 1 ? [0, 2, 3, 3, 4, 5][k.age] : k.floors > 20 ? 5 : k.floors > 12 ? 4 : 3 };
+  }
+
 /** What trade brings in a month: a share for each worker of a kind, up to a limit, for each building. */
 export const TRADE: Partial<Record<SpriteKey, { of: "shop" | "work"; each: number; most: number }>> = {
   "building.relay": { of: "shop", each: 0.4, most: 160 },
@@ -199,6 +207,7 @@ export const TRADE: Partial<Record<SpriteKey, { of: "shop" | "work"; each: numbe
 /** Visitors who come to see a landmark spend this much for each resident in a month. */
 export const VISITS: Partial<Record<SpriteKey, number>> = { "building.observatory": 0.05, "building.goldhall": 0.11, "building.expo": 0.06, "building.radiotower": 0.09, "building.wheel": 0.07, "building.rocket": 0.1, "decor.buddha": 0.03 };
 VISITS["building.subdock"] = 0.08;
+for (const w of [1, 2, 3, 4] as const) for (const [id, k] of Object.entries(towersIn(w))) VISITS[`tower.${w}.${id}`] = 0.0012 * k.floors * Math.sqrt(k.size[0] * k.size[1]);
 for (const { id } of ITEMS) if (/^(zoo|waterpark|rides|ranch|fishing|dining)\./.test(id) && SERVICES[id as SpriteKey]) VISITS[id as SpriteKey] = 0.0028 * worthOf(id as SpriteKey);
 /** Meals in a month from each farm worker, and from each hut of fishers. */
 export const FARM_FOOD = 12;
@@ -304,8 +313,8 @@ export const WORKERS = 0.5;
 export const SHOP_SHARE = 0.2;
 export const WORK_SHARE = 0.31;
 
-export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Cloud decor" | "Undersea decor" | "Attractions" | "Restaurants" | "Festival" | "Portals" | "Story" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
-export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Attractions", "Restaurants", "Festival", "Portals", "Trade", "Magic", "Magic decor", "Cloud decor", "Undersea decor", "Story", "Fields", "Nature", "Decor", "Lights", "Animals"];
+export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Far decor" | "Skyline" | "Attractions" | "Restaurants" | "Festival" | "Portals" | "Story" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
+export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Skyline", "Attractions", "Restaurants", "Festival", "Portals", "Trade", "Magic", "Magic decor", "Far decor", "Story", "Fields", "Nature", "Decor", "Lights", "Animals"];
 
 export interface CityItem {
   id: string;
@@ -361,6 +370,20 @@ export const TROPHY: Record<string, number> = { trophy: 1, statue: 2, monument: 
 /** Monuments of the main story, in the order of its chapters. */
 export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "building.storystone", "building.elfharp", "building.runeanvil", "building.heroes", "building.manaprism", "building.worldbell"];
 
+/** Things of Japan that only a later age brings: 1 Meiji, 2 Showa, 3 Heisei, 4 Reiwa, 5 the future. */
+const BROUGHT: Record<1 | 2 | 3 | 4 | 5, RegExp> = {
+  1: /^(building\.(expo|station)|ground\.rail|rail\.1|transit\.1\.(station|hall|depot|tower|stand)|people\.sky10|decor\.(postbox|fountain)|rides\.1\.(carousel|circus|train|wheel|balloons|floss|helter|swings)|dining\.1\.(steak|bakery|icecream|coffee)|zoo\.1\.(great|tank|reptile)|fishing\.1\.lighthouse|festival\.1\.photo|street\.1\.news)$/,
+  2: /^(building\.(radiotower|subdock)|rail\.1\.tube|transit\.1\.metro|people\.sky11|decor\.(vending|phonebox|playground)|light\.(neon|signal)|rides\.1\.(coaster|bumpers|cups|planes|ship)|waterpark\.1\.(?!racer|funnel|wave)\w+|dining\.1\.(buffet|juice)|zoo\.1\.safari|fishing\.1\.crane|festival\.1\.confetti|street\.1\.(telly|cooler))$/,
+  3: /^(building\.wheel|rail\.1\.span|people\.sky12|rides\.1\.(drop|flume|arcade)|waterpark\.1\.(racer|funnel|wave)|street\.1\.(bikes|map))$/,
+  4: /^(building\.rocket|people\.sky13|street\.1\.(charger|screen|lockers|courier))$/,
+  5: /^street\.1\.(hologram|drones|floater|capsule|watcher)$/,
+};
+export function eraOf(id: string): number | undefined {
+  if (id.startsWith("tower.1.")) return towersIn(1)[id.slice(8)]?.age;
+  for (const era of [1, 2, 3, 4, 5] as const) if (BROUGHT[era].test(id)) return era;
+}
+const withEra = (i: CityItem): CityItem => { const era = eraOf(i.id); return era ? { ...i, era } : i; };
+
 const outings: CityItem[] = ITEMS.flatMap((i): CityItem[] => {
   const m = OUTING.exec(i.id);
   if (!m || "ground" in i) return [];
@@ -370,7 +393,7 @@ const outings: CityItem[] = ITEMS.flatMap((i): CityItem[] => {
   if (kind === "trophy") return [{ ...base, tab: "Story", price: 0, rank: 0, wins: TROPHY[i.id.split(".")[2]] ?? 1, about: "Everybody around it is proud" }];
   if (kind === "keep") return [{ ...base, tab: "Story", price: 0, rank: 0, keep: i.id.split(".")[2], about: "A keepsake that nobody sells. Its story is in the town chronicle" }];
   if (kind === "crop") return [{ ...base, tab: "Fields", price: CROP.price, rank: 0, each: true, about: "Feeds 4 people a tile, and more the more kinds you grow" }];
-  if (kind === "garden") return [{ ...base, tab: "Decor", price: 30 * w * d, rank: 0 }];
+  if (kind === "garden" || kind === "street") return [{ ...base, tab: "Decor", price: 30 * w * d, rank: 0 }];
   if (kind === "craft") return [{ ...base, tab: "Trade", price: SERVICES[i.id]!.price, rank: SERVICES[i.id]!.rank, about: CRAFT_ABOUT[i.id.split(".")[2]] }];
   if (kind === "rail") {
     const sort = i.id.split(".")[2];
@@ -379,19 +402,17 @@ const outings: CityItem[] = ITEMS.flatMap((i): CityItem[] => {
     return [{ ...base, tab: "Traffic", price: 70, rank: 2, about: "On pillars, with room for streets below. Trains run once a station joins it" }];
   }
   const s = SERVICES[i.id];
+  if (kind === "tower") return [{ ...base, tab: "Skyline", price: s!.price, rank: s!.rank, about: "A landmark that everybody sees: fun around it, and guests who come for the view" }];
   const about = kind === "transit" && i.id.endsWith(".metro") ? "Trains below the streets. Join two of these with a tunnel" : s?.need === "ride" ? "Trains above the streets take the crowds off the roads" : s ? "Fun for a district, guests, and goods for your collection" : undefined;
   return [{ ...base, tab: kind === "transit" ? "Traffic" : kind === "dining" ? "Restaurants" : kind === "festival" ? "Festival" : "Attractions", price: s?.price ?? 45 * w * d, rank: s?.rank ?? 1, about }];
 });
 
 const extras: CityItem[] = ITEMS.flatMap((i) => {
   if ("ground" in i || SERVICES[i.id] || isHouse(i.category) || i.category === "People" || i.category === "Vehicles" || i.id.startsWith("ages.") || i.id === "decor.rack" || i.id === "decor.rift" || i.id === "building.sunaltar" || PRIZES.includes(i.id) || i.id === "decor.dike" || OUTING.test(i.id) || PORTALS.includes(i.id)) return [];
-  const tab: CityTab = i.realm === "Abyss" ? "Undersea decor" : i.realm === "Cloud" ? "Cloud decor" : i.realm === "Magic" && i.id !== "animal.wyvern" && i.id !== "animal.wisp" ? "Magic decor" : i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
+  const tab: CityTab = i.realm === "Abyss" || i.realm === "Cloud" ? "Far decor" : i.realm === "Magic" && i.id !== "animal.wyvern" && i.id !== "animal.wisp" ? "Magic decor" : i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
   const [price, rank] = priceOf(i as Item & { id: SpriteKey });
   return [{ id: i.id, label: i.label, tab, price, rank }];
 });
-
-/** Landmarks that only a later age can build. */
-const ERA_OF: Partial<Record<SpriteKey, number>> = { "building.expo": 1, "building.radiotower": 2, "building.wheel": 3, "building.subdock": 2, "building.rocket": 4 };
 
 const ABOUT: Partial<Record<SpriteKey, string>> = {
   "decor.well": "Water nearby", "building.watermill": "Water far around, beside water", "decor.hokora": "A place to pray", "building.shrine": "Prayer for a district", "building.temple": "Prayer for a large district",
@@ -418,7 +439,7 @@ function plotPrice(p: Plan): number {
   return Math.round(sum);
 }
 
-export const CITY_ITEMS: CityItem[] = [
+export const CITY_ITEMS: CityItem[] = ([
   ground("ground.path", "Roads", ROAD[Mat.Path]!.price, 0, undefined, "Carries few people"),
   ground("ground.flag", "Roads", ROAD[Mat.Flag]!.price, 1, "Stone road", "Carries many people"),
   ground("ground.grand", "Roads", ROAD[Mat.Grand]!.price, 3, "Highway", "Carries crowds"),
@@ -431,7 +452,7 @@ export const CITY_ITEMS: CityItem[] = [
   { id: "zone.farm", label: "Farms", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Food and some work" },
   { id: "zone.none", label: "Clear zone", tab: "Zones", price: 0, rank: 0, each: true, about: "Empty tiles only" },
   ...PLOTS.map((p): CityItem => ({ id: `plan.${p.id}`, label: p.label, tab: "Zones", price: plotPrice(p), rank: 0, about: p.about })),
-  ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Portals", PORTALS], ["Trade", TRADES], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id], ...(ERA_OF[id] ? { era: ERA_OF[id] } : {}) }))),
+  ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Portals", PORTALS], ["Trade", TRADES], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id] }))),
   ...PRIZES.map((id, i): CityItem => ({ id, label: defOf(id).label, tab: "Story", price: 250, rank: 0, chapter: i + 1, about: "Everybody around it is proud" })),
   { id: "building.sunaltar", label: defOf("building.sunaltar").label, tab: "Story", price: 30000, rank: 5, sun: true, about: "Brings the sun back above the clouds" },
   ground("ground.paddy", "Fields", RICE.price, 0, undefined, "Feeds 5 people a tile"),
@@ -445,7 +466,7 @@ export const CITY_ITEMS: CityItem[] = [
   ground("ground.moss", "Fields", 5, 1),
   ...outings.filter((i) => i.tab !== "Fields"),
   ...extras,
-];
+] as CityItem[]).map(withEra);
 
 const byId = new Map(CITY_ITEMS.map((i) => [i.id, i]));
 export const cityItem = (id: string | null) => (id ? byId.get(id) : undefined);
@@ -459,5 +480,5 @@ export function charm(key: SpriteKey): number {
   if (key.startsWith("animal.")) return 0.8;
   const i = byId.get(key);
   if (i?.chapter || i?.wins || i?.keep) return 10;
-  return i && (i.tab === "Decor" || i.tab === "Magic decor" || i.tab === "Cloud decor" || i.tab === "Undersea decor" || i.tab === "Festival" || i.tab === "Lights") ? Math.min(12, 1 + i.price / 80) : 0;
+  return i && (i.tab === "Decor" || i.tab === "Magic decor" || i.tab === "Far decor" || i.tab === "Festival" || i.tab === "Lights") ? Math.min(12, 1 + i.price / 80) : 0;
 }

@@ -125,7 +125,13 @@ await press(page.locator('[data-favour="pet"] [data-accept]'));
 await page.waitForTimeout(1500);
 const pet = await life("(t, a, game) => { const f = t.city.favours.list.find((f) => f.kind === 'pet'); game.goTo(f.at); return f; }");
 check("the pet hides on the island", pet.on && !pet.done);
-await page.waitForTimeout(1500);
+// The view glides there; on a slow machine that takes a while.
+for (let was = "", i = 0; i < 30; i++) {
+  await page.waitForTimeout(400);
+  const is = await life("(t, a, game) => [game.cam.x, game.cam.y].map(Math.round).join()");
+  if (is === was) break;
+  was = is;
+}
 // On a small screen the news lie over the middle.
 await life("(t, a, game) => { game.cam.y -= game.cam.h * 0.18; }");
 await page.waitForTimeout(300);

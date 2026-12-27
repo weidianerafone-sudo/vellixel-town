@@ -1145,6 +1145,8 @@ export class Game implements Stage {
     if (useIsland.getState().follow) useIsland.getState().set({ follow: false });
   }
   private follows(s: IslandState): void {
+    // Who opens a panel is done with this person, unless they walk along.
+    if (s.person && s.panel && !s.follow) s.set({ person: null });
     const p = this.friend;
     if (!p) return;
     if (!s.person) return this.part();

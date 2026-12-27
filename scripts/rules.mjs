@@ -185,14 +185,14 @@ test("a free island has days, ages and houses that follow at their own pace", as
   const house = { key: "building.house", variant: 2, facing: 0, x: 50, y: 60, born: 0 };
   assert.equal(lookNow(world, house), null);
   const seen = [];
-  for (let d = 0; d < AGE_DAYS * 5; d++) if (nextDay(t, false)) seen.push(d + 1);
-  assert.deepEqual(seen, [1, 2, 3, 4].map((q) => q * AGE_DAYS));
-  assert.equal(lookNow(world, house).key, "ages.4.house");
+  for (let d = 0; d < AGE_DAYS * 6; d++) if (nextDay(t, false)) seen.push(d + 1);
+  assert.deepEqual(seen, [1, 2, 3, 4, 5].map((q) => q * AGE_DAYS));
+  assert.equal(lookNow(world, house).key, "ages.5.house");
   // Something new starts in its first look and catches up step by step.
   const fresh = { ...house, born: t.aged };
   const steps = new Set();
-  for (let d = 0; d < 200; d++) nextDay(t, false), steps.add(lookNow(world, fresh)?.key ?? "old");
-  assert.deepEqual([...steps], ["old", "ages.1.house", "ages.2.house", "ages.3.house", "ages.4.house"]);
+  for (let d = 0; d < 240; d++) nextDay(t, false), steps.add(lookNow(world, fresh)?.key ?? "old");
+  assert.deepEqual([...steps], ["old", "ages.1.house", "ages.2.house", "ages.3.house", "ages.4.house", "ages.5.house"]);
   t.change = false;
   const was = t.aged;
   nextDay(t, false);
@@ -620,12 +620,12 @@ test("the town goes from age to age, and everything follows but what is locked",
   }
   assert.deepEqual([...old], ["ages.2.house"]);
   // Every look stands on the same ground as what it takes the place of.
-  for (const k of Object.keys(AGED)) for (const age of [1, 2, 3, 4]) assert.deepEqual(defOf(`ages.${age}.${k}`).size, defOf(k === "rack" ? "decor.rack" : `building.${k}`).size);
+  for (const k of Object.keys(AGED)) for (const age of [1, 2, 3, 4, 5]) assert.deepEqual(defOf(`ages.${age}.${k}`).size, defOf(k === "rack" ? "decor.rack" : `building.${k}`).size);
   const { RENEWED } = await import(src("art/sprites/renew"));
   const { getSprite, SPRITES } = await import(src("art/registry"));
   for (const k of Object.keys(RENEWED)) {
     const base = [`building.${k}`, `decor.${k}`].find((q) => SPRITES[q]);
-    for (const age of [1, 2, 3, 4]) {
+    for (const age of [1, 2, 3, 4, 5]) {
       assert.deepEqual(defOf(`renew.${age}.${k}`).size, defOf(base).size, k);
       for (const facing of [0, 1]) assert.ok(getSprite(`renew.${age}.${k}`, 1, facing).frames[0].px.some((v) => v), k);
     }
@@ -1241,6 +1241,10 @@ test("crops are sown like a zone, feed the town, and a great zoo is one place wi
   assert.equal(town.buy(town.offerClear(world.objects.filter((q) => q.key.startsWith("crop.")), field).deal), null);
   const [zx, zy] = flat(14, 12) ?? [];
   if (zx) {
+    // A safari park comes with Showa.
+    const early = town.offerThing({ key: "zoo.1.safari", variant: 0, facing: 0, x: zx + 14, y: zy + 12, mine: true });
+    assert.deepEqual([early.ok, early.why], [false, "A later age brings this"]);
+    city.eras = [0, 0];
     const z = town.offerThing({ key: "zoo.1.safari", variant: 0, facing: 0, x: zx + 14, y: zy + 12, mine: true });
     assert.ok(z.ok, z.why);
     assert.equal(town.buy(town.name(z.deal)), null);
@@ -1249,4 +1253,38 @@ test("crops are sown like a zone, feed the town, and a great zoo is one place wi
     assert.equal(town.offerThing({ key: "decor.bench", variant: 0, facing: 0, x: zx + 0.5, y: zy + 0.5, mine: true }).ok, false);
     assert.equal(town.offerThing({ key: "zoo.1.zoo", variant: 0, facing: 0, x: zx + 14 + 7, y: zy + 12, mine: true }).ok, false);
   } else assert.fail("no room for a safari park");
+});
+
+test("every age unlocks things, older saves keep their future, and the towers of all worlds are drawn", async () => {
+  const { eraOf } = await import(src("city/rules"));
+  const { EPOCHS, LAST } = await import(src("city/eras"));
+  const { CITY_ITEMS } = await import(src("city/rules"));
+  const { getSprite, defOf } = await import(src("art/registry"));
+  assert.equal(EPOCHS.length, LAST + 1);
+  assert.deepEqual([EPOCHS[4].name, EPOCHS[4].years, EPOCHS[5].name], ["Reiwa", "2019 to 2026", "The Future"]);
+  for (let era = 1; era <= LAST; era++) assert.ok(CITY_ITEMS.filter((i) => i.era === era).length >= 10, `age ${era}`);
+  // Only Japan knows ages.
+  assert.ok(CITY_ITEMS.every((i) => !i.era || !i.realm || i.realm === 1));
+  assert.equal(eraOf("tower.1.needle"), 5);
+  const town = begin();
+  Object.assign(town.city, { rank: 7, money: 1e7 });
+  for (const era of [0, 1, 2, 3, 4, 5]) {
+    town.city.eras = Array(era).fill(0);
+    for (const i of CITY_ITEMS) if (i.era) assert.equal(town.reached(i.id), i.era <= era, i.id);
+    assert.ok(town.quests().every((q) => town.reached(q.item)));
+  }
+  const old = pack(unpack(structuredClone(island)));
+  delete old.ages;
+  old.keys.push("ages.4.house", "people.ride4", "ages.3.house");
+  const q = old.keys.length;
+  old.objects.push(q - 3, 0, 0, 6000, 6000, 1, q - 2, 0, 0, 6550, 6550, 1, q - 1, 0, 0, 7000, 7000, 1);
+  assert.deepEqual(unpack(structuredClone(old)).objects.slice(-3).map((o) => o.key), ["ages.5.house", "people.ride5", "ages.3.house"]);
+  assert.deepEqual(unpack({ ...old, ages: 5 }).objects.slice(-3).map((o) => o.key), ["ages.4.house", "people.ride4", "ages.3.house"]);
+  for (const i of CITY_ITEMS) if (/^(tower|street)\./.test(i.id)) {
+    const d = defOf(i.id);
+    const s = getSprite(i.id, 1, 1);
+    const f = s.frames[0];
+    assert.ok(f.w > 8 && f.h > 12, i.id);
+    assert.ok(d.size[0] * d.size[1] >= 1);
+  }
 });

@@ -41,7 +41,10 @@ Mulai peringkat Kota dagang, gerbang sihir bisa dibangun. Dari sana pemain mengi
 
 ### Zaman, warga, dan Negeri Awan
 
-- **Zaman** (`src/city/eras.ts`): sesudah Edo ada Meiji, Showa, Heisei, dan Reiwa. Tiap zaman punya syarat, harga, bangunan baru, dan warga yang berganti rupa. Semua bangunan ikut berubah satu per satu sampai kota modern, kecuali yang dikunci pemain (`src/art/sprites/renew.ts`). Gapura torii, patung, pembuangan, dan makam tetap seperti semula.
+- **Barang menunggu zamannya** (`BROUGHT` dan `eraOf` di `src/city/rules.ts`): di kota, barang modern terkunci dan kartunya menyebut zaman yang membukanya. Misi, permintaan warga, dan pelajaran hanya meminta barang yang sudah terbuka. Membangun bebas tidak punya kunci.
+- **Gedung tinggi** (`src/art/sprites/skyline.ts`): 24 menara di Jepang dan 46 di tiap dunia lain, plus 14 benda jalan per dunia (`street.ts`).
+- **Ladang, wahana, dan kebun binatang**: tanaman ditanam dengan tarikan seperti zona, dan kebun binatang adalah satu tempat besar.
+- **Zaman** (`src/city/eras.ts`): sesudah Edo ada Meiji, Showa, Heisei, Reiwa (2019 sampai 2026), dan Masa Depan (2027 dan seterusnya). Tiap zaman punya syarat, harga, bangunan baru, dan warga yang berganti rupa. Semua bangunan ikut berubah satu per satu sampai kota modern, kecuali yang dikunci pemain (`src/art/sprites/renew.ts`). Gapura torii, patung, pembuangan, dan makam tetap seperti semula.
 - **Layanan** (`src/city/upgrades.ts`): tombol di sisi kiri untuk meningkatkan sumur, klinik, sekolah, kuil, dan layanan lain sampai tingkat lima. Jangkauan dan kapasitasnya naik, dan bangunannya makin dihias (`src/art/adorn.ts`).
 - **Warga**: tombol di sisi kiri menunjukkan perasaan, misi, dan cerita. Warga bisa sakit dan dimakamkan, dan tempat sampah penuh lalu diangkut ke tempat pembuangan.
 - **Negeri Awan** (`src/city/heaven.ts`): dicapai dengan roket, di kota dan di Membangun bebas. Ada empat istana, permintaan yang tidak pernah habis, bintang jatuh, dan rasi bintang.
@@ -99,6 +102,8 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `node scripts/feast.mjs laptop` | Kalender festival, tiga permintaan, tamu berkostum, dan bintang. Juga `phone`, `small`, `side` |
 | `node scripts/rails.mjs laptop` | Rel di atas atap, terowongan, pintu metro, dan kereta yang memakainya. Juga `phone`, `small`, `side` |
 | `node scripts/lessons.mjs laptop` | Pelajaran Kon dan misi hiburan di keempat dunia. Juga `phone`, `small`, `side` |
+| `node scripts/harvest.mjs laptop` | Ladang, wahana, kebun binatang besar, dan misi yang berbunyi keinginan warga. Juga `phone`, `small`, `side` |
+| `node scripts/skyline.mjs laptop` | Barang yang terkunci sampai zamannya tiba dan semua menara. Juga `phone`, `small`, `side` |
 | `node scripts/loading.mjs` | Layar pembuka |
 | `node scripts/more.mjs free` | Mode bebas, simpanan lama, bahasa Inggris. `look-phone`, `look-small`, `look-side`, `look-laptop` memeriksa semua panel |
 | `node scripts/far.mjs phone 3` | Seluruh pulau terlihat pada layar rapat (3 titik per piksel), cubit, dan memutar HP |

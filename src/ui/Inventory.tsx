@@ -67,6 +67,7 @@ function Card({ item }: { item: Item }) {
   };
   return (
     <button
+      data-item={item.id}
       type="button"
       className={css.card}
       title={tr(item.label)}

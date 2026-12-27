@@ -17,7 +17,7 @@ const laid = await page.evaluate(() => {
   const { game } = window.vellixel;
   const { town } = game.mayor;
   town.city.guide = -1;
-  Object.assign(town.city, { money: 1e7, rank: 6 });
+  Object.assign(town.city, { money: 1e7, rank: 6, eras: Array(5).fill(0) });
   const n = town.n;
   const cost = (key, x, y, facing = 0) => { const o = town.offerThing({ key, variant: 0, facing, x, y, mine: true }); return o; };
   const lay = (key, x, y, facing = 0) => { const o = cost(key, x, y, facing); if (!o.ok) return o.why; return town.buy(town.name(o.deal)); };
@@ -38,8 +38,11 @@ const laid = await page.evaluate(() => {
   const no = [];
   for (let i = 0; i < 18; i++) { const why = lay(i < 3 || i > 14 ? "rail.1" : "rail.1.span", x + i + 0.5, y + 0.5); if (why) no.push(why); }
   for (let i = 0; i < 18; i++) { const why = lay("rail.1.tube", x + i + 0.5, y + 2.5); if (why) no.push(why); }
+  const again = lay("rail.1.span", x + 5.5, y + 0.5);
+  // The age only lent its things: dressing the whole town in it would slow the rest down.
+  town.city.eras = [];
   window.vellixel.state.getState().send({ do: "look", at: y * n + x + 9 });
-  return { ...best, no, lots: lots === town.city.lots.size, again: lay("rail.1.span", x + 5.5, y + 0.5), n };
+  return { ...best, no, lots: lots === town.city.lots.size, again, n };
 });
 check("a line crosses the roofs of a full street", laid && !laid.no.length && laid.lots, laid);
 check("not twice on the same tile", !!laid?.again);
@@ -75,6 +78,7 @@ const metro = await page.evaluate(({ x, y, n }) => {
   const { game } = window.vellixel;
   const { town } = game.mayor;
   const idle = [];
+  town.city.eras = Array(5).fill(0);
   const put = (cx) => { for (let r = 0; r < 30; r++) for (const dx of [0, 1, -1, 2, -2, 3, -3]) for (const dy of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
     const spot = { key: "transit.1.metro", variant: 0, facing: 0, x: cx + dx * (1 + (r >> 2)), y: y + 3 + dy * (1 + (r >> 2)), mine: true };
     const o = town.offerThing(spot);
@@ -95,6 +99,7 @@ const metro = await page.evaluate(({ x, y, n }) => {
   }
   town.fresh();
   idle.push(town.idle.length);
+  town.city.eras = [];
   return { spots, idle };
 }, laid);
 check("two entrances wait for a tunnel, and then work", metro.idle[0] === 2 && metro.idle[1] === 0, metro);

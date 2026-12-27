@@ -993,6 +993,11 @@ export class Town {
     return Math.abs((d % n) - (k % n)) > Math.abs(Math.floor(d / n) - Math.floor(k / n));
   }
 
+  /** Whether the age that brings a thing has begun. */
+  reached(id: string | undefined): boolean {
+    return this.city.sandbox || (cityItem(id ?? null)?.era ?? 0) <= this.city.eras.length;
+  }
+
   /** Why the town may not have a thing yet. */
   private barred(card: CityItem | undefined): string | null {
     if (!card) return "Not here";
@@ -1001,7 +1006,7 @@ export class Town {
     if (!this.allows(card.rank)) return "Still locked";
     if (card.keep && !this.city.sandbox && !this.city.keeps.has(card.keep)) return "A mission or a festival brings this";
     if (card.chapter && !this.city.sandbox && this.city.tale.at < card.chapter) return "The main story brings this";
-    if (card.era && !this.city.sandbox && this.city.eras.length < card.era) return "A later age brings this";
+    if (!this.reached(card.id)) return "A later age brings this";
     return null;
   }
 
@@ -2245,7 +2250,7 @@ export class Town {
   quests(): { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string; world: Realm }[] {
     this.fresh();
     // Three of the great ones and three for fun at a time in every world.
-    const open = (w: Realm, fun: boolean) => QUESTS.filter((q) => (q.world ?? 1) === w && !!q.fun === fun && !this.city.quests.has(q.id) && (!fun || Math.max(1, cityItem(q.item!)?.rank ?? 0) <= this.city.rank)).slice(0, 3);
+    const open = (w: Realm, fun: boolean) => QUESTS.filter((q) => (q.world ?? 1) === w && !!q.fun === fun && !this.city.quests.has(q.id) && this.reached(q.item) && (!fun || Math.max(1, cityItem(q.item!)?.rank ?? 0) <= this.city.rank)).slice(0, 3);
     return REALM_IDS.flatMap((w) => [...open(w, false), ...open(w, true)]).map((q: Quest) => {
       const need = q.need;
       return { id: q.id, text: q.text, with: { n: need, ...q.with }, have: Math.min(need, Math.floor(q.have(this))), need, gift: q.gift, item: q.item, world: q.world ?? 1 };
@@ -2263,11 +2268,17 @@ export class Town {
     const step = lesson.steps[at];
     return { id: lesson.id, name: lesson.name, text: step.text, item: step.item && forWorld(step.item, r), open: step.open, at, of: lesson.steps.length, have: Math.min(step.need, step.have(this, r)), need: step.need };
   }
+  /** Whether the town can build everything that a lesson asks for. */
+  teaches(q: Lesson): boolean {
+    const r = realmOf(this.city.place);
+    return q.steps.every((s) => !s.item || this.reached(forWorld(s.item, r)));
+  }
   /** Begins a lesson, or ends it early. */
   learn(id: string | null): string | null {
     const lesson = lessonOf(id);
     if (id && !lesson) return "Not here";
     if (lesson && lesson.rank > this.city.rank) return "The town is still too small for this lesson";
+    if (lesson && !this.teaches(lesson)) return "A later age brings this lesson";
     this.city.lesson = id;
     this.city.lessonAt = 0;
     return null;
@@ -2293,7 +2304,7 @@ export class Town {
   /** The next lesson that this town has not had yet. */
   nextLesson(): Lesson | undefined {
     const r = realmOf(this.city.place);
-    return lessonsOf(r).find((q) => q.rank <= this.city.rank && !this.city.lessons.has(lessonKey(q.id, r)));
+    return lessonsOf(r).find((q) => q.rank <= this.city.rank && this.teaches(q) && !this.city.lessons.has(lessonKey(q.id, r)));
   }
 
   /** Takes the reward of a finished mission. */
