@@ -178,7 +178,7 @@ export default function Hud() {
   const askNew = () => setStarting(true);
   return (
     <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected || person ? "" : undefined}>
-      {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && !guided && <Aim town={city} />}</> : time ? <FreeBar time={time} open={() => open("eras")} /> : null}
+      {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && !guided && <Aim town={city} />}</> : time ? <><FreeBar time={time} open={() => open("eras")} />{!curtain && !welcome && <Aim town={null} />}</> : null}
       {!curtain && !welcome && <Side town={city || null} open={open} />}
       <div className={css.stack}>
         <Hint askClear={askClear} askFlat={askFlat} />

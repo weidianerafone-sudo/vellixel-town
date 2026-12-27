@@ -23,6 +23,8 @@ export interface Revel {
 }
 /** Days that a festival lasts, from the first of its month. */
 export const LASTS = 40;
+/** Days before it in which people prepare. */
+export const AHEAD = 40;
 
 const MARKET = ["food", "game", "fish", "mask", "food", "banner"];
 export const REVELS: Revel[] = [

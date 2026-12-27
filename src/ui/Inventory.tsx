@@ -12,7 +12,8 @@ import { later, picture } from "./thumb";
 
 export const BOX = 72;
 
-export function Thumb({ id }: { id: string }) {
+/** Picture of a thing. `plain` never doubles small ones. */
+export function Thumb({ id, plain = false }: { id: string; plain?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(
     () =>
@@ -21,12 +22,12 @@ export function Thumb({ id }: { id: string }) {
         if (!el) return;
         const img = picture(id, BOX);
         [el.width, el.height] = [img.width, img.height];
-        const scale = Math.max(1, Math.min(2, Math.floor(BOX / Math.max(img.width, img.height))));
+        const scale = plain ? 1 : Math.max(1, Math.min(2, Math.floor(BOX / Math.max(img.width, img.height))));
         el.style.width = `${img.width * scale}px`;
         el.style.height = `${img.height * scale}px`;
         el.getContext("2d")!.putImageData(img, 0, 0);
       }),
-    [id],
+    [id, plain],
   );
   return <canvas ref={ref} width={1} height={1} aria-hidden="true" />;
 }

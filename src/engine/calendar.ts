@@ -1,5 +1,5 @@
 import { EPOCHS, type Age } from "../city/eras";
-import { DAYS, DAY_SECONDS, FIRST_MONTH, PACES } from "../city/rules";
+import { DAYS, DAY_SECONDS, FEAST_PACE, FIRST_MONTH, PACES } from "../city/rules";
 import { tr } from "../i18n";
 import { useIsland, type Command, type TimeView } from "../state/store";
 import { AGE_DAYS, leapTo, newTime, nextDay } from "../world/time";
@@ -30,7 +30,7 @@ export class Calendar {
     const s = useIsland.getState();
     const t = this.world.time!;
     const elsewhere = placeOf(this.world) !== "home";
-    const goal = s.welcome || s.panel === "hunt" ? 0 : PACES[s.speed] / DAY_SECONDS;
+    const goal = s.welcome || s.panel === "hunt" ? 0 : PACES[s.speed] / (DAY_SECONDS * (s.joy?.revel ? FEAST_PACE : 1));
     this.pace = goal < this.pace ? goal : this.pace + (goal - this.pace) * Math.min(1, dt * 3);
     this.since += dt * this.pace;
     if (this.since < 1 && this.month >= 0) return;

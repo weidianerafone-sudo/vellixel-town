@@ -1,8 +1,10 @@
 import { useState } from "react";
+import type { JoyView } from "../../engine/fair";
 import type { WoeKind } from "../../city/woes";
 import { number, tr } from "../../i18n";
 import { realmOf } from "../../joy/goods";
 import { useIsland, type TownView } from "../../state/store";
+import { feastName, Stars, Tasks, whenOf } from "../Feast";
 import css from "../hud.module.css";
 import Icon, { type IconName } from "../Icon";
 import { showTab } from "./BuildMenu";
@@ -58,13 +60,26 @@ const remembered = () => {
   }
 };
 
+/** A festival as a goal: how many of its wishes have come true. */
+function feastOf(joy: JoyView): Goal {
+  const { send, set } = useIsland.getState();
+  const { plan, revel } = joy;
+  return { title: feastName(plan!.id), say: whenOf(joy), have: plan!.stars, need: 3, act: tr(revel ? "Show me" : "Where will it be?"), go: () => { set({ panel: null, item: null, selected: null }); send({ do: "find", at: joy.square >= 0 ? joy.square : plan!.at }); } };
+}
+
 /** A wooden wish plate that hangs at the right, with the goal of the moment. It folds up while the ground is needed. */
-export default function Aim({ town }: { town: TownView }) {
+export default function Aim({ town }: { town: TownView | null }) {
+  const joy = useIsland((s) => s.joy);
+  const plan = joy?.plan;
+  /** Whoever turned the plate over for this festival sees the other side. */
+  const [turned, turn] = useState("");
   const [open, setOpen] = useState(() => !small() && remembered() !== "shut");
   const busy = useIsland((s) => !!(s.item || s.erasing || s.draft || s.moving || s.panel || s.selected || s.zoning));
   const [peek, setPeek] = useState(false);
   if (!busy && peek) setPeek(false);
-  const goal = goalOf(town);
+  const own = town && goalOf(town);
+  const feast = !!plan && (!own || turned !== plan.id);
+  const goal = feast ? feastOf(joy!) : own;
   if (!goal) return null;
   const shown = busy ? peek : open;
   const share = Math.max(0, Math.min(1, goal.have / Math.max(1, goal.need)));
@@ -76,22 +91,31 @@ export default function Aim({ town }: { town: TownView }) {
       if (!small()) localStorage.setItem(KEY, to ? "open" : "shut");
     } catch {}
   };
+  const face: IconName = feast ? "lamp" : "aim";
   const count = `${number(goal.have)}/${number(goal.need)}`;
   if (!shown)
     return (
       <button type="button" className={`${a.plate} ${a.small}`} data-aim="shut" data-ready={share >= 1 || undefined} aria-expanded="false" aria-label={`${tr("Current goal")}: ${goal.title}, ${count}`} title={`${tr("Current goal")}: ${goal.title}, ${count}`} onClick={() => fold(true)}>
-        <Icon name="aim" size={24} />
+        <Icon name={face} size={24} />
         <span className={a.track}><i style={{ width: `${share * 100}%` }} /></span>
       </button>
     );
   return (
-    <section className={a.plate} data-aim="open" data-ready={share >= 1 || undefined} aria-label={tr("Current goal")}>
+    <section className={a.plate} data-aim="open" data-side={feast ? "feast" : "goal"} data-ready={share >= 1 || undefined} aria-label={tr("Current goal")}>
+      <div className={a.top}>
+      {plan && own ? (
+        <div className={a.sides} role="group" aria-label={tr("Current goal")}>
+          <button type="button" data-side="feast" aria-pressed={feast} onClick={() => turn("")}>{tr("Festival")}</button>
+          <button type="button" data-side="goal" aria-pressed={!feast} onClick={() => turn(plan.id)}>{tr("Goal")}</button>
+        </div>
+      ) : null}
       <button type="button" className={a.head} aria-expanded="true" aria-label={tr("Fold the goal up")} title={tr("Fold the goal up")} onClick={() => fold(false)}>
-        <Icon name="aim" size={24} /><span>{tr("Current goal")}</span><Icon name="minus" size={16} />
+        {!(plan && own) && <><Icon name={face} size={24} /><span>{tr(feast ? "Festival" : "Current goal")}</span></>}<Icon name="minus" size={16} />
       </button>
+      </div>
       <b>{goal.title}</b>
-      <p className={a.count}><span>{goal.say}</span><span>{count}</span></p>
-      <span className={a.track} role="progressbar" aria-label={goal.say} aria-valuemin={0} aria-valuemax={goal.need} aria-valuenow={goal.have}><i style={{ width: `${share * 100}%` }} /></span>
+      <p className={a.count}><span>{goal.say}</span>{feast ? <Stars n={goal.have} /> : <span>{count}</span>}</p>
+      {feast ? <Tasks joy={joy!} brief /> : <span className={a.track} role="progressbar" aria-label={goal.say} aria-valuemin={0} aria-valuemax={goal.need} aria-valuenow={goal.have}><i style={{ width: `${share * 100}%` }} /></span>}
       {goal.also && <p className={a.also} data-ok={goal.also.ok || undefined}><Icon name={goal.also.icon} size={16} /><span>{goal.also.text}</span>{goal.also.ok && <Icon name="yes" size={16} />}</p>}
       <button type="button" className={a.act} data-aim-go="" onClick={goal.go}>{goal.act}</button>
     </section>

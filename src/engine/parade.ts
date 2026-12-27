@@ -4,7 +4,7 @@ import type { Season } from "../art/palette";
 import type { Age } from "../city/eras";
 import { MOUNT_STATS, type Realm } from "../joy/goods";
 import { joyOf, riding } from "../joy/joy";
-import type { Glitter, Revel } from "../joy/revels";
+import { revelOf, type Glitter, type Revel } from "../joy/revels";
 import { tilesUnder } from "../world/edit";
 import { standing } from "../world/place";
 import { isWay, isWet, Mat, type Placed, type World } from "../world/types";
@@ -159,6 +159,13 @@ export class Parade {
     this.version = -1;
   }
 
+  /** Guests in costume who are all on their way at once, because a wish of the festival came true. */
+  crowdIn = 0;
+
+  /** Where a festival of this island would be held. */
+  plaza(): number {
+    return this.middle();
+  }
   get square(): number {
     return this.hub;
   }
@@ -167,6 +174,7 @@ export class Parade {
     // Reading the whole island again waits a few frames, so that it does not fall together with the work of a new day.
     if (version !== this.version && (this.version < 0 || ++this.waited > 4)) this.learn(version);
     this.party(s.revel, s.realm);
+    if (!s.revel) this.crowdIn = 0;
     this.rails(dt, s);
     this.streets(dt, s);
     this.air(dt, s);
@@ -396,7 +404,8 @@ export class Parade {
   }
 
   private guest(s: Scene): [SpriteKey, number, number] {
-    if (s.revel && Math.random() < s.revel.dress) {
+    // Every wish that came true draws more people in costume.
+    if (s.revel && Math.random() < Math.min(0.92, s.revel.dress + (joyOf(this.world).plan?.done.length ?? 0) * 0.16)) {
       const key = any(COSTUMED);
       return [key, defOf(key).variants, 11];
     }
@@ -436,10 +445,13 @@ export class Parade {
     const want = {
       walkers: s.town ? 0 : Math.min(90, doors.length * 0.7, this.roads * 0.07) * wake * s.amount,
       wheels: Math.min(s.town ? 40 : 44, doors.length * 0.22, this.roads * 0.03) * s.amount * (0.6 + wake * 0.4),
-      guests: s.revel && this.hub >= 0 ? Math.min(64, 14 + doors.length * 0.4, 8 + this.roads * 0.06) * s.amount : 0,
+      guests: s.revel && this.hub >= 0 ? Math.min(64, 14 + doors.length * 0.4, 8 + this.roads * 0.06) * (0.6 + 0.25 * (joyOf(this.world).plan?.done.length ?? 0)) * s.amount : 0,
     };
     if (doors.length > 1 && s.amount) {
-      if (guests < want.guests && Math.random() < 0.5) this.invite(s);
+      if (this.crowdIn > 0 && s.revel && this.hub >= 0) {
+        this.crowdIn--;
+        this.invite(s, true);
+      } else if (guests < want.guests && Math.random() < 0.5) this.invite(s);
       else if (wheels < want.wheels && Math.random() < 0.25) {
         const key = any(vehiclesOf(s.realm, s.age));
         const path = this.trip(s);
@@ -523,14 +535,17 @@ export class Parade {
   // Festivals
 
   private party(revel: Revel | null, realm: Realm): void {
-    const now = revel ? `${revel.id}` : "none";
+    const { plan } = joyOf(this.world);
+    const soon = !revel && plan ? revelOf(plan.id) ?? null : null;
+    const now = revel ? `${revel.id}${plan?.at}` : soon ? `soon ${soon.id}${plan!.at}` : "none";
     if (now === this.feast) return;
     this.feast = now;
     const old = new Set(this.stalls);
     for (let q = this.all.length - 1; q >= 0; q--) if (old.has(this.all[q]) || (!revel && this.all[q].air)) this.all.splice(q, 1);
     this.stalls = [];
-    this.hub = revel ? this.middle() : -1;
-    if (!revel || this.hub < 0) return;
+    const kept = plan && isWay(this.world.mat[plan.at]) ? plan.at : -1;
+    this.hub = revel || soon ? (kept >= 0 ? kept : this.middle()) : -1;
+    if (!(revel || soon) || this.hub < 0) return;
     const { world } = this;
     const n = world.size;
     // How far each road tile is from the middle.
@@ -564,8 +579,9 @@ export class Parade {
           return;
         }
     };
-    for (const id of revel.stalls) put(`festival.${realm}.${id}` as SpriteKey);
-    if (revel.boats) for (let q = 0; q < 4; q++) put(`fishing.${realm}.boat` as SpriteKey, true);
+    // Before it begins, the first flags show where it will be.
+    for (const id of revel?.stalls ?? ["banner", "banner", "banner"]) put(`festival.${realm}.${id}` as SpriteKey);
+    if (revel?.boats) for (let q = 0; q < 4; q++) put(`fishing.${realm}.boat` as SpriteKey, true);
     this.all.push(...this.stalls);
   }
 
@@ -584,7 +600,7 @@ export class Parade {
     return best;
   }
 
-  private invite(s: Scene): void {
+  private invite(s: Scene, dressed = false): void {
     const n = this.world.size;
     let from = any(this.doors);
     for (let q = 0; q < 8 && (this.far[from] < 4 || this.far[from] > 70); q++) from = any(this.doors);
@@ -597,7 +613,8 @@ export class Parade {
       k = any(next);
     }
     if (path.length < 3) return;
-    this.all.push({ ...this.walker(this.guest(s), path), stay: 7 + Math.random() * 16 });
+    const key = any(COSTUMED);
+    this.all.push({ ...this.walker(dressed ? [key, defOf(key).variants, 13] : this.guest(s), path), stay: 14 + Math.random() * 24 });
   }
 
   private air(dt: number, s: Scene): void {

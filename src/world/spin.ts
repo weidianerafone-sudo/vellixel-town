@@ -40,6 +40,7 @@ export function spinWorld(world: World): void {
   world.level = spinGrid(n, world.level);
   world.taken = spinGrid(n, world.taken);
   world.objects = world.objects.map((o) => spinThing(n, o));
+  if (world.joy?.plan) world.joy.plan.at = tile(world.joy.plan.at);
   if (world.joy) world.joy.gifts = world.joy.gifts.map(([k, good]) => [tile(k), good]);
   const { city } = world;
   if (!city) return;

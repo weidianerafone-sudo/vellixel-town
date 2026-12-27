@@ -47,6 +47,9 @@ for (const c of Object.values(TRADERS)) Object.values(c).forEach((w) => words.ad
 for (const c of NOTABLES) [c.about, ...Object.values(c.names)].forEach((w) => words.add(w));
 for (const c of Object.values(KEEPS)) words.add(c.how);
 for (const w of [...Object.values(WHY_STILL), "History", "Album", "Names", "Keepsakes"]) words.add(w);
+const { TASKS } = await import(src("joy/plans.ts").href);
+for (const q of Object.values(TASKS).flat()) words.add(q.text);
+for (const m of ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]) words.add(m);
 const { WISHES } = await import(src("city/wishes.ts").href);
 const { ANGER, SLOGANS, STAGES } = await import(src("city/unrest.ts").href);
 for (const q of WISHES) [q.title, q.text, q.thanks].forEach((w) => words.add(w));

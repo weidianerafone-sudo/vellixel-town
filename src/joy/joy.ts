@@ -2,7 +2,8 @@ import type { SpriteKey } from "../art/registry";
 import { DAYS, FIRST_MONTH, TROPHY } from "../city/rules";
 import { placeOf, type World } from "../world/types";
 import { goodOf, GOODS, MOST, MOUNT_STATS, mountRealm, RIDERS, REALM_IDS, realmOf, SOURCE_KEY, SOURCES, SPOILS, type Boost, type Good, type Realm, type Rider, type Source } from "./goods";
-import { LASTS, revelOf, revelsOf, type Revel } from "./revels";
+import { TASKS, type Plan } from "./plans";
+import { LASTS, REVELS, revelOf, revelsOf, type Revel } from "./revels";
 
 /** Collection, festivals and the yearly beast. It belongs to the player, works in towns and in free building, and comes along to every world. */
 export interface Joy {
@@ -14,6 +15,11 @@ export interface Joy {
   mounts: Partial<Record<Rider, SpriteKey>>;
   /** A festival that the player called. */
   called: { id: string; until: number } | null;
+  /** The festival that is prepared or held here, with the wishes of the people. */
+  plan: Plan | null;
+  /** How often each festival was held, and the most stars it ever got. */
+  held: Record<string, number>;
+  stars: Record<string, number>;
   /** Festivals that took place. */
   been: Set<string>;
   medals: Set<string>;
@@ -27,7 +33,7 @@ export interface Joy {
 export interface Hunt { realm: Realm; until: number; great: boolean; level: number; tries: number }
 
 export const newJoy = (): Joy => ({
-  goods: {}, found: new Set(), boosts: [], mounts: {}, called: null, been: new Set(), medals: new Set(), wins: { 1: 0, 2: 0, 3: 0, 4: 0 }, came: { 1: 0, 2: 0, 3: 0, 4: 0 }, hunt: null, gifts: [],
+  goods: {}, found: new Set(), boosts: [], mounts: {}, called: null, plan: null, held: {}, stars: {}, been: new Set(), medals: new Set(), wins: { 1: 0, 2: 0, 3: 0, 4: 0 }, came: { 1: 0, 2: 0, 3: 0, 4: 0 }, hunt: null, gifts: [],
 });
 export const joyOf = (w: World): Joy => (w.joy ??= newJoy());
 export const worldRealm = (w: World): Realm => realmOf(placeOf(w));
@@ -281,6 +287,7 @@ export const MEDALS: Medal[] = [
   { id: "reveller", name: "Festival friend", about: "Celebrate 3 different festivals", at: (j) => [j.been.size, 3] },
   { id: "yearround", name: "A year of festivals", about: "Celebrate all five festivals of one world", at: (j) => [Math.max(...REALM_IDS.map((r) => count(j.been, (id) => revelOf(id)?.realm === r))), 5] },
   { id: "worldparty", name: "Party in every world", about: "Celebrate in all four worlds", at: (j) => [new Set([...j.been].map((id) => revelOf(id)?.realm)).size, 4] },
+  { id: "threestars", name: "Perfect host", about: "Hold a festival with all three wishes granted", at: (j) => [Math.max(0, ...Object.values(j.stars)), 3] },
   { id: "rider", name: "In the saddle", about: "Give out all three mounts", at: (j) => [Object.keys(j.mounts).length, 3] },
   { id: "tamer", name: "Beast tamer", about: "Win against a yearly beast", at: (j) => [allWins(j), 1] },
   { id: "tamer4", name: "Champion of the seasons", about: "Win 5 times against yearly beasts", at: (j) => [allWins(j), 5] },
@@ -304,9 +311,9 @@ export const hasMedal = (j: Joy, id: string) => j.medals.has(`${id}!`);
 // Saves
 
 export interface JoyData {
-  goods: Record<string, number>; found: string[]; boosts: Joy["boosts"]; mounts: Record<string, string>; called: Joy["called"]; been: string[]; medals: string[]; wins: number[]; came: number[]; hunt: Hunt | null; gifts: [number, string][];
+  goods: Record<string, number>; found: string[]; boosts: Joy["boosts"]; mounts: Record<string, string>; called: Joy["called"]; plan?: Plan | null; held?: Record<string, number>; stars?: Record<string, number>; been: string[]; medals: string[]; wins: number[]; came: number[]; hunt: Hunt | null; gifts: [number, string][];
 }
-export const packJoy = (j: Joy): JoyData => ({ goods: { ...j.goods }, found: [...j.found], boosts: j.boosts.map((b) => ({ ...b })), mounts: { ...j.mounts } as Record<string, string>, called: j.called && { ...j.called }, been: [...j.been], medals: [...j.medals], wins: REALM_IDS.map((r) => j.wins[r]), came: REALM_IDS.map((r) => j.came[r]), hunt: j.hunt && { ...j.hunt }, gifts: j.gifts.map((g) => [...g]) });
+export const packJoy = (j: Joy): JoyData => ({ goods: { ...j.goods }, found: [...j.found], boosts: j.boosts.map((b) => ({ ...b })), mounts: { ...j.mounts } as Record<string, string>, called: j.called && { ...j.called }, plan: j.plan && structuredClone(j.plan), held: { ...j.held }, stars: { ...j.stars }, been: [...j.been], medals: [...j.medals], wins: REALM_IDS.map((r) => j.wins[r]), came: REALM_IDS.map((r) => j.came[r]), hunt: j.hunt && { ...j.hunt }, gifts: j.gifts.map((g) => [...g]) });
 
 /** Reads it with care: whatever is not known is left out, and nothing here can make a save unreadable. */
 export function unpackJoy(data: unknown, tiles: number): Joy {
@@ -323,6 +330,13 @@ export function unpackJoy(data: unknown, tiles: number): Joy {
   for (const b of list<Joy["boosts"][number]>(d.boosts, 6)) if (goodOf(b?.good)?.boost) j.boosts.push({ good: b.good, until: int(b.until, 1e7) });
   for (const { id } of RIDERS) if (typeof d.mounts?.[id] === "string" && MOUNT_STATS[d.mounts[id]]) j.mounts[id] = d.mounts[id] as SpriteKey;
   if (d.called && revelOf(d.called.id)) j.called = { id: d.called.id, until: int(d.called.until, 1e7) };
+  const { plan } = d;
+  if (plan && typeof plan === "object" && TASKS[plan.id]) j.plan = { id: plan.id, at: int(plan.at, tiles - 1), done: list<number>(plan.done, 3).map((q) => int(q, 2)), told: plan.told === true };
+  for (const { id } of REVELS) {
+    const [held, stars] = [int(d.held?.[id], 999), int(d.stars?.[id], 3)];
+    if (held) j.held[id] = held;
+    if (stars) j.stars[id] = stars;
+  }
   for (const id of list<string>(d.been, 100)) if (revelOf(id)) j.been.add(id);
   for (const id of list<string>(d.medals, 100)) if (typeof id === "string" && MEDALS.some((m) => m.id === id.replace("!", ""))) j.medals.add(id);
   for (const r of REALM_IDS) [j.wins[r], j.came[r]] = [int(d.wins?.[r - 1], 1e4), int(d.came?.[r - 1], 1e5)];
@@ -331,4 +345,4 @@ export function unpackJoy(data: unknown, tiles: number): Joy {
   return j;
 }
 /** The same collection in another world: what lies on the ground stays behind. */
-export const carry = (j: Joy | undefined): Joy | undefined => j && { ...j, gifts: [], hunt: null };
+export const carry = (j: Joy | undefined): Joy | undefined => j && { ...j, gifts: [], hunt: null, plan: null };

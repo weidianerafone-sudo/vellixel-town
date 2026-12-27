@@ -5,7 +5,7 @@ import { circleView, invite } from "../city/circle";
 import { marketView, vend } from "../city/market";
 import { bedsOf, wayOf } from "../city/procession";
 import { GUIDE, QUESTS } from "../city/guide";
-import { DAYS, DAY_SECONDS, PACES, RICE, SERVICES } from "../city/rules";
+import { DAYS, DAY_SECONDS, FEAST_PACE, PACES, RICE, SERVICES } from "../city/rules";
 import { strength, threat } from "../city/affairs";
 import { tradeOf } from "../city/mana";
 import { COUNTRIES, MANA_USE } from "../city/realm";
@@ -81,7 +81,7 @@ export class Mayor {
     const { town } = this;
     const s = useIsland.getState();
     // The town waits while the page asks something.
-    const goal = s.welcome || s.promoted !== null || s.dawn !== null || s.scene || s.panel === "hunt" ? 0 : PACES[s.speed] / DAY_SECONDS;
+    const goal = s.welcome || s.promoted !== null || s.dawn !== null || s.scene || s.panel === "hunt" ? 0 : PACES[s.speed] / (DAY_SECONDS * (s.joy?.revel ? FEAST_PACE : 1));
     // Pausing is immediate, going faster takes a moment.
     this.pace = goal < this.pace ? goal : this.pace + (goal - this.pace) * Math.min(1, dt * 3);
     this.since += dt * this.pace;

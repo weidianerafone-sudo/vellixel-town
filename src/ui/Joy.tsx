@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { number, tr } from "../i18n";
+import { MONTHS } from "./town/TopBar";
 import { goodOf, GOODS, MOUNT_STATS, MOUNTS, mountRealm, REALM_IDS, REALM_NAME, RIDERS, SOURCES, type Good, type Realm, type Source } from "../joy/goods";
-import { revelOf, revelsOf } from "../joy/revels";
+import { REVELS, revelOf, revelsOf } from "../joy/revels";
 import { useIsland, type TownView } from "../state/store";
 import type { JoyView } from "../engine/fair";
+import { Almanac, Stars, Tasks } from "./Feast";
 import GoodIcon from "./GoodIcon";
 import css from "./hud.module.css";
 import Icon from "./Icon";
@@ -93,17 +95,23 @@ function Goods({ joy, town }: { joy: JoyView; town: boolean }) {
 function Revels({ joy, town }: { joy: JoyView; town: boolean }) {
   const { send, set } = useIsland.getState();
   const [world, pick] = useState<Realm>(joy.realm);
+  const [picked, choose] = useState<string | null>(null);
   const land: Land = LANDS[joy.realm];
+  const show = (id: string) => {
+    choose(id);
+    requestAnimationFrame(() => document.querySelector(`[data-revel="${id}"]`)?.scrollIntoView({ block: "nearest" }));
+  };
   const view = useIsland((s) => s.town);
   return (
     <>
       <WorldTabs value={world} here={land} pick={pick} open={view ? (r) => worldOpen(view, r) : undefined} />
-      <p className={css.aside}>{tr("Stalls go up along the streets, people come in costume, and gifts lie on the roads. Tap a gift to keep it.")}{joy.revel && joy.square < 0 && <> <b>{tr("The festival needs a road with buildings beside it.")}</b></>}</p>
+      <Almanac joy={joy} realm={world} picked={picked} pick={show} />
+      <p className={css.aside}>{tr("People tell you their three wishes a month before a festival. Each one that comes true brings more guests in costume and a star.")} {tr("Tap a gift on the road to keep it.")}{joy.revel && joy.square < 0 && <> <b>{tr("The festival needs a road with buildings beside it.")}</b></>}</p>
       <ul className={h.revels}>
         {world !== joy.realm && revelsOf(world).map((r) => (
-          <li key={r.id} data-revel={r.id}>
+          <li key={r.id} data-revel={r.id} data-picked={picked === r.id || undefined}>
             <span className={h.face} aria-hidden="true"><Thumb id={`festival.${r.realm}.${r.stalls[0]}`} /></span>
-            <span><b>{tr(r.name)}</b><small>{tr(r.about)}</small><small>{tr("Mood +{n}", { n: r.mood })}, {tr("Guests +{n}%", { n: r.guests })}</small></span>
+            <span><b>{tr(r.name)}</b><small>{tr(r.about)}</small><small>{tr("Begins in {month}", { month: MONTHS[r.month] })}. {tr("Mood +{n}", { n: r.mood })}, {tr("Guests +{n}%", { n: r.guests })}</small></span>
             <button type="button" onClick={() => set({ panel: "worlds" })}>{tr("Change worlds")}</button>
           </li>
         ))}
@@ -111,10 +119,11 @@ function Revels({ joy, town }: { joy: JoyView; town: boolean }) {
           const r = revelOf(id)!;
           const on = joy.revel?.id === id;
           return (
-            <li key={id} data-revel={id} data-on={on || undefined}>
+            <li key={id} data-revel={id} data-on={on || undefined} data-picked={picked === id || undefined}>
               <span className={h.face} aria-hidden="true"><Thumb id={`festival.${r.realm}.${r.stalls[0]}`} /></span>
-              <span><b>{tr(r.name)}</b><small>{tr(r.about)}</small><small>{on ? tr("Now, for {n} more days", { n: joy.revel!.left }) : tr("In {n} days", { n: days })}. {tr("Mood +{n}", { n: r.mood })}, {tr("Guests +{n}%", { n: r.guests })}</small></span>
+              <span><b>{tr(r.name)}</b>{(joy.plan?.id === id || !!joy.stars[id]) && <Stars n={joy.plan?.id === id ? joy.plan.stars : joy.stars[id]} />}<small>{tr(r.about)}</small><small>{on ? tr("Now, for {n} more days", { n: joy.revel!.left }) : tr("In {n} days", { n: days })}. {tr("Begins in {month}", { month: MONTHS[r.month] })}. {tr("Mood +{n}", { n: r.mood })}, {tr("Guests +{n}%", { n: r.guests })}</small></span>
               {on && joy.square >= 0 ? <button type="button" data-show="" onClick={() => { send({ do: "find", at: joy.square }); set({ panel: null }); }}>{tr("Show me")}</button> : <button type="button" disabled={!!joy.revel} onClick={() => send({ do: "revel", id })}>{town && joy.fee ? tr("Hold now, {n} mon", { n: number(joy.fee) }) : tr("Hold now")}</button>}
+              {joy.plan?.id === id && <Tasks joy={joy} />}
             </li>
           );
         })}
@@ -166,7 +175,8 @@ function Medals({ joy }: { joy: JoyView }) {
 /** Collection, festivals, mounts and medals of the player. */
 export default function Joy({ town }: { town: TownView | null }) {
   const joy = useIsland((s) => s.joy);
-  const [page, setPage] = useState<Page>(lastPage);
+  // While a festival is near, its page comes first.
+  const [page, setPage] = useState<Page>(() => (useIsland.getState().joy?.plan ? "revels" : lastPage));
   const { set, send } = useIsland.getState();
   useEffect(() => {
     useIsland.getState().send({ do: "seen" });

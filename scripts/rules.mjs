@@ -1113,3 +1113,31 @@ test("everyday wishes: every world has its own, they can be granted, and they do
   assert.equal(thank(town, 9999), null);
   void accept;
 });
+
+test("every festival has three wishes that any town can grant, and a plan outlasts a save", async () => {
+  const { TASKS, tasksOf, itemsOf } = await import(src("joy/plans"));
+  const { REVELS } = await import(src("joy/revels"));
+  const { cityItem } = await import(src("city/rules"));
+  const J = await import(src("joy/joy"));
+  for (const r of REVELS) {
+    assert.equal(TASKS[r.id]?.length, 3, r.id);
+    for (const task of TASKS[r.id]) for (const rank of [0, 1, 3, 6]) {
+      const items = itemsOf(task, r.realm, rank);
+      for (const id of items) assert.ok(cityItem(id), `${r.id}: ${id}`);
+      const card = cityItem(items.at(-1));
+      assert.ok(card.rank <= rank && (!card.realm || card.realm === r.realm), `${r.id}: ${card.id} at rank ${rank}`);
+    }
+  }
+  const world = makeIsland();
+  const joy = J.joyOf(world);
+  const at = 200 * world.size + 200;
+  joy.plan = { id: "cosplay", at, done: [], told: true };
+  assert.ok(tasksOf(world, 1, joy.plan, 0).every((q) => !q.done && q.have < q.want));
+  world.objects.push({ id: 91000, key: "building.park", variant: 0, facing: 0, x: 204, y: 204, mine: true });
+  const [park] = tasksOf(world, 1, joy.plan, 0);
+  assert.equal(park.have, park.want);
+  Object.assign(joy.plan, { done: [0] });
+  joy.stars.cosplay = 2;
+  const again = unpack(JSON.parse(JSON.stringify(pack(world)))).joy;
+  assert.deepEqual([again.plan, again.stars], [joy.plan, joy.stars]);
+});

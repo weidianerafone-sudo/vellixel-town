@@ -1,10 +1,12 @@
 import type { Town } from "../city/town";
+import { DAYS } from "../city/rules";
 import { tr } from "../i18n";
 import { goodOf, GOODS, SOURCES, type Good, type Realm, type Rider, type Source } from "../joy/goods";
-import { award, callRevel, comingUp, cook, dayOf, gain, guestsOf, hasMedal, joyOf, luckOf, MEDALS, moodOf, mount, pick, prowl, revelNow, sell, settleHunt, sourcesOf, stabled, use, wake, worldRealm, yearAt, yieldOf, type Hunt } from "../joy/joy";
-import type { Revel } from "../joy/revels";
+import { award, callRevel, comingUp, cook, dayOf, gain, guestsOf, hasMedal, joyOf, luckOf, MEDALS, monthsAt, moodOf, mount, pick, prowl, revelNow, sell, settleHunt, sourcesOf, stabled, use, wake, worldRealm, yearAt, yieldOf, type Hunt } from "../joy/joy";
+import { tasksOf, type TaskView } from "../joy/plans";
+import { AHEAD, type Revel } from "../joy/revels";
 import { useIsland, type Command } from "../state/store";
-import type { Placed, World } from "../world/types";
+import { isWay, type Placed, type World } from "../world/types";
 import type { SpriteKey } from "../art/registry";
 import type { Parade } from "./parade";
 
@@ -19,6 +21,12 @@ export interface JoyView {
   /** Tile in the middle of the festival, or -1 where no road leads past a building. */
   square: number;
   next: { id: string; days: number }[];
+  /** What is prepared now. `days` until it begins, 0 while it is held. */
+  plan: { id: string; at: number; days: number; stars: number; tasks: TaskView[] } | null;
+  /** Most stars of each festival. */
+  stars: Record<string, number>;
+  /** Day of the year, from 0, for the calendar. */
+  today: number;
   wins: Record<Realm, number>;
   hunt: (Hunt & { days: number }) | null;
   medals: { id: string; name: string; about: string; have: number; need: number; done: boolean }[];
@@ -85,15 +93,14 @@ export class Fair {
     const id = now?.revel.id ?? null;
     if (id !== this.on) {
       if (now) {
-        joy.been.add(now.revel.id);
-        s.say(tr("{name} begins! {about}.", { name: tr(now.revel.name), about: tr(now.revel.about) }));
-        this.cheer("good");
+        this.open(now.revel);
       } else {
         joy.gifts = [];
-        s.say(tr("The festival is over. The stalls are packed up."));
+        this.close();
       }
       this.on = id;
     }
+    this.prepare(day);
     if (now && joy.gifts.length < LYING && Math.random() < 0.55) {
       const k = this.parade.giftSpot();
       const good = pick("festival", realm, Math.random());
@@ -111,6 +118,72 @@ export class Fair {
       this.cheer("good");
     }
     this.stale = true;
+  }
+
+  private open(revel: Revel): void {
+    const joy = joyOf(this.world);
+    const s = useIsland.getState();
+    joy.been.add(revel.id);
+    if (joy.plan?.id !== revel.id) joy.plan = { id: revel.id, at: Math.max(0, this.parade.plaza()), done: [], told: true };
+    const stars = joy.plan.done.length;
+    s.say(tr(stars ? "{name} begins! {n} wishes are granted, and the first guests in costume are on their way." : "{name} begins! {about}.", { name: tr(revel.name), about: tr(revel.about), n: stars }));
+    // Nobody should miss it: the days slow down to the usual pace.
+    if (s.speed > 1) s.set({ speed: 1 });
+    this.parade.crowdIn = 6 + stars * 8;
+    this.cheer("good");
+  }
+
+  /** The last guests go home, and the town gets what it has earned. */
+  private close(): void {
+    const { world, town } = this;
+    const joy = joyOf(world);
+    const { plan } = joy;
+    const s = useIsland.getState();
+    joy.plan = null;
+    if (!plan) return s.say(tr("The festival is over. The stalls are packed up."));
+    const stars = plan.done.length;
+    joy.held[plan.id] = (joy.held[plan.id] ?? 0) + 1;
+    joy.stars[plan.id] = Math.max(joy.stars[plan.id] ?? 0, stars);
+    if (!stars) return s.say(tr("The festival is over. The stalls are packed up."));
+    gain(joy, "ticket", stars);
+    const tips = town ? Math.round((stars * (90 + town.pop * 0.6)) / 10) * 10 : 0;
+    town?.pay(-tips);
+    s.say(tr(town ? "The festival was a success: {n} of 3 stars! The guests left {m} mon and {n} tickets." : "The festival was a success: {n} of 3 stars! You keep {n} tickets.", { n: stars, m: tips }));
+    this.cheer("good");
+  }
+
+  /** People get ready for the next festival, and say what they would like to have for it. */
+  private prepare(day: number): void {
+    const { world, town } = this;
+    const joy = joyOf(world);
+    const realm = worldRealm(world);
+    const s = useIsland.getState();
+    const now = this.revel();
+    // A festival that is far away again needs no plan.
+    if (!now && joy.plan && (comingUp(realm, day).find((q) => q.revel.id === joy.plan!.id)?.days ?? 999) > AHEAD) joy.plan = null;
+    if (!now && !joy.plan && day >= 8 && (!town || town.city.guide < 0 || town.city.guide > 7)) {
+      const [first] = comingUp(realm, day);
+      if (first && first.days <= AHEAD) {
+        const at = this.parade.plaza();
+        if (at >= 0) {
+          joy.plan = { id: first.revel.id, at, done: [], told: true };
+          s.say(tr("{name} begins in {n} days! People have three wishes for it.", { name: tr(first.revel.name), n: first.days }));
+          this.cheer("good");
+        }
+      }
+    }
+    if (now && !joy.plan) joy.plan = { id: now.id, at: Math.max(0, this.parade.plaza()), done: [], told: true };
+    const { plan } = joy;
+    if (!plan) return;
+    // The road there was taken away, or there was none yet.
+    if (!isWay(world.mat[plan.at])) plan.at = Math.max(0, this.parade.plaza());
+    tasksOf(world, realm, plan, joy.held[plan.id] ?? 0).forEach((task, i) => {
+      if (task.done || task.have < task.want) return;
+      plan.done.push(i);
+      this.parade.crowdIn += now ? 16 : 0;
+      s.say(tr(now ? "A wish for the festival came true! A whole group in costume is coming to town." : "A wish for the festival came true! {n} of 3 are ready.", { n: plan.done.length }));
+      this.cheer("good");
+    });
   }
 
   /** Nobody stopped it, so a town pays for the roofs. */
@@ -168,11 +241,10 @@ export class Fair {
           const why = callRevel(joy, worldRealm(world), dayOf(world), c.id);
           if (!why) {
             town?.pay(fee);
-            joy.been.add(c.id);
             this.on = c.id;
-            this.cheer("good");
             const revel = this.revel();
-            if (revel) s.say(tr("{name} begins! {about}.", { name: tr(revel.name), about: tr(revel.about) }));
+            if (revel) this.open(revel);
+            this.prepare(dayOf(world));
           }
           answer(why);
         }
@@ -225,7 +297,8 @@ export class Fair {
     const at = sourcesOf(world);
     return {
       realm, goods: { ...joy.goods }, found: [...joy.found], boosts: joy.boosts.map((b) => ({ good: b.good, days: b.until - day })), mounts: { ...joy.mounts }, revel: now && { id: now.revel.id, left: now.left },
-      next: comingUp(realm, day).map(({ revel, days }) => ({ id: revel.id, days })), wins: { ...joy.wins }, square: this.parade.square, hunt: joy.hunt && { ...joy.hunt, days: Math.max(0, joy.hunt.until - day) },
+      next: comingUp(realm, day).map(({ revel, days }) => ({ id: revel.id, days })), wins: { ...joy.wins }, square: this.parade.square, stars: { ...joy.stars }, today: (monthsAt(day) % 12) * DAYS + (day % DAYS),
+      plan: joy.plan && { id: joy.plan.id, at: joy.plan.at, days: now ? 0 : comingUp(realm, day).find((q) => q.revel.id === joy.plan!.id)?.days ?? 0, stars: joy.plan.done.length, tasks: tasksOf(world, realm, joy.plan, joy.held[joy.plan.id] ?? 0) }, hunt: joy.hunt && { ...joy.hunt, days: Math.max(0, joy.hunt.until - day) },
       medals: MEDALS.map((m) => {
         const [have, need] = m.at(joy, world);
         return { id: m.id, name: m.name, about: m.about, have: Math.min(have, need), need, done: hasMedal(joy, m.id) };

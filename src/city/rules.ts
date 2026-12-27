@@ -18,6 +18,8 @@ export const ZONE_NAME = ["", "Homes", "Shops", "Workshops", "Farms"] as const;
 export const DAYS = 30;
 /** Seconds that one day takes at normal speed. */
 export const DAY_SECONDS = 1;
+/** Days are longer while a festival is on, so that there is time to look at it. */
+export const FEAST_PACE = 2.5;
 /** How much faster than normal the calendar runs at each speed. */
 export const PACES = [0, 1, 2, 4] as const;
 /** The first day is the first of March. */

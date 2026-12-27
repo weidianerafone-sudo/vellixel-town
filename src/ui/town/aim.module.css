@@ -91,6 +91,42 @@
   background: #cf4035;
 }
 
+/* The two sides of the plate while a festival is near. */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.top .head {
+  flex: 1 0 40px;
+}
+
+.top .sides + .head {
+  flex: none;
+  justify-content: center;
+  min-width: 40px;
+  margin: 0 -8px 0 0;
+}
+
+.sides {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.plate .sides button {
+  min-height: 40px;
+  padding: 0 4px;
+  background: #ecdcbc;
+}
+
+.plate .sides button[aria-pressed="true"] {
+  background: #373b60;
+  color: #fbf0d8;
+}
+
 /* The small plate: an icon with its bar. */
 .small.small {
   display: grid;
@@ -127,5 +163,11 @@
 
   .plate:not(.small) {
     gap: 4px;
+  }
+}
+
+@media (max-height: 520px) {
+  .plate[data-side="feast"] .act {
+    display: none;
   }
 }
