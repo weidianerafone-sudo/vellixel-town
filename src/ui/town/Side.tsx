@@ -62,8 +62,7 @@ export default function Side({ town, open }: { town: TownView | null; open: (p: 
     { id: "quests", name: "Missions", icon: "scroll", badge: quests.filter((q) => q.have >= q.need).length, hot: true },
     { id: "services", name: "Services", icon: "upgrade", badge: 0 },
     { id: "eras", name: "Ages", icon: "clock", badge: town.era.why || town.place === "moon" ? 0 : "!", hot: true },
-    { id: "heaven", name: "Clouds", icon: "rocket", badge: town.heaven.here ? town.heaven.courts.filter((c) => c.ask && c.ask.have >= c.ask.need).length : !town.heaven.known && !town.heaven.why ? "!" : 0, hot: true },
-    ...(town.abyss.known || !town.abyss.why ? [{ id: "abyss" as Panel, name: "Dome", icon: "sub" as IconName, badge: town.abyss.here ? town.abyss.breaches.length : !town.abyss.known ? "!" : 0, hot: true }] : []),
+    { id: "worlds", name: "Worlds", icon: "globe", hot: true, badge: town.heaven.here ? town.heaven.courts.filter((c) => c.ask && c.ask.have >= c.ask.need).length : town.abyss.here ? town.abyss.breaches.length : town.region.some((r) => !r.town && !r.why) ? "!" : 0 },
   ];
   return (
     <nav className={t.side} aria-label={tr("People and quests")}>

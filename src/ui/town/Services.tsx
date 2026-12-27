@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { countryOf, type Land } from "../../city/realm";
+import { realmOf, type Realm } from "../../joy/goods";
 import { defOf, type SpriteKey } from "../../art/registry";
 import { SERVICES } from "../../city/rules";
 import { BEST, GROUPS, type Gain, type Upgrade } from "../../city/upgrades";
@@ -9,6 +11,7 @@ import Icon from "../Icon";
 import { Thumb } from "../Inventory";
 import PanelHead from "../PanelHead";
 import s from "./services.module.css";
+import WorldTabs, { worldOpen } from "./WorldTabs";
 import { lookAtZone } from "./ZoneBar";
 
 const look = (u: Upgrade) => {
@@ -41,11 +44,11 @@ export function Gains({ list }: { list: Gain[] }) {
   );
 }
 
-export function UpgradeButton({ of: u, free, name }: { of: Upgrade; free?: boolean; name?: string }) {
+export function UpgradeButton({ of: u, free, name, land }: { of: Upgrade; free?: boolean; name?: string; land?: Land }) {
   const { send } = useIsland.getState();
   if (u.price === null) return <span className={s.best}>{tr("As good as it gets")}</span>;
   return (
-    <button type="button" className={s.up} data-upgrade={u.id} disabled={!!u.why} title={u.why ? tr(u.why) : undefined} aria-label={name ? `${tr("Upgrade")}: ${name}` : undefined} onClick={() => send({ do: "upgrade", id: u.id })}>
+    <button type="button" className={s.up} data-upgrade={u.id} disabled={!!u.why} title={u.why ? tr(u.why) : undefined} aria-label={name ? `${tr("Upgrade")}: ${name}` : undefined} onClick={() => send({ do: "upgrade", id: u.id, land })}>
       <Icon name="upgrade" size={16} /> {tr("Upgrade")} <Icon name="coin" size={16} />{free ? tr("Free") : number(u.price)}
     </button>
   );
@@ -55,8 +58,18 @@ export function UpgradeButton({ of: u, free, name }: { of: Upgrade; free?: boole
 export default function Services({ town }: { town: TownView }) {
   const [group, setGroup] = useState<string | null>(null);
   const [opened, setOpened] = useState<SpriteKey | null>(null);
-  const { set } = useIsland.getState();
-  const all = town.upgrades;
+  const { set, send } = useIsland.getState();
+  // The other towns are read from the save once the list is open.
+  useEffect(() => send({ do: "survey" }), [send]);
+  const [world, setWorld] = useState<Realm>(realmOf(town.place));
+  const lands = town.region.filter((r) => r.town && realmOf(r.id) === world).map((r) => r.id);
+  const [asked, setLand] = useState<Land>(town.place);
+  const land = lands.includes(asked) ? asked : lands.includes(town.place) ? town.place : lands[0];
+  const here = land === town.place;
+  const listOf = (id: Land) => (id === town.place ? town.upgrades : (town.afar[id] ?? []));
+  const all = land ? listOf(land) : [];
+  const can = (r: Realm) => town.region.filter((q) => q.town && realmOf(q.id) === r).reduce((n, q) => n + listOf(q.id).filter((u) => u.price !== null && !u.why).length, 0);
+  const go = () => send({ do: "travel", to: land });
   const groups = GROUPS.map((g) => ({ ...g, list: all.filter((u) => g.needs.includes(SERVICES[u.key]!.need)) })).filter((g) => g.list.length);
   const list = groups.find((g) => g.name === group)?.list ?? all;
   const byKind = new Map<SpriteKey, Upgrade[]>();
@@ -66,12 +79,23 @@ export default function Services({ town }: { town: TownView }) {
     <section className={`${css.panel} ${css.menu}`} aria-label={tr("Services")} data-services="">
       <PanelHead title={tr("Services of the town")} />
       <p className={css.aside}>{tr("Each step gives a building more space and a wider reach, and makes it prettier.")}</p>
-      {!all.length && (
+      <WorldTabs value={world} here={town.place} open={(r) => worldOpen(town, r)} badge={can} pick={(r) => { setWorld(r); setGroup(null); setOpened(null); }} />
+      {lands.length > 1 && (
+        <div className={s.groups} role="group" aria-label={tr("Towns")}>
+          {lands.map((id) => <button key={id} type="button" data-town={id} aria-pressed={id === land} onClick={() => { setLand(id); setGroup(null); setOpened(null); }}>{tr(countryOf(id).name)}</button>)}
+        </div>
+      )}
+      {!land ? (
+        <>
+          <p>{tr("You have no town in this world yet.")}</p>
+          <div className={css.actions}><button type="button" className={css.main} onClick={() => set({ panel: "worlds" })}><Icon name="globe" size={16} /> {tr("Change worlds")}</button></div>
+        </>
+      ) : !all.length ? (
         <>
           <p>{tr("There are no services yet. Build a well, a clinic or a school first.")}</p>
-          <div className={css.actions}><button type="button" className={css.main} onClick={() => set({ panel: "inventory" })}>{tr("Build")}</button></div>
+          <div className={css.actions}>{here ? <button type="button" className={css.main} onClick={() => set({ panel: "inventory" })}>{tr("Build")}</button> : <button type="button" className={css.main} onClick={go}>{tr("Go there")}</button>}</div>
         </>
-      )}
+      ) : !here && <p className={s.afar}><span>{tr("These stand in another town. You can upgrade them from here.")}</span><button type="button" data-visit="" onClick={go}>{tr("Go there")}</button></p>}
       {groups.length > 1 && (
         <div className={s.groups} role="group" aria-label={tr("Kinds of services")}>
           <button type="button" aria-pressed={group === null} onClick={() => setGroup(null)}>{tr("Everything")}</button>
@@ -84,7 +108,7 @@ export default function Services({ town }: { town: TownView }) {
           const [first] = units;
           const name = tr(defOf(key).label);
           return (
-            <li key={key} data-kind={key}>
+            <li key={`${land}-${key}`} data-kind={key}>
               <span className={s.face}><Thumb id={key} /></span>
               <div className={s.head}>
                 <h3>{units.length === 1 && first.given ? first.given : name}{units.length > 1 && <small> x{units.length}</small>}</h3>
@@ -93,9 +117,9 @@ export default function Services({ town }: { town: TownView }) {
               <Gains list={first.gains} />
               <div className={s.foot}>
                 {units.length > 1 && <button type="button" aria-expanded={opened === key} onClick={() => setOpened(opened === key ? null : key)}>{tr(opened === key ? "Show less" : "Show each one")}</button>}
-                {SERVICES[key]!.range > 0 && <button type="button" className={s.show} data-see="" onClick={() => lookAtZone(first.id)}><Icon name="zone" size={16} /> {tr("See zone")}</button>}
-                <button type="button" onClick={() => look(first)}>{tr("Look")}</button>
-                <UpgradeButton of={first} free={town.sandbox} name={name} />
+                {here && SERVICES[key]!.range > 0 && <button type="button" className={s.show} data-see="" onClick={() => lookAtZone(first.id)}><Icon name="zone" size={16} /> {tr("See zone")}</button>}
+                {here && <button type="button" onClick={() => look(first)}>{tr("Look")}</button>}
+                <UpgradeButton of={first} free={town.sandbox} land={land} name={name} />
               </div>
               {opened === key && units.length > 1 && (
                 <ol className={s.each}>
@@ -103,9 +127,9 @@ export default function Services({ town }: { town: TownView }) {
                     <li key={u.id}>
                       <span>{u.given ?? `${name} ${i + 1}`}</span>
                       <Stars grade={u.grade} />
-                      {SERVICES[key]!.range > 0 && <button type="button" onClick={() => lookAtZone(u.id)}>{tr("See zone")}</button>}
-                      <button type="button" onClick={() => look(u)}>{tr("Look")}</button>
-                      <UpgradeButton of={u} free={town.sandbox} name={u.given ?? `${name} ${i + 1}`} />
+                      {here && SERVICES[key]!.range > 0 && <button type="button" onClick={() => lookAtZone(u.id)}>{tr("See zone")}</button>}
+                      {here && <button type="button" onClick={() => look(u)}>{tr("Look")}</button>}
+                      <UpgradeButton of={u} free={town.sandbox} land={land} name={u.given ?? `${name} ${i + 1}`} />
                     </li>
                   ))}
                 </ol>

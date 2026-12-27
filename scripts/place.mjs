@@ -172,7 +172,7 @@ for (const mode of ["free", "city"]) {
       check(`one press leads to ${to}`, there);
       await wait(600);
     }
-  } else check("the way to the clouds is always at hand", (await page.locator('nav [data-opens="heaven"]').count()) === 1);
+  } else check("the way to the clouds is always at hand", (await page.locator('nav [data-opens="worlds"]').count()) === 1);
 }
 check("nothing in the console", !problems.length, problems.slice(0, 4));
 await browser.close();

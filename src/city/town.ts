@@ -1,3 +1,4 @@
+import { REALM_IDS, type Realm } from "../joy/goods";
 import { lay, type Laid, type Quarter } from "../world/quarter";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
 import { isPlant, itemOf } from "../art/catalog";
@@ -2143,11 +2144,12 @@ export class Town {
   // Missions
 
   /** The next few missions with how far they are. */
-  quests(): { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string }[] {
+  quests(): { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string; world: Realm }[] {
     this.fresh();
-    return QUESTS.filter((q) => !this.city.quests.has(q.id)).slice(0, 3).map((q: Quest) => {
+    // Three at a time in every world.
+    return REALM_IDS.flatMap((w) => QUESTS.filter((q) => (q.world ?? 1) === w && !this.city.quests.has(q.id)).slice(0, 3)).map((q: Quest) => {
       const need = q.need;
-      return { id: q.id, text: q.text, with: { n: need, ...q.with }, have: Math.min(need, Math.floor(q.have(this))), need, gift: q.gift, item: q.item };
+      return { id: q.id, text: q.text, with: { n: need, ...q.with }, have: Math.min(need, Math.floor(q.have(this))), need, gift: q.gift, item: q.item, world: q.world ?? 1 };
     });
   }
 

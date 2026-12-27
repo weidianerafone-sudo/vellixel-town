@@ -15,7 +15,8 @@ import type { Ending, Move, TaleView } from "../city/story";
 import type { FavourView } from "../city/favours";
 import type { Age, EraView } from "../city/eras";
 import type { AbyssView, Depth, Part } from "../city/abyss";
-import type { Rider } from "../joy/goods";
+import type { Realm, Rider } from "../joy/goods";
+import type { Afar } from "../city/afar";
 import type { JoyView } from "../engine/fair";
 import type { Court, HeavenView, Sign } from "../city/heaven";
 import type { LifeView } from "../city/life";
@@ -70,7 +71,7 @@ export interface TownView {
   advice: Advice;
   /** Step of the guide, or -1. */
   guide: number;
-  quests: { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string }[];
+  quests: { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string; world: Realm }[];
   questsDone: number;
   events: { kind: EventKind; price: number; handled: boolean; boss: boolean; days: number; lots: number; at?: number; /** Fields under mud. */ fields?: number; /** Beds that guests ask for, and days until they come. */ need?: number; way?: number }[];
   feastPrice: number;
@@ -102,6 +103,8 @@ export interface TownView {
   guard: [have: number, need: number];
   region: Stop[];
   upgrades: Upgrade[];
+  /** The same for the other towns, while the list is open. */
+  afar: Afar;
   tale: TaleView;
   life: LifeView;
   mood: Mood;
@@ -154,7 +157,10 @@ export type Command =
   | { do: "finish"; end?: Ending }
   | { do: "fight"; move: Move }
   | { do: "fix"; what: EventKind }
-  | { do: "shut" | "upgrade"; id: number }
+  | { do: "shut"; id: number }
+  /** `land` is the town it stands in, when that is not the one on screen. */
+  | { do: "upgrade"; id: number; land?: Land }
+  | { do: "survey" }
   | { do: "disasters" | "aging" | "seasons"; on: boolean }
   | { do: "era"; to: number }
   | { do: "look"; at: number }

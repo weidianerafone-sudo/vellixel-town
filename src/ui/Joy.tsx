@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { number, tr } from "../i18n";
-import { goodOf, GOODS, MOUNT_STATS, MOUNTS, mountRealm, REALM_NAME, RIDERS, SOURCES, type Good, type Source } from "../joy/goods";
-import { revelOf } from "../joy/revels";
+import { goodOf, GOODS, MOUNT_STATS, MOUNTS, mountRealm, REALM_IDS, REALM_NAME, RIDERS, SOURCES, type Good, type Realm, type Source } from "../joy/goods";
+import { revelOf, revelsOf } from "../joy/revels";
 import { useIsland, type TownView } from "../state/store";
 import type { JoyView } from "../engine/fair";
 import GoodIcon from "./GoodIcon";
@@ -10,6 +10,10 @@ import Icon from "./Icon";
 import { Thumb } from "./Inventory";
 import h from "./joy.module.css";
 import PanelHead from "./PanelHead";
+import type { Land } from "../city/realm";
+import WorldTabs, { worldOpen } from "./town/WorldTabs";
+
+const LANDS: Record<Realm, Land> = { 1: "home", 2: "moon", 3: "sky", 4: "deep" };
 
 type Page = "goods" | "revels" | "mounts" | "medals";
 const PAGES: { id: Page; name: string }[] = [{ id: "goods", name: "Collection" }, { id: "revels", name: "Festivals" }, { id: "mounts", name: "Mounts" }, { id: "medals", name: "Medals" }];
@@ -45,9 +49,9 @@ function Detail({ good, joy, town }: { good: Good; joy: JoyView; town: boolean }
 
 function Goods({ joy, town }: { joy: JoyView; town: boolean }) {
   const [source, setSource] = useState<Source | null>(null);
-  const [scope, setScope] = useState<"all" | "every" | "locked">("all");
+  const [scope, setScope] = useState<"all" | "every" | Realm>("all");
   const [open, setOpen] = useState<string | null>(null);
-  const list = GOODS.filter((g) => (!source || g.source === source) && (scope === "all" || (scope === "every") === (g.realm === null)));
+  const list = GOODS.filter((g) => (!source || g.source === source) && (scope === "all" || (scope === "every" ? g.realm === null : g.realm === scope)));
   const picked = open ? goodOf(open) : undefined;
   const from = SOURCES.find((s) => s.id === source);
   return (
@@ -63,7 +67,7 @@ function Goods({ joy, town }: { joy: JoyView; town: boolean }) {
         {SOURCES.map((s) => <button key={s.id} type="button" data-source={s.id} aria-pressed={source === s.id} onClick={() => setSource(source === s.id ? null : s.id)}>{tr(s.name)}</button>)}
       </div>
       <div className={h.kinds} role="group" aria-label={tr("Where it works")}>
-        {([["all", "All worlds"], ["every", "Works everywhere"], ["locked", "Bound to one world"]] as const).map(([id, name]) => <button key={id} type="button" data-scope={id} aria-pressed={scope === id} onClick={() => setScope(id)}>{tr(name)}</button>)}
+        {([["all", "All worlds"], ["every", "Works everywhere"], ...REALM_IDS.map((r) => [r, REALM_NAME[r]] as const)] as const).map(([id, name]) => <button key={id} type="button" data-scope={id} aria-pressed={scope === id} onClick={() => setScope(id)}>{tr(name)}</button>)}
       </div>
       {from && <p className={css.aside}>{tr(from.about)}{!["festival", "foe"].includes(from.id) ? `. ${joy.sources[from.id] ? tr("{n} buildings on this island", { n: joy.sources[from.id] }) : tr("None on this island yet")}.` : "."}</p>}
       {picked && <Detail good={picked} joy={joy} town={town} />}
@@ -88,11 +92,22 @@ function Goods({ joy, town }: { joy: JoyView; town: boolean }) {
 
 function Revels({ joy, town }: { joy: JoyView; town: boolean }) {
   const { send, set } = useIsland.getState();
+  const [world, pick] = useState<Realm>(joy.realm);
+  const land: Land = LANDS[joy.realm];
+  const view = useIsland((s) => s.town);
   return (
     <>
+      <WorldTabs value={world} here={land} pick={pick} open={view ? (r) => worldOpen(view, r) : undefined} />
       <p className={css.aside}>{tr("Stalls go up along the streets, people come in costume, and gifts lie on the roads. Tap a gift to keep it.")}{joy.revel && joy.square < 0 && <> <b>{tr("The festival needs a road with buildings beside it.")}</b></>}</p>
       <ul className={h.revels}>
-        {joy.next.map(({ id, days }) => {
+        {world !== joy.realm && revelsOf(world).map((r) => (
+          <li key={r.id} data-revel={r.id}>
+            <span className={h.face} aria-hidden="true"><Thumb id={`festival.${r.realm}.${r.stalls[0]}`} /></span>
+            <span><b>{tr(r.name)}</b><small>{tr(r.about)}</small><small>{tr("Mood +{n}", { n: r.mood })}, {tr("Guests +{n}%", { n: r.guests })}</small></span>
+            <button type="button" onClick={() => set({ panel: "worlds" })}>{tr("Change worlds")}</button>
+          </li>
+        ))}
+        {world === joy.realm && joy.next.map(({ id, days }) => {
           const r = revelOf(id)!;
           const on = joy.revel?.id === id;
           return (

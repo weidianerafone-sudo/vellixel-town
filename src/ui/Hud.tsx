@@ -36,6 +36,7 @@ import Market from "./town/Market";
 import Hall from "./town/Hall";
 import MoneyBook from "./town/MoneyBook";
 import { Dawn, Eras } from "./town/Eras";
+import Travel from "./town/Travel";
 import Worlds from "./Worlds";
 import { FreeRocket, Heaven, Sunrise } from "./town/Heaven";
 import Promotion from "./town/Promotion";
@@ -197,6 +198,7 @@ export default function Hud() {
         {panel === "joy" && <Joy town={city || null} />}
         {panel === "hunt" && <Hunt />}
         {!city && panel === "worlds" && <Worlds />}
+        {city && panel === "worlds" && <Travel town={city} />}
         {city && panel === "eras" && <Eras town={city} />}
         {city && panel === "services" && <Services town={city} />}
         {!city && time && panel === "eras" && <FreeEras time={time} />}

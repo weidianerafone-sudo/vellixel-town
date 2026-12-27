@@ -5,6 +5,8 @@ const INK: Record<string, string> = {
 };
 
 const ART = {
+  /** The way between the worlds. */
+  globe: ["     aaaaaa     ", "   aahhaaffaa   ", "  ahhhhaaafffa  ", " ahhhhhhaaaafaa ", " aahhhhaaaaaaaa ", "aaaahhaaaahhhaaa", "aaaaahaaahhhhhaa", "afaaaaaaahhhhhaa", "affaahhaaahhhaaa", "aaaahhhhaaahaaaa", " aahhhhhaaaaaaa ", " aaahhhaaaaaffa ", "  aaahhaaaaffa  ", "   aaaaaaaaaa   ", "     aaaaaa     "],
   /** The mark of Vellixel: a V in shrine red that holds a cherry blossom. src/app/icon.svg is the same drawing. */
   logo: ["       kk       ", "oorr kkkkkk rrnn", "oorr kkyykk rrnn", " oorr kyyk rrnn ", " oorr kkkk rrnn ", "  oorr    rrnn  ", "  oorr    rrnn  ", "   oorr  rrnn   ", "   oorr  rrnn   ", "    oorrrrnn    ", "    oorrrrnn    ", "     oorrnn     ", "     oorrnn     ", "      oorr      ", "      oorr      ", "       or       "],
   torii: ["", " bbbbbbbbbbbbbb ", "bbbbbbbbbbbbbbbb", "  rrrrrrrrrrrr  ", "   rr  dd  rr   ", "   rr  dd  rr   ", " oooooooooooooo ", " rrrrrrrrrrrrrr ", "   or      or   ", "   or      or   ", "   or      or   ", "   or      or   ", "   or      or   ", "   or      or   ", "  ssss    ssss  "],

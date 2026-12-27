@@ -17,6 +17,7 @@ import { duty, lifeView, stateOf } from "../city/life";
 import { moodOf, type Mood } from "../city/voices";
 import { begin, check, fight, finish, taleView } from "../city/story";
 import type { Town } from "../city/town";
+import { afarOf, closeAfar, upgradeAfar } from "../city/afar";
 import { upgrade, upgradeOf, upgradesOf } from "../city/upgrades";
 import { zoneOfBuilding } from "../city/zones";
 import { number, tr } from "../i18n";
@@ -161,7 +162,7 @@ export class Mayor {
     check(town);
     const { city } = town;
     return {
-      upgrades: upgradesOf(town), money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, fed: town.fed, season: seasonNow(town), eats: Math.round(town.pop * appetite(town)), paddyPrice: priceNow(town, "ground.paddy", RICE.price), dryPaddies: town.dryPaddies, paddies: town.paddies, crowded: town.crowded, beds: bedsOf(town), rice: city.rice,
+      upgrades: upgradesOf(town), afar: useIsland.getState().panel === "services" ? afarOf(town) : (closeAfar(), {}), money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, fed: town.fed, season: seasonNow(town), eats: Math.round(town.pop * appetite(town)), paddyPrice: priceNow(town, "ground.paddy", RICE.price), dryPaddies: town.dryPaddies, paddies: town.paddies, crowded: town.crowded, beds: bedsOf(town), rice: city.rice,
       demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide, quests: town.quests(), questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
       events: city.events.map((e) => ({ kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, boss: !!e.boss, days: Math.max(0, e.until - city.day), lots: e.lots.length, fields: e.fields?.length, ...(e.kind === "lord" ? { need: e.need, way: e.stays ? 0 : wayOf(town, e) } : {}), at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
@@ -320,7 +321,7 @@ export class Mayor {
         answer(town.fix(c.what));
         break;
       case "upgrade":
-        answer(upgrade(town, c.id));
+        answer(c.land && c.land !== city.place ? upgradeAfar(town, c.land, c.id) : upgrade(town, c.id));
         break;
       case "shut":
         town.toggle(c.id);
@@ -328,6 +329,9 @@ export class Mayor {
       case "disasters":
         city.disasters = c.on;
         break;
+      case "survey":
+        this.stale = true;
+        return true;
       case "look":
         this.look(c.at);
         return true;

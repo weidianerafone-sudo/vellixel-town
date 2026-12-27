@@ -73,7 +73,8 @@ for (const tab of ["goods", "revels", "mounts", "medals"]) {
   await fits(`joy-${tab}`);
 }
 await set({ panel: null });
-await press(side.locator('[data-opens="abyss"]'));
+await press(side.locator('[data-opens="worlds"]'));
+await press(page.locator('[data-detail="abyss"]'));
 await fits("before");
 await press(page.locator('[data-abyss] [data-travel="deep"]'));
 await page.waitForTimeout(1200);

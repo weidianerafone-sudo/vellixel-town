@@ -1,7 +1,9 @@
 import type { CityItem } from "./rules";
 import { Zone } from "./rules";
 import { tradeOf } from "./mana";
-import { KINS } from "./realm";
+import { KINS, type Land as Place } from "./realm";
+import type { Realm } from "../joy/goods";
+import { PART_IDS } from "./abyss";
 import type { Town } from "./town";
 
 /** One lesson for a new player. It ends by doing the thing, never by pressing "next". */
@@ -40,6 +42,8 @@ export interface Quest {
   need: number;
   have: (t: Town) => number;
   gift: number;
+  /** The world it belongs to. Japan when nothing is said. */
+  world?: Realm;
   /** Card that helps. */
   item?: CityItem["id"];
 }
@@ -53,6 +57,8 @@ const lots = (tier: number, zone?: Zone) => (t: Town) => {
 const people = (t: Town) => t.pop;
 const folk = (t: Town) => KINS.reduce((s, k) => s + t.city.gate.kin[k], 0);
 const rank = (t: Town) => t.city.rank;
+
+const been = (place: Place) => (t: Town) => (t.city.place === place || t.city.sisters.some((s) => s.id === place) ? 1 : 0);
 
 export const QUESTS: Quest[] = [
   { id: "pop25", text: "Welcome {n} residents", need: 25, have: people, gift: 150, item: "zone.home" },
@@ -82,19 +88,19 @@ export const QUESTS: Quest[] = [
   { id: "harbor", text: "Build a harbour", need: 1, have: things("building.harbor"), gift: 900, item: "building.harbor" },
   { id: "best", text: "Let {n} buildings reach level 3", need: 5, have: lots(3), gift: 1500 },
   { id: "merchant", text: "Become a {rank}", with: { rank: "Merchant town" }, need: 3, have: rank, gift: 2000 },
-  { id: "gate", text: "Build a magic gate", need: 1, have: things("building.moongate"), gift: 2500, item: "building.moongate" },
-  { id: "visit", text: "Step through the gate to the magic world", need: 1, have: (t) => (t.city.sisters.some((s) => s.id === "moon") || t.city.place === "moon" ? 1 : 0), gift: 3000 },
-  { id: "sold", text: "Earn {n} mon a month at the gate", need: 200, have: (t) => tradeOf(t).earns, gift: 1500 },
-  { id: "kin", text: "Let {n} folk from over there settle", need: 40, have: folk, gift: 2000, item: "building.tavern" },
+  { id: "gate", world: 2, text: "Build a magic gate", need: 1, have: things("building.moongate"), gift: 2500, item: "building.moongate" },
+  { id: "visit", world: 2, text: "Step through the gate to the magic world", need: 1, have: (t) => (t.city.sisters.some((s) => s.id === "moon") || t.city.place === "moon" ? 1 : 0), gift: 3000 },
+  { id: "sold", world: 2, text: "Earn {n} mon a month at the gate", need: 200, have: (t) => tradeOf(t).earns, gift: 1500 },
+  { id: "kin", world: 2, text: "Let {n} folk from over there settle", need: 40, have: folk, gift: 2000, item: "building.tavern" },
   { id: "temple", text: "Build a temple", need: 1, have: things("building.temple"), gift: 2000, item: "building.temple" },
-  { id: "mana", text: "Build mana works", need: 1, have: things("building.manaworks"), gift: 3000, item: "building.manaworks" },
-  { id: "dome", text: "Protect the town with a barrier pylon", need: 1, have: things("building.pylon"), gift: 2500, item: "building.pylon" },
-  { id: "guild", text: "Build an adventurers' guild", need: 1, have: things("building.guild"), gift: 2500, item: "building.guild" },
+  { id: "mana", world: 2, text: "Build mana works", need: 1, have: things("building.manaworks"), gift: 3000, item: "building.manaworks" },
+  { id: "dome", world: 2, text: "Protect the town with a barrier pylon", need: 1, have: things("building.pylon"), gift: 2500, item: "building.pylon" },
+  { id: "guild", world: 2, text: "Build an adventurers' guild", need: 1, have: things("building.guild"), gift: 2500, item: "building.guild" },
   { id: "castle", text: "Build the castle", need: 1, have: things("building.castle"), gift: 4000, item: "building.castle" },
   { id: "tram", text: "Build {n} tram stations", need: 2, have: things("building.station"), gift: 4000, item: "building.station" },
-  { id: "dragon", text: "Build a dragon landing pad", need: 1, have: things("building.dragonpad"), gift: 5000, item: "building.dragonpad" },
+  { id: "dragon", world: 2, text: "Build a dragon landing pad", need: 1, have: things("building.dragonpad"), gift: 5000, item: "building.dragonpad" },
   { id: "pop2000", text: "Welcome {n} residents", need: 2000, have: people, gift: 4000, item: "zone.home" },
-  { id: "ally", text: "Become an ally in the magic world", need: 400, have: (t) => t.city.gate.rep, gift: 8000 },
+  { id: "ally", world: 2, text: "Become an ally in the magic world", need: 400, have: (t) => t.city.gate.rep, gift: 8000 },
   { id: "nobles", text: "Let {n} nobles live here", need: 300, have: (t) => t.classes[2], gift: 8000, item: "zone.home" },
   { id: "all", text: "Found a town in all {n} countries", need: 5, have: (t) => 1 + t.city.sisters.length, gift: 20000 },
   { id: "province", text: "Become a {rank}", with: { rank: "Provincial capital" }, need: 5, have: rank, gift: 6000 },
@@ -108,5 +114,14 @@ export const QUESTS: Quest[] = [
   { id: "wheel", text: "Build the Ferris wheel", need: 1, have: things("building.wheel"), gift: 20000, item: "building.wheel" },
   { id: "age4", text: "Begin the age of {name}", with: { name: "Reiwa and beyond" }, need: 4, have: (t) => t.city.eras.length, gift: 40000 },
   { id: "finds", text: "See {n} inventions made here", need: 16, have: (t) => t.city.finds.size, gift: 50000 },
-  { id: "rocket", text: "Build the rocket base", need: 1, have: things("building.rocket"), gift: 40000, item: "building.rocket" },
+  { id: "rocket", world: 3, text: "Build the rocket base", need: 1, have: things("building.rocket"), gift: 40000, item: "building.rocket" },
+  { id: "skytown", world: 3, text: "Found a town above the clouds", need: 1, have: been("sky"), gift: 10000 },
+  { id: "wishes", world: 3, text: "Grant {n} wishes of the courts", need: 3, have: (t) => Object.values(t.city.heaven.courts).reduce((s, n) => s + n, 0), gift: 8000 },
+  { id: "signs", world: 3, text: "Light {n} stars in the constellations", need: 6, have: (t) => Object.values(t.city.heaven.signs).reduce((s, n) => s + n, 0), gift: 10000 },
+  { id: "sunback", world: 3, text: "Bring the sun back above the clouds", need: 1, have: (t) => +t.city.heaven.sun, gift: 50000 },
+  { id: "dock", world: 4, text: "Build a submarine dock", need: 1, have: things("building.subdock"), gift: 8000, item: "building.subdock" },
+  { id: "deeptown", world: 4, text: "Found a town on the sea floor", need: 1, have: been("deep"), gift: 10000 },
+  { id: "pearls", world: 4, text: "Keep {n} pearls in store", need: 60, have: (t) => t.city.abyss.pearls, gift: 6000 },
+  { id: "sealed", world: 4, text: "Seal {n} cracks in the walls", need: 3, have: (t) => t.city.abyss.sealed, gift: 10000 },
+  { id: "stronger", world: 4, text: "Strengthen the domes {n} times", need: 4, have: (t) => PART_IDS.reduce((s, id) => s + t.city.abyss[id], 0), gift: 20000 },
 ];

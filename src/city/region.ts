@@ -75,15 +75,16 @@ export function settleCountry(world: World, place: Abroad, seed: number): City {
 export function barred(t: Town, to: Place): string | null {
   const c = countryOf(to);
   if (to === t.city.place) return "You are here already";
+  // A town that was founded once can be reached from every world.
+  if (t.city.sisters.some((s) => s.id === to)) return null;
   if (to === "sky" || t.city.place === "sky") {
     const why = rocketBarred(t, to);
-    if (why || t.city.sisters.some((s) => s.id === to)) return why;
+    if (why) return why;
   }
   if (to === "deep" || t.city.place === "deep") {
     const why = subBarred(t, to);
-    if (why || t.city.sisters.some((s) => s.id === to)) return why;
+    if (why) return why;
   }
-  if (t.city.sisters.some((s) => s.id === to)) return to === "moon" || t.city.place === "moon" ? gateBarred(t) : null;
   if (!t.allows(c.rank)) return `Opens at ${RANKS[c.rank].name}`;
   if (t.city.place === "moon") return "Go home first";
   if (to === "moon" && gateBarred(t)) return gateBarred(t);
