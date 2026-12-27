@@ -1,19 +1,50 @@
 import { useState } from "react";
 import { realmOf, type Realm } from "../../joy/goods";
 import { QUESTS } from "../../city/guide";
+import { forWorld, lessonKey, lessonsOf } from "../../city/lessons";
+import { RANKS } from "../../city/rules";
 import { number, tr } from "../../i18n";
 import { useIsland, type TownView } from "../../state/store";
 import css from "../hud.module.css";
 import Icon from "../Icon";
+import { Thumb } from "../Inventory";
+import { teachMe } from "./Advice";
 import PanelHead from "../PanelHead";
 import { showTab } from "./BuildMenu";
 import t from "./town.module.css";
 import WorldTabs, { worldOpen } from "./WorldTabs";
 
+/** What Kon can teach in one world. */
+function School({ town, world }: { town: TownView; world: Realm }) {
+  const { set, send } = useIsland.getState();
+  const here = realmOf(town.place) === world;
+  return (
+    <ul className={t.school}>
+      {lessonsOf(world).map((q) => {
+        const done = town.lessons.includes(lessonKey(q.id, world));
+        const now = here && town.lesson?.id === q.id;
+        const small = town.rank < q.rank;
+        return (
+          <li key={q.id} data-lesson-card={q.id} data-done={done || undefined} data-on={now || undefined}>
+            <span className={t.slate} aria-hidden="true"><Thumb id={forWorld(q.face, world)} /></span>
+            <span><b>{tr(q.name)}</b><small>{tr(q.about)}</small><small>{done ? tr("Learned") : small ? tr("From rank: {rank}", { rank: RANKS[q.rank].name }) : tr("{n} steps, {m} mon", { n: q.steps.length, m: q.gift })}</small></span>
+            {!here
+              ? <button type="button" onClick={() => set({ panel: "worlds" })}>{tr("Change worlds")}</button>
+              : now
+                ? <button type="button" onClick={() => teachMe(town)}>{tr("Go on")}</button>
+                : <button type="button" data-begin={q.id} disabled={small} onClick={() => { send({ do: "learn", id: q.id }); set({ panel: null }); }}>{tr(done ? "Again" : "Learn")}</button>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Three goals at a time, each with a gift from the lord. */
 export default function Quests({ town }: { town: TownView }) {
   const { set, send } = useIsland.getState();
   const [world, pick] = useState<Realm>(realmOf(town.place));
+  const [page, turn] = useState<"quests" | "school">("quests");
   const list = town.quests.filter((q) => q.world === world);
   const all = QUESTS.filter((q) => (q.world ?? 1) === world).length;
   return (
@@ -21,7 +52,12 @@ export default function Quests({ town }: { town: TownView }) {
       <PanelHead title={tr("Missions")} />
       <p className={css.aside}>{tr("{n} of {m} done. Each one brings a gift from the lord.", { n: town.questsDone, m: QUESTS.length })}</p>
       <WorldTabs value={world} here={town.place} pick={pick} open={(r) => worldOpen(town, r)} badge={(r) => town.quests.filter((q) => q.world === r && q.have >= q.need).length} />
-      <ul className={t.quests}>
+      <div className={t.pages} role="group" aria-label={tr("Missions")}>
+        <button type="button" data-page="quests" aria-pressed={page === "quests"} onClick={() => turn("quests")}>{tr("Missions")}</button>
+        <button type="button" data-page="school" aria-pressed={page === "school"} onClick={() => turn("school")}>{tr("Learn from Kon")}</button>
+      </div>
+      {page === "school" && <School town={town} world={world} />}
+      {page === "quests" && <ul className={t.quests}>
         {list.map((q) => {
           const done = q.have >= q.need;
           return (
@@ -35,8 +71,8 @@ export default function Quests({ town }: { town: TownView }) {
             </li>
           );
         })}
-      </ul>
-      {!list.length && <p>{tr("All {n} missions of this world are done.", { n: all })}</p>}
+      </ul>}
+      {page === "quests" && !list.length && <p>{tr("All {n} missions of this world are done.", { n: all })}</p>}
       <div className={css.actions}><button type="button" onClick={() => { set({ panel: null }); send({ do: "guide" }); }}>{tr("Play the guide again")}</button></div>
     </section>
   );

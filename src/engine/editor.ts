@@ -1,3 +1,4 @@
+import { peel } from "../world/rails";
 import { isPlant, itemOf, type Item } from "../art/catalog";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
 import type { Spot, Town } from "../city/town";
@@ -257,7 +258,7 @@ export class Editor implements Hand {
       return { objects: [], tiles: ground, ground };
     }
     const set = new Set(tiles);
-    return { objects: world.objects.filter((o) => tilesUnder(world, o).some((k) => set.has(k))), tiles, ground: tiles.filter(paved) };
+    return { objects: peel(world.objects.filter((o) => tilesUnder(world, o).some((k) => set.has(k)))), tiles, ground: tiles.filter(paved) };
   }
 
   hover(p: Point, touch: boolean): void {

@@ -17,6 +17,8 @@ export interface Rect {
 export interface Sortable {
   box: Box;
   rect: Rect;
+  /** Runs above everything that shares its ground. */
+  over?: boolean;
   /** Walks about, and so has a number but no place in the order. */
   loose?: boolean;
 }
@@ -30,6 +32,9 @@ export function order(a: Box, b: Box): -1 | 0 | 1 {
   const front = b.x1 <= a.x0 || b.y1 <= a.y0;
   return behind === front ? 0 : behind ? -1 : 1;
 }
+
+/** The same for whole items: what runs over others is in front of whatever shares its ground. */
+export const between = (a: Sortable, b: Sortable) => order(a.box, b.box) || (!!a.over === !!b.over ? 0 : a.over ? 1 : -1);
 
 export const touches = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const depth = (b: Box) => b.x0 + b.x1 + b.y0 + b.y1;
@@ -157,7 +162,7 @@ export class DepthOrder {
     const { items } = this;
     this.grid.pairs((a, b) => {
       if (this.gone[a] || this.gone[b] || !touches(items[a].rect, items[b].rect)) return;
-      const o = order(items[a].box, items[b].box);
+      const o = between(items[a], items[b]);
       if (o) fn(o < 0 ? a : b, o < 0 ? b : a);
     });
   }
@@ -172,7 +177,7 @@ export class DepthOrder {
     let [lo, hi] = [-1, this.items.length + 1];
     for (const i of this.grid.around(it.rect)) {
       if (this.gone[i] || !touches(it.rect, this.items[i].rect)) continue;
-      const o = order(it.box, this.items[i].box);
+      const o = between(it, this.items[i]);
       if (o > 0) lo = Math.max(lo, this.rank[i]);
       else if (o < 0) hi = Math.min(hi, this.rank[i]);
     }
@@ -194,7 +199,7 @@ export class DepthOrder {
     let r = -1;
     for (const i of this.grid.around(it.rect)) {
       if (this.gone[i] || skip?.(i) || !touches(it.rect, this.items[i].rect)) continue;
-      const o = order(it.box, this.items[i].box) || Math.sign(depth(it.box) - depth(this.items[i].box));
+      const o = between(it, this.items[i]) || Math.sign(depth(it.box) - depth(this.items[i].box));
       if (o > 0) r = Math.max(r, this.rank[i]);
     }
     return r + 0.4;

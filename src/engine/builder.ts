@@ -1,3 +1,4 @@
+import { peel } from "../world/rails";
 import { findPet } from "../city/favours";
 import { gather } from "../city/heaven";
 import { isPlant, itemOf } from "../art/catalog";
@@ -216,7 +217,7 @@ export class Builder implements Hand {
       return o ? { objects: [o], tiles: [] } : { objects: [], tiles };
     }
     const set = new Set(tiles);
-    return { objects: stage.world.objects.filter((o) => tilesUnder(stage.world, o).some((k) => set.has(k))), tiles };
+    return { objects: peel(stage.world.objects.filter((o) => tilesUnder(stage.world, o).some((k) => set.has(k)))), tiles };
   }
 
   /** `alone` leaves out the drags that wait already. */

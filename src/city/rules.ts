@@ -180,6 +180,7 @@ for (const { id } of ITEMS) {
   const size = w * d;
   if (m[1] === "transit") {
     if (m[2] === "station") SERVICES[id as SpriteKey] = { need: "ride", range: 13, price: 2600, upkeep: 60, rank: 2, share: 45 };
+    if (m[2] === "metro") SERVICES[id as SpriteKey] = { need: "ride", range: 11, price: 1600, upkeep: 40, rank: 3, share: 40 };
   } else if (size >= 4) SERVICES[id as SpriteKey] = { need: "fun", range: 7 + w + d, price: 130 * size, upkeep: 5 + size * 3, rank: size > 9 ? 3 : size > 4 ? 2 : 1 };
 }
 
@@ -359,9 +360,14 @@ const outings: CityItem[] = ITEMS.flatMap((i): CityItem[] => {
   if (kind === "keep") return [{ ...base, tab: "Story", price: 0, rank: 0, keep: i.id.split(".")[2], about: "A keepsake that nobody sells. Its story is in the town chronicle" }];
   if (kind === "garden") return [{ ...base, tab: "Decor", price: 30 * w * d, rank: 0 }];
   if (kind === "craft") return [{ ...base, tab: "Trade", price: SERVICES[i.id]!.price, rank: SERVICES[i.id]!.rank, about: CRAFT_ABOUT[i.id.split(".")[2]] }];
-  if (kind === "rail") return [{ ...base, tab: "Traffic", price: 70, rank: 2, about: "High above the streets. Trains run once a station joins it" }];
+  if (kind === "rail") {
+    const sort = i.id.split(".")[2];
+    if (sort === "span") return [{ ...base, tab: "Traffic", price: 160, rank: 2, about: "No pillars: it climbs up from an elevated track and crosses over houses and roads" }];
+    if (sort === "tube") return [{ ...base, tab: "Traffic", price: 120, rank: 3, about: "Runs below everything. It joins two metro entrances, and shows only while you work on it" }];
+    return [{ ...base, tab: "Traffic", price: 70, rank: 2, about: "On pillars, with room for streets below. Trains run once a station joins it" }];
+  }
   const s = SERVICES[i.id];
-  const about = s?.need === "ride" ? "Trains above the streets take the crowds off the roads" : s ? "Fun for a district, guests, and goods for your collection" : undefined;
+  const about = kind === "transit" && i.id.endsWith(".metro") ? "Trains below the streets. Join two of these with a tunnel" : s?.need === "ride" ? "Trains above the streets take the crowds off the roads" : s ? "Fun for a district, guests, and goods for your collection" : undefined;
   return [{ ...base, tab: kind === "transit" ? "Traffic" : kind === "dining" ? "Restaurants" : kind === "festival" ? "Festival" : "Attractions", price: s?.price ?? 45 * w * d, rank: s?.rank ?? 1, about }];
 });
 

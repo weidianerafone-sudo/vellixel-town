@@ -225,7 +225,7 @@ export const ITEMS: Item[] = [
       ...own("Fishing", ...of("fishing")),
       ...own("Dining", ...of("dining")),
       ...own("Festival", ...of("festival")),
-      ...own("Transit", `rail.${w}`, ...of("transit"), ...moving("sky")),
+      ...own("Transit", `rail.${w}`, `rail.${w}.span`, `rail.${w}.tube`, ...of("transit"), ...moving("sky")),
       ...own("Shrines", ...of("trophy")),
       ...own("Work", ...of("craft")),
       ...own("Decor", ...of("keep")),

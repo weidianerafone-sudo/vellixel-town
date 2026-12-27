@@ -67,6 +67,56 @@ export const track = (w: World): Make => (v) => draw(`rail.${w}`, [1, 1], 48, fa
   }
 }, { room: 8 });
 
+/** Height of the rails in the middle of a tile: on pillars, and on the three steps up to the track over the roofs. */
+export const STEPS = [LIFT, 33, 46, 60] as const;
+/** Height where two tiles of these steps meet. */
+export const stepBetween = (a: number, b: number) => (a === b ? STEPS[a] : [LIFT, 39, 53][min(a, b)]);
+
+/** A track that floats over the houses. The variant is 1 plus the step times 256 plus, for each of its four sides, 1 for down, 2 for level and 3 for up. Variant 0 is its picture. */
+export const over = (w: World): Make => (v) => draw(`rail.${w}.span`, [1, 1], v ? 82 : 48, false, [], (p) => {
+  const step = v ? floor((v - 1) / 256) + 1 : 0;
+  const sides = v ? [0, 1, 2, 3].map((i) => floor((v - 1) / 4 ** i) % 4) : [2, 2, 0, 0];
+  if (!sides.some(Boolean)) sides[0] = sides[1] = 2;
+  const z = STEPS[step];
+  const [r, half] = [STONE[w], 6];
+  const edge = sides.map((q) => (q === 0 || q === 2 ? z : q === 1 ? stepBetween(step - 1, step) : stepBetween(step, step + 1)));
+  const alongX = sides[0] || sides[1];
+  const alongY = sides[2] || sides[3];
+  const rise = (x: number, y: number) => z + (edge[0] - z) * max(0, -(x + 0.5) / 8) + (edge[1] - z) * max(0, (x + 0.5) / 8) + (edge[2] - z) * max(0, -(y + 0.5) / 8) + (edge[3] - z) * max(0, (y + 0.5) / 8);
+  const deck = (axis: "x" | "y", from: number, to: number) => {
+    const paint = (x: number, y: number, d: number) => {
+      const [across, along] = axis === "x" ? [y, x] : [x, y];
+      const e = abs(across + 0.5);
+      if (!d) return e > 5 ? r[4] ?? WHITE : e > 2 && e < 3.4 ? RAIL[w] : (along + 80) % 4 === 0 ? (w === 1 ? R.wood[1] : r[1]) : r[2];
+      if (d < 4) return d === 1 ? r[3] : r[1];
+      // Lamps under the deck, in place of pillars.
+      const q = (along + 80) % 8;
+      return d < 6 ? (w === 1 ? R.lacquer[d - 3] : w === 2 ? R.bark[2] : w === 3 ? GOLD : R.water[2]) : q === 3 || q === 4 ? (d < 8 ? GLOW[w] : 0) : 0;
+    };
+    const lift = (x: number, y: number) => rise(axis === "x" ? x : max(-6, min(5, x)) * (alongX ? 1 : 0), axis === "y" ? y : max(-6, min(5, y)) * (alongY ? 1 : 0));
+    if (axis === "x") p.field(from, to, -half, half, lift, 8, paint);
+    else p.field(-half, half, from, to, lift, 8, paint);
+  };
+  if (alongY) deck("y", sides[2] ? -8 : -6, sides[3] ? 8 : 6);
+  if (alongX) deck("x", sides[0] ? -8 : -6, sides[1] ? 8 : 6);
+}, { room: 8 });
+
+/** A tunnel, as it shows on the ground while somebody works on it. The variant says which neighbours it joins. */
+export const tube = (w: World): Make => (v) => draw(`rail.${w}.tube`, [1, 1], 20, false, [], (p) => {
+  const m = v % 16 || 3;
+  p.box(-8, -8, 0, 8, 8, 1, [R.bark[0], R.bark[0], R.bark[0]], 1, (q, x, y) => {
+    if (q !== "top") return 0;
+    const [i, j] = [x + 0.5, y + 0.5];
+    const inX = abs(j) < 6 && ((m & 1 && i < 6) || (m & 2 && i > -6) || abs(i) < 6);
+    const inY = abs(i) < 6 && ((m & 4 && j < 6) || (m & 8 && j > -6) || abs(j) < 6);
+    if (!inX && !inY) return R.bark[0];
+    const wall = (inX && abs(j) > 5 && !(inY && ((m & 4 && j < 0) || (m & 8 && j > 0)))) || (inY && abs(i) > 5 && !(inX && ((m & 1 && i < 0) || (m & 2 && i > 0))));
+    if (wall) return RAIL[w];
+    const rail = (m & 3 && abs(abs(j) - 2.5) < 0.6) || (m & 12 && abs(abs(i) - 2.5) < 0.6);
+    return rail ? GOLD : ((m & 3 ? x : y) + 80) % 4 === 0 ? R.wood[2] : R.tile[0];
+  });
+}, { room: 4 });
+
 type Livery = [Ramp, number, Ramp, number];
 const LIVERY: Record<World, Livery[][]> = {
   1: [[[R.bark, 1, R.lacquer, 2], [R.bark, 1, R.foliage, 2]], [[R.plaster, 3, R.lacquer, 2], [R.plaster, 3, R.water, 2]], [[R.stone, 4, R.foliage, 3], [R.stone, 4, R.lamp, 1]], [[R.plaster, 3, R.water, 1], [R.plaster, 3, R.foliage, 2]]],
@@ -168,6 +218,19 @@ export const transitOf = (_w: World): Family => ({
     }
     for (const x of [W - 14]) p.box(x, D - 10, z, x + 3, D - 7, z + 24, STONE[w], 2);
     p.gable(1, W - 24, 1, D - 4, z + 24, 13, (["slate", "moss", "copper", "ink"] as const)[w - 1]);
+  }),
+  metro: kind("metro entrance", [2, 2], 56, (p, w, v, f, W, D, z) => {
+    // Stairs lead down into the light of the station.
+    p.box(3, 3, z, W - 3, D - 3, z + 2, STONE[w], 3);
+    p.box(7, 9, z + 2, W - 7, D - 4, z + 3, [R.bark[0], R.bark[0], R.bark[0]], 1, (q, _i, j) => (q === "top" ? (j > D - 8 ? STONE[w][3] : j > D - 11 ? STONE[w][2] : j > D - 14 ? STONE[w][1] : j > D - 17 ? GLOW[w] : R.tile[0]) : 0));
+    for (const x of [4, W - 6]) p.box(x, 8, z + 2, x + 2, D - 5, z + 9, STONE[w], 2);
+    p.box(4, 5, z + 2, W - 4, 8, z + 20, STONE[w], 2, (q, i, j) => (q !== "top" && j > z + 6 && j < z + 16 && i % 6 > 1 ? PAPER_LIT[1] : 0));
+    for (const x of [5, W - 6]) p.post(x, D - 7, z + 2, z + 21, WOOD[w], 2);
+    drape(p, hue(w, v), 2, 3, W - 2, D - 5, z + 23, w);
+    placard(p, w, TRAIN_ART, W / 2, D - 6, z + 21, 18, 12);
+    p.post(W - 3, D - 3, z, z + 26, WOOD[w], 2);
+    orb(p, W - 3, D - 3, z + 26, 2.4, [GLOW[w], GLOW[w], WHITE], 1.4);
+    folk(p, w, v, 9, D - 1, z, f);
   }),
   tower: kind("signal tower", [1, 1], 66, (p, w, v, f) => {
     tower(p, w, v, 0, 0, 0, 4, 34, f);

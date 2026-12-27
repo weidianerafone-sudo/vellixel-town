@@ -1609,3 +1609,79 @@
   max-width: 36px;
   max-height: 40px;
 }
+
+/* Kon teaches: paper instead of the dark bar, so that a lesson is not taken for a passing remark. */
+.line.teach {
+  background: #fbf0d8;
+  color: #373b60;
+}
+
+.teach b {
+  color: #95243b;
+  font-weight: 400;
+}
+
+.line.teach button {
+  color: #95243b;
+}
+
+.line.teach button:hover {
+  background: #ecdcbc;
+}
+
+.line.teach button svg {
+  filter: brightness(0.35);
+}
+
+.pages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+
+.pages button {
+  min-height: 44px;
+}
+
+.school {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.school li {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+  background: #0003;
+}
+
+.school li[data-on] {
+  box-shadow: inset 0 0 0 2px #fdb04e;
+}
+
+.school li[data-done] b {
+  color: #b5d98f;
+}
+
+.school b,
+.school small {
+  display: block;
+}
+
+.school small {
+  color: #d4c5b2;
+}
+
+.slate {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+}

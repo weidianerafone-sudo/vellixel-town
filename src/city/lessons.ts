@@ -1,0 +1,168 @@
+import { REVELS } from "../joy/revels";
+import type { Realm } from "../joy/goods";
+import { isSpan, linkedMetros, STATION, rowOf, tracksOf } from "../world/rails";
+import { PART_IDS } from "./abyss";
+import type { Town } from "./town";
+
+/** Kon explains one kind of thing at a time, and the player builds it on the way. */
+export interface LessonStep {
+  /** First why, then what to do. */
+  text: string;
+  /** Card to take in hand. {r} is the number of the world. */
+  item?: string;
+  /** Panel that it is about. */
+  open?: "eras" | "heaven" | "abyss" | "market" | "worlds";
+  need: number;
+  have: (t: Town, r: Realm) => number;
+}
+export interface Lesson {
+  id: string;
+  name: string;
+  about: string;
+  /** Picture. */
+  face: string;
+  rank: number;
+  gift: number;
+  /** Only there. All worlds when nothing is said. */
+  only?: Realm;
+  steps: LessonStep[];
+}
+
+const key = (q: string, r: Realm) => q.replace("{r}", String(r));
+/** How many of these stand on the island. */
+export const built = (...keys: string[]) => (t: Town, r: Realm) => {
+  const all = new Set(keys.map((q) => key(q, r)));
+  return t.world.objects.reduce((c, o) => c + (o.mine && all.has(o.key) ? 1 : 0), 0);
+};
+/** How many different kinds of a family stand on the island. */
+export const kinds = (family: string, only = /./) => (t: Town, r: Realm) => {
+  const head = `${family}.${r}.`;
+  return new Set(t.world.objects.filter((o) => o.mine && o.key.startsWith(head) && only.test(o.key.slice(head.length))).map((o) => o.key)).size;
+};
+const many = (test: RegExp) => (t: Town) => t.world.objects.reduce((c, o) => c + (o.mine && test.test(o.key) ? 1 : 0), 0);
+
+/** Lines above the ground: how many stations and floating tiles the best of them has. */
+function lines(t: Town): { stations: number; spans: number }[] {
+  const { world } = t;
+  const n = world.size;
+  const tracks = tracksOf(world);
+  const left = new Set(tracks.keys());
+  const stops = world.objects.filter((o) => STATION.test(o.key)).map((o) => rowOf(world, o)[0]);
+  const spans = new Set(world.objects.filter((o) => isSpan(o.key)).map((o) => Math.floor(o.y) * n + Math.floor(o.x)));
+  const out: { stations: number; spans: number }[] = [];
+  for (const from of tracks.keys()) {
+    if (!left.delete(from)) continue;
+    const line = [from];
+    for (const k of line) for (const d of [1, -1, n, -n]) if (Math.abs(world.level[k + d] - world.level[k]) <= 1 && left.delete(k + d)) line.push(k + d);
+    const on = new Set(line);
+    out.push({ stations: stops.filter((k) => on.has(k)).length, spans: line.filter((k) => spans.has(k)).length });
+  }
+  return out;
+}
+/** Stations that a track joins to another one. */
+export const joined = (t: Town) => lines(t).reduce((s, l) => s + (l.stations > 1 ? l.stations : 0), 0);
+/** Tiles of floating track on lines with a station. */
+export const floats = (t: Town) => lines(t).reduce((s, l) => s + (l.stations ? l.spans : 0), 0);
+export const metros = (t: Town) => linkedMetros(t.world).size;
+export const stars = (t: Town, r: Realm) => REVELS.reduce((s, q) => s + (q.realm === r ? (t.world.joy?.stars[q.id] ?? 0) : 0), 0);
+export const held = (t: Town, r: Realm) => REVELS.reduce((s, q) => s + (q.realm === r && t.world.joy?.held[q.id] ? 1 : 0), 0);
+
+const s = (item: string | null, need: number, have: LessonStep["have"], text: string, open?: LessonStep["open"]): LessonStep => ({ ...(item ? { item } : {}), need, have, text, ...(open ? { open } : {}) });
+
+export const LESSONS: Lesson[] = [
+  { id: "treats", name: "A street of treats", about: "Small places to eat that lure people out of their houses", face: "dining.{r}.cart", rank: 1, gift: 200, steps: [
+    s("dining.{r}.cart", 1, kinds("dining"), "People who only work and sleep get bored. A cart with dumplings beside a road is a good start."),
+    s("dining.{r}.icecream", 2, kinds("dining"), "Something sweet next! Each kind of kitchen makes its own dishes for your collection."),
+    s("dining.{r}.bento", 3, kinds("dining"), "Three different kinds side by side make a street of treats. People walk there from far away."),
+  ] },
+  { id: "party", name: "Getting ready for a festival", about: "What a festival needs, and how the calendar helps", face: "festival.{r}.stage", rank: 1, gift: 250, steps: [
+    s("festival.{r}.stage", 1, built("festival.{r}.stage"), "The calendar under Festival shows when the next one begins. Everything starts with a stage."),
+    s("festival.{r}.food", 3, kinds("festival"), "Now two more things for the guests, such as a food stall and a game."),
+    s("festival.{r}.banner", 2, built("festival.{r}.banner"), "Put up two banners. A month before a festival people also tell you three wishes: each one is worth a star and brings more guests in costume."),
+  ] },
+  { id: "fishers", name: "Life at the water", about: "Piers, boats, and what fishers do with the catch", face: "fishing.{r}.pier", rank: 1, gift: 250, steps: [
+    s("fishing.{r}.pier", 1, built("fishing.{r}.pier"), "Anglers need a pier. It may stand on land or in the water."),
+    s("fishing.{r}.boat", 1, built("fishing.{r}.boat"), "A boat belongs in the water. The catch goes to your collection, and the kitchens cook with it."),
+    s("fishing.{r}.smoke", 4, kinds("fishing"), "A smokehouse, nets or a bait shop: four different things make a small harbour."),
+  ] },
+  { id: "safe", name: "A clean and safe town", about: "Fire, rubbish and thieves", face: "building.bell", rank: 1, gift: 300, steps: [
+    s("building.bell", 1, built("building.bell", "building.firetower"), "From a bell tower the watch sees every fire. The ring shows how far it reaches."),
+    s("decor.trashbin", 3, built("decor.trashbin"), "Rubbish makes people angry. Put three bins where many of them live."),
+    s("building.wasteyard", 1, built("building.wasteyard", "building.dump"), "The bins have to be emptied somewhere. Build a yard a little away from the homes."),
+    s("building.watchhouse", 1, built("building.watchhouse"), "A watch house keeps thieves away, and the shops earn more."),
+  ] },
+  { id: "makers", name: "Workshops and trade", about: "Goods that ships buy from you", face: "craft.{r}.quarry", rank: 1, gift: 300, steps: [
+    s("craft.{r}.quarry", 1, kinds("craft"), "Workshops make goods every month. Build the first one."),
+    s("craft.{r}.smoke", 2, kinds("craft"), "Ships want different goods each time, so a second kind pays off."),
+    s(null, 1, (t) => t.city.market.served + (t.city.market.auto ? 1 : 0), "When a trade ship comes, sell it what is in store. You can also let the market sell by itself.", "market"),
+  ] },
+  { id: "rail", name: "Trains above the streets", about: "Stations and elevated tracks on pillars", face: "transit.{r}.station", rank: 2, gift: 600, steps: [
+    s("transit.{r}.station", 1, built("transit.{r}.station"), "Trains take the crowds off the roads. Begin with an elevated station. Its track runs along the back."),
+    s("rail.{r}", 6, built("rail.{r}"), "Now drag the elevated track away from the station. It stands on pillars, and people walk below it."),
+    s("transit.{r}.station", 2, joined, "At the other end put a second station, so that its back joins the track. Then trains run by themselves."),
+  ] },
+  { id: "over", name: "A track over the roofs", about: "The floating track crosses houses without pulling them down", face: "rail.{r}.span", rank: 2, gift: 800, steps: [
+    s("rail.{r}", 2, built("rail.{r}"), "Houses in the way? Lay two tiles of elevated track in front of them, as a ramp."),
+    s("rail.{r}.span", 5, built("rail.{r}.span"), "Take the floating track and drag it across the roofs. It has no pillars and climbs by itself."),
+    s("rail.{r}", 5, floats, "Come down on the other side with elevated track again, and join a station. Trains now cross above the houses."),
+  ] },
+  { id: "zoo", name: "Your first zoo", about: "Pens, keepers and tickets", face: "zoo.{r}.pen1", rank: 2, gift: 500, steps: [
+    s("zoo.{r}.gate", 1, built("zoo.{r}.gate"), "Children dream of a zoo. The gate goes beside a road."),
+    s("zoo.{r}.pen1", 2, kinds("zoo", /^(pen|aviary|reptile|tank|petting)/), "Two different kinds of animals make it worth a visit."),
+    s("zoo.{r}.keeper", 1, built("zoo.{r}.keeper"), "Somebody has to feed them. A keeper's hut belongs in every zoo."),
+  ] },
+  { id: "splash", name: "Slides and pools", about: "A water park for hot summers", face: "waterpark.{r}.spiral", rank: 2, gift: 500, steps: [
+    s("waterpark.{r}.pool", 1, built("waterpark.{r}.pool"), "It gets hot in summer. A pool cools a whole district down."),
+    s("waterpark.{r}.spiral", 1, built("waterpark.{r}.spiral", "waterpark.{r}.racer", "waterpark.{r}.funnel"), "And now the fun part: a slide!"),
+    s("waterpark.{r}.guard", 4, kinds("waterpark"), "A lifeguard, sunbeds or a snack bar: with four different things people stay all day."),
+  ] },
+  { id: "herd", name: "A ranch", about: "Animals to milk, to shear and to ride", face: "ranch.{r}.dairy", rank: 2, gift: 500, steps: [
+    s("ranch.{r}.dairy", 1, built("ranch.{r}.dairy", "ranch.{r}.wool", "ranch.{r}.paddock"), "A pasture gives milk or wool for your collection."),
+    s("ranch.{r}.trough", 2, built("ranch.{r}.trough", "ranch.{r}.hay"), "The animals want water and hay."),
+    s("ranch.{r}.milk", 5, kinds("ranch"), "With five different things it is a real ranch. From rank three a stable gives mounts to your couriers."),
+  ] },
+  { id: "care", name: "School, doctor and bath", about: "Homes only grow tall when people are looked after", face: "building.school", rank: 2, gift: 600, steps: [
+    s("building.school", 1, built("building.school", "building.academy"), "Children who learn become better workers. Build a school among the homes."),
+    s("building.clinic", 1, built("building.clinic", "building.hospital"), "When somebody falls ill, a doctor nearby stops it from spreading."),
+    s("building.bathhouse", 1, built("building.bathhouse"), "And after work everybody wants a hot bath."),
+  ] },
+  { id: "leisure", name: "Evenings out", about: "Parks and places that keep people happy", face: "building.park", rank: 2, gift: 600, steps: [
+    s("building.gazebo", 1, built("building.gazebo"), "A town without fun becomes grumpy. A pavilion is a quiet beginning."),
+    s("building.park", 1, built("building.park"), "A large park pleases everybody around it, and the costume players love it."),
+    s("building.hotspring", 1, built("building.hotspring"), "A hot spring draws guests from far away, and they bring money."),
+  ] },
+  { id: "dinner", name: "Great kitchens", about: "Restaurants that bring visitors", face: "dining.{r}.ramen", rank: 2, gift: 600, steps: [
+    s("dining.{r}.ramen", 1, built("dining.{r}.ramen", "dining.{r}.sushi", "dining.{r}.steak"), "A large kitchen gives a whole district something to look forward to."),
+    s("dining.{r}.bakery", 6, kinds("dining"), "Six different kinds of kitchen: that is what guests tell their friends about."),
+  ] },
+  { id: "metro", name: "Trains below the streets", about: "Metro entrances and tunnels", face: "transit.{r}.metro", rank: 3, gift: 1200, steps: [
+    s("transit.{r}.metro", 2, built("transit.{r}.metro"), "Where there is no room left, trains go underground. Build two metro entrances, some way apart."),
+    s("rail.{r}.tube", 2, metros, "Now join them with the railway tunnel. Drag it right below houses and roads. Tunnels only show while you work on them, or when you press the eye."),
+  ] },
+  { id: "tram", name: "Trams in the street", about: "Rails on the road for the later ages", face: "building.station", rank: 4, gift: 1500, steps: [
+    s("building.station", 2, built("building.station"), "A tram runs on the ground, between the houses. It needs two stations."),
+    s("ground.rail", 1, (t) => +(t.riders > 0 && built("building.station")(t, 1) > 1), "Join the stations with tram rails. Then people take the tram instead of walking."),
+  ] },
+  { id: "ages", name: "A new age", about: "How the town leaves the Edo age behind", face: "ages.1.lamp", rank: 3, gift: 1500, only: 1, steps: [
+    s(null, 1, (t) => t.city.eras.length, "Every age brings new houses, clothes, vehicles and trains. Open Ages and do what the next one asks for.", "eras"),
+  ] },
+  { id: "portal", name: "The way to other worlds", about: "Gate, rocket and submarine", face: "building.moongate", rank: 3, gift: 1500, only: 1, steps: [
+    s("building.moongate", 1, built("building.moongate"), "Behind this gate lies the magic world. Click it once it stands, and you can go through."),
+    s(null, 1, (t) => +(t.city.sisters.some((q) => q.id === "moon") || t.city.place === "moon"), "Click the gate on the island and travel. Later a rocket leads above the clouds, and a submarine down to the sea floor.", "worlds"),
+  ] },
+  { id: "guild", name: "Adventurers", about: "Where heroes eat, sleep and look for work", face: "building.guild", rank: 3, gift: 1500, only: 2, steps: [
+    s("building.tavern", 1, built("building.tavern"), "Heroes are hungry. A tavern is the first place that they look for."),
+    s("building.guild", 1, built("building.guild"), "In the guild they take on work for your town."),
+  ] },
+  { id: "heaven", name: "Stars and courts", about: "Wishes of the courts light the constellations", face: "decor.starchart", rank: 1, gift: 1500, only: 3, steps: [
+    s(null, 1, (t) => Object.values(t.city.heaven.signs).reduce((c, n) => c + n, 0), "The courts of the sky have wishes. Grant them and light your first star.", "heaven"),
+  ] },
+  { id: "deep", name: "Under pressure", about: "Domes, cracks and pearls", face: "building.subdock", rank: 1, gift: 1500, only: 4, steps: [
+    s(null, 1, (t) => t.city.abyss.sealed + PART_IDS.reduce((c, id) => c + t.city.abyss[id], 0), "The sea presses on the domes. Strengthen a part of them, or seal a crack.", "abyss"),
+  ] },
+];
+export const lessonOf = (id: string | null) => LESSONS.find((q) => q.id === id);
+/** A lesson is learned once in each world. */
+export const lessonKey = (id: string, r: Realm) => `${id}.${r}`;
+export const lessonsOf = (r: Realm) => LESSONS.filter((q) => !q.only || q.only === r);
+export const forWorld = (item: string, r: Realm) => key(item, r);

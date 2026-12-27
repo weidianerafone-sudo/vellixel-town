@@ -8,7 +8,7 @@ import type { Cargo, MarketView } from "../city/market";
 import { tr } from "../i18n";
 import type { Season } from "../art/palette";
 import type { SpriteKey } from "../art/registry";
-import type { Advice, Budget, Checkup } from "../city/town";
+import type { LessonView, Advice, Budget, Checkup } from "../city/town";
 import type { EventKind, Report } from "../city/state";
 import type { Trade } from "../city/mana";
 import type { Gate, Good, Land, Ware, Way } from "../city/realm";
@@ -73,6 +73,9 @@ export interface TownView {
   advice: Advice;
   /** Step of the guide, or -1. */
   guide: number;
+  /** What Kon teaches right now, and all lessons that were learned, by world. */
+  lesson: LessonView | null;
+  lessons: string[];
   quests: { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string; world: Realm }[];
   questsDone: number;
   events: { kind: EventKind; price: number; handled: boolean; boss: boolean; days: number; lots: number; at?: number; /** Fields under mud. */ fields?: number; /** Beds that guests ask for, and days until they come. */ need?: number; way?: number }[];
@@ -160,6 +163,7 @@ export type Command =
   /** Takes a building up to put it somewhere else. */
   | { do: "carry"; id: number }
   | { do: "claim"; id: string }
+  | { do: "learn"; id: string | null }
   | { do: "accept" | "thank"; id: number }
   | { do: "guide" | "begin" }
   | { do: "finish"; end?: Ending }

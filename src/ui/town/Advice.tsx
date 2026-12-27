@@ -55,6 +55,17 @@ export const PLACARD: Record<Cause, string> = {
 const MENDED: EventKind[] = ["typhoon", "quake", "flood", "meteor"];
 const SIGN: Partial<Record<EventKind, IconName>> = { fire: "fire", festival: "note", typhoon: "storm", quake: "storm", flood: "storm", storm: "storm", meteor: "storm", rift: "gate", protest: "people", leak: "gate", dragon: "fire", lord: "people" };
 
+/** Puts what the lesson is about in the hand, or opens its panel. */
+export const teachMe = (town: TownView) => {
+  const { set } = useIsland.getState();
+  const { lesson } = town;
+  if (!lesson) return;
+  if (lesson.item) {
+    showTab(lesson.item);
+    set({ panel: "inventory", item: lesson.item, erasing: false, selected: null });
+  } else if (lesson.open) set({ panel: lesson.open, item: null, erasing: false, selected: null });
+};
+
 const showMe = (item?: string, open?: "money" | "gate" | "mood") => {
   const { set } = useIsland.getState();
   if (item) {
@@ -126,10 +137,19 @@ export default function Advice({ town }: { town: TownView }) {
   const events = town.events.filter((e) => TEXT[e.kind] && !(MENDED.includes(e.kind) && !e.lots && !e.fields) && !(e.kind === "lord" && e.handled) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
   return (
     <div className={t.news} data-news="">
-      {!guided && tips && (
+      {!guided && town.lesson && (
+        <div className={`${t.line} ${t.teach}`} role="status" data-lesson={town.lesson.id}>
+          <span className={t.kon}><Fox size={36} /></span>
+          <span><b>{tr(town.lesson.name)} {town.lesson.at + 1}/{town.lesson.of}</b> {tr(town.lesson.text)}{town.lesson.need > 1 && ` (${town.lesson.have}/${town.lesson.need})`}</span>
+          <button type="button" className={t.go} data-teach="" onClick={() => teachMe(town)}>{town.lesson.item ? tr("Build") : tr("Open")}</button>
+          <button type="button" aria-label={tr("End the lesson")} title={tr("End the lesson")} onClick={() => send({ do: "learn", id: null })}><Icon name="close" size={16} /></button>
+        </div>
+      )}
+      {!guided && tips && !town.lesson && (
         <div className={t.line} role="status">
           <span className={t.kon}>{advice.face ? <i className={t.who}><Thumb id={advice.face} /></i> : <Fox size={36} />}</span>
           <span>{tr(advice.text, advice.with)}</span>
+          {advice.learn && <button type="button" className={t.go} data-learn={advice.learn} onClick={() => send({ do: "learn", id: advice.learn! })}>{tr("Learn")}</button>}
           {(advice.item || advice.open || advice.at !== undefined) && (
             <button type="button" className={t.go} onClick={() => help(advice.item, advice.open, advice.at)}>{advice.item ? tr("Build") : tr("Look")}</button>
           )}

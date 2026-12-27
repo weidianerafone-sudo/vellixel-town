@@ -1,4 +1,4 @@
-import { trackLook, tracksOf } from "../engine/parade";
+import { isOver, trackLook, tracksOf, tubesOf } from "../world/rails";
 import { UNIT } from "../art/iso";
 import { buildLut } from "../art/palette";
 import { getSprite } from "../art/registry";
@@ -37,12 +37,13 @@ export function planPicture(plan: Plan): ImageData {
       if (t.x >= c && t.y >= c && t.x < c + q.w && t.y < c + q.d) slots[y * wide + x] = data[(y * wide + x) * 4];
     }
   const tracks = tracksOf(world);
+  const tubes = tubesOf(world);
   const front = (a: World["objects"][number]) => {
     const { box } = standing(world, a);
-    return box.x0 + box.y0 + box.x1 + box.y1;
+    return box.x0 + box.y0 + box.x1 + box.y1 + (isOver(a.key) ? 1.5 : 0);
   };
   for (const a of [...world.objects].sort((a, b) => front(a) - front(b))) {
-    const f = getSprite(a.key, a.key.startsWith("rail.") ? trackLook(world, tracks, a) : a.variant, a.facing).frames[0];
+    const f = getSprite(a.key, a.key.startsWith("rail.") ? trackLook(world, tracks, tubes, a) : a.variant, a.facing).frames[0];
     const { at, lift } = standing(world, a);
     const p = toScreen(...at, o);
     const [x0, y0] = [p.x - f.ox - left, p.y - f.oy - lift - top];

@@ -2,8 +2,9 @@ import type { CityItem } from "./rules";
 import { Zone } from "./rules";
 import { tradeOf } from "./mana";
 import { KINS, type Land as Place } from "./realm";
-import type { Realm } from "../joy/goods";
+import { REALM_IDS, type Realm } from "../joy/goods";
 import { PART_IDS } from "./abyss";
+import { floats, held, joined, kinds, metros, stars } from "./lessons";
 import type { Town } from "./town";
 
 /** One lesson for a new player. It ends by doing the thing, never by pressing "next". */
@@ -46,6 +47,8 @@ export interface Quest {
   world?: Realm;
   /** Card that helps. */
   item?: CityItem["id"];
+  /** For its own sake: food, rides, animals, trains and festivals. These have a list of their own. */
+  fun?: boolean;
 }
 
 const things = (key: string) => (t: Town) => t.world.objects.reduce((c, o) => c + (o.mine && o.key === key ? 1 : 0), 0);
@@ -60,7 +63,7 @@ const rank = (t: Town) => t.city.rank;
 
 const been = (place: Place) => (t: Town) => (t.city.place === place || t.city.sisters.some((s) => s.id === place) ? 1 : 0);
 
-export const QUESTS: Quest[] = [
+const MAIN: Quest[] = [
   { id: "pop25", text: "Welcome {n} residents", need: 25, have: people, gift: 150, item: "zone.home" },
   { id: "paddy", text: "Have {n} tiles of paddy", need: 32, have: (t) => t.paddies, gift: 150, item: "ground.paddy" },
   { id: "shops", text: "Have {n} shops", need: 3, have: lots(1, Zone.Shop), gift: 200, item: "zone.shop" },
@@ -125,3 +128,38 @@ export const QUESTS: Quest[] = [
   { id: "sealed", world: 4, text: "Seal {n} cracks in the walls", need: 3, have: (t) => t.city.abyss.sealed, gift: 10000 },
   { id: "stronger", world: 4, text: "Strengthen the domes {n} times", need: 4, have: (t) => PART_IDS.reduce((s, id) => s + t.city.abyss[id], 0), gift: 20000 },
 ];
+
+/** Missions that every world has, with its own things. */
+const fun = (r: Realm): Quest[] => {
+  const q = (id: string, text: string, need: number, have: (t: Town, r: Realm) => number, gift: number, item: string): Quest => ({ id: `${id}.${r}`, world: r, fun: true, text, need, have: (t) => have(t, r), gift, item: item.replace("{r}", String(r)) });
+  const joy = (t: Town) => t.world.joy;
+  return [
+    q("eat3", "Open {n} different kinds of restaurant", 3, kinds("dining"), 300, "dining.{r}.cart"),
+    q("star1", "Earn {n} stars at the festivals of this world", 2, stars, 400, "festival.{r}.stage"),
+    q("fish3", "Build {n} different things for fishers", 3, kinds("fishing"), 300, "fishing.{r}.pier"),
+    q("craft2", "Open {n} different workshops", 3, kinds("craft"), 500, "craft.{r}.quarry"),
+    q("stall6", "Own {n} different things for festivals", 6, kinds("festival"), 400, "festival.{r}.photo"),
+    q("zoo3", "Show {n} kinds of animals in a zoo", 3, kinds("zoo", /^(pen|aviary|reptile|tank|petting)/), 700, "zoo.{r}.pen1"),
+    q("line2", "Join {n} elevated stations by rail", 2, joined, 900, "transit.{r}.station"),
+    q("ride4", "Open {n} different attractions in a water park", 4, kinds("waterpark"), 700, "waterpark.{r}.spiral"),
+    q("over8", "Run a train over {n} tiles of floating track", 8, floats, 1000, "rail.{r}.span"),
+    q("farm5", "Build {n} different things for a ranch", 5, kinds("ranch"), 700, "ranch.{r}.dairy"),
+    q("find12", "Find {n} kinds of goods for the collection", 12, (t) => joy(t)?.found.size ?? 0, 800, "dining.{r}.ramen"),
+    q("garden4", "Lay out {n} different gardens", 4, kinds("garden"), 700, "garden.{r}.arbor"),
+    q("eat8", "Open {n} different kinds of restaurant", 8, kinds("dining"), 1200, "dining.{r}.sushi"),
+    q("star6", "Earn {n} stars at the festivals of this world", 6, stars, 1500, "festival.{r}.photo"),
+    q("dig2", "Join {n} metro entrances with a tunnel", 2, metros, 1500, "transit.{r}.metro"),
+    q("mount1", "Give a mount to {n} riders", 1, (t) => Object.keys(joy(t)?.mounts ?? {}).length, 1000, "ranch.{r}.stable"),
+    q("zoo8", "Show {n} kinds of animals in a zoo", 8, kinds("zoo", /^(pen|aviary|reptile|tank|petting)/), 2500, "zoo.{r}.aviary"),
+    q("ride10", "Open {n} different attractions in a water park", 10, kinds("waterpark"), 2500, "waterpark.{r}.wave"),
+    q("beast1", "Beat the yearly beast {n} times", 1, (t, w) => joy(t)?.wins[w] ?? 0, 2000, "decor.banner"),
+    q("line4", "Join {n} elevated stations by rail", 4, joined, 3000, "transit.{r}.station"),
+    q("dig4", "Join {n} metro entrances with a tunnel", 4, metros, 3500, "transit.{r}.metro"),
+    q("hold5", "Hold all {n} festivals of this world", 5, held, 4000, "festival.{r}.stage"),
+    q("craft6", "Open {n} different workshops", 6, kinds("craft"), 3000, "craft.{r}.weave"),
+    q("find40", "Find {n} kinds of goods for the collection", 40, (t) => joy(t)?.found.size ?? 0, 5000, "dining.{r}.buffet"),
+    q("eat16", "Open all {n} kinds of restaurant", 16, kinds("dining"), 6000, "dining.{r}.buffet"),
+    q("star15", "Earn all {n} stars at the festivals of this world", 15, stars, 10000, "festival.{r}.stage"),
+  ];
+};
+export const QUESTS: Quest[] = [...MAIN, ...REALM_IDS.flatMap(fun)];

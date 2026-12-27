@@ -42,7 +42,8 @@ import { snapshot } from "./album";
 import { Builder } from "./builder";
 import { Crowd, FACES, type Passer } from "./crowd";
 import { Fair } from "./fair";
-import { Parade, trackLook, tracksOf, type Extra } from "./parade";
+import { Parade, type Extra } from "./parade";
+import { DIGS, isOver, isTube, trackLook, tracksOf, tubesOf } from "../world/rails";
 import { worldRealm } from "../joy/joy";
 import { Editor, type Hand, type Stage, type Turned } from "./editor";
 import { CLOUD_H, CLOUD_W, FinalPass } from "./finalPass";
@@ -273,7 +274,8 @@ export class Game implements Stage {
   private marching = new Set<Passer>();
   /** Tracks above the streets, by tile. */
   private roofs = new Map<number, Actor>();
-  private tracks = new Set<number>();
+  private tracks: ReadonlyMap<number, number> = new Map();
+  private tubes: ReadonlySet<number> = new Set();
   private roofsAt = -1;
   /** Buildings that started to go up since the last frame. */
   private begun: Placed[] = [];
@@ -584,7 +586,7 @@ export class Game implements Stage {
   /** Art that an object has in the age of its town. */
   private lookFor(o: Omit<Placed, "id">): ArtId {
     const { city } = this.world;
-    if (o.key.startsWith("rail.")) return { key: o.key, variant: trackLook(this.world, this.tracks, o), facing: o.facing };
+    if (o.key.startsWith("rail.")) return { key: o.key, variant: trackLook(this.world, this.tracks, this.tubes, o), facing: o.facing };
     const later: { key: SpriteKey; variant: number; grade?: number } | null = city ? lookOf(city, o as Placed) : lookNow(this.world, o);
     const grade = city ? city.grades.get((o as Placed).id) : later?.grade;
     return { ...(later ?? { key: o.key, variant: o.variant }), facing: o.facing, ...(grade ? { grade } : {}) };
@@ -620,7 +622,7 @@ export class Game implements Stage {
       this.addActor(a.o);
       const b = this.actors.get(a.o.id)!;
       const { reach } = b.art;
-      b.index = this.sorted.add({ box: b.stand.box, rect: { x: b.x + reach.x, y: b.y + reach.y - b.lift, w: reach.w, h: reach.h } });
+      b.index = this.sorted.add({ over: isOver(b.o.key), box: b.stand.box, rect: { x: b.x + reach.x, y: b.y + reach.y - b.lift, w: reach.w, h: reach.h } });
       if (b.index < 0) whole = true;
       else b.node.zIndex = this.sorted.rank[b.index];
       this.list.push(b);
@@ -801,7 +803,7 @@ export class Game implements Stage {
     this.sorted = new DepthOrder(
       this.list.map((a) => {
         const { reach } = a.art;
-        return { box: a.stand.box, rect: { x: a.x + reach.x, y: a.y + reach.y - a.stand.lift, w: reach.w, h: reach.h }, loose: a.away };
+        return { over: isOver(a.o.key), box: a.stand.box, rect: { x: a.x + reach.x, y: a.y + reach.y - a.stand.lift, w: reach.w, h: reach.h }, loose: a.away };
       }),
     );
     this.list.forEach((a, i) => {
@@ -854,13 +856,13 @@ export class Game implements Stage {
       this.addActor(o);
       const a = this.actors.get(o.id)!;
       const { reach } = a.art;
-      a.index = this.sorted.add({ box: a.stand.box, rect: { x: a.x + reach.x, y: a.y + reach.y - a.lift, w: reach.w, h: reach.h } });
+      a.index = this.sorted.add({ over: isOver(a.o.key), box: a.stand.box, rect: { x: a.x + reach.x, y: a.y + reach.y - a.lift, w: reach.w, h: reach.h } });
       if (a.index < 0) whole = true;
       else {
         a.node.zIndex = this.sorted.rank[a.index];
         this.list.push(a);
       }
-      if (seen) {
+      if (seen && !isOver(o.key)) {
         this.works.begin(a);
         this.begun.push(o);
       }
@@ -1271,7 +1273,7 @@ export class Game implements Stage {
     const q = toScreen(tx, ty, this.terrain);
     const y = q.y - lift;
     const wide = e?.box ? 90 : 34;
-    const seen = q.x > cam.left - wide && q.x < cam.left + cam.w + wide && y > cam.top - 10 && y < cam.top + cam.h + (e?.box ? 160 : 60);
+    const seen = (!e?.deep || this.digging) && q.x > cam.left - wide && q.x < cam.left + cam.w + wide && y > cam.top - 10 && y < cam.top + cam.h + (e?.box ? 160 : 60);
     a.node.visible = a.shadow.visible = seen;
     if (a.glow) a.glow.visible = seen;
     if (!seen) return;
@@ -1305,7 +1307,7 @@ export class Game implements Stage {
       const box = e?.box ?? { x0: bx - 0.25, y0: by - 0.25, x1: bx + 0.25, y1: by + 0.25 };
       // Whoever walks below a track is behind it.
       const roof = train || e?.box ? undefined : this.roofs.get(Math.floor(ty) * this.world.size + Math.floor(tx));
-      a.z = this.sorted.fit({ box, rect: { x: q.x + reach.x, y: y + reach.y, w: reach.w, h: reach.h } }, roof && ((k) => k === roof.index)) + (tx + ty) * 0.0002;
+      a.z = this.sorted.fit({ over: e?.over, box, rect: { x: q.x + reach.x, y: y + reach.y, w: reach.w, h: reach.h } }, roof && ((k) => k === roof.index)) + (tx + ty) * 0.0002;
       if (fresh) a.node.zIndex = a.z;
     }
     if (this.frame % BEAT === 0 && a.node.zIndex !== a.z) a.node.zIndex = a.z;
@@ -1317,13 +1319,15 @@ export class Game implements Stage {
     const n = this.world.size;
     const before = this.tracks.size;
     this.tracks = tracksOf(this.world);
-    if (before || this.tracks.size)
+    const dug = this.tubes.size;
+    this.tubes = tubesOf(this.world);
+    if (before || dug || this.tracks.size || this.tubes.size)
       for (const a of this.list) if (a.o.key.startsWith("rail.") && this.lookFor(a.o).variant !== a.look.variant) {
         this.follow(this.world.age ?? 0, true);
         break;
       }
     this.roofs.clear();
-    for (const a of this.list) if (a.o.key.startsWith("rail.")) this.roofs.set(Math.floor(a.o.y) * n + Math.floor(a.o.x), a);
+    for (const a of this.list) if (a.o.key.startsWith("rail.") && !isTube(a.o.key)) this.roofs.set(Math.floor(a.o.y) * n + Math.floor(a.o.x), a);
   }
 
   private footAt(tx: number, ty: number): number {
@@ -1374,7 +1378,7 @@ export class Game implements Stage {
     // Thin things such as stems are hard to hit, so a near miss counts when nothing is hit.
     for (const d of [0, 1, 2])
       for (const a of under) {
-        if (!a || a.gone) continue;
+        if (!a || a.gone || (!this.digging && isTube(a.o.key))) continue;
         const f = a.worn.sprite.frames[0];
         const [x, y] = [px - a.x, py - a.y + a.stand.lift];
         if ([[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].some(([dx, dy]) => f.get(x + dx, y + dy))) return a.o;
@@ -1465,7 +1469,7 @@ export class Game implements Stage {
     const { sprite, reach } = art;
     this.ghost.texture = art.frames[0];
     this.ghost.position.set(q.x - sprite.frames[0].ox, q.y - sprite.frames[0].oy - lift);
-    this.ghost.zIndex = this.sorted.fit({ box, rect: { x: q.x + reach.x, y: q.y + reach.y - lift, w: reach.w, h: reach.h } });
+    this.ghost.zIndex = this.sorted.fit({ over: isOver(spot.key), box, rect: { x: q.x + reach.x, y: q.y + reach.y - lift, w: reach.w, h: reach.h } });
     if (sprite.shadow && art.shadow) {
       this.ghostShadow.texture = art.shadow;
       this.ghostShadow.position.set(q.x - sprite.shadow.ox, q.y - sprite.shadow.oy - lift);
@@ -2132,6 +2136,11 @@ export class Game implements Stage {
   }
 
   /** All see-through pictures at once, because each load makes a page of its own. */
+  /** Tunnels show while somebody works on them, erases, or looks through the houses. */
+  private get digging(): boolean {
+    const s = useIsland.getState();
+    return s.clear || s.erasing || (!!s.item && DIGS.test(s.item));
+  }
   private wasClear = false;
   private thinOut(s: IslandState): void {
     if (s.clear === this.wasClear) return;
@@ -2154,7 +2163,7 @@ export class Game implements Stage {
       const e = a.worn.extent;
       const [x, y] = [a.x + e.x, a.y + e.y - a.stand.lift];
       // From very far, small things are less than a pixel.
-      const seen = !a.gone && !this.parade.adopted.has(a.o.id) && !(each > 2 && a.art.reach.h < 15) && x < left + w && x + e.w > left && y < top + h && y + e.h > top;
+      const seen = !a.gone && (this.digging || !isTube(a.o.key)) && !this.parade.adopted.has(a.o.id) && !(each > 2 && a.art.reach.h < 15) && x < left + w && x + e.w > left && y < top + h && y + e.h > top;
       a.node.visible = seen;
       if (seen) {
         const faint = this.inTheWay(a, s);

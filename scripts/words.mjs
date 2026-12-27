@@ -50,6 +50,10 @@ for (const w of [...Object.values(WHY_STILL), "History", "Album", "Names", "Keep
 const { TASKS } = await import(src("joy/plans.ts").href);
 for (const q of Object.values(TASKS).flat()) words.add(q.text);
 for (const m of ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]) words.add(m);
+const { LESSONS } = await import(src("city/lessons.ts").href);
+const { QUESTS } = await import(src("city/guide.ts").href);
+for (const q of QUESTS) words.add(q.text);
+for (const q of LESSONS) [q.name, q.about, ...q.steps.map((s) => s.text)].forEach((w) => words.add(w));
 const { WISHES } = await import(src("city/wishes.ts").href);
 const { ANGER, SLOGANS, STAGES } = await import(src("city/unrest.ts").href);
 for (const q of WISHES) [q.title, q.text, q.thanks].forEach((w) => words.add(w));

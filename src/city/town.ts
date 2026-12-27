@@ -1,3 +1,4 @@
+import { isOver, linkedMetros, METRO } from "../world/rails";
 import { REALM_IDS, type Realm } from "../joy/goods";
 import { lay, type Laid, type Quarter } from "../world/quarter";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
@@ -27,6 +28,7 @@ import { causesOf, simmer, smart, willing } from "./unrest";
 import { facesOf, itemFor, lacking, wishOf } from "./wishes";
 import { gloom, live, skill, type Errand } from "./life";
 import { GUIDE, QUESTS, type Quest } from "./guide";
+import { forWorld, lessonKey, lessonOf, lessonsOf, type Lesson } from "./lessons";
 import type { Books, City, EventKind, Happening, Lot } from "./state";
 
 /** Text with its values, in English. The interface translates it. */
@@ -55,6 +57,8 @@ export interface Advice extends Line {
   /** Card in the building menu that helps. */
   item?: string;
   open?: "money" | "gate" | "mood";
+  /** A lesson that Kon offers. */
+  learn?: string;
   at?: number;
   /** Somebody of the town says it, not Kon. */
   face?: SpriteKey;
@@ -107,6 +111,8 @@ export type Offer = { ok: true; deal: Deal; cost: number } | { ok: false; why: s
 const isRoad = (m: number) => ROAD[m as Mat] !== undefined;
 /** Rails and caravan lanes: nobody lives beside them, but they are ways too. */
 const isTrack = (m: number) => TRACK[m as Mat] !== undefined;
+export interface LessonView { id: string; name: string; text: string; item?: string; open?: "eras" | "heaven" | "abyss" | "market" | "worlds"; at: number; of: number; have: number; need: number }
+
 export type Reach = Need | "ride" | "post" | "ward";
 const REACHES: Reach[] = [...NEEDS, "ride", "post", "ward"];
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -373,6 +379,8 @@ export class Town {
   }
 
   /** Reads the island again: what stands where, roads, services and beauty. */
+  /** Metro stations that no tunnel joins to another one. */
+  idle: number[] = [];
   private survey(): void {
     this.surveys++;
     this.stale = false;
@@ -391,6 +399,8 @@ export class Town {
     const tollgates: Placed[] = [];
     const mana: Placed[] = [];
     let gate: Placed | null = null;
+    let metros: Map<number, number> | null = null;
+    this.idle = [];
     this.granaries = 0;
     for (const o of world.objects) {
       this.objects.set(o.id, o);
@@ -398,7 +408,7 @@ export class Town {
       const nice = charm(o.key);
       if (nice) this.charm[at] += nice;
       if (o.key.startsWith("tree.")) this.wood[at]++;
-      if (!isPlant(o.key)) for (const k of tilesUnder(world, o)) this.full[k] = o.id + 1;
+      if (!isPlant(o.key) && !isOver(o.key)) for (const k of tilesUnder(world, o)) this.full[k] = o.id + 1;
       if (o.key === DIKE) this.within(at, DIKE_REACH, (k) => (this.dike[k] = 1));
       const s = SERVICES[o.key];
       const lot = city.lots.get(o.id);
@@ -415,6 +425,8 @@ export class Town {
       if (o.key === "building.station") stations.push(o.id);
       else if (o.key === "building.tollgate") tollgates.push(o);
       else if (s.need === "rice") this.granaries += boost(grade);
+      // A metro station without a tunnel to another one leads nowhere.
+      else if (METRO.test(o.key) && !(metros ??= linkedMetros(world)).has(o.id)) this.idle.push(o.id);
       else if (s.need === "ride" && o.key !== "building.warpstone") this.serve("ride", at, this.reach(o), shareOf(o.key, grade));
       else if (s.need !== "ward" && s.need in this.cover) this.spread(this.cover[s.need as Reach], at, this.reach(o), 1 + grade);
     }
@@ -736,7 +748,7 @@ export class Town {
       const wet = under.filter((k) => isWet(mat(k))).length;
       const footing = itemOf(o.key);
       const suits = !footing || "ground" in footing || footing.footing === "any" || (footing.footing === "water" ? wet === under.length : !wet);
-      return !this.objects.has(o.id) && suits && under.every((k) => open(k) && level(k) === level(under[0]) && (!isRoad(mat(k)) || !isPlant(o.key)));
+      return !this.objects.has(o.id) && suits && under.every((k) => (isOver(o.key) || open(k)) && level(k) === level(under[0]) && (!isRoad(mat(k)) || !isPlant(o.key)));
     });
     // A tile under a building keeps its zone.
     const zones = d.zones.filter(([k, z]) => city.zones[k] === z && (!city.lots.has(this.full[k] - 1) || free.has(k)));
@@ -1041,7 +1053,7 @@ export class Town {
     d.addPrice = card.price;
     d.ore = ORE[spot.key] ?? 0;
     d.remove = verdict.clears;
-    d.zones = under.filter((k) => this.city.zones[k] && !isPlant(spot.key)).map((k) => [k, this.city.zones[k], 0]);
+    d.zones = under.filter((k) => this.city.zones[k] && !isPlant(spot.key) && !isOver(spot.key)).map((k) => [k, this.city.zones[k], 0]);
     if (spot.key === "building.mound") this.ring(d, under);
     return { ok: true, deal: d, cost: costOf(d) };
   }
@@ -1667,7 +1679,7 @@ export class Town {
       const here = new Set(tiles);
       // Plants whose leaves would reach into the walls go too.
       const plants = world.objects.filter((o) => isPlant(o.key) && (Math.abs(o.x - x - w / 2) < w / 2 + 0.31 && Math.abs(o.y - y - d / 2) < d / 2 + 0.31));
-      if (world.objects.some((o) => !isPlant(o.key) && !gone.has(o.id) && tilesUnder(world, o).some((k) => here.has(k)))) return false;
+      if (world.objects.some((o) => !isPlant(o.key) && !isOver(o.key) && !gone.has(o.id) && tilesUnder(world, o).some((k) => here.has(k)))) return false;
       const o: Placed = { ...spot, id: this.id() };
       add.push(o);
       remove.push(...out, ...plants.filter((q) => !remove.includes(q)));
@@ -2044,6 +2056,11 @@ export class Town {
     if (b.net < 0 && city.money < -b.net * 12) return { text: "The town spends more than it earns. Look at the money book.", open: "money" };
     // Everyday wishes take turns with what the town as a whole needs, so that the same few things are not asked for all year.
     const round = Math.floor(city.day / 12);
+    // Now and then Kon offers to explain something new.
+    if (city.guide < 0 && !city.lesson && round % 4 === 1) {
+      const next = this.nextLesson();
+      if (next) return { text: "Shall I show you something new? Lesson: {name}", with: { name: next.name }, learn: next.id };
+    }
     if (this.pop > 60 && round % 3) {
       const lacks = lacking(this).slice(0, 12);
       const lack = lacks[round % Math.max(1, lacks.length)];
@@ -2182,11 +2199,56 @@ export class Town {
   /** The next few missions with how far they are. */
   quests(): { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string; world: Realm }[] {
     this.fresh();
-    // Three at a time in every world.
-    return REALM_IDS.flatMap((w) => QUESTS.filter((q) => (q.world ?? 1) === w && !this.city.quests.has(q.id)).slice(0, 3)).map((q: Quest) => {
+    // Three of the great ones and three for fun at a time in every world.
+    const open = (w: Realm, fun: boolean) => QUESTS.filter((q) => (q.world ?? 1) === w && !!q.fun === fun && !this.city.quests.has(q.id) && (!fun || Math.max(1, cityItem(q.item!)?.rank ?? 0) <= this.city.rank)).slice(0, 3);
+    return REALM_IDS.flatMap((w) => [...open(w, false), ...open(w, true)]).map((q: Quest) => {
       const need = q.need;
       return { id: q.id, text: q.text, with: { n: need, ...q.with }, have: Math.min(need, Math.floor(q.have(this))), need, gift: q.gift, item: q.item, world: q.world ?? 1 };
     });
+  }
+
+  // Lessons
+
+  /** The step of the lesson that Kon gives now. */
+  lesson(): LessonView | null {
+    const lesson = lessonOf(this.city.lesson);
+    const r = realmOf(this.city.place);
+    if (!lesson || (lesson.only && lesson.only !== r)) return null;
+    const at = Math.min(lesson.steps.length - 1, this.city.lessonAt);
+    const step = lesson.steps[at];
+    return { id: lesson.id, name: lesson.name, text: step.text, item: step.item && forWorld(step.item, r), open: step.open, at, of: lesson.steps.length, have: Math.min(step.need, step.have(this, r)), need: step.need };
+  }
+  /** Begins a lesson, or ends it early. */
+  learn(id: string | null): string | null {
+    const lesson = lessonOf(id);
+    if (id && !lesson) return "Not here";
+    if (lesson && lesson.rank > this.city.rank) return "The town is still too small for this lesson";
+    this.city.lesson = id;
+    this.city.lessonAt = 0;
+    return null;
+  }
+  /** Goes on as soon as a step is done. */
+  teach(): void {
+    const { city } = this;
+    const lesson = lessonOf(city.lesson);
+    const r = realmOf(city.place);
+    if (!lesson || (lesson.only && lesson.only !== r)) return;
+    const from = city.lessonAt;
+    while (city.lessonAt < lesson.steps.length && lesson.steps[city.lessonAt].have(this, r) >= lesson.steps[city.lessonAt].need) city.lessonAt++;
+    if (city.lessonAt < lesson.steps.length) {
+      if (city.lessonAt > from) this.news.push({ kind: "good", text: "Well done! Kon knows what comes next." });
+      return;
+    }
+    const once = !city.lessons.has(lessonKey(lesson.id, r));
+    [city.lesson, city.lessonAt] = [null, 0];
+    city.lessons.add(lessonKey(lesson.id, r));
+    if (once) this.pay(-lesson.gift);
+    this.news.push({ kind: "good", text: once ? "Lesson learned: {name}! {n} mon for you." : "Lesson learned: {name}!", with: { name: lesson.name, n: lesson.gift } });
+  }
+  /** The next lesson that this town has not had yet. */
+  nextLesson(): Lesson | undefined {
+    const r = realmOf(this.city.place);
+    return lessonsOf(r).find((q) => q.rank <= this.city.rank && !this.city.lessons.has(lessonKey(q.id, r)));
   }
 
   /** Takes the reward of a finished mission. */

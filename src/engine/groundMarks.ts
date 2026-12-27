@@ -1,3 +1,4 @@
+import { isOver } from "../world/over";
 import { Container, Sprite, type Texture } from "pixi.js";
 import { PixelCanvas } from "../art/canvas";
 import { LEVEL_H } from "../art/iso";
@@ -105,7 +106,7 @@ export class GroundMarks {
       } else {
         // Gardens between the houses need no outline.
         const full = new Set<number>(all ? [] : town.leftovers());
-        if (!all) for (const o of world.objects) if (!isPlant(o.key)) for (const k of tilesUnder(world, o)) if (zones[k]) full.add(k);
+        if (!all) for (const o of world.objects) if (!isPlant(o.key) && !isOver(o.key)) for (const k of tilesUnder(world, o)) if (zones[k]) full.add(k);
         zones.forEach((z, k) => z && !full.has(k) && marks.push([k, z - 1 + (town.hasRoad(k) ? 0 : 4)]));
         for (const l of lots.values()) {
           const o = l.hurt ? town.objectOf(l.id) : undefined;

@@ -1,3 +1,4 @@
+import { isOver, isSpan, isTube } from "./over";
 import { footingOf, isPlant, type GroundTool } from "../art/catalog";
 import { footprintOf, type SpriteKey } from "../art/registry";
 import type { Box } from "../engine/depth";
@@ -70,25 +71,40 @@ export function tilesUnder(world: World, o: Spot): number[] {
   return out;
 }
 
+/** Things that reach higher than a floating track. */
+const TALL = /castle|pagoda|tower|rocket|wheel|buddha|observatory|goldhall|palace|spire|monument|expo/;
+/** A floating track or a tunnel shares its tile with everything but its own kind. */
+function runsHere(world: World, o: Spot, k: number, ignore?: number): Verdict {
+  const span = isSpan(o.key);
+  for (const q of world.objects) {
+    if (q.id === ignore || Math.abs(q.x - o.x) > 9 || Math.abs(q.y - o.y) > 9) continue;
+    if (!(span ? /^rail\.\d(\.span)?$|^transit\.\d\.station$/.test(q.key) || TALL.test(q.key) : isTube(q.key)) || !tilesUnder(world, q).includes(k)) continue;
+    return { ok: false, why: TALL.test(q.key) ? "This building is too tall to cross" : "Something is already here" };
+  }
+  return { ok: true, clears: [] };
+}
+
 export type Verdict = { ok: true; clears: Placed[] } | { ok: false; why: string };
 
 /** Whether something can stand here, and which plants have to make room. `ignore` is the object being moved. */
 export function canPlace(world: World, o: Spot, ignore?: number): Verdict {
   const tiles = tilesUnder(world, o);
   if (!tiles.length) return { ok: false, why: "Too close to the edge" };
+  if (isOver(o.key)) return runsHere(world, o, tiles[0], ignore);
   const level = world.level[tiles[0]];
   if (tiles.some((k) => world.level[k] !== level)) return { ok: false, why: "Needs level ground" };
   const footing = footingOf(o.key);
   if (footing === "land" && tiles.some((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs dry land" };
   if (footing === "water" && tiles.some((k) => !isWet(world.mat[k]))) return { ok: false, why: "Needs water" };
-  if (footing === "track" && !world.objects.some((q) => (q.key.startsWith("rail.") || /^transit\.\d\.station$/.test(q.key)) && tilesUnder(world, q).includes(tiles[0]))) return { ok: false, why: "Trains stand on elevated tracks" };
+  if (footing === "track" && !world.objects.some((q) => (/^rail\.\d(\.span)?$/.test(q.key) || /^transit\.\d\.station$/.test(q.key)) && tilesUnder(world, q).includes(tiles[0]))) return { ok: false, why: "Trains stand on elevated tracks" };
   const { box } = standing(world, o);
   const clears: Placed[] = [];
   for (const q of world.objects) {
+    if (isOver(q.key) && !(isSpan(q.key) && (/^rail\./.test(o.key) || TALL.test(o.key)))) continue;
     if (q.id === ignore || Math.abs(q.x - o.x) > 9 || Math.abs(q.y - o.y) > 9) continue;
     if (!overlap(box, standing(world, q).box) || (footing === "track" && !q.key.startsWith("people."))) continue;
     if (isPlant(q.key) && !isPlant(o.key)) clears.push(q);
-    else return { ok: false, why: "Something is already here" };
+    else return { ok: false, why: isSpan(q.key) && !o.key.startsWith("rail.") ? "Too tall for the track above" : "Something is already here" };
   }
   return { ok: true, clears };
 }

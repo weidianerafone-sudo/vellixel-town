@@ -122,6 +122,10 @@ export interface City {
   won: boolean;
   /** Missions whose reward was taken. */
   quests: Set<string>;
+  /** Lessons that were learned, by world, the one that runs now, and its step. */
+  lessons: Set<string>;
+  lesson: string | null;
+  lessonAt: number;
   /** Nothing costs anything and everything is open. */
   sandbox: boolean;
   /** Country that this town stands in. */
@@ -154,7 +158,7 @@ export interface City {
 
 export const newCity = (size: number, seed: number): City => ({
   money: START_MONEY, day: 0, tax: TAX.start, shopTax: TAX.start, workTax: TAX.start, loans: [], decrees: new Set(), names: new Map(), rank: 0, seed: seed >>> 0, zones: new Uint8Array(size * size), lots: new Map(), grades: new Map(), closed: new Set(),
-  rice: 60, events: [], disasters: true, calm: 14, feast: -12, lord: -12, shame: 0, guide: 0, reports: [], won: false, quests: new Set(), sandbox: false, place: "home", sisters: [], links: {}, gate: newGate(), tale: newTale(), heaven: newHeaven(), market: newMarket(), circle: [], annals: newAnnals(), abyss: newAbyss(), life: newLife(), favours: newFavours(), unrest: newUnrest(), eras: [], keeps: new Set(), finds: new Set(),
+  rice: 60, events: [], disasters: true, calm: 14, feast: -12, lord: -12, shame: 0, guide: 0, reports: [], won: false, quests: new Set(), lessons: new Set(), lesson: null, lessonAt: 0, sandbox: false, place: "home", sisters: [], links: {}, gate: newGate(), tale: newTale(), heaven: newHeaven(), market: newMarket(), circle: [], annals: newAnnals(), abyss: newAbyss(), life: newLife(), favours: newFavours(), unrest: newUnrest(), eras: [], keeps: new Set(), finds: new Set(),
 });
 
 /** The town as plain JSON. Objects are named by their place in the list of the island. */
@@ -199,6 +203,8 @@ export interface CityData {
   annals?: Annals;
   /** Not in towns from before there were missions. */
   quests?: string[];
+  lessons?: string[];
+  lesson?: [string, number];
   /** Runs of equal zones. */
   zones: number[];
   /** Nine numbers for each lot. */
@@ -221,7 +227,7 @@ export function packCity(world: World, c: City): CityData {
   }
   const { day, tax, rank, seed, disasters, calm, feast, shame, guide, won } = c;
   return {
-    version: 1, day, lord: c.lord, tax, rank, seed, disasters, calm, feast, shame, guide, won, quests: [...c.quests], taxes: [c.shopTax, c.workTax], loans: c.loans.map((l) => [l.id, l.left]), decrees: [...c.decrees],
+    version: 1, day, lord: c.lord, tax, rank, seed, disasters, calm, feast, shame, guide, won, quests: [...c.quests], lessons: [...c.lessons], ...(c.lesson ? { lesson: [c.lesson, c.lessonAt] as [string, number] } : {}), taxes: [c.shopTax, c.workTax], loans: c.loans.map((l) => [l.id, l.left]), decrees: [...c.decrees],
     names: [...c.names].filter(([id]) => place.has(id)).map(([id, n]) => [place.get(id)!, n]), kept: [...c.lots.values()].filter((l) => l.keep && place.has(l.id)).map((l) => place.get(l.id)!),
     sandbox: c.sandbox, place: c.place, sisters: c.sisters.map((s) => ({ ...s, net: tenth(s.net) })), links: structuredClone(c.links) as Record<string, Way[]>, gate: structuredClone(c.gate), tale: packTale(c.tale),
     life: packLife(c.life, place), eras: [...c.eras], finds: [...c.finds], keeps: [...c.keeps], market: packMarket(c.market), circle: [...c.circle], unrest: structuredClone(c.unrest), annals: structuredClone(c.annals), heaven: structuredClone(c.heaven), abyss: { ...structuredClone(c.abyss), pearls: tenth(c.abyss.pearls) }, favours: { ...structuredClone(c.favours), list: c.favours.list.filter((f) => place.has(f.lot)).map((f) => ({ ...f, lot: place.get(f.lot)! })) },
@@ -269,8 +275,10 @@ export function unpackCity(data: unknown, size: number, places: (number | undefi
   for (const q of list<string>(d.keeps ?? [], 40)) if (typeof q === "string" && q.length < 20) c.keeps.add(q);
   c.shame = num(d.shame, 0, 1e7, true);
   c.guide = num(d.guide, -1, 20, true);
-  if (d.quests !== undefined) for (const q of list<string>(d.quests, 200)) if (typeof q === "string" && q.length < 40) c.quests.add(q);
+  if (d.quests !== undefined) for (const q of list<string>(d.quests, 600)) if (typeof q === "string" && q.length < 40) c.quests.add(q);
   // The first guide had four steps.
+  if (d.lessons !== undefined) for (const q of list<string>(d.lessons, 400)) if (typeof q === "string" && q.length < 40) c.lessons.add(q);
+  if (Array.isArray(d.lesson) && typeof d.lesson[0] === "string" && d.lesson[0].length < 40) [c.lesson, c.lessonAt] = [d.lesson[0], Math.max(0, Math.min(9, Math.floor(Number(d.lesson[1])) || 0))];
   if (d.quests === undefined && c.guide >= 0) c.guide = [1, 2, 4, 7][c.guide] ?? -1;
   c.sandbox = d.sandbox === true;
   if (d.place !== undefined) {

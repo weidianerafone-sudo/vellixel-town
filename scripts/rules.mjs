@@ -1141,3 +1141,64 @@ test("every festival has three wishes that any town can grant, and a plan outlas
   const again = unpack(JSON.parse(JSON.stringify(pack(world)))).joy;
   assert.deepEqual([again.plan, again.stars], [joy.plan, joy.stars]);
 });
+
+test("tracks climb over houses, tunnels join metros, and neither takes a tile away", async () => {
+  const { canPlace } = await import(src("world/edit"));
+  const R = await import(src("world/rails"));
+  const world = makeIsland();
+  const n = world.size;
+  const { Mat } = await import(src("world/types"));
+  world.mat.fill(Mat.Grass);
+  world.level.fill(1);
+  const [x, y] = [100, 100];
+  world.objects = [];
+  let id = 1;
+  const put = (key, a, b) => { const o = { key, variant: 0, facing: 0, x: a, y: b }; const v = canPlace(world, o); if (v.ok) world.objects.push({ ...o, id: id++, mine: true }); return v.ok; };
+  assert.ok(put("dining.1.ramen", x + 8, y + 3));
+  for (let i = 0; i < 14; i++) assert.ok(put(i < 2 || i > 11 ? "rail.1" : "rail.1.span", x + i + 0.5, y + 1.5), `tile ${i}`);
+  assert.ok(!put("rail.1.span", x + 7.5, y + 1.5), "not twice");
+  const tracks = R.tracksOf(world);
+  const steps = Array.from({ length: 14 }, (_, i) => tracks.get((y + 1) * n + x + i));
+  assert.deepEqual(steps, [0, 0, 1, 2, 3, 3, 3, 3, 3, 3, 2, 1, 0, 0]);
+  const heights = Array.from({ length: 13 * 4 }, (_, i) => R.railAt(tracks, (y + 1) * n + x + Math.floor(i / 4), (y + 1) * n + x + Math.floor(i / 4) + 1, (i % 4) / 4));
+  heights.slice(1).forEach((h, i) => assert.ok(Math.abs(h - heights[i]) < 6, "no jumps"));
+  // A house may still be built below the track, but nothing taller.
+  assert.ok(put("decor.lantern", x + 3.5, y + 1.5));
+  assert.equal(R.linkedMetros(world).size, 0);
+  assert.ok(put("transit.1.metro", x + 2, y + 5 - 1) && put("transit.1.metro", x + 13, y + 4));
+  assert.equal(R.linkedMetros(world).size, 0);
+  for (let i = 1; i < 12; i++) assert.ok(put("rail.1.tube", x + i + 0.5, y + 3.5));
+  assert.equal(R.linkedMetros(world).size, 2);
+  const again = unpack(JSON.parse(JSON.stringify(pack(world))));
+  assert.equal(R.linkedMetros(again).size, 2);
+  assert.deepEqual([...R.tracksOf(again)].sort(), [...tracks].sort());
+});
+
+test("every lesson and mission asks for things that exist, in every world", async () => {
+  const { LESSONS, lessonsOf, forWorld } = await import(src("city/lessons"));
+  const { QUESTS } = await import(src("city/guide"));
+  const { cityItem } = await import(src("city/rules"));
+  assert.equal(new Set(QUESTS.map((q) => q.id)).size, QUESTS.length);
+  for (const r of [1, 2, 3, 4]) {
+    assert.ok(lessonsOf(r).length >= 15);
+    assert.ok(QUESTS.filter((q) => q.fun && q.world === r).length >= 20);
+    for (const l of lessonsOf(r)) for (const s of l.steps) {
+      if (!s.item) { assert.ok(s.open, l.id); continue; }
+      const card = cityItem(forWorld(s.item, r));
+      assert.ok(card && card.rank <= l.rank && (!card.realm || card.realm === r), `${l.id}: ${s.item}`);
+    }
+  }
+  for (const q of QUESTS) if (q.item && q.fun) assert.equal(cityItem(q.item)?.realm ?? q.world, q.world, q.id);
+  const t = begin();
+  for (const q of QUESTS) assert.ok(q.have(t) >= 0, q.id);
+  t.city.rank = 2;
+  for (const l of LESSONS) for (const s of l.steps) assert.ok(s.have(t, 1) >= 0, l.id);
+  t.learn("treats");
+  t.world.objects.push({ id: 95000, key: "dining.1.cart", variant: 0, facing: 0, x: 200, y: 200, mine: true });
+  t.teach();
+  assert.equal(t.lesson().at, 1);
+  t.world.objects.push({ id: 95001, key: "dining.1.icecream", variant: 0, facing: 0, x: 204, y: 200, mine: true }, { id: 95002, key: "dining.1.bento", variant: 0, facing: 0, x: 208, y: 200, mine: true });
+  const { money } = t.city;
+  t.teach();
+  assert.ok(t.city.lessons.has("treats.1") && !t.city.lesson && t.city.money === money + 200);
+});

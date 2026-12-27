@@ -6,6 +6,7 @@ import { realmOf } from "../../joy/goods";
 import { useIsland, type TownView } from "../../state/store";
 import { feastName, Stars, Tasks, whenOf } from "../Feast";
 import css from "../hud.module.css";
+import { teachMe } from "./Advice";
 import Icon, { type IconName } from "../Icon";
 import { showTab } from "./BuildMenu";
 import a from "./aim.module.css";
@@ -34,6 +35,8 @@ function goalOf(town: TownView): Goal | null {
   const missions = () => set({ panel: "quests", item: null, erasing: false, selected: null });
   const ready = quests.find((q) => q.have >= q.need);
   if (ready) return { title: tr("A gift is waiting"), say: tr(ready.text, ready.with), have: ready.need, need: ready.need, act: tr("Take the gift"), go: () => useIsland.getState().send({ do: "claim", id: ready.id }) };
+  const { lesson } = town;
+  if (lesson) return { title: tr("Lesson: {name}", { name: lesson.name }), say: tr("Step {n} of {m}", { n: lesson.at + 1, m: lesson.of }), have: lesson.have, need: lesson.need, act: tr(lesson.item ? "Build" : "Open"), go: () => teachMe(town) };
   const { next } = town;
   const near = [...quests].sort((p, q) => part(q) - part(p))[0];
   const mission = near && { title: tr("Mission"), say: tr(near.text, near.with), have: near.have, need: near.need, act: tr("Show me"), go: () => (near.item ? build(near.item) : missions()) };
