@@ -110,8 +110,8 @@ export const neon: Make = (v, mirror) =>
 
 // Animals
 
-const beast = (key: string, body: string[], legs: string[], x: number, inks: Inks, fps = 1.5) => (_v: number, mirror: boolean) => figure(key, { ...gait(body.map(rows), legs, x), inks: { ...EYES, ...inks } }, mirror, { fps });
-const SHORT_LEGS = ["\n  ....bb..bb....\n  ....dd..dd....\n", "\n  ...bb.bbb.b...\n  ..dd..dd..d...\n", "\n  ....bbb.bb....\n  .....dd.dd....\n"];
+export const beast = (key: string, body: string[], legs: string[], x: number, inks: Inks, fps = 1.5) => (_v: number, mirror: boolean) => figure(key, { ...gait(body.map(rows), legs, x), inks: { ...EYES, ...inks } }, mirror, { fps });
+export const SHORT_LEGS = ["\n  ....bb..bb....\n  ....dd..dd....\n", "\n  ...bb.bbb.b...\n  ..dd..dd..d...\n", "\n  ....bbb.bb....\n  .....dd.dd....\n"];
 export const boar: Make = (v, mirror) => beast("animal.boar", [`
   ....d..dd........
   ...bbbbddddd.....
@@ -186,7 +186,7 @@ export const crow: Make = (v, mirror) => beast("animal.crow", [`
   ....bbbb..bb
 `], ["\n  .....d.d....\n  ....dd.dd...\n", "\n  ....d...d...\n  ...dd..dd...\n", "\n  .....dd.....\n  ....ddd.....\n"], 18, { b: [[R.tile, 1], [R.plaster, 3]][v % 2] as never, d: R.lamp[0], e: v % 2 ? R.bark[0] : WHITE, n: R.lamp[0] }, 2)(v, mirror);
 
-const float = (key: string, poses: Rows[], inks: Inks, up: number): Make => (v, mirror) => {
+export const float = (key: string, poses: Rows[], inks: Inks, up: number): Make => (v, mirror) => {
   const at = (r: Rows, d: number) => lay([r, 24 - (r[0].length >> 1), 48 - r.length - up + d]);
   return figure(key, { idle: [at(poses[0], 0), at(poses[1 % poses.length], -1), at(poses[0], -2), at(poses[1 % poses.length], -1)], walk: [at(poses[0], 0), at(poses[1 % poses.length], -1)], inks: { ...EYES, ...inks } }, mirror, { fps: 2.4 });
 };
@@ -261,7 +261,7 @@ export const cloudsheep: Make = (v, mirror) => beast("animal.cloudsheep", [`
 
 // Folk from the four corners
 
-const HOOD = rows(`
+export const HOOD = rows(`
   ..wwwww...
   .wkkkkkww.
   wkkkkkkkkw
@@ -279,7 +279,7 @@ const FLAMES = rows(`
   h.....hhh.
   ......hh..
 `);
-const HALO = rows(`
+export const HALO = rows(`
   ..ggggg..
   .g.....g.
   ..ggggg..
@@ -292,7 +292,7 @@ const HALO = rows(`
   .....hhhh
   .....hhh.
 `);
-const WINGS = rows(`
+export const WINGS = rows(`
   ........ww....
   ......wwwww...
   .....wwwwwww..
@@ -304,7 +304,7 @@ const WINGS = rows(`
   ........wwwww.
   ..........www.
 `);
-const STAFF = rows(`
+export const STAFF = rows(`
   ..z..
   .zyz.
   zyyyz

@@ -81,6 +81,8 @@ export class Editor implements Hand {
   private variant = 0;
   private facing = 0;
   private stroke: { edit: Edit; done: Set<number>; last: Point; flat: number } | null = null;
+  /** Where the selected object was taken hold of. */
+  private grip: Point = { x: 0, y: 0 };
   /** The selected object is being moved. */
   private moving = false;
   /** The thing in hand lies on the island and waits for the green tick. */
@@ -231,6 +233,7 @@ export class Editor implements Hand {
     if (!s.item && s.selected && this.stage.objectAt(p)?.id === s.selected.id) {
       this.at = p;
       this.moving = true;
+      this.grip = p;
       this.refresh();
       return true;
     }
@@ -299,7 +302,11 @@ export class Editor implements Hand {
     } else if (this.moving) {
       const o = this.picked();
       this.moving = false;
-      if (o) this.replace(o, this.spot(o.key, o.variant, o.facing, p));
+      // A click that hardly moved is no drag: it leaves the thing where it is, and opens a gate or a rocket.
+      if (Math.hypot(p.x - this.grip.x, p.y - this.grip.y) < 5) {
+        const way = o && WAY[o.key];
+        if (way) useIsland.getState().set({ panel: way, selected: null });
+      } else if (o) this.replace(o, this.spot(o.key, o.variant, o.facing, p));
     }
     this.refresh();
   }

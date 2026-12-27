@@ -12,6 +12,8 @@ const PACE: Partial<Record<SpriteKey, number>> = {
   "people.witch": 18, "people.runeknight": 9, "people.fairy": 14, "people.golem": 5, "people.goblin": 13, "people.alchemist": 9, "people.druid": 8, "people.bard": 11, "people.nightlord": 9,
   "people.fairyqueen": 8, "people.centaur": 19, "people.ghost": 6, "animal.unicorn": 17, "animal.griffin": 12, "animal.phoenix": 16, "animal.slime": 6, "animal.jackalope": 20, "animal.wingcat": 14,
   "animal.spiritdeer": 12, "animal.ninetails": 15, "animal.captoad": 6, "animal.manafish": 9,
+  "people.herald": 10, "people.sunpriest": 7, "people.painter": 10, "people.ribbondancer": 13, "people.stargazer": 7, "people.starfisher": 9, "people.drummer": 10, "people.raincaller": 8, "people.shepherd": 9, "people.waterer": 9, "people.baker": 10, "people.skyguard": 9, "people.skyqueen": 7, "people.skyking": 8, "people.harpist": 8, "people.cloudchild": 17, "people.weaver": 8, "people.skypost": 16, "people.windmonk": 9, "people.archer": 13, "people.moonmaiden": 7, "people.stormknight": 10, "people.cloudspirit": 8, "people.kiteflyer": 14, "people.frostling": 12, "people.emberkin": 13, "people.mermaid": 8, "people.angel": 9, "people.starkeeper": 8, "people.moonrabbit": 14, "people.cloudsailor": 11, "people.puppet": 9, "people.gent": 9, "people.dame": 8, "people.clerk": 12, "people.office": 11, "people.youth": 14, "people.nova": 12, "people.robot": 8,
+  "animal.cloudpuppy": 17, "animal.sunlion": 10, "animal.stardeer": 13, "animal.thundergoat": 12, "animal.rainbowparrot": 14, "animal.skydragon": 15, "animal.skyjelly": 5, "animal.cloudmanta": 9, "animal.sunbutterfly": 9, "animal.starturtle": 3, "animal.cloudelephant": 7, "animal.suncrane": 7, "animal.raiju": 19, "animal.snowswan": 7, "animal.dreamtapir": 8, "animal.cloudpanda": 8, "animal.skykoi": 9, "animal.rainbowhorse": 18, "animal.boar": 12, "animal.bear": 9, "animal.squirrel": 18, "animal.frog": 9, "animal.crow": 10, "animal.skywhale": 7, "animal.seahorse": 7, "animal.salamander": 9, "animal.snowbear": 9, "animal.cloudsheep": 8,
 };
 /** Length of one tile on screen. */
 const TILE = 18;
@@ -20,7 +22,7 @@ const LEASH = 9;
 const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 /** Tiles that stand in front of one, and hide it when they are higher. */
 const AHEAD = [[1, 0], [0, 1], [1, 1], [1, 2], [2, 1], [2, 2]] as const;
-const SWIMMERS: SpriteKey[] = ["animal.duck", "animal.koi", "animal.manafish"];
+const SWIMMERS: SpriteKey[] = ["animal.duck", "animal.koi", "animal.manafish", "animal.snowswan"];
 
 export interface Walker {
   o: Placed;

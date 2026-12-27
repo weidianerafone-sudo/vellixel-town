@@ -2,6 +2,9 @@ import type { Sprite } from "./canvas";
 import * as a from "./sprites/animals";
 import * as e from "./sprites/ages";
 import * as kd from "./sprites/kingdoms";
+import * as hv from "./sprites/heavens";
+import * as sf from "./sprites/skyfolk";
+import * as sg from "./sprites/skygarden";
 import * as mk from "./sprites/marks";
 import * as pl from "./sprites/plenty";
 import * as now from "./sprites/now";
@@ -104,6 +107,157 @@ const kingdoms = Object.fromEntries(
   ),
 ) as Record<`kingdom.${kd.Realm}.${Aged}`, SpriteDef>;
 
+/** Buildings of the four provinces above the clouds that no other land has, on their plots. */
+const SEATS = {
+  cafe: ["café", 2, 2], loom: ["loom house", 3, 2], furnace: ["glass furnace", 3, 3], palace: ["palace", 6, 6], carousel: ["carousel", 4, 4], arena: ["arena", 4, 4],
+  temple: ["temple", 5, 4], gate: ["gate", 4, 1], altar: ["altar", 2, 2], statue: ["statue", 2, 2], pagoda: ["pagoda", 3, 3],
+} as const;
+export type SkySeat = keyof typeof SEATS;
+/** The provinces above the clouds. */
+export const PROVINCES = ["Dawn", "Rainbow", "Star", "Storm"] as const;
+const SKY_NAMES: Record<Aged, string> = {
+  hut: "hut", rowhouse: "row houses", house: "house", cottage: "family house", townhouse: "manor", villa: "villa", compound: "residence",
+  market: "stand", ramen: "kitchen", teahouse: "teahouse", store: "emporium", rack: "craft yard", workshop: "workshop", storehouse: "storehouse", mill: "works",
+  plot: "field", farm: "farm", estate: "farm estate", school: "school", academy: "academy", clinic: "clinic", hospital: "hospital", watchhouse: "guard post", magistrate: "council",
+  firetower: "rain tower", bell: "bell tower", bathhouse: "bath", theatre: "theatre", station: "sky station", windmill: "feather mill",
+};
+/** One province is enough for these, so that each category is as large as in the other lands. */
+const UNBUILT = ["cloud.1.rowhouse", "cloud.3.rowhouse", "cloud.4.rowhouse", "cloud.1.academy", "cloud.4.academy", "cloud.4.furnace"] as const;
+const skies = Object.fromEntries(
+  ([1, 2, 3, 4] as const).flatMap((k) => [
+    ...(Object.keys(AGED) as Aged[]).map((base) => {
+      const [role, tier, [w, d]] = AGED[base];
+      const size: [number, number] = [w, d];
+      const make: Make = role === "civic" ? (v, m) => hv.seat(k, base as e.Civic, size, v, m) : role === "farm" ? (v, m) => hv.field(k, tier, size, v, m) : (v, m) => hv.hall(k, role, tier, size, v, m);
+      return [`cloud.${k}.${base}`, def(`${PROVINCES[k - 1]} ${SKY_NAMES[base]}`, role === "civic" ? 2 : role === "farm" ? 3 : 6, 2, size, make)];
+    }),
+    ...(Object.keys(SEATS) as SkySeat[]).map((base) => {
+      const [name, w, d] = SEATS[base];
+      return [`cloud.${k}.${base}`, def(`${PROVINCES[k - 1]} ${name}`, 2, 2, [w, d], (v, m) => hv.seat(k, base, [w, d], v, m))];
+    }),
+    [`cloud.${k}.orchard`, def(`${PROVINCES[k - 1]} orchard`, 3, 2, [3, 3], (v, m) => hv.field(k, 4, [3, 3], v, m))],
+  ]).filter(([key]) => !UNBUILT.includes(key as (typeof UNBUILT)[number])),
+) as Record<Exclude<`cloud.${hv.Sky}.${Aged | SkySeat | "orchard"}`, (typeof UNBUILT)[number]>, SpriteDef>;
+
+/** Everything smaller that belongs to the land above the clouds. */
+const aloft = {
+  "tree.cloudtree": turns("Cloud tree", 3, sg.cloudTree),
+  "tree.suntree": turns("Sun tree", 3, sg.sunTree),
+  "tree.bowtree": turns("Rainbow tree", 3, sg.bowTree),
+  "tree.starfall": turns("Starfall willow", 3, sg.starfall),
+  "tree.thundertree": turns("Thunder tree", 3, sg.thunderTree),
+  "tree.feathertree": turns("Feather palm", 3, sg.featherTree),
+  "tree.balloontree": turns("Balloon tree", 3, sg.balloonTree),
+  "tree.dawncherry": turns("Dawn cherry", 3, sg.dawnCherry),
+  "nature.cloudbush": turns("Cloud bush", 3, sg.cloudBush),
+  "nature.sundisc": turns("Sky sunflowers", 3, sg.sunDisc),
+  "nature.bowtulip": turns("Rainbow tulips", 3, sg.bowTulip),
+  "nature.stargrass": turns("Star grass", 3, sg.starGrass),
+  "nature.windpoppy": turns("Wind poppies", 3, sg.windPoppy),
+  "nature.cottonflower": turns("Cotton flowers", 3, sg.cottonFlower),
+  "nature.thunderthistle": turns("Thunder thistle", 3, sg.thunderThistle),
+  "nature.featherreed": turns("Feather reed", 3, sg.featherReed),
+  "nature.dewlily": turns("Dew lilies", 3, sg.dewLily),
+  "nature.bellvine": turns("Bell vine", 3, sg.bellVine),
+  "nature.cloudlotus": turns("Cloud lotus", 3, sg.cloudLotus),
+  "nature.cloudrock": turns("Cloud rock", 3, sg.cloudRock),
+  "nature.sunstone": turns("Sunstone", 3, sg.sunstone),
+  "nature.skyislet": turns("Tiny island", 3, sg.skyIslet),
+  "decor.cloudbench": def("Cloud sofa", 3, 2, [2, 1], sg.cloudBench),
+  "decor.skysign": turns("Signpost of the winds", 3, sg.skySign),
+  "decor.weathervane": turns("Weather vane", 3, sg.vane),
+  "decor.windharp": turns("Wind harp", 3, sg.windHarp),
+  "decor.starglobe": turns("Globe of stars", 3, sg.starGlobe),
+  "decor.sundial": turns("Sundial", 3, sg.sundial),
+  "decor.cloudpost": turns("Cloud mailbox", 3, sg.cloudPost),
+  "decor.skytrumpets": turns("Trumpets of the dawn", 3, sg.skyTrumpets),
+  "decor.starchart": turns("Star chart", 3, sg.starChart),
+  "decor.rainbarrel": turns("Rain barrel", 3, sg.rainBarrel),
+  "decor.pillowpile": turns("Pile of pillows", 3, sg.pillowPile),
+  "decor.kitestand": turns("Flying kite", 3, sg.kiteStand),
+  "decor.ribbonpole": turns("Ribbon pole", 3, sg.ribbonPole),
+  "decor.moonswing": turns("Moon swing", 3, sg.moonSwing),
+  "decor.bubbler": turns("Bubble machine", 3, sg.bubbler),
+  "decor.skynest": turns("Nest with eggs", 3, sg.skyNest),
+  "decor.skydrum": turns("Thunder drum", 3, sg.skyDrum),
+  "decor.wingstatue": turns("Winged statue", 3, sg.wingStatue),
+  "decor.wishbottle": turns("Bottle of wishes", 3, sg.wishBottle),
+  "decor.candycart": def("Cotton candy cart", 3, 2, [2, 1], sg.candyCart),
+  "decor.cloudfence": turns("Cloud fence", 3, sg.cloudFence),
+  "decor.goldfence": turns("Golden fence", 3, sg.goldFence),
+  "decor.bowfence": turns("Rainbow fence", 3, sg.bowFence),
+  "decor.starfence": turns("Star fence", 3, sg.starFence),
+  "decor.stormwall": turns("Storm wall", 3, sg.stormWall),
+  "decor.bowbridge": def("Rainbow bridge", 1, 2, [5, 2], sg.bowBridge),
+  "decor.cloudbridge": def("Cloud bridge", 1, 2, [4, 1], sg.cloudBridge),
+  "decor.skypond": def("Pond in the clouds", 3, 2, [3, 3], sg.skyPond),
+  "decor.skyfountain": def("Rain fountain", 3, 2, [2, 2], sg.skyFountain),
+  "decor.bowarch": def("Rainbow arch", 3, 2, [2, 1], sg.bowArch),
+  "decor.cloudfall": def("Waterfall of clouds", 3, 2, [2, 2], sg.cloudFall),
+  "decor.skytopiary": turns("Sky topiary", 3, sg.skyTopiary),
+  "decor.swingbower": def("Flower swing", 3, 2, [2, 1], sg.swingBower),
+  "decor.skybed1": def("Dawn flower bed", 3, 2, [2, 2], sg.skyBed(1)),
+  "decor.skybed2": def("Rainbow flower bed", 3, 2, [2, 2], sg.skyBed(2)),
+  "decor.skybed3": def("Star flower bed", 3, 2, [2, 2], sg.skyBed(3)),
+  "decor.skybed4": def("Storm flower bed", 3, 2, [2, 2], sg.skyBed(4)),
+  "building.skypavilion": def("Sky pavilion", 4, 2, [2, 2], sg.skyPavilion),
+  "building.cloudpasture": def("Cloud sheep meadow", 3, 2, [3, 3], sg.pasture),
+  "building.skystair": def("Stairway of light", 3, 2, [3, 3], sg.skyStair),
+  "light.skypost1": turns("Dawn lamp post", 3, sg.skyLamp(1, "post")),
+  "light.skybowl1": turns("Bowl of sunfire", 3, sg.skyLamp(1, "bowl")),
+  "light.skydrift1": turns("Drifting lantern", 3, sg.skyLamp(1, "drift")),
+  "light.skypost2": turns("Rainbow lamp post", 3, sg.skyLamp(2, "post")),
+  "light.skybowl2": turns("Rainbow bowl", 3, sg.skyLamp(2, "bowl")),
+  "light.skydrift2": turns("Drifting rainbow", 3, sg.skyLamp(2, "drift")),
+  "light.skypost3": turns("Star lamp post", 3, sg.skyLamp(3, "post")),
+  "light.skybowl3": turns("Star crystal", 3, sg.skyLamp(3, "bowl")),
+  "light.skydrift3": turns("Drifting star", 3, sg.skyLamp(3, "drift")),
+  "light.skypost4": turns("Storm lamp post", 3, sg.skyLamp(4, "post")),
+  "light.skybowl4": turns("Bowl of lightning", 3, sg.skyLamp(4, "bowl")),
+  "light.skydrift4": turns("Drifting storm light", 3, sg.skyLamp(4, "drift")),
+  "light.littlesun": turns("Little sun", 3, sg.littleSun),
+  "light.starstring": def("String of stars", 3, 2, [4, 1], sg.starString),
+  "light.cloudlamp": turns("Glowing cloud", 3, sg.cloudLamp),
+  "light.boltjar": turns("Lightning in a jar", 3, sg.boltJar),
+  "light.aurora": def("Aurora", 3, 2, [3, 1], sg.aurora),
+  "light.waterstar": turns("Star on the water", 3, sg.waterStar),
+  "people.skycoach1": turns("Sun coach", 4, sf.craft(1, "coach")),
+  "people.skyship1": turns("Dawn junk", 4, sf.craft(1, "ship")),
+  "people.skywing1": turns("Dawn glider", 4, sf.craft(1, "wing")),
+  "people.skycoach2": turns("Rainbow coach", 4, sf.craft(2, "coach")),
+  "people.skyship2": turns("Rainbow ship", 4, sf.craft(2, "ship")),
+  "people.skywing2": turns("Rainbow glider", 4, sf.craft(2, "wing")),
+  "people.skycoach3": turns("Star coach", 4, sf.craft(3, "coach")),
+  "people.skyship3": turns("Star sailer", 4, sf.craft(3, "ship")),
+  "people.skywing3": turns("Night glider", 4, sf.craft(3, "wing")),
+  "people.skycoach4": turns("Storm coach", 4, sf.craft(4, "coach")),
+  "people.skyship4": turns("Thunder ship", 4, sf.craft(4, "ship")),
+  "people.skywing4": turns("Storm glider", 4, sf.craft(4, "wing")),
+  "people.swanboat": turns("Flying swan", 3, sf.swanboat),
+  "people.comet": turns("Comet rider", 3, sf.comet),
+  "people.paperbird": turns("Paper crane glider", 4, sf.paperbird),
+  "people.cloudtram": turns("Cloud tram", 4, sf.cloudtram),
+  "animal.cloudpuppy": turns("Cloud puppy", 3, sf.puppy),
+  "animal.sunlion": turns("Sun lion", 3, sf.lion),
+  "animal.stardeer": turns("Star deer", 3, sf.stardeer),
+  "animal.thundergoat": turns("Thunder goat", 3, sf.goat),
+  "animal.rainbowparrot": turns("Rainbow parrot", 3, sf.parrot),
+  "animal.skydragon": turns("Sky dragon", 3, sf.dragon),
+  "animal.skyjelly": turns("Sky jellyfish", 3, sf.jelly),
+  "animal.cloudmanta": turns("Cloud manta", 3, sf.manta),
+  "animal.sunbutterfly": turns("Sun butterfly", 3, sf.butterfly),
+  "animal.starturtle": turns("Star turtle", 3, sf.starturtle),
+  "animal.cloudelephant": turns("Cloud elephant", 3, sf.elephant),
+  "animal.suncrane": turns("Sun crane", 3, sf.suncrane),
+  "animal.raiju": turns("Thunder beast", 3, sf.raiju),
+  "animal.snowswan": turns("Swan", 3, sf.swan),
+  "animal.dreamtapir": turns("Dream eater", 3, sf.tapir),
+  "animal.cloudpanda": turns("Cloud panda", 3, sf.panda),
+  "animal.skykoi": turns("Flying koi", 3, sf.skykoi),
+  "animal.rainbowhorse": turns("Rainbow horse", 3, sf.rainbowhorse),
+} as const satisfies Record<string, SpriteDef>;
+const skyfolk = Object.fromEntries(Object.entries(sf.FOLK).map(([k, [label, make]]) => [`people.${k}`, turns(label, 3, make)])) as Record<`people.${keyof typeof sf.FOLK}`, SpriteDef>;
+
 const LAMPS = ["Gas lamp", "Neon street light", "Banner street light", "Light needle"] as const;
 const RIDES = ["Carriage", "Old-time car", "Car", "Hover car"] as const;
 const RAILS = ["Steam tram", "Electric tram", "City tram", "Maglev tram"] as const;
@@ -118,6 +272,9 @@ export const SPRITES = {
   ...aged,
   ...street,
   ...kingdoms,
+  ...skies,
+  ...aloft,
+  ...skyfolk,
   "decor.vending": turns("Vending machine", 3, pl.vending),
   "decor.phonebox": turns("Phone box", 2, pl.phonebox),
   "decor.fountain": def("Fountain", 2, 2, [2, 2], pl.fountain),

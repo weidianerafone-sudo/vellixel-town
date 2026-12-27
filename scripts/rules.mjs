@@ -496,12 +496,12 @@ for (const seed of [1, 2, 3].slice(0, Number(process.env.SEEDS ?? 3)))
     for (let i = 2; i < r.ranks.length; i++) assert.ok(r.ranks[i] >= r.ranks[i - 1]);
   });
 
-test("both halves of the inventory are equally large, and every design can be drawn", async () => {
+test("all three parts of the inventory are equally large, and every design can be drawn", async () => {
   const { shelf, CATEGORIES } = await import(src("art/catalog"));
   const { defOf } = await import(src("art/registry"));
   for (const c of CATEGORIES) {
-    assert.equal(shelf("Magic", c).length, shelf("Japanese", c).length, c);
-    for (const i of shelf("Magic", c)) {
+    for (const r of ["Magic", "Cloud"]) assert.equal(shelf(r, c).length, shelf("Japanese", c).length, `${r} ${c}`);
+    for (const i of [...shelf("Magic", c), ...shelf("Cloud", c)]) {
       if ("ground" in i) continue;
       const def = defOf(i.id);
       for (let variant = 0; variant < Math.min(def.variants, 7); variant++)
@@ -518,7 +518,7 @@ test("both halves of the inventory are equally large, and every design can be dr
 test("ground of the magic world is saved, and old numbers keep their meaning", () => {
   const world = makeIsland();
   const n = world.size;
-  for (let m = 0; m < 44; m++) (world.mat[n * 50 + m] = m), (world.level[n * 50 + m] = m % 5);
+  for (let m = 0; m < 65; m++) (world.mat[n * 50 + m] = m), (world.level[n * 50 + m] = m % 5);
   const back = unpack(JSON.parse(JSON.stringify(pack(world))));
   assert.deepEqual(back.mat, world.mat);
   assert.deepEqual(back.level, world.level);

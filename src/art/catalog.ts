@@ -1,15 +1,16 @@
 import { Mat } from "../world/types";
-import { defOf, type Aged, type SpriteKey } from "./registry";
+import { defOf, type Aged, type SkySeat, type SpriteKey } from "./registry";
+import { FOLK } from "./sprites/skyfolk";
 
 export const CATEGORIES = ["Paths", "Terrain", "Nature", "Homes", "Shops", "Work", "Farms", "Public", "Leisure", "Shrines", "Decor", "Garden", "Lights", "People", "Vehicles", "Animals"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-/** The two halves of the inventory. Both hold the same kinds of things, and equally many of them. */
-export const REALMS = ["Japanese", "Magic"] as const;
+/** The three parts of the inventory. All hold the same kinds of things, and equally many of them. */
+export const REALMS = ["Japanese", "Magic", "Cloud"] as const;
 export type Realm = (typeof REALMS)[number];
-/** What a kind is called on the magic side, where it differs. */
+/** What a kind is called outside Japan, where it differs. */
 const MAGIC_NAME: Partial<Record<Category, string>> = { Shrines: "Wonders" };
-export const nameOf = (c: Category, realm: Realm): string => (realm === "Magic" && MAGIC_NAME[c]) || c;
+export const nameOf = (c: Category, realm: Realm): string => (realm !== "Japanese" && MAGIC_NAME[c]) || c;
 
 /** Where an item may stand. */
 export type Footing = "land" | "water" | "any";
@@ -28,13 +29,18 @@ const shape = (op: "raise" | "lower" | "flatten" | "water", label: string): Item
 const stock = (realm: Realm) => (category: Category, ...keys: SpriteKey[]): Item[] => keys.map((id) => ({ id, label: defOf(id).label, category, realm, footing: footingOf(id) }));
 const things = stock("Japanese");
 const wonders = stock("Magic");
+const clouds = stock("Cloud");
 const EACH = [1, 2, 3, 4] as const;
 /** The same kinds of building in all four later ages, or in all four corners of the magic world. */
 const ages = (...of: Aged[]): SpriteKey[] => of.flatMap((k) => EACH.map((a): SpriteKey => `ages.${a}.${k}`));
 const corners = (...of: Aged[]): SpriteKey[] => EACH.flatMap((a) => of.map((k): SpriteKey => `kingdom.${a}.${k}`));
 
-const ON_WATER: SpriteKey[] = ["nature.lotus", "decor.boat", "decor.ship", "light.floating", "animal.duck", "animal.koi", "nature.manalily", "light.waterorb", "animal.manafish"];
-const ANYWHERE: SpriteKey[] = ["building.seatorii", "building.jetty", "building.watermill", "building.harbor", "building.fishery", "building.landing", "decor.bridge", "decor.plankbridge", "nature.rock", "nature.boulder", "nature.reeds", "decor.crystalbridge", "decor.rootbridge", "nature.geode", "nature.floatrock", "people.craft11", "people.craft21", "people.craft31", "people.craft41", "people.craft12", "people.craft22", "people.craft32", "people.craft42", "animal.skywhale", "animal.seahorse"];
+/** The same kinds of building in all four provinces above the clouds. */
+const provinces = (...of: Exclude<Aged | SkySeat | "orchard", "rowhouse" | "academy" | "furnace">[]): SpriteKey[] => of.flatMap((k) => EACH.map((a): SpriteKey => `cloud.${a}.${k}`));
+
+const ON_WATER: SpriteKey[] = ["nature.lotus", "decor.boat", "decor.ship", "light.floating", "animal.duck", "animal.koi", "nature.manalily", "light.waterorb", "animal.manafish", "nature.cloudlotus", "light.waterstar", "animal.snowswan"];
+const ANYWHERE: SpriteKey[] = ["building.seatorii", "building.jetty", "building.watermill", "building.harbor", "building.fishery", "building.landing", "decor.bridge", "decor.plankbridge", "nature.rock", "nature.boulder", "nature.reeds", "decor.crystalbridge", "decor.rootbridge", "nature.geode", "nature.floatrock", "people.craft11", "people.craft21", "people.craft31", "people.craft41", "people.craft12", "people.craft22", "people.craft32", "people.craft42", "animal.skywhale", "animal.seahorse",
+  "people.skyship1", "people.skyship2", "people.skyship3", "people.skyship4", "people.skywing1", "people.skywing2", "people.skywing3", "people.skywing4", "people.swanboat", "people.comet", "people.paperbird", "nature.cloudrock", "nature.skyislet", "decor.bowbridge", "decor.cloudbridge", "animal.rainbowparrot", "animal.skydragon", "animal.skyjelly", "animal.cloudmanta", "animal.sunbutterfly", "animal.skykoi"];
 
 export function footingOf(key: SpriteKey): Footing {
   return ON_WATER.includes(key) ? "water" : ANYWHERE.includes(key) ? "any" : "land";
@@ -118,10 +124,45 @@ export const ITEMS: Item[] = [
   ...wonders("People", "people.elf", "people.dwarf", "people.mage", "people.beast", "people.witch", "people.runeknight", "people.fairy", "people.golem", "people.goblin", "people.alchemist", "people.druid", "people.bard", "people.nightlord", "people.fairyqueen", "people.centaur", "people.ghost", "people.frostling", "people.emberkin", "people.mermaid", "people.angel", "people.starkeeper", "people.moonrabbit", "people.cloudsailor", "people.puppet"),
   ...wonders("Vehicles", "decor.carpet", ...EACH.flatMap((a): SpriteKey[] => [`people.craft${a}0`, `people.craft${a}1`, `people.craft${a}2`]), "people.snailcoach", "people.pumpkincoach", "people.manatram"),
   ...wonders("Animals", "animal.wyvern", "animal.wisp", "animal.unicorn", "animal.griffin", "animal.phoenix", "animal.slime", "animal.jackalope", "animal.wingcat", "animal.spiritdeer", "animal.ninetails", "animal.captoad", "animal.owl", "animal.manafish", "animal.skywhale", "animal.seahorse", "animal.salamander", "animal.snowbear", "animal.cloudsheep"),
+  paint("ground.feather", "Feather path", "Paths", Mat.Feather, "Cloud"),
+  paint("ground.dawn", "Dawn tiles", "Paths", Mat.Dawn, "Cloud"),
+  paint("ground.prism", "Prism path", "Paths", Mat.Prism, "Cloud"),
+  paint("ground.zodiac", "Star map path", "Paths", Mat.Zodiac, "Cloud"),
+  paint("ground.slate", "Storm slate", "Paths", Mat.Slate, "Cloud"),
+  paint("ground.puffs", "Cloud stones", "Paths", Mat.Puffs, "Cloud"),
+  paint("ground.ribbon", "Ribbon path", "Paths", Mat.Ribbon, "Cloud"),
+  paint("ground.moon", "Moon path", "Paths", Mat.Moon, "Cloud"),
+  paint("ground.glass", "Glass path", "Paths", Mat.Glass, "Cloud"),
+  paint("ground.petals", "Petal path", "Paths", Mat.Petals, "Cloud"),
+  paint("ground.breeze", "Breeze path", "Paths", Mat.Breeze, "Cloud"),
+  paint("ground.aurora", "Aurora path", "Paths", Mat.Aurora, "Cloud"),
+  paint("ground.chime", "Bell tiles", "Paths", Mat.Chime, "Cloud"),
+  paint("ground.mint", "Mint cloud", "Terrain", Mat.Mint, "Cloud"),
+  paint("ground.rose", "Rose cloud", "Terrain", Mat.Rose, "Cloud"),
+  paint("ground.gilded", "Golden cloud", "Terrain", Mat.Gilded, "Cloud"),
+  paint("ground.storm", "Storm cloud", "Terrain", Mat.Storm, "Cloud"),
+  paint("ground.night", "Field of stars", "Terrain", Mat.Night, "Cloud"),
+  paint("ground.cotton", "Cotton field", "Terrain", Mat.Cotton, "Cloud"),
+  paint("ground.rainpool", "Rain pool", "Terrain", Mat.Rainpool, "Cloud"),
+  paint("ground.dew", "Dew meadow", "Terrain", Mat.Dew, "Cloud"),
+  ...clouds("Nature", "tree.cloudtree", "tree.suntree", "tree.bowtree", "tree.starfall", "tree.thundertree", "tree.feathertree", "tree.balloontree", "tree.dawncherry", "nature.cloudbush", "nature.sundisc", "nature.bowtulip", "nature.stargrass", "nature.windpoppy", "nature.cottonflower", "nature.thunderthistle", "nature.featherreed", "nature.dewlily", "nature.bellvine", "nature.cloudlotus", "nature.cloudrock", "nature.sunstone", "nature.skyislet"),
+  ...clouds("Homes", ...provinces("hut", "house", "cottage", "townhouse", "villa", "compound"), "cloud.2.rowhouse"),
+  ...clouds("Shops", ...provinces("market", "ramen", "teahouse", "store", "cafe")),
+  ...clouds("Work", ...provinces("rack", "workshop", "storehouse", "mill", "loom"), "cloud.1.furnace", "cloud.2.furnace", "cloud.3.furnace"),
+  ...clouds("Farms", ...provinces("plot", "farm", "estate", "orchard", "windmill"), "building.cloudpasture"),
+  ...clouds("Public", ...provinces("school", "clinic", "hospital", "watchhouse", "magistrate", "firetower"), "cloud.2.academy", "cloud.3.academy"),
+  ...clouds("Leisure", ...provinces("bathhouse", "theatre", "station", "carousel", "arena", "palace", "bell")),
+  ...clouds("Shrines", ...provinces("temple", "pagoda", "gate", "altar", "statue"), "building.skystair"),
+  ...clouds("Decor", "decor.cloudbench", "decor.skysign", "decor.weathervane", "decor.windharp", "decor.starglobe", "decor.sundial", "decor.cloudpost", "decor.skytrumpets", "decor.starchart", "decor.rainbarrel", "decor.pillowpile", "decor.kitestand", "decor.ribbonpole", "decor.moonswing", "decor.bubbler", "decor.skynest", "decor.skydrum", "decor.wingstatue", "decor.wishbottle", "decor.candycart"),
+  ...clouds("Garden", "building.skypavilion", "decor.cloudfence", "decor.goldfence", "decor.bowfence", "decor.starfence", "decor.stormwall", "decor.bowbridge", "decor.cloudbridge", "decor.skypond", "decor.skyfountain", "decor.bowarch", "decor.cloudfall", "decor.skytopiary", "decor.swingbower", "decor.skybed1", "decor.skybed2", "decor.skybed3", "decor.skybed4"),
+  ...clouds("Lights", "light.skypost1", "light.skybowl1", "light.skydrift1", "light.skypost2", "light.skybowl2", "light.skydrift2", "light.skypost3", "light.skybowl3", "light.skydrift3", "light.skypost4", "light.skybowl4", "light.skydrift4", "light.littlesun", "light.starstring", "light.cloudlamp", "light.boltjar", "light.aurora", "light.waterstar"),
+  ...clouds("People", ...(Object.keys(FOLK) as (keyof typeof FOLK)[]).map((k): SpriteKey => `people.${k}`)),
+  ...clouds("Vehicles", "people.skycoach1", "people.skyship1", "people.skywing1", "people.skycoach2", "people.skyship2", "people.skywing2", "people.skycoach3", "people.skyship3", "people.skywing3", "people.skycoach4", "people.skyship4", "people.skywing4", "people.swanboat", "people.comet", "people.paperbird", "people.cloudtram"),
+  ...clouds("Animals", "animal.cloudpuppy", "animal.sunlion", "animal.stardeer", "animal.thundergoat", "animal.rainbowparrot", "animal.skydragon", "animal.skyjelly", "animal.cloudmanta", "animal.sunbutterfly", "animal.starturtle", "animal.cloudelephant", "animal.suncrane", "animal.raiju", "animal.snowswan", "animal.dreamtapir", "animal.cloudpanda", "animal.skykoi", "animal.rainbowhorse"),
 ];
 
 const byId = new Map(ITEMS.map((i) => [i.id, i]));
 export const itemOf = (id: string | null) => (id ? byId.get(id) : undefined);
 
-/** What one tab of the inventory shows. Tools that shape the land serve both halves. */
+/** What one tab of the inventory shows. Tools that shape the land serve all parts. */
 export const shelf = (realm: Realm, category: Category): Item[] => ITEMS.filter((i) => i.category === category && (i.realm === null || i.realm === realm));

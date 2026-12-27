@@ -186,6 +186,145 @@ export function enchanted(m: Mat, u: number, v: number, x: number, y: number, th
       if (rim() < 0.09) return WHITE;
       return hash(x >> 1, y, 232) > 0.92 ? R.earth[2] : fbm(u * 0.4, v * 0.4, 233, 2) + th * 0.1 > 0.55 ? R.sand[1] : R.earth[3];
     }
+    case Mat.Feather: {
+      // Feathers that lie side by side, row over row.
+      const row = Math.floor(v * 2);
+      const a = u * 4 + (row & 1) * 0.5;
+      const [p, q] = [a - Math.floor(a) - 0.5, v * 2 - row];
+      const wide = 0.46 * Math.sin(Math.min(1, q * 1.15) * Math.PI) ** 0.6;
+      if (Math.abs(p) > wide) return R.tile[3];
+      if (Math.abs(p) < 0.06) return R.stone[3];
+      return (Math.floor(q * 12 + Math.abs(p) * 5) & 3) === 0 ? R.plaster[2] : hash(Math.floor(a), row, 240) > 0.8 ? R.sakura[5] : WHITE;
+    }
+    case Mat.Dawn: {
+      if (rim() < 0.07) return GOLD;
+      const [p, q] = [Math.floor(u * 2), Math.floor(v * 2)];
+      const [a, b] = [u * 2 - p - 0.5, v * 2 - q - 0.5];
+      const d = Math.hypot(a, b);
+      if (Math.max(Math.abs(a), Math.abs(b)) > 0.46) return R.sand[1];
+      if (d < 0.14) return GOLD;
+      if (d < 0.32) return Math.cos(Math.atan2(b, a) * 8) > 0 ? FIRE[1] : R.sand[4];
+      return (p + q) % 2 ? R.lacquer[3] : R.sand[3];
+    }
+    case Mat.Prism: {
+      const [p, q] = [Math.floor(u * 3), Math.floor(v * 3)];
+      const [a, b] = [u * 3 - p, v * 3 - q];
+      if (a < 0.08 || b < 0.08) return WHITE;
+      const c = [ROSE, FIRE[1], GOLD, R.foliage[4], MANA, R.tile[4]][(((p + q * 2) % 6) + 6) % 6];
+      return a + b < 0.6 ? WHITE : a > b ? c : hash(p, q, 241) > 0.7 ? WHITE : c;
+    }
+    case Mat.Zodiac: {
+      if (rim() < 0.08) return R.tile[4];
+      // Every tile holds a star, and thin lines join it to the next.
+      const at = (a: number, b: number): [number, number] => [a + 0.25 + hash(a, b, 242) * 0.5, b + 0.25 + hash(a, b, 243) * 0.5];
+      const s = at(i, j);
+      const d = Math.abs(u - s[0]) + Math.abs(v - s[1]);
+      if (d < 0.14) return d < 0.06 ? WHITE : GOLD;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const e = at(i + a, j + b);
+        const [dx, dy] = [e[0] - s[0], e[1] - s[1]];
+        const t = ((u - s[0]) * dx + (v - s[1]) * dy) / (dx * dx + dy * dy);
+        if (t > 0 && t < 1 && Math.hypot(u - s[0] - dx * t, v - s[1] - dy * t) < 0.03) return MANA;
+      }
+      return hash(x, y, 244) > 0.985 ? WHITE : (i + j) % 2 ? R.tile[1] : R.water[0];
+    }
+    case Mat.Slate: {
+      const [joint, id, du, dv] = stones(u * 1.7, v * 1.7, 245);
+      if (joint < 0.07) return id > 0.8 ? GOLD : R.stone[0];
+      return du + dv < -0.35 ? R.stone[4] : id > 0.6 ? R.stone[2] : id > 0.3 ? R.tile[2] : R.stone[3];
+    }
+    case Mat.Puffs: {
+      for (const [a, b, s] of [[0.3, 0.3, 0.2], [0.72, 0.68, 0.22]]) {
+        const [p, q] = [fu - a, fv - b];
+        const r = Math.hypot(p, q) + (vnoise(u * 9, v * 9, 246) - 0.5) * 0.09;
+        if (r < s) return p + q > s * 0.7 ? R.tile[4] : WHITE;
+        if (r < s + 0.05) return R.tile[3];
+      }
+      return turf();
+    }
+    case Mat.Ribbon: {
+      const wave = Math.sin((u - v) * 3.2) * 0.12;
+      const t = (((u + v) * 1.5 + wave) % 1 + 1) % 1;
+      return t < 0.08 ? GOLD : t < 0.42 ? ROSE : t < 0.5 ? GOLD : t < 0.58 ? WHITE : t < 0.92 ? R.water[4] : WHITE;
+    }
+    case Mat.Moon: {
+      if (fu < 0.05 || fv < 0.05) return R.tile[2];
+      const [a, b] = [fu - 0.5, fv - 0.5];
+      const s = (((i + j) % 4) + 4) % 4;
+      const r = Math.hypot(a, b);
+      if (r > 0.33) return R.tile[(i + j) % 2 ? 3 : 4];
+      // The moon grows from tile to tile.
+      return s === 0 ? WHITE : Math.hypot(a - 0.15 * s, b + 0.05 * s) < 0.33 ? R.tile[2] : GOLD;
+    }
+    case Mat.Glass: {
+      if (rim() < 0.08) return WHITE;
+      if (Math.abs((((u + v) * 2) % 1 + 1) % 1 - 0.5) < 0.03 || Math.abs((((u - v) * 2) % 1 + 1) % 1 - 0.5) < 0.03) return R.stone[4];
+      const c = [R.water[5], R.sakura[5], R.foliage[4], R.sand[4]][Math.floor(hash(Math.floor((u + v) * 2 + 0.5), Math.floor((u - v) * 2 + 0.5), 247) * 4)];
+      return hash(x >> 1, y >> 1, 248) > 0.93 ? WHITE : c;
+    }
+    case Mat.Petals: {
+      const [p, q] = [Math.floor(u * 5), Math.floor(v * 5)];
+      const c = hash(p, q, 249);
+      const d = Math.hypot(u * 5 - p - 0.5, (v * 5 - q - 0.5) * 1.5);
+      return d < 0.42 && c > 0.25 ? [ROSE, R.sakura[4], R.sakura[5], WHITE][Math.floor(c * 40) % 4] : fbm(u, v, 250, 2) + th * 0.1 > 0.5 ? R.lacquer[3] : R.sakura[3];
+    }
+    case Mat.Breeze: {
+      const t = ((v * 3 + Math.sin(u * 4) * 0.35) % 1 + 1) % 1;
+      const curl = Math.hypot(((u * 1.5) % 1 + 1) % 1 - 0.5, t - 0.5);
+      return Math.abs(curl - 0.24) < 0.05 ? R.foliage[4] : t < 0.12 ? WHITE : t < 0.55 ? R.water[5] : R.tile[4];
+    }
+    case Mat.Aurora: {
+      const t = ((u + v) * 0.7 + Math.sin((u - v) * 2) * 0.35 + vnoise(u * 2, v * 2, 251) * 0.4) % 1;
+      const k = (t + 1) % 1;
+      if (hash(x, y, 252) > 0.985) return WHITE;
+      return k < 0.16 ? MANA : k < 0.34 ? R.foliage[4] : k < 0.5 ? R.foliage[3] : k < 0.66 ? R.tile[2] : k < 0.84 ? ROSE : R.tile[3];
+    }
+    case Mat.Chime: {
+      if (fu < 0.06 || fv < 0.06) return R.lamp[0];
+      const [a, b] = [fu - 0.53, fv - 0.5];
+      if (b > -0.3 && b < 0.18 && Math.abs(a) < 0.09 + (b + 0.3) ** 2 * 0.9) return Math.abs(a) < 0.03 ? WHITE : GOLD;
+      if (Math.hypot(a, b - 0.24) < 0.06) return R.wood[1];
+      return (i + j) % 2 ? R.foliage[4] : R.sand[4];
+    }
+    case Mat.Mint:
+    case Mat.Rose:
+    case Mat.Gilded:
+    case Mat.Storm: {
+      // Cloud to walk on: round heaps with a shadow below each.
+      const [lit, mid, low, dot] = {
+        [Mat.Mint]: [WHITE, R.foliage[4], R.water[5], MANA],
+        [Mat.Rose]: [R.sakura[5], R.sakura[4], R.lacquer[3], WHITE],
+        [Mat.Gilded]: [R.sand[4], R.lamp[2], R.lamp[1], WHITE],
+        [Mat.Storm]: [R.stone[4], R.stone[3], R.stone[2], GOLD],
+      }[m];
+      const [joint, id, du, dv] = stones(u * 0.9 + vnoise(u, v, 253) * 0.5, v * 0.9, 254);
+      if (hash(x, y, 255) > 0.994) return dot;
+      const s = du + dv + th * 0.12;
+      return joint < 0.05 ? mid : s > 0.55 ? low : s > 0.42 ? mid : s > 0.3 && id > 0.5 ? mid : lit;
+    }
+    case Mat.Night: {
+      const g = hash(x >> 1, y, 256);
+      const t = fbm(u * 0.5, v * 0.5, 257, 3) + th * 0.1;
+      return g > 0.985 ? WHITE : g > 0.975 ? GOLD : t > 0.6 ? R.tile[3] : t > 0.48 ? R.tile[2] : R.tile[1];
+    }
+    case Mat.Cotton: {
+      const [p, q] = [Math.floor(u * 3), Math.floor(v * 3)];
+      const r = Math.hypot(u * 3 - p - 0.5, v * 3 - q - 0.5);
+      const c = hash(p, q, 258);
+      return c > 0.35 && r < 0.3 ? (r < 0.2 ? WHITE : R.plaster[2]) : hash(x >> 1, y, 259) > 0.8 ? R.foliage[4] : R.foliage[fbm(u, v, 260, 2) > 0.5 ? 3 : 2];
+    }
+    case Mat.Rainpool: {
+      const r = rim();
+      if (r < 0.16 * (0.6 + vnoise(u * 5, v * 5, 261))) return r < 0.06 ? R.tile[4] : WHITE;
+      const [p, q] = [Math.floor(u * 1.5), Math.floor(v * 1.5)];
+      const d = Math.hypot(u * 1.5 - p - 0.5, v * 1.5 - q - 0.5);
+      return hash(p, q, 262) > 0.4 && (Math.abs(d - 0.2) < 0.03 || Math.abs(d - 0.36) < 0.03) ? R.water[5] : fbm(u, v, 263, 2) > 0.5 ? R.water[3] : R.water[2];
+    }
+    case Mat.Dew: {
+      const g = hash(x >> 1, y >> 1, 264);
+      const t = fbm(u * 0.7, v * 0.7, 265, 3) + th * 0.14;
+      return g > 0.97 ? WHITE : g > 0.95 ? MANA : g > 0.935 ? GOLD : t > 0.56 ? R.water[4] : t > 0.42 ? R.foliage[4] : R.foliage[3];
+    }
     default: {
       // Pool of mana inside a kerb of pale stones.
       const r = rim();

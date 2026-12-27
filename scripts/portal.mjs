@@ -38,13 +38,15 @@ await there();
 check("none of them stays on the free island", (await marks()) === 0, await marks());
 check("and nothing of the town in the menus", (await state("town")) === null && (await state("layer")) === null);
 
-// The inventory has a Japanese half and a magic one with equally many things. The gate is among the wonders.
+// The inventory has a Japanese part, a magic one and one from the clouds, with equally many things. The gate is among the wonders.
 await press(page.locator('nav [data-opens="inventory"]'));
-const halves = await page.locator("[data-realm] small").allTextContents();
-check("both halves hold equally many things", halves.length === 2 && halves[0] === halves[1] && +halves[0] >= 300, halves);
+const parts = await page.locator("[data-realm] small").allTextContents();
+check("all three parts hold equally many things", parts.length === 3 && new Set(parts).size === 1 && +parts[0] >= 300, parts);
 await shot("japanese");
-for (const realm of ["Japanese", "Magic"]) {
+// Slow: PART=way leaves the shelves out, PART=shelves stops after them.
+for (const realm of process.env.PART === "way" ? ["Magic"] : ["Cloud", "Japanese", "Magic"]) {
   await press(page.locator(`[data-realm="${realm}"]`));
+  if (process.env.PART === "way") break;
   for (const tab of await page.getByRole("tab").all()) {
     await press(tab);
     const full = await page.waitForFunction(() => { const all = [...document.querySelectorAll("#cards canvas")]; return all.length > 7 && all.every((c) => c.width > 3); }, null, { timeout: 8000 }).then(() => true, () => false);
@@ -52,6 +54,10 @@ for (const realm of ["Japanese", "Magic"]) {
     check(`${realm} ${name}: every card has a picture`, full, await page.locator("#cards button").count());
     await shot(`${realm}-${name}`);
   }
+}
+if (process.env.PART === "shelves") {
+  await browser.close();
+  process.exit();
 }
 await press(page.getByRole("tab", { name: "Keajaiban" }));
 const card = page.locator("#cards button").first();
@@ -140,7 +146,19 @@ check("with a rocket, folk and houses of its own", (await count("building.rocket
 await page.waitForTimeout(2500);
 await shot("sky");
 await press(page.locator('nav [data-opens="inventory"]'));
-check("the inventory opens with the magic half", (await page.locator('[data-realm="Magic"]').getAttribute("aria-pressed")) === "true");
+check("the inventory opens with the things of the clouds", (await page.locator('[data-realm="Cloud"]').getAttribute("aria-pressed")) === "true");
+// A few of them on the island itself.
+await set({ panel: null });
+await page.evaluate(() => {
+  const { game } = window.vellixel;
+  const world = game.world;
+  const c = world.size / 2;
+  const keys = ["cloud.1.villa", "cloud.2.house", "cloud.3.cottage", "cloud.4.hut", "cloud.2.carousel", "people.skyqueen", "animal.sunlion", "tree.balloontree", "light.littlesun", "people.skyship3"];
+  game.commit({ tiles: [], add: keys.map((key, i) => ({ id: 2e6 + i, key, variant: 0, facing: 0, x: c + (i % 4) * 5 - 8, y: c + Math.floor(i / 4) * 6 - 6, mine: true })), remove: [] });
+});
+await page.waitForTimeout(900);
+check("things of the clouds stand on the island", (await count("cloud.1.villa")) === 1 && (await count("animal.sunlion")) === 1);
+await shot("cloud-things");
 await set({ panel: "heaven" });
 await press(page.locator('[data-travel="home"]'));
 await until(() => window.vellixel.state.getState().realm === "home");

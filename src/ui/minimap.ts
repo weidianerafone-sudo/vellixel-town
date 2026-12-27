@@ -11,6 +11,9 @@ const GROUND: Record<Mat, number> = {
   [Mat.Crystal]: R.water[4], [Mat.Rune]: R.stone[3], [Mat.Star]: R.tile[1], [Mat.Cloud]: R.plaster[3], [Mat.Scale]: R.lacquer[1], [Mat.Root]: R.bark[2], [Mat.Mana]: R.tile[4],
   [Mat.Dust]: R.plaster[2], [Mat.Violet]: R.sakura[1], [Mat.Lume]: R.water[4], [Mat.Pool]: R.water[5], [Mat.Setts]: R.stone[2], [Mat.Asphalt]: R.tile[2], [Mat.Avenue]: R.tile[2], [Mat.Glide]: R.plaster[2], [Mat.Paver]: R.sand[2], [Mat.Ice]: R.water[4], [Mat.Ember]: R.lacquer[1], [Mat.Shell]: R.sand[3], [Mat.Rainbow]: R.lamp[1], [Mat.Gear]: R.wood[2],
   [Mat.Lava]: R.lacquer[2], [Mat.Frost]: R.plaster[3], [Mat.Coral]: R.sand[3], [Mat.CloudSea]: R.plaster[3], [Mat.Leaves]: R.earth[3], [Mat.Dry]: R.earth[3], [Mat.Snow]: R.plaster[3], [Mat.Court]: R.earth[3],
+  // Above the clouds.
+  [Mat.Feather]: R.plaster[3], [Mat.Dawn]: R.sand[3], [Mat.Prism]: R.sakura[4], [Mat.Zodiac]: R.tile[1], [Mat.Slate]: R.stone[2], [Mat.Puffs]: R.plaster[2], [Mat.Ribbon]: R.lacquer[3], [Mat.Moon]: R.tile[3], [Mat.Glass]: R.water[5], [Mat.Petals]: R.sakura[4], [Mat.Breeze]: R.water[5], [Mat.Aurora]: R.foliage[4], [Mat.Chime]: R.lamp[1],
+  [Mat.Mint]: R.water[5], [Mat.Rose]: R.sakura[5], [Mat.Gilded]: R.lamp[2], [Mat.Storm]: R.stone[3], [Mat.Night]: R.tile[1], [Mat.Cotton]: R.plaster[2], [Mat.Rainpool]: R.water[3], [Mat.Dew]: R.foliage[4],
 };
 
 const dot = (key: string) =>

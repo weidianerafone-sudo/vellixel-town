@@ -44,7 +44,7 @@ Mulai peringkat Kota dagang, gerbang sihir bisa dibangun. Dari sana pemain mengi
 - **Zaman** (`src/city/eras.ts`): sesudah Edo ada Meiji, Showa, Heisei, dan Reiwa. Tiap zaman punya syarat, harga, bangunan baru, dan warga yang berganti rupa.
 - **Warga**: tombol di sisi kiri menunjukkan perasaan, misi, dan cerita. Warga bisa sakit dan dimakamkan, dan tempat sampah penuh lalu diangkut ke tempat pembuangan.
 - **Negeri Awan** (`src/city/heaven.ts`): dicapai dengan roket, di kota dan di Membangun bebas. Ada empat istana, permintaan yang tidak pernah habis, bintang jatuh, dan rasi bintang.
-- **Inventaris** Membangun bebas: 325 barang Jepang dan 325 barang sihir dalam 16 kelompok yang sama banyak.
+- **Inventaris** Membangun bebas: 325 barang Jepang, 325 barang sihir, dan 325 barang awan dalam 16 kelompok yang sama banyak.
 
 **Musiknya** lofi santai: lima lagu yang dibuat langsung oleh kode (`src/audio/lofi.ts`), tanpa rekaman atau sampel orang lain.
 

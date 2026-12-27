@@ -262,8 +262,8 @@ export const WORKERS = 0.5;
 export const SHOP_SHARE = 0.2;
 export const WORK_SHARE = 0.31;
 
-export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Story" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
-export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Trade", "Magic", "Magic decor", "Story", "Fields", "Nature", "Decor", "Lights", "Animals"];
+export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Cloud decor" | "Story" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
+export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Trade", "Magic", "Magic decor", "Cloud decor", "Story", "Fields", "Nature", "Decor", "Lights", "Animals"];
 
 export interface CityItem {
   id: string;
@@ -293,9 +293,9 @@ const MAGIC: SpriteKey[] = ["building.moongate", "building.caravanserai", "build
 /** Things that only make a place nicer: price for each, and the rank that opens it. */
 const priceOf = (i: Item & { id: SpriteKey }): [number, number] => {
   const [w, d] = defOf(i.id).size;
-  if (i.realm === "Magic" && i.category !== "Animals") return [(i.id.startsWith("building.") ? 120 : i.category === "Nature" ? 14 : i.category === "Lights" ? 60 : 45) * w * d, 3];
+  if (i.realm !== "Japanese" && i.category !== "Animals") return [(/^(building|cloud)\./.test(i.id) ? 120 : i.category === "Nature" ? 14 : i.category === "Lights" ? 60 : 45) * w * d, i.realm === "Cloud" ? 4 : 3];
   if (i.category === "Nature") return i.id.startsWith("tree.") ? [20, 0] : [8 * w * d, 0];
-  if (i.category === "Animals") return [40, 1];
+  if (i.category === "Animals") return i.realm === "Cloud" ? [60, 4] : [40, 1];
   if (i.id === "light.mana") return [90, 3];
   if (i.category === "Lights") return [45 * w * d, i.id === "light.street" || i.id === "light.string" ? 2 : 0];
   if (i.id === "decor.buddha") return [6000, 4];
@@ -311,7 +311,7 @@ export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "
 
 const extras: CityItem[] = ITEMS.flatMap((i) => {
   if ("ground" in i || SERVICES[i.id] || isHouse(i.category) || i.category === "People" || i.category === "Vehicles" || i.id.startsWith("ages.") || i.id === "decor.rack" || i.id === "decor.rift" || i.id === "building.sunaltar" || PRIZES.includes(i.id)) return [];
-  const tab: CityTab = i.realm === "Magic" && i.id !== "animal.wyvern" && i.id !== "animal.wisp" ? "Magic decor" : i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
+  const tab: CityTab = i.realm === "Cloud" ? "Cloud decor" : i.realm === "Magic" && i.id !== "animal.wyvern" && i.id !== "animal.wisp" ? "Magic decor" : i.category === "Nature" ? "Nature" : i.category === "Lights" ? "Lights" : i.category === "Animals" ? "Animals" : "Decor";
   const [price, rank] = priceOf(i as Item & { id: SpriteKey });
   return [{ id: i.id, label: i.label, tab, price, rank }];
 });
@@ -374,5 +374,5 @@ export function charm(key: SpriteKey): number {
   if (key.startsWith("animal.")) return 0.8;
   const i = byId.get(key);
   if (i?.chapter) return 10;
-  return i && (i.tab === "Decor" || i.tab === "Magic decor" || i.tab === "Lights") ? Math.min(12, 1 + i.price / 80) : 0;
+  return i && (i.tab === "Decor" || i.tab === "Magic decor" || i.tab === "Cloud decor" || i.tab === "Lights") ? Math.min(12, 1 + i.price / 80) : 0;
 }

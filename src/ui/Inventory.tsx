@@ -89,7 +89,7 @@ function Card({ item }: { item: Item }) {
 }
 
 let lastTab: Category = "Paths";
-/** The half that was open last. Until the player picks one, it is that of the world on screen. */
+/** The part that was open last. Until the player picks one, it is that of the world on screen. */
 let lastRealm: Realm | null = null;
 let lastLand = "";
 
@@ -98,7 +98,7 @@ export default function Inventory() {
   const land = useIsland((s) => s.realm);
   if (land !== lastLand) [lastLand, lastRealm] = [land, null];
   const [, redraw] = useState(0);
-  const realm: Realm = lastRealm ?? (land === "moon" || land === "sky" ? "Magic" : "Japanese");
+  const realm: Realm = lastRealm ?? (land === "sky" ? "Cloud" : land === "moon" ? "Magic" : "Japanese");
   const pick = (r: Realm) => {
     lastRealm = r;
     redraw((n) => n + 1);
