@@ -102,7 +102,7 @@ export class Mayor {
     if (this.month !== town.month) {
       // A new month is written into the save.
       if (this.month >= 0) {
-        s.set({ revision: s.revision + 1 });
+        s.set({ revision: s.revision + 1, months: s.months + 1 });
         this.payday();
       }
       this.month = town.month;

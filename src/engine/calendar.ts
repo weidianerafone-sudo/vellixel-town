@@ -54,7 +54,7 @@ export class Calendar {
     const month = Math.floor(t.day / DAYS);
     if (month === this.month) return;
     // A new month is written into the save.
-    if (this.month >= 0) s.set({ revision: s.revision + 1 });
+    if (this.month >= 0) s.set({ revision: s.revision + 1, months: s.months + 1 });
     this.month = month;
     if (!t.seasons) return;
     const season = seasonOf(placeOf(this.world), time.month);

@@ -101,7 +101,7 @@ export type Command =
   | { do: "zoom"; by: 1 | -1 }
   | { do: "clear"; what: "mine" | "all" }
   | { do: "flatten"; what: Plain }
-  | { do: "open"; island: Snapshot | null; mode?: Mode; flat?: boolean; then?: (error?: string) => void }
+  | { do: "open"; island: Snapshot | null; mode?: Mode; flat?: boolean; /** The same island from another device: the view stays where it is. */ stay?: boolean; then?: (error?: string) => void }
   | { do: "tax"; to: number; zone?: Zone }
   | { do: "advance" }
   | { do: "borrow" | "repay"; id: number }
@@ -224,6 +224,8 @@ export interface IslandState {
   count: { mine: number; all: number };
   /** Goes up with every change to the island. */
   revision: number;
+  /** How many of those the calendar made and nobody's hand. */
+  months: number;
   /** Last change, for its sound. */
   cue: { kind: "place" | "erase" | "ground" | "good" | "bad"; at: number } | null;
 
@@ -300,6 +302,7 @@ export const useIsland = create<IslandState>((set) => ({
   canRedo: false,
   count: { mine: 0, all: 0 },
   revision: 0,
+  months: 0,
   cue: null,
   pack: null,
   chart: null,

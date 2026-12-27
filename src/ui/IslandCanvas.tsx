@@ -7,6 +7,7 @@ import { Game } from "../engine/game";
 import { tr, useLang, wakeLang } from "../i18n";
 import { useOptions, wakeOptions } from "../state/options";
 import { readPrefs, writePrefs } from "../state/prefs";
+import { syncing } from "../state/sync";
 import { autosave, loadWorking } from "../state/saves";
 import { firstZoom, useIsland, ZOOMS, type IslandState, type Speed, type Weather } from "../state/store";
 import css from "./hud.module.css";
@@ -106,7 +107,7 @@ export default function IslandCanvas() {
     });
     const stops = [wakeSound(), restful()];
     if (!bare) {
-      stops.push(autosave());
+      stops.push(autosave(), syncing());
       let timer = 0;
       stops.push(
         useIsland.subscribe((s, was) => {

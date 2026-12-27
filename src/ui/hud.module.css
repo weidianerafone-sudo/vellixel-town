@@ -547,6 +547,40 @@
   color: #ffc9a8;
 }
 
+.link {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: rgb(84 91 126 / 0.28);
+}
+
+.linked {
+  color: #a9dfc0;
+}
+
+.code {
+  padding: 8px 0;
+  /* The pixel letters of the game are too much alike for a code. */
+  font: 700 1.75rem/1.2 ui-monospace, Consolas, Menlo, monospace;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: #ffe9b8;
+  background: #131129;
+  user-select: all;
+}
+
+.link .actions {
+  gap: 8px;
+}
+
+.saveform .typed {
+  font: 700 1.25rem/1.2 ui-monospace, Consolas, Menlo, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .hud .saves {
   display: grid;
   flex: none;

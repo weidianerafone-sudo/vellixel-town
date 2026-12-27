@@ -5,6 +5,7 @@ import { setLang, tr, useLang } from "../i18n";
 import { useIsland } from "../state/store";
 import css from "./hud.module.css";
 import { InstallButton } from "./Install";
+import Linked from "./Linked";
 import PanelHead from "./PanelHead";
 
 const when = () => new Intl.DateTimeFormat(useLang.getState().lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -31,6 +32,7 @@ function Entry({ save, open }: { save: Save; open: boolean }) {
         <div className={css.about}>
           <strong>{save.name}</strong>
           <span>{when().format(save.at)}, {save.town ? tr("{rank}, {n} residents", { rank: RANKS[save.town.rank]?.name ?? "", n: save.town.pop }) : tr("{n} things", { n: save.objects })}</span>
+          {save.link && <span className={css.linked}>{tr("Linked to your other devices")}</span>}
           {open && <OpenState />}
         </div>
       )}
@@ -84,6 +86,7 @@ export default function IslandPanel({ askClear, askFlat, askNew }: { askClear: (
         <input id="save-name" value={name} maxLength={40} placeholder={tr("Island by the shrine")} onChange={(e) => setName(e.target.value)} />
         <button type="submit" className={css.main} disabled={busy}>{busy ? tr("Working") : here ? tr("Save as new") : tr("Save")}</button>
       </form>
+      <Linked />
       {problem && <p role="alert" className={css.problem}>{problem}</p>}
       <div className={css.head}>
         <h3>{tr("Saves")}{list?.length ? ` (${list.length})` : ""}</h3>
