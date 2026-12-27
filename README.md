@@ -41,7 +41,8 @@ Mulai peringkat Kota dagang, gerbang sihir bisa dibangun. Dari sana pemain mengi
 
 ### Zaman, warga, dan Negeri Awan
 
-- **Zaman** (`src/city/eras.ts`): sesudah Edo ada Meiji, Showa, Heisei, dan Reiwa. Tiap zaman punya syarat, harga, bangunan baru, dan warga yang berganti rupa.
+- **Zaman** (`src/city/eras.ts`): sesudah Edo ada Meiji, Showa, Heisei, dan Reiwa. Tiap zaman punya syarat, harga, bangunan baru, dan warga yang berganti rupa. Semua bangunan ikut berubah satu per satu sampai kota modern, kecuali yang dikunci pemain (`src/art/sprites/renew.ts`). Gapura torii, patung, pembuangan, dan makam tetap seperti semula.
+- **Layanan** (`src/city/upgrades.ts`): tombol di sisi kiri untuk meningkatkan sumur, klinik, sekolah, kuil, dan layanan lain sampai tingkat lima. Jangkauan dan kapasitasnya naik, dan bangunannya makin dihias (`src/art/adorn.ts`).
 - **Warga**: tombol di sisi kiri menunjukkan perasaan, misi, dan cerita. Warga bisa sakit dan dimakamkan, dan tempat sampah penuh lalu diangkut ke tempat pembuangan.
 - **Negeri Awan** (`src/city/heaven.ts`): dicapai dengan roket, di kota dan di Membangun bebas. Ada empat istana, permintaan yang tidak pernah habis, bintang jatuh, dan rasi bintang.
 - **Inventaris** Membangun bebas: 325 barang Jepang, 325 barang sihir, dan 325 barang awan dalam 16 kelompok yang sama banyak.
@@ -52,7 +53,7 @@ Tombol: `B` bangun, `E` penghapus, `Ctrl+Z` urungkan, `Ctrl+Y` ulangi, spasi jed
 
 Tombol minus (atau cubit dua jari) mundur sampai seluruh pulau terlihat, di HP dan laptop. Peta kecil ada di pojok layar lebar dan di panel Peta. Pulau baru berukuran 384 x 384 petak. Simpanan lama tetap memakai pulaunya sendiri (192 x 192).
 
-"Membangun bebas" adalah cara main lama tanpa uang. Simpanan lama tetap bisa dibuka.
+"Membangun bebas" adalah cara main tanpa uang. Harinya berjalan seperti di kota (`src/world/time.ts`): zaman berganti tiap delapan bulan dan rumah yang ditaruh ikut berubah. Tombol zaman di bar atas memilih zaman atau mengunci semuanya. Di Dunia Sihir dan Negeri Awan tidak ada zaman, tetapi rumahnya makin dihias. Simpanan lama tetap bisa dibuka.
 
 ## Dipasang sebagai aplikasi
 
@@ -73,6 +74,8 @@ Ini aplikasi web, bukan APK dari Play Store. Kodenya di `public/sw.js`, `src/app
 | `node scripts/story.mjs laptop` | Cerita utama dari bab pertama sampai pilihan terakhir, naga, monumen, simpanan, dan ganti lagu. Juga `phone`, `small`, `side` |
 | `node scripts/eras.mjs laptop` | Zaman dan bangunannya. Juga `phone` |
 | `node scripts/folk.mjs laptop` | Perasaan, permintaan, sakit, pemakaman, dan sampah. Juga `phone` |
+| `node scripts/services.mjs laptop` | Peningkatan layanan: panel, kartu, gambar, dan simpanan. Juga `phone`, `side` |
+| `node scripts/years.mjs laptop` | Hari dan zaman di Membangun bebas. Juga `phone`, `side` |
 | `node scripts/heaven.mjs laptop` | Roket dan Negeri Awan di kota. Juga `phone`, `small`, `side` |
 | `node scripts/portal.mjs laptop` | Inventaris Jepang dan Sihir (gambar tiap kartu, jumlah sama), portal dan roket di Membangun bebas, jalan pulang, dan simpanan. Juga `phone` |
 | `node scripts/zones.mjs laptop` | Zona, tombol jeda dan kecepatan, bangunan yang naik bertahap, peta kecil. Juga `phone` |

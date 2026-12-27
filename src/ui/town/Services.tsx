@@ -1,0 +1,116 @@
+import { useState } from "react";
+import { defOf, type SpriteKey } from "../../art/registry";
+import { SERVICES } from "../../city/rules";
+import { BEST, GROUPS, type Gain, type Upgrade } from "../../city/upgrades";
+import { number, tr } from "../../i18n";
+import { useIsland, type TownView } from "../../state/store";
+import css from "../hud.module.css";
+import Icon from "../Icon";
+import { Thumb } from "../Inventory";
+import PanelHead from "../PanelHead";
+import s from "./services.module.css";
+
+const look = (u: Upgrade) => {
+  const { set, send } = useIsland.getState();
+  set({ panel: null, selected: { id: u.id, label: "" } });
+  requestAnimationFrame(() => send({ do: "look", at: u.at }));
+};
+
+/** Five stars, of which a plain building has one. */
+export function Stars({ grade }: { grade: number }) {
+  return (
+    <span className={s.stars} role="img" aria-label={tr("Level {n} of {m}", { n: grade + 1, m: BEST + 1 })}>
+      {Array.from({ length: BEST + 1 }, (_, i) => <i key={i} data-on={i <= grade || undefined}><Icon name="star" size={16} /></i>)}
+    </span>
+  );
+}
+
+/** What is now, and what the next step makes of it. */
+export function Gains({ list }: { list: Gain[] }) {
+  return (
+    <ul className={s.gains}>
+      {list.map((g) => (
+        <li key={g.text}>
+          <span>{tr(g.text)}</span>
+          <b>{number(g.now)}{g.unit}</b>
+          {g.next !== null && g.next !== g.now && <b className={s.next}><span aria-hidden="true">&gt;</span> {number(g.next)}{g.unit}</b>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function UpgradeButton({ of: u, free, name }: { of: Upgrade; free?: boolean; name?: string }) {
+  const { send } = useIsland.getState();
+  if (u.price === null) return <span className={s.best}>{tr("As good as it gets")}</span>;
+  return (
+    <button type="button" className={s.up} data-upgrade={u.id} disabled={!!u.why} title={u.why ? tr(u.why) : undefined} aria-label={name ? `${tr("Upgrade")}: ${name}` : undefined} onClick={() => send({ do: "upgrade", id: u.id })}>
+      <Icon name="upgrade" size={16} /> {tr("Upgrade")} <Icon name="coin" size={16} />{free ? tr("Free") : number(u.price)}
+    </button>
+  );
+}
+
+/** Every service of the town by what it is for, and what it takes to make it better. */
+export default function Services({ town }: { town: TownView }) {
+  const [group, setGroup] = useState<string | null>(null);
+  const [opened, setOpened] = useState<SpriteKey | null>(null);
+  const { set } = useIsland.getState();
+  const all = town.upgrades;
+  const groups = GROUPS.map((g) => ({ ...g, list: all.filter((u) => g.needs.includes(SERVICES[u.key]!.need)) })).filter((g) => g.list.length);
+  const list = groups.find((g) => g.name === group)?.list ?? all;
+  const byKind = new Map<SpriteKey, Upgrade[]>();
+  for (const u of list) byKind.set(u.key, [...(byKind.get(u.key) ?? []), u]);
+  const kinds = [...byKind].sort(([a], [b]) => SERVICES[a]!.rank - SERVICES[b]!.rank);
+  return (
+    <section className={`${css.panel} ${css.menu}`} aria-label={tr("Services")} data-services="">
+      <PanelHead title={tr("Services of the town")} />
+      <p className={css.aside}>{tr("Each step gives a building more space and a wider reach, and makes it prettier.")}</p>
+      {!all.length && (
+        <>
+          <p>{tr("There are no services yet. Build a well, a clinic or a school first.")}</p>
+          <div className={css.actions}><button type="button" className={css.main} onClick={() => set({ panel: "inventory" })}>{tr("Build")}</button></div>
+        </>
+      )}
+      {groups.length > 1 && (
+        <div className={s.groups} role="group" aria-label={tr("Kinds of services")}>
+          <button type="button" aria-pressed={group === null} onClick={() => setGroup(null)}>{tr("Everything")}</button>
+          {groups.map((g) => <button key={g.name} type="button" aria-pressed={group === g.name} onClick={() => setGroup(g.name)}>{tr(g.name)}</button>)}
+        </div>
+      )}
+      <ul className={s.list}>
+        {kinds.map(([key, units]) => {
+          // The least grown one stands for its kind.
+          const [first] = units;
+          const name = tr(defOf(key).label);
+          return (
+            <li key={key} data-kind={key}>
+              <span className={s.face}><Thumb id={key} /></span>
+              <div className={s.head}>
+                <h3>{units.length === 1 && first.given ? first.given : name}{units.length > 1 && <small> x{units.length}</small>}</h3>
+                <Stars grade={first.grade} />
+              </div>
+              <Gains list={first.gains} />
+              <div className={s.foot}>
+                {units.length > 1 && <button type="button" aria-expanded={opened === key} onClick={() => setOpened(opened === key ? null : key)}>{tr(opened === key ? "Show less" : "Show each one")}</button>}
+                <button type="button" onClick={() => look(first)}>{tr("Look")}</button>
+                <UpgradeButton of={first} free={town.sandbox} name={name} />
+              </div>
+              {opened === key && units.length > 1 && (
+                <ol className={s.each}>
+                  {units.map((u, i) => (
+                    <li key={u.id}>
+                      <span>{u.given ?? `${name} ${i + 1}`}</span>
+                      <Stars grade={u.grade} />
+                      <button type="button" onClick={() => look(u)}>{tr("Look")}</button>
+                      <UpgradeButton of={u} free={town.sandbox} name={u.given ?? `${name} ${i + 1}`} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

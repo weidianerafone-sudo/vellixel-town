@@ -1,7 +1,7 @@
 // Free building, old saves, languages, pinching and every panel on every screen: node scripts/more.mjs part [folder for pictures]
 // part is free, look-laptop, look-phone, look-small or look-side. Needs a running game, and town.json / old.json in $FILES.
 import { mkdirSync } from "node:fs";
-import { launch, live, lookAt, open, opened, problems, sweep, town } from "./_lib.mjs";
+import { agree, launch, live, lookAt, open, opened, problems, sweep, town } from "./_lib.mjs";
 
 const part = process.argv[2] ?? "free";
 const shots = process.argv[3];
@@ -66,7 +66,8 @@ if (part === "free") {
   const count = () => page.evaluate(() => window.vellixel.game.world.objects.length);
   const n = await count();
   await page.mouse.click(683, 384);
-  await page.waitForTimeout(400);
+  await agree(page);
+  await page.waitForTimeout(300);
   check("a tree can be put down for nothing", (await count()) >= n && (await undo()), `${n} to ${await count()}`);
   await page.keyboard.press("Escape");
   if (shots) await page.screenshot({ path: `${shots}/free.png` });

@@ -57,3 +57,17 @@
 .finds li:not([data-has]) {
   opacity: 0.65;
 }
+
+.pick.pick {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 4px 2px;
+  white-space: normal;
+}
+
+.line li .pick .faces.faces {
+  filter: none;
+}

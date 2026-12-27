@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import { defOf } from "../../art/registry";
 import { ORE } from "../../city/realm";
 import { cityItem, CLASSES, classOf, SERVICES, ZONE_NAME } from "../../city/rules";
+import { reachOf, upkeepAt } from "../../city/upgrades";
 import { number, tr } from "../../i18n";
 import { useIsland } from "../../state/store";
 import css from "../hud.module.css";
 import Icon from "../Icon";
+import { Gains, Stars, UpgradeButton } from "./Services";
+import u from "./services.module.css";
 import t from "./town.module.css";
 
 /** Tells about the building that was clicked: who is in it, what it misses, and what can be done with it. */
@@ -21,8 +24,11 @@ export default function LotCard() {
   if (!selected || !v) return null;
   const { check, service, key, look: later, given, duty } = v;
   const s = SERVICES[key];
+  const grown = v.upgrade;
   const about = cityItem(key)?.about;
-  const kind = tr(later && !later.endsWith(".lamp") ? defOf(later).label : (check?.name ?? defOf(key).label));
+  // Lamps, people and what has no name of its own keep the first one.
+  const own = later && /^(ages\.\d\.(?!lamp)|cloud|kingdom)/.test(later) ? later : null;
+  const kind = tr(own ? defOf(own).label : (check?.name ?? defOf(key).label));
   const building = key.startsWith("building.") || !!check;
   return (
     <section className={`${css.panel} ${t.lot}`} aria-label={tr("Building")}>
@@ -57,9 +63,16 @@ export default function LotCard() {
       {duty.map((d) => <p key={d.text} className={d.bad ? css.problem : undefined} data-duty="">{tr(d.text, d.with)}</p>)}
       {s && (
         <p className={css.aside}>
-          {about && `${tr(about)}. `}{s.range > 0 && `${tr("Reaches {n} tiles", { n: s.range })}. `}{tr("Costs {n} mon a month", { n: number(service?.shut ? s.upkeep / 4 : s.upkeep) })}{service?.shut && `. ${tr("It is shut now")}`}.
+          {about && `${tr(about)}. `}{s.range > 0 && `${tr("Reaches {n} tiles", { n: reachOf(key, grown?.grade ?? 0) })}. `}{tr("Costs {n} mon a month", { n: number(upkeepAt(key, grown?.grade ?? 0) / (service?.shut ? 4 : 1)) })}{service?.shut && `. ${tr("It is shut now")}`}.
           {service?.mana !== undefined && ` ${tr(service.mana ? "It gets the mana it needs." : "It has no mana. Join it to a gate or mana works with conduits.")}`}
         </p>
+      )}
+      {grown && (
+        <div className={u.card}>
+          <Stars grade={grown.grade} />
+          <Gains list={grown.gains} />
+          <UpgradeButton of={grown} free={town?.sandbox} />
+        </div>
       )}
       {ORE[key] && <p className={css.aside}>{tr("Took {n} magic steel", { n: ORE[key]! })}</p>}
       <div className={css.actions}>

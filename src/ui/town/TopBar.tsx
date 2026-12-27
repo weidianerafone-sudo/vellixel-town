@@ -49,7 +49,7 @@ function Rolling({ value }: { value: number }) {
 const PACE: [Speed, string, string][] = [[1, "Normal speed", "1x"], [2, "Double speed", "2x"], [3, "Four times as fast", "4x"]];
 
 /** The calendar with one large button to stop and start it. */
-function Clock({ town }: { town: TownView }) {
+export function Clock({ of: town }: { of: { day: number; month: number; year: number } }) {
   const speed = useIsland((s) => s.speed);
   const { set } = useIsland.getState();
   const date = tr("{day} {month}, year {year}", { day: town.day, month: MONTHS[town.month], year: town.year });
@@ -92,7 +92,7 @@ export default function TopBar({ town }: { town: TownView }) {
         <span className={t.fact} role="img" title={tr("Residents")} aria-label={tr("Residents: {n}", { n: town.pop })}><Icon name="people" size={16} /><b><Rolling value={town.pop} /></b></span>
         <span className={t.fact} role="img" title={tr("Happiness")} aria-label={tr("Happiness: {n} of 100", { n: town.happy })}><Icon name="mood" size={16} /><b><Rolling value={town.happy} /></b></span>
         <Demand town={town} />
-        <Clock town={town} />
+        <Clock of={town} />
       </header>
     </>
   );

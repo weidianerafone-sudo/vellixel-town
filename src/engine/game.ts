@@ -38,7 +38,9 @@ import { Crowd, FACES, type Passer } from "./crowd";
 import { Editor, type Hand, type Stage } from "./editor";
 import { CLOUD_H, CLOUD_W, FinalPass } from "./finalPass";
 import { GroundMarks } from "./groundMarks";
+import { Calendar } from "./calendar";
 import { Mayor } from "./mayor";
+import { lookNow } from "../world/time";
 import { Notes } from "./notes";
 import { Sky } from "./sky";
 import { light, Spectacle } from "./spectacle";
@@ -236,6 +238,8 @@ export class Game implements Stage {
   private editor: Hand | null = null;
   /** Set while a town is on screen. */
   private mayor: Mayor | null = null;
+  /** The days of an island without a town. */
+  private calendar: Calendar | null = null;
   private mapped = false;
   private ground = new GroundMarks();
   private crowd = new Crowd();
@@ -419,7 +423,7 @@ export class Game implements Stage {
     this.coachAt = -1;
     for (const a of this.actors.values()) this.dropActor(a);
     this.world = world;
-    if (world.city) world.age = roadsOf(world.city);
+    world.age = world.city ? roadsOf(world.city) : world.time?.age;
     this.terrain = worldSize(world.size);
     useIsland.getState().set({ ready: false, pack: () => pack(this.world), chart: () => ({ world: this.world, terrain: this.terrain, view: this.cam, revision: this.version }), frames: () => this.frame });
     this.cam.frame(this.landOf(world));
@@ -446,6 +450,8 @@ export class Game implements Stage {
     this.editor?.destroy();
     this.mayor?.destroy();
     this.mayor = null;
+    this.calendar?.destroy();
+    this.calendar = null;
     this.crowd.clear();
     this.talk.clear();
     this.filledAt = -1;
@@ -468,7 +474,11 @@ export class Game implements Stage {
       this.editor = builder;
       this.art.load([0, 1].flatMap((facing) => FACES.flatMap(([key, count]) => Array.from({ length: count }, (_, variant): ArtId => ({ key, variant: variant % defOf(key).variants, facing })))));
       set({ town: mayor.view(), speed: 1 });
-    } else this.editor = new Editor(this);
+    } else {
+      this.editor = new Editor(this);
+      this.calendar = new Calendar(world);
+      set({ speed: 1 });
+    }
     this.spectacle.open(this.mayor?.town ?? null);
     this.editor.reset();
   }
@@ -526,8 +536,10 @@ export class Game implements Stage {
 
   /** Art that an object has in the age of its town. */
   private lookFor(o: Omit<Placed, "id">): ArtId {
-    const later = this.world.city && lookOf(this.world.city, o as Placed);
-    return later ? { ...later, facing: o.facing } : { key: o.key, variant: o.variant, facing: o.facing };
+    const { city } = this.world;
+    const later: { key: SpriteKey; variant: number; grade?: number } | null = city ? lookOf(city, o as Placed) : lookNow(this.world, o);
+    const grade = city ? city.grades.get((o as Placed).id) : later?.grade;
+    return { ...(later ?? { key: o.key, variant: o.variant }), facing: o.facing, ...(grade ? { grade } : {}) };
   }
 
   /** Other worlds have one look all year. */
@@ -537,21 +549,24 @@ export class Game implements Stage {
   }
 
   /** Buildings take on the looks of a new age one after another, and all roads at once. */
-  private follow(town: Town): void {
-    const age = roadsOf(town.city);
+  private follow(age: number, anew: boolean): void {
     if ((this.world.age ?? 0) !== age) {
       this.world.age = age;
       this.pool.repave(age);
       for (const t of this.thumbs.values()) t.old = true;
     }
-    if (!age) return;
+    if (!age && !anew) return;
     const gone = new Set<Actor>();
     let whole = false;
     let shown = 0;
     for (const a of [...this.list]) {
-      if (a.walker || a.red) continue;
+      if (a.red) continue;
       const to = this.lookFor(a.o);
-      if (to.key === a.look.key && to.variant === a.look.variant) continue;
+      if (to.key === a.look.key && to.variant === a.look.variant && to.grade === a.look.grade) continue;
+      if (a.walker) {
+        this.disguise(a, to);
+        continue;
+      }
       gone.add(a);
       this.dropActor(a);
       this.addActor(a.o);
@@ -576,7 +591,7 @@ export class Game implements Stage {
   private wear(o: Omit<Placed, "id">, winter = this.winter): ArtId {
     const key = winter && BARE.includes(o.key) ? "tree.sakura.bare" : o.key;
     // Bins, dumps and graveyards show how full they are.
-    if (this.mayor && FILLED.includes(key)) return { key, variant: fillOf(this.mayor.town, key, (o as Placed).id ?? -1), facing: o.facing };
+    if (this.mayor && FILLED.includes(key)) return { ...this.lookFor(o), key, variant: fillOf(this.mayor.town, key, (o as Placed).id ?? -1) };
     return key === o.key ? this.lookFor(o) : { key, variant: o.variant, facing: o.facing };
   }
 
@@ -592,6 +607,17 @@ export class Game implements Stage {
     const a: Actor = { o, look, index: -1, art, worn: art, node, shadow, glows, stand: standing(this.world, o), lift: 0, winter: this.winter, turnAt: 0, walker: this.walkers.all.get(o.id), away: false, x: 0, y: 0, red: false, gone: false };
     this.actors.set(o.id, a);
     this.dress(a);
+  }
+
+  /** Whoever walks about changes clothes on the way. */
+  private disguise(a: Actor, look: ArtId): void {
+    a.look = look;
+    a.art = this.art.get(look);
+    for (const g of a.glows) g.destroy();
+    a.glows = a.art.glows.map((g) => new PixiSprite(g));
+    if (a.glows.length) this.halos.addChild(...a.glows);
+    if (!a.shadow && a.art.shadow) this.shadows.addChild((a.shadow = new PixiSprite(a.art.shadow)));
+    if (!a.away) this.dress(a);
   }
 
   private dropActor(a: Actor): void {
@@ -643,7 +669,7 @@ export class Game implements Stage {
       const [tx, ty] = walkers.at(w);
       const p = toScreen(tx, ty, this.terrain);
       const { lift } = a.stand;
-      const worn = this.art.get({ ...a.o, facing: w.facing, red: a.red });
+      const worn = this.art.get({ ...a.look, facing: w.facing, red: a.red });
       const { sprite, reach } = worn;
       if (worn !== a.worn) a.node.texture = worn.frames[0];
       a.worn = worn;
@@ -708,6 +734,8 @@ export class Game implements Stage {
       if (seen && this.inView(a)) this.works.end(a, a.node.zIndex);
       this.dropActor(a);
     }
+    // What is new on a free island begins its own life today.
+    if (this.world.time) for (const o of e.add) if (o.mine && !o.key.startsWith("tree.")) o.born ??= this.world.time.aged;
     applyEdit(this.world, e);
     this.walkers.changed(lifted);
     const moved: Placed[] = [];
@@ -960,6 +988,13 @@ export class Game implements Stage {
     if (!mayor) {
       // Zones of the town before must not stay on the ground.
       this.ground.update(this.world, null, this.version, false, null, this.terrain);
+      const { calendar } = this;
+      if (!calendar) return;
+      if (s.ready && !s.curtain) calendar.tick(dt);
+      if (calendar.stale) {
+        calendar.stale = false;
+        this.follow(this.world.time!.age, true);
+      }
       return;
     }
     const { town } = mayor;
@@ -983,9 +1018,10 @@ export class Game implements Stage {
     const calm = s.still || map || this.each > 1;
     this.spectacle.update(s.still ? 0 : dt, this.time, town, this.terrain, this.cam, (id) => this.actors.get(id), calm);
     this.hover(town, s.still);
-    if (town.city.day !== this.filledAt) {
+    if (town.city.day !== this.filledAt || town.restyled) {
       this.filledAt = town.city.day;
-      this.follow(town);
+      this.follow(roadsOf(town.city), town.restyled);
+      town.restyled = false;
       for (const a of this.list) if (FILLED.includes(a.o.key) && a.worn !== this.art.get(this.wear(a.o))) this.dress(a);
     }
   }
@@ -1595,7 +1631,7 @@ export class Game implements Stage {
     const { inbox, set } = useIsland.getState();
     if (inbox.length) {
       set({ inbox: [] });
-      for (const c of inbox) if (!this.mayor?.run(c)) this.run(c);
+      for (const c of inbox) if (!this.mayor?.run(c) && !this.calendar?.run(c)) this.run(c);
     }
     this.frame++;
     const { rate, notes } = useOptions.getState();

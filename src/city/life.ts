@@ -3,6 +3,7 @@ import type { SpriteKey } from "../art/registry";
 import { Zone, type Need } from "./rules";
 import type { Lot } from "./state";
 import type { Town } from "./town";
+import { boost, gradeOf } from "./upgrades";
 
 /** Everyday life: rubbish, illness, death and learning. The numbers are small, so that they are felt and never ruin a town. */
 
@@ -112,8 +113,10 @@ export function sites(t: Town): Sites {
   return s;
 }
 
-export const graveRoom = (t: Town) => sites(t).graves.length * GRAVES - t.city.life.graves;
-export const dumpRoom = (t: Town) => sites(t).dumps.length * DUMP_ROOM - t.city.life.dump;
+const graveMost = (t: Town) => t.might("building.graveyard") * GRAVES;
+const dumpMost = (t: Town) => t.might("building.dump") * DUMP_ROOM;
+export const graveRoom = (t: Town) => graveMost(t) - t.city.life.graves;
+export const dumpRoom = (t: Town) => dumpMost(t) - t.city.life.dump;
 
 /** How far something is filled, as one of the four designs of its picture. */
 export function fillOf(t: Town, key: SpriteKey, id: number): number {
@@ -122,7 +125,7 @@ export function fillOf(t: Town, key: SpriteKey, id: number): number {
     const v = life.bins.get(id) ?? 0;
     return v < 12 ? 0 : v < 55 ? 1 : v < 99 ? 2 : 3;
   }
-  const part = key === "building.dump" ? life.dump / Math.max(1, sites(t).dumps.length * DUMP_ROOM) : life.graves / Math.max(1, sites(t).graves.length * GRAVES);
+  const part = key === "building.dump" ? life.dump / Math.max(1, dumpMost(t)) : life.graves / Math.max(1, graveMost(t));
   return key === "building.dump" ? clamp(Math.floor(part * 4), 0, 3) : life.graves < 1 ? 0 : clamp(1 + Math.floor(part * 3), 1, 3);
 }
 
@@ -162,16 +165,18 @@ export function live(t: Town): void {
     homes.push(l);
     let ill = life.ill.get(l.id) ?? 0;
     const doctor = t.cover.health[at] > 0;
+    // A better doctor heals faster.
+    const care = 1 + Math.max(0, t.cover.health[at] - 1) * 0.35;
     const risk = 0.0007 * l.pop * (1 + (life.trash.get(l.id) ?? 0) / 45 + (t.cover.water[at] ? 0 : 0.8) + (life.dead > 4 ? 0.8 : 0)) * (doctor ? 0.7 : 1) * (winter ? 1.5 : 1) * (plague ? 6 : 1) * illOf(city);
     if (t.chance() < risk && ill < l.pop * 0.4) {
       ill++;
       if (doctor && s.doctors.length && t.chance() < 0.5) errand(t, { kind: "doctor", from: tileOf(t, nearest(t, s.doctors, at)), to: at });
     }
     if (ill > 0) {
-      if (t.chance() < Math.min(0.9, ill * (doctor ? 0.16 + life.wits / 1000 : 0.05))) {
+      if (t.chance() < Math.min(0.9, ill * (doctor ? (0.16 + life.wits / 1000) * care : 0.05))) {
         ill--;
         life.healed++;
-      } else if (t.chance() < ill * (doctor ? 0.0015 : 0.007)) {
+      } else if (t.chance() < ill * (doctor ? 0.0015 / care : 0.007)) {
         ill--;
         farewell(t, l, at);
       }
@@ -226,7 +231,7 @@ function rubbish(t: Town, l: Lot, at: number, s: Sites): void {
 function haul(t: Town, s: Sites): void {
   const { life } = t.city;
   if (t.city.day % 2 || !(s.dumps.length + s.yards.length)) return;
-  const teams = s.yards.length + s.dumps.length * 3;
+  const teams = Math.round(t.might("building.wasteyard") + t.might("building.dump") * 3);
   const full = [...life.bins].filter(([, v]) => v >= 60).sort((a, b) => b[1] - a[1]);
   const heaps = [...life.trash].filter(([, v]) => v >= 40).sort((a, b) => b[1] - a[1]);
   for (let q = 0; q < teams; q++) {
@@ -261,7 +266,7 @@ function farewell(t: Town, l: Lot, at: number): void {
 function bury(t: Town, s: Sites): void {
   const { life } = t.city;
   if (!life.dead || !s.graves.length || graveRoom(t) < 1) return;
-  const halls = t.open("building.funeral");
+  const halls = Math.round(t.might("building.funeral"));
   if (!halls && t.city.day % 2) return;
   for (let q = 0; q < 1 + halls * 2 && life.dead >= 1 && graveRoom(t) >= 1; q++) {
     life.dead--;
@@ -275,8 +280,19 @@ function bury(t: Town, s: Sites): void {
 function learn(t: Town): void {
   const { life } = t.city;
   if (t.city.day % 5) return;
-  const goal = clamp(taught(t) * 78 + Math.min(14, t.open("building.academy") * 7) + (t.rules("books") ? 8 : 0), 0, 100);
+  const goal = clamp(taught(t) * 78 + Math.min(14, t.might("building.academy") * 7) + better(t, "learn") * 4 + (t.rules("books") ? 8 : 0), 0, 100);
   life.wits = clamp(life.wits + clamp(goal - life.wits, -0.4, 0.7), 0, 100);
+}
+
+/** How much better than plain a service is where people live, on average. */
+function better(t: Town, need: Need): number {
+  let [all, more] = [0, 0];
+  for (const l of t.city.lots.values()) {
+    if (l.zone !== Zone.Home || !t.objects.has(l.id)) continue;
+    all += l.pop;
+    more += l.pop * Math.max(0, t.cover[need][t.tileOf(t.objects.get(l.id)!)] - 1);
+  }
+  return all ? more / all : 0;
 }
 
 /** Part of the residents with a school nearby. */
@@ -334,7 +350,7 @@ export function lifeView(t: Town): LifeView {
     health: Math.round(clamp(55 + share(t, "health") * 45 - (t.pop ? (ill / t.pop) * 500 : 0) - Math.min(20, life.dead * 2), 0, 100)),
     safety: Math.round((share(t, "fire") * 0.55 + share(t, "safety") * 0.45) * 100),
     clean: Math.round(clamp(100 - trash / Math.max(1, places) - (s.bins.length ? (full / s.bins.length) * 30 : 0), 0, 100)),
-    graves: [Math.round(life.graves), s.graves.length * GRAVES], bins: [full, s.bins.length], dump: [Math.round(life.dump), s.dumps.length * DUMP_ROOM],
+    graves: [Math.round(life.graves), graveMost(t)], bins: [full, s.bins.length], dump: [Math.round(life.dump), dumpMost(t)],
     healed: Math.round(life.healed), died: Math.round(life.died), hauled: Math.round(life.hauled), pay: hands ? Math.round(pay / hands) : 0,
   };
 }
@@ -361,7 +377,8 @@ export function duty(t: Town, id: number): { text: string; with?: Record<string,
   if (!o) return [];
   const { life } = t.city;
   const at = t.tileOf(o);
-  const range = t.rangeOf(o.key);
+  const range = t.reach(o);
+  const more = boost(gradeOf(t.city, id));
   let [pop, ill, burn, trash, count] = [0, 0, 0, 0, 0];
   if (range)
     for (const l of t.city.lots.values()) {
@@ -393,9 +410,9 @@ export function duty(t: Town, id: number): { text: string; with?: Record<string,
     case "building.bathhouse":
       return [{ text: "Keeps {n} buildings clean. Rubbish in front of them: {p}%.", with: { n: count, p: count ? Math.round(trash / count) : 0 } }];
     case "building.dump":
-      return [{ text: "{n} of {m} cartloads lie here. Three teams empty the fullest bins.", with: { n: Math.round(life.dump / Math.max(1, sites(t).dumps.length)), m: DUMP_ROOM } }];
+      return [{ text: "{n} of {m} cartloads lie here. Three teams empty the fullest bins.", with: { n: Math.round((life.dump * more) / Math.max(1, t.might("building.dump"))), m: DUMP_ROOM * more } }];
     case "building.graveyard":
-      return [{ text: "{n} of {m} graves are taken. {d} people still wait.", with: { n: Math.round(life.graves / Math.max(1, sites(t).graves.length)), m: GRAVES, d: Math.round(life.dead) } }];
+      return [{ text: "{n} of {m} graves are taken. {d} people still wait.", with: { n: Math.round((life.graves * more) / Math.max(1, t.might("building.graveyard"))), m: GRAVES * more, d: Math.round(life.dead) } }];
     case "building.funeral":
       return [{ text: "Leads two more families a day to the graveyard. {n} people have died in this town so far.", with: { n: Math.round(life.died) } }];
     case "decor.trashbin":

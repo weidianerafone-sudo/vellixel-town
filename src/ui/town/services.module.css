@@ -1,0 +1,149 @@
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 10px 0;
+}
+
+.groups button[aria-pressed="true"] {
+  background: #ffe193;
+  color: #232241;
+}
+
+.list.list,
+.each.each,
+.gains.gains {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+}
+
+.list.list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+}
+
+.list > li {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-content: start;
+  gap: 8px;
+  padding: 8px;
+  background: rgb(84 91 126 / 0.28);
+}
+
+.face {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  min-height: 76px;
+  background: rgb(84 91 126 / 0.45);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.head h3 {
+  margin: 0;
+}
+
+.head small {
+  color: var(--soft);
+  font-size: inherit;
+}
+
+.stars {
+  display: inline-flex;
+}
+
+.stars i {
+  display: grid;
+  opacity: 0.22;
+  filter: grayscale(1);
+}
+
+.stars i[data-on] {
+  opacity: 1;
+  filter: none;
+}
+
+.gains li {
+  display: flex;
+  gap: 8px;
+}
+
+.gains li > span {
+  flex: 1;
+  color: var(--soft);
+}
+
+.gains b {
+  font-weight: 400;
+}
+
+.gains .next {
+  min-width: 56px;
+  color: #c4d06a;
+}
+
+.foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.foot button,
+.each button,
+.groups button {
+  background: var(--hover);
+}
+
+.up.up {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffe193;
+}
+
+.best {
+  align-self: center;
+  padding: 0 8px;
+  color: #ffe193;
+}
+
+.each.each {
+  grid-column: 1 / -1;
+}
+
+.each li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding-top: 6px;
+  border-top: 2px solid rgb(84 91 126 / 0.45);
+}
+
+.each li > span:first-child {
+  flex: 1;
+}
+
+.card {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  background: rgb(84 91 126 / 0.28);
+}
+
+.card button {
+  justify-content: center;
+  background: var(--hover);
+}

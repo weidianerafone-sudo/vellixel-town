@@ -143,6 +143,72 @@ test("a shut service costs less and stops helping", () => {
   assert.ok(town.budget().services < cost);
 });
 
+test("services grow in four steps: further, more, dearer, and saved", async () => {
+  const { upgrade, upgradeOf, upgradesOf, grows } = await import(src("city/upgrades"));
+  const { dumpRoom } = await import(src("city/life"));
+  const town = begin();
+  const id = buy(town, town.offerThing(thing("decor.well", 119.5, 135.5))).add[0].id;
+  const o = town.objectOf(id);
+  const far = (133 + SY) * N + 119 + SX + 14;
+  assert.ok(!town.covers("water", far));
+  const [money, cost, rate] = [town.city.money, upgradeOf(town, o).price, town.budget().services];
+  assert.equal(upgrade(town, id), null);
+  assert.equal(town.city.money, money - cost);
+  assert.ok(town.budget().services > rate);
+  town.city.money = 1;
+  assert.equal(upgrade(town, id), "Not enough money");
+  town.city.sandbox = true;
+  for (let i = 0; i < 3; i++) assert.equal(upgrade(town, id), null);
+  assert.equal(upgrade(town, id), "This is as good as it gets");
+  assert.equal(town.reach(o), 18);
+  assert.ok(town.covers("water", far));
+  assert.equal(upgradesOf(town).find((u) => u.id === id).price, null);
+  // What holds things holds three times as much at the end.
+  const k = SX + 100;
+  town.world.objects.push({ id: 8e6, key: "building.dump", variant: 0, facing: 0, x: k, y: k, mine: true });
+  town.stale = true;
+  const room = dumpRoom(town);
+  for (let i = 0; i < 4; i++) upgrade(town, 8e6);
+  assert.equal(dumpRoom(town), room * 3);
+  assert.ok(!grows("building.castle") && !grows("building.house"));
+  const again = unpack(JSON.parse(JSON.stringify(pack(town.world))));
+  assert.deepEqual([...again.city.grades.values()].sort(), [4, 4]);
+  const older = JSON.parse(JSON.stringify(pack(town.world)));
+  delete older.city.grades;
+  assert.equal(unpack(older).city.grades.size, 0);
+});
+
+test("a free island has days, ages and houses that follow at their own pace", async () => {
+  const { AGE_DAYS, leapTo, lookNow, nextDay } = await import(src("world/time"));
+  const world = unpack(structuredClone(island));
+  const t = world.time;
+  const house = { key: "building.house", variant: 2, facing: 0, x: 50, y: 60, born: 0 };
+  assert.equal(lookNow(world, house), null);
+  const seen = [];
+  for (let d = 0; d < AGE_DAYS * 5; d++) if (nextDay(t, false)) seen.push(d + 1);
+  assert.deepEqual(seen, [1, 2, 3, 4].map((q) => q * AGE_DAYS));
+  assert.equal(lookNow(world, house).key, "ages.4.house");
+  // Something new starts in its first look and catches up step by step.
+  const fresh = { ...house, born: t.aged };
+  const steps = new Set();
+  for (let d = 0; d < 200; d++) nextDay(t, false), steps.add(lookNow(world, fresh)?.key ?? "old");
+  assert.deepEqual([...steps], ["old", "ages.1.house", "ages.2.house", "ages.3.house", "ages.4.house"]);
+  t.change = false;
+  const was = t.aged;
+  nextDay(t, false);
+  assert.equal(t.aged, was);
+  leapTo(t, 0);
+  assert.equal(lookNow(world, house), null);
+  world.objects[0].born = 5;
+  const again = unpack(JSON.parse(JSON.stringify(pack(world))));
+  assert.deepEqual(again.time, t);
+  assert.equal(again.objects[0].born, 5);
+  // A broken calendar starts anew and never costs the island.
+  const broken = JSON.parse(JSON.stringify(pack(world)));
+  broken.time = { day: "x", born: 3 };
+  assert.equal(unpack(broken).time.day, 0);
+});
+
 test("each disaster comes, is told, and can be treated", () => {
   const seen = new Set();
   for (let seed = 1; seed <= 3; seed++) {
@@ -524,7 +590,7 @@ test("ground of the magic world is saved, and old numbers keep their meaning", (
   assert.deepEqual(back.level, world.level);
 });
 
-test("the town goes from age to age, changes its looks and keeps some of the old", () => {
+test("the town goes from age to age, and everything follows but what is locked", async () => {
   const town = begin();
   settle(town);
   const { city } = town;
@@ -543,7 +609,7 @@ test("the town goes from age to age, changes its looks and keeps some of the old
   assert.equal(advance(town), null);
   live(town, 30 * 12);
   assert.equal(lookOf(city, home).key, "ages.2.house");
-  // Some lots stay old, and so does what the player keeps.
+  // Every lot follows, and only what the player keeps stays.
   const old = new Set();
   let id = 9e6;
   for (let x = 0; x < 400; x++) {
@@ -552,9 +618,19 @@ test("the town goes from age to age, changes its looks and keeps some of the old
     if (x === 5) city.lots.get(id).keep = true, assert.equal(lookOf(city, { ...home, id, x }), null);
     city.lots.delete(id);
   }
-  assert.ok(old.has("old") && old.has("ages.2.house"));
+  assert.deepEqual([...old], ["ages.2.house"]);
   // Every look stands on the same ground as what it takes the place of.
   for (const k of Object.keys(AGED)) for (const age of [1, 2, 3, 4]) assert.deepEqual(defOf(`ages.${age}.${k}`).size, defOf(k === "rack" ? "decor.rack" : `building.${k}`).size);
+  const { RENEWED } = await import(src("art/sprites/renew"));
+  const { getSprite, SPRITES } = await import(src("art/registry"));
+  for (const k of Object.keys(RENEWED)) {
+    const base = [`building.${k}`, `decor.${k}`].find((q) => SPRITES[q]);
+    for (const age of [1, 2, 3, 4]) {
+      assert.deepEqual(defOf(`renew.${age}.${k}`).size, defOf(base).size, k);
+      for (const facing of [0, 1]) assert.ok(getSprite(`renew.${age}.${k}`, 1, facing).frames[0].px.some((v) => v), k);
+    }
+  }
+  for (const key of ["building.castle", "building.temple", "decor.well", "decor.fence", "light.torch", "people.samurai"]) assert.match(lookOf(city, { ...home, key, variant: 0 }).key, /^(ages|renew)\.2\.|^people\.(clerk|office|youth)/);
   city.life.wits = 90;
   live(town, 30 * 30);
   assert.ok(city.finds.size > 3);

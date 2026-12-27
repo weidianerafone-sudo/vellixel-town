@@ -1,3 +1,4 @@
+import type { Time } from "./time";
 import type { SpriteKey } from "../art/registry";
 import type { City } from "../city/state";
 
@@ -114,6 +115,8 @@ export interface Placed {
   y: number;
   /** Set on what the player put down, as opposed to what grew on the island. */
   mine?: boolean;
+  /** Day of the free island on which it was placed. */
+  born?: number;
 }
 
 export interface World {
@@ -127,6 +130,8 @@ export interface World {
   city?: City;
   /** Age that the roads are paved in. Only a picture of the town's age: it is never saved. */
   age?: number;
+  /** The calendar of an island without a town. */
+  time?: Time;
   /** Set on the free island behind the magic gate. A town knows its own country. */
   place?: "moon" | "sky";
   /** The other towns of the player, packed, by the country they stand in. */

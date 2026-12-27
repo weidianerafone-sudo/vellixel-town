@@ -29,8 +29,8 @@ const LATER: Record<1 | 2 | 3 | 4, [key: SpriteKey, variants: number, pace: numb
   3: [["people.clerk", 4, 14], ["people.office", 6, 13], ["people.youth", 6, 14], ["people.youth", 6, 12]],
   4: [["people.nova", 6, 13], ["people.nova", 6, 11], ["people.youth", 6, 13], ["people.robot", 3, 12], ["people.clerk", 4, 13]],
 };
-/** Part of the people who dress in the way of the day. Some never give up their kimono. */
-const KEEN = [0, 0.45, 0.78, 0.88, 0.92];
+/** Part of the people who dress in the way of the day. In the end everybody does. */
+const KEEN = [0, 0.6, 0.92, 1, 1];
 const RIDES = { 1: ["people.ride1", 4, 22], 2: ["people.ride2", 4, 32], 3: ["people.ride3", 4, 36], 4: ["people.ride4", 4, 42] } as const satisfies Record<number, [SpriteKey, number, number]>;
 const RAILS = { 1: ["people.rail1", 3, 24], 2: ["people.rail2", 3, 30], 3: ["people.rail3", 3, 36], 4: ["people.rail4", 3, 46] } as const satisfies Record<number, [SpriteKey, number, number]>;
 /** Folk of the clouds, and those who come with each court. */

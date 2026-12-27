@@ -16,6 +16,7 @@ export default function Side({ town, open }: { town: TownView; open: (p: Panel) 
     { id: "story", name: "Story", icon: "book", badge: tale.stage === "new" || tale.stage === "done" || tale.fighting ? "!" : 0, hot: true },
     { id: "favours", name: "Requests", icon: "ask", badge: favours.list.length, hot: favours.list.some((f) => f.have >= f.want) },
     { id: "quests", name: "Missions", icon: "scroll", badge: quests.filter((q) => q.have >= q.need).length, hot: true },
+    { id: "services", name: "Services", icon: "upgrade", badge: 0 },
     { id: "eras", name: "Ages", icon: "clock", badge: town.era.why || town.place === "moon" ? 0 : "!", hot: true },
     { id: "heaven", name: "Clouds", icon: "rocket", badge: town.heaven.here ? town.heaven.courts.filter((c) => c.ask && c.ask.have >= c.ask.need).length : !town.heaven.known && !town.heaven.why ? "!" : 0, hot: true },
   ];

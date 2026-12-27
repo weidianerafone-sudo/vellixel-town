@@ -2,6 +2,7 @@ import { defOf, isSpriteKey } from "../art/registry";
 import { packCity, unpackCity, type CityData } from "../city/state";
 import { claimed } from "./edit";
 import { OLD_SIZE, SIZE } from "./generate";
+import { packTime, unpackTime, type TimeData } from "./time";
 import { MAT_COUNT, MAX_LEVEL, type Placed, type World } from "./types";
 
 /** Island as plain JSON. Positions are in hundredths of a tile. */
@@ -16,6 +17,8 @@ export interface Snapshot {
   objects: number[];
   /** A free island behind the magic gate. */
   place?: "moon" | "sky";
+  /** The days of a free island. Not in older ones. */
+  time?: TimeData;
   /** The town, when there is one. */
   city?: CityData;
   /** Other towns of the same player, each a snapshot written as text. */
@@ -32,7 +35,7 @@ export function pack(world: World): Snapshot {
   const keys = [...new Set(world.objects.map((o) => o.key))];
   const index = new Map(keys.map((k, i) => [k, i]));
   const objects = world.objects.flatMap((o) => [index.get(o.key)!, o.variant, o.facing, Math.round(o.x * 100), Math.round(o.y * 100), o.mine ? 1 : 0]);
-  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.place ? { place: world.place } : {}), ...(world.city ? { city: packCity(world, world.city) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
+  return { app: "vellixel", version: 1, size: world.size, ground, keys, objects, ...(world.place ? { place: world.place } : {}), ...(world.city ? { city: packCity(world, world.city) } : world.time ? { time: packTime(world) } : {}), ...(world.others && Object.keys(world.others).length ? { others: world.others } : {}) };
 }
 
 const whole = (v: unknown, below: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < below;
@@ -75,5 +78,5 @@ export function unpack(data: unknown): World {
   }
   const others: Record<string, string> = {};
   for (const [id, text] of Object.entries(s.others ?? {})) if (typeof text === "string") others[id] = text;
-  return { size, mat, level, taken: claimed(size, list), objects: list, ...((s.place === "moon" || s.place === "sky") && !s.city ? { place: s.place } : {}), ...(s.city ? { city: unpackCity(s.city, size, places) } : {}), ...(Object.keys(others).length ? { others } : {}) };
+  return { size, mat, level, taken: claimed(size, list), objects: list, ...((s.place === "moon" || s.place === "sky") && !s.city ? { place: s.place } : {}), ...(s.city ? { city: unpackCity(s.city, size, places) } : { time: unpackTime(s.time, list, places) }), ...(Object.keys(others).length ? { others } : {}) };
 }

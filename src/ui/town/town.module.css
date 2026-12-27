@@ -1282,3 +1282,21 @@
 .world small {
   font-size: inherit;
 }
+
+/* A phone has no room for the name of the game beside the age. */
+@media (max-width: 760px) {
+  .free .rank span {
+    display: none;
+  }
+
+  .free > .fact {
+    flex: 1;
+  }
+}
+
+/* A phone on its side is not high enough for one column of seven. */
+@media (max-height: 520px) {
+  .side {
+    grid-template-columns: repeat(2, auto);
+  }
+}

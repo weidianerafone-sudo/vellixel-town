@@ -31,6 +31,8 @@ import Promotion from "./town/Promotion";
 import Quests from "./town/Quests";
 import { Scene } from "./town/Story";
 import { Feelings, Favours, StoryBook } from "./town/Folk";
+import { FreeBar, FreeEras } from "./FreeTime";
+import Services from "./town/Services";
 import Side from "./town/Side";
 import Region from "./town/Region";
 import Rules from "./town/Rules";
@@ -121,6 +123,7 @@ export default function Hud() {
   const { ui: size, map, counter } = useOptions();
   const ui = roomy() ? size : Math.min(1, size);
   const [starting, setStarting] = useState(false);
+  const time = useIsland((s) => s.time);
   const city = mode === "city" && town;
   const [question, setQuestion] = useState<Question | null>(null);
   const open = (p: Panel) => {
@@ -154,7 +157,7 @@ export default function Hud() {
   const askNew = () => setStarting(true);
   return (
     <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected ? "" : undefined}>
-      {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && <Side town={city} open={open} />}</> : <h1 className={css.name}><Icon name="logo" />Vellixel Town</h1>}
+      {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && <Side town={city} open={open} />}</> : time ? <FreeBar time={time} open={() => open("eras")} /> : null}
       <div className={css.stack}>
         <Hint askClear={askClear} askFlat={askFlat} />
         {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} chapter={city.tale.at} era={city.era.now} sun={city.heaven.pieces === 4} /> : <Inventory />)}
@@ -174,6 +177,8 @@ export default function Hud() {
         {!city && panel === "heaven" && <FreeRocket />}
         {!city && panel === "worlds" && <Worlds />}
         {city && panel === "eras" && <Eras town={city} />}
+        {city && panel === "services" && <Services town={city} />}
+        {!city && time && panel === "eras" && <FreeEras time={time} />}
         {city && panel === "favours" && <Favours town={city} />}
         {city && selected && !panel && <LotCard />}
         {panel === "sky" && <SkyPanel />}

@@ -1,6 +1,7 @@
 import type { Sprite } from "./canvas";
 import * as a from "./sprites/animals";
 import * as e from "./sprites/ages";
+import { renew, RENEWED, type Renewed } from "./sprites/renew";
 import * as kd from "./sprites/kingdoms";
 import * as hv from "./sprites/heavens";
 import * as sf from "./sprites/skyfolk";
@@ -84,6 +85,12 @@ const aged = Object.fromEntries(
     }),
   ),
 ) as Record<AgeKey, SpriteDef>;
+
+/** Later looks of what has no design of its own in the inventory. Nobody builds these: they grow out of the old ones. */
+export type RenewKey = `renew.${e.Age}.${Renewed}`;
+const renewed = Object.fromEntries(
+  ([1, 2, 3, 4] as const).flatMap((age) => (Object.keys(RENEWED) as Renewed[]).map((k) => [`renew.${age}.${k}`, def("Renewed", 2, 2, [...RENEWED[k]], (v, m) => renew(age, k, v, m))])),
+) as Record<RenewKey, SpriteDef>;
 
 /** What the four corners of the magic world call their buildings: ice, embers, sea and sky. */
 const REALM_NAMES: Record<Aged, [string, string, string, string]> = {
@@ -270,6 +277,7 @@ const street = Object.fromEntries(AGES.flatMap((a) => [
 
 export const SPRITES = {
   ...aged,
+  ...renewed,
   ...street,
   ...kingdoms,
   ...skies,

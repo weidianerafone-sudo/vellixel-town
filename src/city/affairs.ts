@@ -32,7 +32,7 @@ function begin(t: Town, kind: EventKind, days: number, lots: Lot[] = [], more: P
 }
 
 /** Adventurers and beastfolk, against what a rift lets out. */
-export const strength = (t: Town) => t.open("building.guild") * 2 + t.city.gate.kin.beast / 40;
+export const strength = (t: Town) => t.might("building.guild") * 2 + t.city.gate.kin.beast / 40;
 /** Strength that keeps every rift in check. */
 export const threat = (t: Town) => 1 + Math.floor(t.pop / 1500);
 
@@ -328,7 +328,7 @@ export function daily(t: Town): void {
   const all = KINS.reduce((c, q) => c + gate.kin[q], 0);
   const most = t.pop * KIN_SHARE;
   for (const q of KINS) {
-    const room = Math.min(t.open(KIN[q].home) * KIN[q].room, most);
+    const room = Math.min(t.might(KIN[q].home) * KIN[q].room, most);
     if (gate.kin[q] < room && all < most && gate.calm > 30) gate.kin[q] = Math.min(room, gate.kin[q] + 0.15 + gate.rep / 2500);
     else if (gate.kin[q] > room) gate.kin[q] = Math.max(room, gate.kin[q] - 0.4);
   }

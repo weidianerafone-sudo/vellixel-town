@@ -35,7 +35,7 @@ export default function SkyPanel() {
   const now = useIsland((s) => s.now);
   const season = useIsland((s) => s.season);
   const mode = useIsland((s) => s.mode);
-  const { set } = useIsland.getState();
+  const { set, send } = useIsland.getState();
   return (
     <section className={css.panel} aria-label={tr("Time, weather and season")}>
       <PanelHead title={tr("Time, weather and season")} />
@@ -59,7 +59,11 @@ export default function SkyPanel() {
         </div>
       </div>
       <Choices label={weather === "auto" ? tr("Weather, now {now}", { now: title(now) }) : tr("Weather")} options={WEATHERS} value={weather} pick={(v) => set({ weather: v })} />
-      {mode === "city" ? <p className={css.aside}>{tr("The season follows the calendar of the town.")}</p> : <Choices label={tr("Season")} options={SEASONS} value={season} pick={(v) => set({ season: v })} />}
+      {mode === "city" ? <p className={css.aside}>{tr("The season follows the calendar of the town.")}</p> : <Choices label={tr("Season")} options={SEASONS} value={season} pick={(v) => {
+        // A season that was picked stays.
+        send({ do: "seasons", on: false });
+        set({ season: v });
+      }} />}
     </section>
   );
 }

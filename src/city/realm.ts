@@ -62,9 +62,9 @@ export interface Export {
 export const EXPORTS: Export[] = [
   { id: "cloth", name: "Silk and cloth", about: "Made in workshops", price: 2.2, makes: (t) => t.staff.work * 0.5 },
   { id: "rice", name: "Rice and sake", about: "What nobody here eats", price: 1.1, makes: (t) => Math.max(0, t.harvest - t.pop) * 0.6 },
-  { id: "water", name: "Spring water", about: "Bottled at watermills and bathhouses", price: 2, makes: (t) => t.open("building.watermill") * 26 + t.open("building.bathhouse") * 18 },
-  { id: "medicine", name: "Medicine", about: "Mixed by doctors", price: 5, makes: (t) => t.open("building.clinic") * 16 + t.open("building.hospital") * 60 },
-  { id: "books", name: "Paper and books", about: "Written in schools", price: 4.5, makes: (t) => t.open("building.school") * 14 + t.open("building.academy") * 52 },
+  { id: "water", name: "Spring water", about: "Bottled at watermills and bathhouses", price: 2, makes: (t) => t.might("building.watermill") * 26 + t.might("building.bathhouse") * 18 },
+  { id: "medicine", name: "Medicine", about: "Mixed by doctors", price: 5, makes: (t) => t.might("building.clinic") * 16 + t.might("building.hospital") * 60 },
+  { id: "books", name: "Paper and books", about: "Written in schools", price: 4.5, makes: (t) => t.might("building.school") * 14 + t.might("building.academy") * 52 },
   { id: "paving", name: "Road builders", about: "Lent out by towns with stone roads", price: 4, makes: (t) => Math.min(120, t.paved * 0.12) },
 ];
 /** Goods that may go through the gate at once, before caravan yards and landing pads add more. */

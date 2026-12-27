@@ -66,8 +66,8 @@ for (const age of [1, 2, 3, 4]) {
   await life("(t) => { for (let q = 0; q < 280; q++) t.step(); t.news.length = 0; window.vellixel.game.mayor.touch(); }");
   await set({ speed: 3, panel: null });
   await page.waitForTimeout(5000);
-  const is = await life("(t, a, g) => { const keys = [...g.actors.values()].map((q) => q.look.key); return { age: t.world.age, now: keys.filter((k) => k.startsWith(`ages.${a}.`)).length, old: keys.filter((k) => /^building/.test(k)).length, on: g.list.every((q, i, l) => q.index >= 0), list: g.list.length === g.actors.size, crowd: g.crowd.all.map((p) => p.key) }; }", age);
-  check(`the town looks like age ${age}`, is.age === age && is.now > 8 && is.old > 0 && is.on && is.list, { ...is, crowd: is.crowd.length });
+  const is = await life("(t, a, g) => { const keys = [...g.actors.values()].map((q) => q.look.key); return { age: t.world.age, now: keys.filter((k) => k.startsWith(`ages.${a}.`)).length, old: keys.filter((k) => /^building\\.(?!torii|jetty)/.test(k)), on: g.list.every((q, i, l) => q.index >= 0), list: g.list.length === g.actors.size, crowd: g.crowd.all.map((p) => p.key) }; }", age);
+  check(`the town looks like age ${age}`, is.age === age && is.now > 8 && !is.old.length && is.on && is.list, { ...is, crowd: is.crowd.length });
   check(`people and traffic of age ${age}`, is.crowd.some((k) => /gent|dame|clerk|office|youth|nova|robot/.test(k)) && is.crowd.some((k) => k === `people.ride${age}`), is.crowd);
   await shot(`age${age}`);
 }

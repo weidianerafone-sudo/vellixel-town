@@ -12,13 +12,13 @@ import { chimney, draw, fence, pot, roof, shrub, smoke, step, tree, type Ramp } 
 /** 1 Meiji, 2 Showa, 3 today, 4 tomorrow. */
 export type Age = 1 | 2 | 3 | 4;
 type Role = "home" | "shop" | "work";
-type Skin = "brick" | "cream" | "boards" | "mortar" | "tiled" | "tin" | "glass" | "panel" | "dark" | "shell" | "green";
+export type Skin = "brick" | "cream" | "boards" | "mortar" | "tiled" | "tin" | "glass" | "panel" | "dark" | "shell" | "green";
 
 const SKINS: Record<Age, Skin[]> = { 1: ["brick", "cream", "boards", "brick"], 2: ["mortar", "tiled", "cream", "mortar"], 3: ["glass", "panel", "dark", "tiled"], 4: ["shell", "glass", "shell", "green"] };
 const [PINK, , , MINT] = MARK;
 const NEON = [PINK, FIRE[1], MINT, FIRE[0], FIRE[2]];
 
-interface Look {
+export interface Look {
   skin: Skin;
   /** Height of a floor. */
   floor: number;
@@ -59,7 +59,7 @@ function skinOf(kind: Skin, f: Face, u: number, z: number): number {
 }
 
 /** Floors one above the other, with windows in a grid. */
-function block(p: Pen, x0: number, y0: number, x1: number, y1: number, z0: number, floors: number, k: Look): number {
+export function block(p: Pen, x0: number, y0: number, x1: number, y1: number, z0: number, floors: number, k: Look): number {
   // Walls are only drawn on whole pixels.
   [x0, y0, x1, y1] = [x0, y0, x1, y1].map(Math.round);
   const h = floors * k.floor + 2;
@@ -119,11 +119,11 @@ function sign(p: Pen, x: number, y: number, z0: number, z1: number, v: number): 
   const c = NEON[v % 5];
   p.box(x, y, z0, x + 5, y + 2, z1, R.tile, 1, (f, a, z) => (f === "top" ? 0 : z === z0 || z === z1 - 1 ? c : f === (p.mirror ? "right" : "left") ? (a === x || a === x + 4 ? c : (z - z0) % 5 > 1 && hash(a, z, v) > 0.35 ? PAPER_LIT[2] : R.tile[0]) : R.tile[1]));
 }
-function board(p: Pen, x0: number, x1: number, y: number, z0: number, z1: number, v: number): void {
+export function board(p: Pen, x0: number, x1: number, y: number, z0: number, z1: number, v: number): void {
   const c = [R.lacquer[2], R.foliage[3], R.tile[2], R.lamp[0], R.sakura[2]][v % 5];
   p.box(x0, y, z0, x1, y + 2, z1, R.stone, 2, (f, a, z) => (f === "top" ? 0 : z === z0 || z === z1 - 1 ? c : f === (p.mirror ? "right" : "left") && (a - x0) % 5 < 3 && a > x0 + 1 && a < x1 - 2 && hash(a, z, v) > 0.3 ? PAPER_LIT[2] : c));
 }
-const awning = (p: Pen, x0: number, x1: number, y: number, z: number, ramp: Ramp) => {
+export const awning = (p: Pen, x0: number, x1: number, y: number, z: number, ramp: Ramp) => {
   p.field(x0, x1, y, y + 6, (_x, q) => z + (y + 6 - q) * 0.6, 1, (x, _y, down) => (down ? ramp[0] : (x >> 2) % 2 ? R.plaster[3] : ramp[2]));
   p.cast(x0, y, z, x1, y + 6, z + 2);
 };
@@ -131,18 +131,18 @@ const tank = (p: Pen, x: number, y: number, z: number) => {
   for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) p.post(x + a, y + b, z, z + 4, R.stone, 1);
   p.turn(x, y, z + 4, z + 13, (t) => (t > 0.85 ? 4.4 - (t - 0.85) * 14 : 4.4), R.stone, 3.4);
 };
-const mast = (p: Pen, x: number, y: number, z: number, h: number) => {
+export const mast = (p: Pen, x: number, y: number, z: number, h: number) => {
   p.post(x, y, z, z + h, R.tile, 3);
   p.dot(x, y, z + h, FIRE[0]);
   for (let i = 1; i < 4; i++) p.line([x - 4 + i, y, z + h - i * 3], [x + 4 - i, y, z + h - i * 3], R.tile[3]);
 };
 const cooler = (p: Pen, x: number, y: number, z: number) => p.box(Math.round(x), Math.round(y), z, Math.round(x) + 6, Math.round(y) + 5, z + 5, R.plaster, 2, (f, a, q) => (f !== "top" && (a + q) % 2 && q > z && q < z + 4 ? R.stone[1] : 0));
 /** Panels that drink the sun, tilted to the front. */
-const solar = (p: Pen, x0: number, x1: number, y0: number, y1: number, z: number) => {
+export const solar = (p: Pen, x0: number, x1: number, y0: number, y1: number, z: number) => {
   p.field(x0, x1, y0, y1, (_x, y) => z + (y1 - y) * 0.45, 1, (x, y, down) => (down ? R.stone[2] : (x - x0) % 6 === 0 || (y - y0) % 5 === 0 ? R.tile[3] : (x + y) % 11 < 2 ? R.water[4] : R.tile[1]));
   p.cast(x0, y0, z, x1, y1, z + 4);
 };
-const garden = (p: Pen, x0: number, y0: number, x1: number, y1: number, z: number, v: number) => {
+export const garden = (p: Pen, x0: number, y0: number, x1: number, y1: number, z: number, v: number) => {
   p.box(Math.round(x0), Math.round(y0), z, Math.round(x1), Math.round(y1), z + 2, R.foliage, 3);
   for (let i = 0; i < 4; i++) {
     const x = x0 + 4 + hash(i, v, 1) * (x1 - x0 - 8);
@@ -157,7 +157,7 @@ export const streetLamp = (p: Pen, x: number, y: number, age: Age) => {
   else p.box(x - 1, y - 1, 21, x + 4, y + 2, 23, PAPER_LIT, 1, (f) => (f === "top" ? R.tile[2] : age === 4 ? MINT : 0));
 };
 /** Vending machines stand at every corner. */
-const vending = (p: Pen, x: number, y: number, v: number) => {
+export const vending = (p: Pen, x: number, y: number, v: number) => {
   const r = [R.lacquer, R.tile, R.plaster][v % 3];
   p.box(x, y, 0, x + 6, y + 5, 13, r, 2, (f, a, z) => (f === (p.mirror ? "right" : "left") && z > 5 && z < 12 && a > x && a < x + 5 ? (z % 3 === 0 ? R.stone[1] : a % 2 ? PAPER_LIT[2] : FIRE[(a + z) % 3]) : 0));
 };
@@ -171,12 +171,12 @@ export const car = (p: Pen, x: number, y: number, v: number, age: Age) => {
   p.box(x, y, lift, x + 17, y + 8, lift + 4, r, s, (f, a, z) => (f === "top" ? 0 : a === x || a === y ? 0 : f !== (p.mirror ? "right" : "left") && z === lift + 2 && (a === y + 1 || a === y + 6) ? FIRE[2] : age === 4 && z === lift ? MINT : 0));
   p.box(x + 4, y + 1, lift + 4, x + 13, y + 7, lift + 8, r, s, (f, a, z) => (f === "top" ? 0 : z < lift + 7 ? (a % 5 === 0 ? 0 : R.water[4]) : 0));
 };
-const slab = (p: Pen, w: number, d: number, age: Age, green: boolean) => {
+export const slab = (p: Pen, w: number, d: number, age: Age, green: boolean) => {
   p.box(1, 1, 0, w - 1, d - 1, 2, R.stone, age === 1 ? 2 : 3, (f, a, z) => (f === "top" ? (green ? R.grass[hash(a >> 1, z >> 1, 4) > 0.75 ? 4 : 3] : (a % 8 === 0 || z % 8 === 0) ? R.stone[2] : 0) : 0));
 };
 
 /** What covers a block: a sloping roof in the older ages, and things on a flat one later. */
-function top(p: Pen, x0: number, y0: number, x1: number, y1: number, z: number, age: Age, v: number, role: Role): void {
+export function top(p: Pen, x0: number, y0: number, x1: number, y1: number, z: number, age: Age, v: number, role: Role): void {
   [x0, y0, x1, y1] = [x0, y0, x1, y1].map(Math.round);
   const [w, d] = [x1 - x0, y1 - y0];
   if (age === 1) {

@@ -53,7 +53,7 @@ const there = async (place) => {
   await opened(page);
   await page.waitForTimeout(700);
 };
-check("no clouds in the menu without a rocket", (await side.locator('[data-opens="heaven"]').count()) === 0);
+check("the way to the clouds is shown before there is a rocket", (await side.locator('[data-opens="heaven"]').count()) === 1);
 await life("(t) => { t.city.sandbox = true; const n = t.world.size; for (let q = 0; q < 4000; q++) { const at = t.yardOf(); const o = t.offerThing({ key: 'building.rocket', variant: 0, facing: 0, x: (at % n) + Math.floor(Math.random() * 30) - 15, y: Math.floor(at / n) + Math.floor(Math.random() * 30) - 15 }); if (o.ok) { t.buy(o.deal); break; } } t.step(); window.vellixel.game.mayor.touch(); }");
 await page.waitForTimeout(700);
 await press(side.locator('[data-opens="heaven"]'));

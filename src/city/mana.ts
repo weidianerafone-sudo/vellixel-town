@@ -3,6 +3,7 @@ import type { Placed } from "../world/types";
 import { EXPORTS, isMana, MAGES, MANA_GIVE, MANA_LINK, MANA_USE, MOST_REP, ORDERS, POWER_GIVE, TRADE_SLOTS, WARES, type Good, type Ware } from "./realm";
 import { Zone } from "./rules";
 import type { Town } from "./town";
+import { boost, gradeOf } from "./upgrades";
 
 /** One net of mana: posts and buildings that stand close enough to pass it on. */
 export interface Group {
@@ -31,7 +32,7 @@ export function flowOf(t: Town, nodes: Placed[]): Flow {
   const places = list.filter((o) => o.key === "building.manaworks").length + list.filter((o) => o.key === "building.pylon").length;
   const staffed = places ? Math.min(1, gate.kin.mage / (places * MAGES)) : 1;
   const fuel = gate.stock.crystal > 0 ? 1 : 0;
-  const give = (o: Placed) => (o.key === "building.manaworks" ? MANA_GIVE[o.key]! * fuel * (0.4 + 0.6 * staffed) : (MANA_GIVE[o.key] ?? 0) * (0.5 + gate.calm / 200));
+  const give = (o: Placed) => boost(gradeOf(t.city, o.id)) * (o.key === "building.manaworks" ? MANA_GIVE[o.key]! * fuel * (0.4 + 0.6 * staffed) : (MANA_GIVE[o.key] ?? 0) * (0.5 + gate.calm / 200));
   const groups: Group[] = [];
   const left = new Set(list);
   const middle = (o: Placed): [number, number, number] => {
@@ -61,7 +62,7 @@ export function flowOf(t: Town, nodes: Placed[]): Flow {
   for (const o of t.world.objects) {
     const p = POWER_GIVE[o.key];
     if (!p || t.city.closed.has(o.id) || !o.mine) continue;
-    there += o.key === "building.manaworks" ? p * fuel * (0.4 + 0.6 * staffed) : p;
+    there += boost(gradeOf(t.city, o.id)) * (o.key === "building.manaworks" ? p * fuel * (0.4 + 0.6 * staffed) : p);
   }
   if (storm) there *= 0.25;
   return { groups, live, linked: new Set(list.map((o) => o.id)), mana: [groups.reduce((c, g) => c + g.asked, 0), groups.reduce((c, g) => c + g.there, 0)], power: [asked, there] };

@@ -13,7 +13,7 @@ import e from "./eras.module.css";
 import t from "./town.module.css";
 
 /** Some faces of each age. */
-const FACES: SpriteKey[][] = [
+export const FACES: SpriteKey[][] = [
   ["people.samurai", "building.townhouse", "people.palanquin"],
   ["people.dame", "ages.1.townhouse", "people.ride1"],
   ["people.office", "ages.2.store", "people.ride2"],
@@ -41,7 +41,7 @@ export function Eras({ town }: { town: TownView }) {
         ))}
       </ol>
       {era.now > 0 && <p>{tr(EPOCHS[era.now].tale)}</p>}
-      {era.now > 0 && era.changed < 100 && <p className={css.aside}>{tr("{n}% of the town follows the age already. A few old houses stay as they are, and so does everything you set to stay.", { n: era.changed })}</p>}
+      {era.now > 0 && era.changed < 100 && <p className={css.aside}>{tr("{n}% of the town follows the age already. The rest changes house by house, and only what you set to stay keeps its look.", { n: era.changed })}</p>}
       {next ? (
         <>
           <h3>{tr("The next age: {name}", { name: next.name })}</h3>

@@ -12,12 +12,13 @@ import { duty, lifeView, stateOf } from "../city/life";
 import { moodOf, type Mood } from "../city/voices";
 import { begin, check, fight, finish, taleView } from "../city/story";
 import type { Town } from "../city/town";
+import { upgrade, upgradeOf, upgradesOf } from "../city/upgrades";
 import { tr } from "../i18n";
 import { SUNRISE, useIsland, type Command, type LotView, type TownView, type Weather } from "../state/store";
 
 const SEASON: Season[] = ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"];
 /** Winter lasts for eight months in the Snow Country, and never comes to the magic world. */
-const seasonOf = (place: Land, month: number): Season => (isElsewhere(place) ? "spring" : place === "snow" ? (month < 5 || month > 8 ? "winter" : month < 6 ? "spring" : month < 8 ? "summer" : "autumn") : SEASON[month]);
+export const seasonOf = (place: Land, month: number): Season => (isElsewhere(place) ? "spring" : place === "snow" ? (month < 5 || month > 8 ? "winter" : month < 6 ? "spring" : month < 8 ? "summer" : "autumn") : SEASON[month]);
 
 /** Reasons that name a rank carry it in their text. */
 export const whyText = (why: string) => {
@@ -58,7 +59,7 @@ export class Mayor {
     const o = this.town.objectOf(id);
     if (!o) return null;
     const s = SERVICES[o.key];
-    return { key: o.key, look: lookOf(this.town.city, o)?.key, check: this.town.checkup(id), service: s && s.need !== "castle" && o.key !== "decor.trashbin" ? { shut: this.town.city.closed.has(id), ...(MANA_USE[o.key] ? { mana: this.town.flow.live.has(id) } : {}) } : null, duty: this.town.city.lots.has(id) ? stateOf(this.town, id) : duty(this.town, id), given: this.town.city.names.get(id) };
+    return { key: o.key, look: lookOf(this.town.city, o)?.key, check: this.town.checkup(id), service: s && s.need !== "castle" && o.key !== "decor.trashbin" ? { shut: this.town.city.closed.has(id), ...(MANA_USE[o.key] ? { mana: this.town.flow.live.has(id) } : {}) } : null, upgrade: upgradeOf(this.town, o), duty: this.town.city.lots.has(id) ? stateOf(this.town, id) : duty(this.town, id), given: this.town.city.names.get(id) };
   }
 
   /** True when a day went by. */
@@ -140,7 +141,7 @@ export class Mayor {
     check(town);
     const { city } = town;
     return {
-      money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, fed: town.fed, crowded: town.crowded, rice: city.rice,
+      upgrades: upgradesOf(town), money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, fed: town.fed, crowded: town.crowded, rice: city.rice,
       demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide, quests: town.quests(), questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
       events: city.events.map((e) => ({ kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, boss: !!e.boss, days: Math.max(0, e.until - city.day), lots: e.lots.length, at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
       feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
@@ -255,6 +256,9 @@ export class Mayor {
         break;
       case "fix":
         answer(town.fix(c.what));
+        break;
+      case "upgrade":
+        answer(upgrade(town, c.id));
         break;
       case "shut":
         town.toggle(c.id);

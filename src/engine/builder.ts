@@ -4,6 +4,7 @@ import { isPlant, itemOf } from "../art/catalog";
 import { defOf, type SpriteKey } from "../art/registry";
 import { cityItem, PLOT, SERVICES, Zone, ZONE_NAME, zoneOf, type Land } from "../city/rules";
 import { isMana, MANA_LINK } from "../city/realm";
+import { gradeOf, reachOf } from "../city/upgrades";
 import { costOf, type Deal, type Offer, type Spot, type Town } from "../city/town";
 import { tr } from "../i18n";
 import { useOptions } from "../state/options";
@@ -184,8 +185,8 @@ export class Builder implements Hand {
     let quote: IslandState["quote"] = null;
     let spots: Spot[] = [];
     const picked = s.selected ? world.objects.find((o) => o.id === s.selected!.id) : undefined;
-    const range = (k: SpriteKey, o: Omit<Placed, "id">) => {
-      const r = SERVICES[k]?.range || (isMana(k) ? MANA_LINK : 0);
+    const range = (k: SpriteKey, o: Omit<Placed, "id"> & { id?: number }) => {
+      const r = reachOf(k, o.id === undefined ? 0 : gradeOf(town.city, o.id)) || (isMana(k) ? MANA_LINK : 0);
       if (!r) return null;
       const tiles = tilesUnder(world, o);
       const n = world.size;

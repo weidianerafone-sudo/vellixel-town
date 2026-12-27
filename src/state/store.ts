@@ -9,11 +9,12 @@ import type { Gate, Good, Land, Ware, Way } from "../city/realm";
 import type { Stop } from "../city/region";
 import type { Ending, Move, TaleView } from "../city/story";
 import type { FavourView } from "../city/favours";
-import type { EraView } from "../city/eras";
+import type { Age, EraView } from "../city/eras";
 import type { Court, HeavenView, Sign } from "../city/heaven";
 import type { LifeView } from "../city/life";
 import type { Mood } from "../city/voices";
 import type { Decree, Need, Zone } from "../city/rules";
+import type { Upgrade } from "../city/upgrades";
 import type { Plain } from "../world/plain";
 import type { Snapshot } from "../world/save";
 import type { World } from "../world/types";
@@ -22,7 +23,7 @@ export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
 /** Stands in for the number of an age when the sun returns above the clouds. */
 export const SUNRISE = 99;
 
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "heaven" | "worlds";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -81,6 +82,7 @@ export interface TownView {
   /** Adventurers, against what they need to be. */
   guard: [have: number, need: number];
   region: Stop[];
+  upgrades: Upgrade[];
   tale: TaleView;
   life: LifeView;
   mood: Mood;
@@ -120,10 +122,26 @@ export type Command =
   | { do: "finish"; end?: Ending }
   | { do: "fight"; move: Move }
   | { do: "fix"; what: EventKind }
-  | { do: "shut"; id: number }
-  | { do: "disasters"; on: boolean }
+  | { do: "shut" | "upgrade"; id: number }
+  | { do: "disasters" | "aging" | "seasons"; on: boolean }
+  | { do: "era"; to: number }
   | { do: "look"; at: number }
   | { do: "goto"; x: number; y: number };
+
+/** The calendar of an island for free building. */
+export interface TimeView {
+  day: number;
+  /** 0 for January. */
+  month: number;
+  year: number;
+  age: Age;
+  /** Days until the next age, or null when there is none. */
+  left: number | null;
+  change: boolean;
+  seasons: boolean;
+  /** Another world, which knows no ages. */
+  elsewhere: boolean;
+}
 
 export interface LotView {
   key: SpriteKey;
@@ -132,6 +150,8 @@ export interface LotView {
   check: Checkup | null;
   /** `mana` is missing for what needs none. */
   service: { shut: boolean; mana?: boolean } | null;
+  /** What another step would bring, for what can grow. */
+  upgrade: Upgrade | null;
   /** What it does for the town, or how the people in it are. */
   duty: { text: string; with?: Record<string, string | number>; bad?: boolean }[];
   /** Name that the player gave it. */
@@ -209,6 +229,8 @@ export interface IslandState {
   /** Asks what to play. Shown when no island is kept yet. */
   welcome: boolean;
   town: TownView | null;
+  /** The days of an island without a town. */
+  time: TimeView | null;
   speed: Speed;
   layer: Layer | null;
   /** What the drag under way would cost, or why it does not work. */
@@ -281,6 +303,7 @@ export const useIsland = create<IslandState>((set) => ({
   realm: "home",
   welcome: false,
   town: null,
+  time: null,
   speed: 1,
   layer: null,
   quote: null,

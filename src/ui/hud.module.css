@@ -1053,3 +1053,11 @@
     min-width: 41px;
   }
 }
+
+/* The news of the town keeps its three lines above every panel. */
+@media (min-width: 761px) and (min-height: 521px) {
+  .town .panel {
+    max-height: min(640px, calc(calc(100vh / var(--ui, 1)) - 290px));
+    max-height: min(640px, calc(calc(100dvh / var(--ui, 1)) - 290px));
+  }
+}

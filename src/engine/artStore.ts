@@ -1,7 +1,8 @@
 import type { Texture } from "pixi.js";
+import { adorn } from "../art/adorn";
 import { PixelCanvas, type Sprite } from "../art/canvas";
 import { R, slotLight } from "../art/palette";
-import { getSprite, type SpriteKey } from "../art/registry";
+import { defOf, getSprite, type SpriteKey } from "../art/registry";
 import { AtlasBuilder, PAGE } from "./atlas";
 import type { Rect } from "./depth";
 import { union } from "./dirty";
@@ -30,11 +31,13 @@ export interface ArtId {
   facing: number;
   /** Painted in reds, for things about to be removed or that do not fit. */
   red?: boolean;
+  /** How often it was made better, which shows around it. */
+  grade?: number;
   /** Every other pixel left out, for things that are only planned. */
   thin?: boolean;
 }
 
-const name = (a: ArtId) => `${a.key}/${a.variant}/${a.facing}${a.red ? "/red" : ""}${a.thin ? "/thin" : ""}`;
+const name = (a: ArtId) => `${a.key}/${a.variant}/${a.facing}${a.red ? "/red" : ""}${a.thin ? "/thin" : ""}${a.grade ? `/up${a.grade}` : ""}`;
 
 function reddened(c: PixelCanvas): PixelCanvas {
   const out = new PixelCanvas(c.w, c.h, c.ox, c.oy);
@@ -75,7 +78,8 @@ export class ArtStore {
     };
     for (const id of list) {
       if (this.known.has(name(id))) continue;
-      const sprite = getSprite(id.key, id.variant, id.facing);
+      const plain = getSprite(id.key, id.variant, id.facing);
+      const sprite = id.grade ? adorn(plain, defOf(id.key).size, id.facing, id.grade) : plain;
       const reach = reachOf(sprite);
       const art: Art = { sprite, frames: [], glows: [], reach, extent: extentOf(sprite, reach) };
       this.known.set(name(id), art);

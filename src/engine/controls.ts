@@ -224,14 +224,14 @@ export class Controls {
     else if (key === "b") s.set({ panel: s.panel === "inventory" ? null : "inventory", erasing: false });
     else if (key === "p") toggleMotion();
     else if (key === "o") s.set({ panel: s.panel === "settings" ? null : "settings", erasing: false, item: null, selected: null });
-    else if (s.mode === "city" && key === " ") {
+    else if (key === " ") {
       // A button keeps the focus after a click. Only one that was reached with the keyboard may have the space bar.
       const button = (e.target as HTMLElement).closest?.<HTMLElement>("button");
       if (button?.matches(":focus-visible")) return;
       button?.blur();
       togglePause();
       e.preventDefault();
-    } else if (s.mode === "city" && /^[123]$/.test(key)) s.set({ speed: Number(key) as Speed });
+    } else if (/^[123]$/.test(key)) s.set({ speed: Number(key) as Speed });
     else if (key === "escape") {
       if (s.draft) s.send({ do: "discard" });
       else if (s.carrying || s.item) s.set({ item: null, carrying: false });

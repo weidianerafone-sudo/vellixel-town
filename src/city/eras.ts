@@ -1,5 +1,6 @@
 import { boon, courtOf, inCloud } from "./heaven";
 import { isElsewhere } from "./realm";
+import { RENEWED, type Renewed } from "../art/sprites/renew";
 import { AGED, defOf, type Aged, type SpriteKey } from "../art/registry";
 import type { Placed } from "../world/types";
 import { DAYS } from "./rules";
@@ -89,20 +90,29 @@ const LEAST = 4 * DAYS;
 /** Days that the last buildings take to follow. */
 const SPREAD = 9 * DAYS;
 
-const mix = (x: number, y: number, q: number) => {
+/** A number from 0 to 1 that belongs to a place. */
+export const mix = (x: number, y: number, q: number) => {
   let h = Math.imul(Math.round(x * 2) + 1, 374761393) ^ Math.imul(Math.round(y * 2) + 7, 668265263) ^ Math.imul(q + 3, 1274126177);
   h = Math.imul(h ^ (h >>> 13), 1103515245);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
 const LOOKS = new Map<SpriteKey, Aged>((Object.keys(AGED) as Aged[]).map((k) => [(k === "rack" ? "decor.rack" : `building.${k}`) as SpriteKey, k]));
-const LAMPS: SpriteKey[] = ["light.post", "light.street"];
+/** Everything else that the ages change, by what it turns into. */
+const ONES: Partial<Record<Renewed, string[]>> = { well: ["decor.well"], hokora: ["decor.hokora"], cart: ["decor.cart"], boat: ["decor.boat"], sign: ["decor.sign"], rice: ["decor.rice"], sake: ["decor.sake"], firewood: ["decor.firewood"], fence: ["decor.fence", "decor.planks", "decor.redfence"], wall: ["decor.wall", "decor.plaster"] };
+const RENEW = new Map((Object.keys(RENEWED) as Renewed[]).flatMap((k) => (ONES[k] ?? [`building.${k}`]).map((q) => [q as SpriteKey, k] as const)));
+const LAMPS: SpriteKey[] = ["light.post", "light.street", "decor.lantern", "light.garden", "light.andon", "light.bamboo", "light.torch"];
+/** Who somebody becomes: on foot, or on wheels. */
+const FOLK: Record<1 | 2 | 3 | 4, SpriteKey[]> = { 1: ["people.gent", "people.dame"], 2: ["people.clerk", "people.office", "people.youth"], 3: ["people.office", "people.youth", "people.clerk"], 4: ["people.nova", "people.robot", "people.youth"] };
+const WALKERS: SpriteKey[] = ["people.samurai", "people.guard", "people.lady", "people.maiden", "people.farmer", "people.carpenter", "people.peddler", "people.fisher", "people.ninja"];
+const RIDERS: SpriteKey[] = ["people.rider", "people.rickshaw", "people.palanquin", "people.packhorse", "people.carter"];
+const changes = (key: SpriteKey) => LOOKS.has(key) || RENEW.has(key) || LAMPS.includes(key) || WALKERS.includes(key) || RIDERS.includes(key);
 
-/** One house in seven keeps its old face for ever, and so does whatever the player wants to stay as it is. */
+/** Everything follows the age, one after the other. Only what the player wants to stay as it is stays. */
 export function dressAge(c: City, o: Pick<Placed, "key" | "x" | "y"> & { id?: number }): Age {
   if (!c.eras.length || isElsewhere(c.place)) return 0;
   const lot: Lot | undefined = o.id === undefined ? undefined : c.lots.get(o.id);
-  if (lot?.keep || (lot && mix(o.x, o.y, 9) < 0.14)) return 0;
+  if (lot?.keep) return 0;
   let age: Age = 0;
   c.eras.forEach((from, i) => {
     // New buildings are built in the style of the day.
@@ -111,19 +121,23 @@ export function dressAge(c: City, o: Pick<Placed, "key" | "x" | "y"> & { id?: nu
   return age;
 }
 
+/** How a thing of Edo looks in a later age, or null when that is the same. */
+export function renewedLook(o: Pick<Placed, "key" | "variant" | "x" | "y">, age: Age): { key: SpriteKey; variant: number } | null {
+  if (!age || !changes(o.key)) return null;
+  const dice = Math.floor(mix(o.x, o.y, 5) * 60);
+  const [aged, renewed] = [LOOKS.get(o.key), RENEW.get(o.key)];
+  const key: SpriteKey = aged ? `ages.${age}.${aged}` : renewed ? `renew.${age}.${renewed}` : LAMPS.includes(o.key) ? `ages.${age}.lamp` : RIDERS.includes(o.key) ? `people.ride${age}` : FOLK[age][dice % FOLK[age].length];
+  return { key, variant: (o.variant * 5 + dice) % defOf(key).variants };
+}
+
 /** How an object looks in the age of the town, or null when it looks as it always did. */
 export function lookOf(c: City, o: Pick<Placed, "key" | "variant" | "x" | "y"> & { id?: number }): { key: SpriteKey; variant: number } | null {
+  if (c.place !== "sky") return changes(o.key) ? renewedLook(o, dressAge(c, o)) : null;
   const kind = LOOKS.get(o.key);
-  const lamp = !kind && LAMPS.includes(o.key);
+  const lamp = o.key === "light.post" || o.key === "light.street";
   if (!kind && !lamp) return null;
-  if (c.place === "sky") {
-    const court = courtOf(c.heaven, mix(o.x, o.y, 11));
-    const key: SpriteKey = lamp ? `light.beacon${court}` : inCloud(court, kind!);
-    return { key, variant: (o.variant * 5 + Math.floor(mix(o.x, o.y, 5) * 60)) % defOf(key).variants };
-  }
-  const age = dressAge(c, o);
-  if (!age) return null;
-  const key: SpriteKey = lamp ? `ages.${age}.lamp` : `ages.${age}.${kind!}`;
+  const court = courtOf(c.heaven, mix(o.x, o.y, 11));
+  const key: SpriteKey = lamp ? `light.beacon${court}` : inCloud(court, kind!);
   return { key, variant: (o.variant * 5 + Math.floor(mix(o.x, o.y, 5) * 60)) % defOf(key).variants };
 }
 
@@ -178,7 +192,7 @@ export function eraView(t: Town): EraView {
   const needs = needsOf(t);
   let [all, done] = [0, 0];
   for (const o of t.world.objects)
-    if (LOOKS.has(o.key)) {
+    if (changes(o.key)) {
       all++;
       if (dressAge(city, o) === city.eras.length) done++;
     }
