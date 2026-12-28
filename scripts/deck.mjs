@@ -68,6 +68,22 @@ await page.waitForTimeout(900);
 await shot("drag");
 const laid = await page.evaluate(([x, y]) => { const w = window.vellixel.game.world; const deck = w.mat[(y + 11) * w.size + x + 9]; let c = 0; for (let b = -9; b < 0; b++) for (let a = 0; a < 10; a++) c += w.mat[(y + b) * w.size + x + a] === deck ? 1 : 0; return c; }, done.at);
 check("a drag lays a rectangle", laid === 12, laid);
+// A ferry pier held over open water goes to the edge of the platform; far out it is refused.
+await page.evaluate(() => window.vellixel.state.getState().set({ item: "tide.1.ferry", panel: null, zoom: 2 }));
+const put = async (x, y) => {
+  await lookAt(page, X + x, Y + y, 2);
+  const p = { x: (await page.viewportSize()).width / 2, y: (await page.viewportSize()).height / 2 };
+  if (size === "laptop") { await page.mouse.move(p.x - 3, p.y); await page.mouse.move(p.x, p.y); await page.mouse.click(p.x, p.y); } else await page.touchscreen.tap(p.x, p.y);
+  await page.waitForTimeout(600);
+  await shot(`ferry-${x}`);
+  return page.evaluate(() => { const s = window.vellixel.state.getState(); return JSON.stringify({ draft: s.draft, hint: document.body.innerText.includes("Harus menempel ke daratan") }); });
+};
+const out = await put(18, -136);
+check("far out it says why not", out.includes('"hint":true'), out);
+await page.evaluate(() => window.vellixel.state.getState().set({ item: null, draft: null }));
+await page.evaluate(() => window.vellixel.state.getState().set({ item: "tide.1.ferry" }));
+const close = await put(17, 5);
+check("near the platform it moors", !close.includes('"hint":true'), close);
 check("no errors", !problems.length, problems);
 await browser.close();
 process.exit(bad ? 1 : 0);

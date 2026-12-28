@@ -1443,3 +1443,33 @@ test("a platform lies on water, carries roads, zones and buildings, and gives th
   assert.deepEqual(all.map((k) => [mat[k], level[k]]), before);
   assert.ok(all.every((k) => !town.city.zones[k]));
 });
+
+test("piers, harbours and bridges begin at land, and floating things need not", async () => {
+  const { canPlace, applyEdit, shapeGround, tilesUnder } = await import(src("world/edit"));
+  const { fromShore, touchesLand } = await import(src("world/ashore"));
+  const { berth } = await import(src("world/pier"));
+  const { ITEMS } = await import(src("art/catalog"));
+  const n = 64;
+  const world = { size: n, mat: new Uint8Array(n * n).fill(Mat.Water), level: new Uint8Array(n * n), objects: [], taken: new Uint8Array(n * n) };
+  const deck = [];
+  for (let y = 30; y < 36; y++) for (let x = 20; x < 32; x++) deck.push(y * n + x);
+  applyEdit(world, shapeGround(world, { op: "paint", mat: Mat.Deck }, deck, 0));
+  const keys = ITEMS.filter((i) => ["any", "water"].includes(i.footing) && fromShore(i.id)).map((i) => i.id);
+  assert.ok(keys.length >= 40);
+  for (const key of keys) {
+    const far = { key, variant: 0, facing: 0, x: 50.5 | 0, y: 50 };
+    assert.equal(canPlace(world, far).why, "Has to touch land, a platform or a bridge", key);
+    // Near the edge of the platform the pointer pulls it there.
+    const spot = berth(world, { key, variant: 0, facing: 0, x: 28, y: 42 }, 26.5, 39.5, (s) => canPlace(world, s));
+    assert.ok(canPlace(world, spot).ok, key);
+    assert.ok(touchesLand(world, tilesUnder(world, spot)), key);
+  }
+  for (const key of ["decor.boat", "tide.1.buoy", "tide.1.trader", "nature.lotus"]) assert.ok(canPlace(world, { key, variant: 0, facing: 0, x: 50, y: 50 }).ok, key);
+  // Planks go on from planks, and the ground they hang on cannot be taken away.
+  const jetty = { id: 1, ...berth(world, { key: "building.jetty", variant: 0, facing: 0, x: 28, y: 40 }, 26.5, 38.5, (s) => canPlace(world, s)) };
+  world.objects.push(jetty);
+  const wipe = shapeGround(world, { op: "water" }, deck, 0);
+  assert.ok(wipe.tiles.length > 0 && wipe.tiles.length < deck.length);
+  applyEdit(world, wipe);
+  assert.ok(touchesLand(world, tilesUnder(world, jetty)));
+});

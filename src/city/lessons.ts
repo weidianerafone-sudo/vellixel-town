@@ -121,7 +121,7 @@ export const LESSONS: Lesson[] = [
     s("festival.{r}.banner", 2, built("festival.{r}.banner"), "Put up two banners. A month before a festival people also tell you three wishes: each one is worth a star and brings more guests in costume."),
   ] },
   { id: "fishers", name: "Life at the water", about: "Piers, boats, and what fishers do with the catch", face: "fishing.{r}.pier", rank: 1, gift: 250, steps: [
-    s("fishing.{r}.pier", 1, built("fishing.{r}.pier"), "Anglers need a pier. It may stand on land or in the water."),
+    s("fishing.{r}.pier", 1, built("fishing.{r}.pier"), "Anglers need a pier. It begins at the shore and reaches into the water."),
     s("fishing.{r}.boat", 1, built("fishing.{r}.boat"), "A boat belongs in the water. The catch goes to your collection, and the kitchens cook with it."),
     s("fishing.{r}.smoke", 4, kinds("fishing"), "A smokehouse, nets or a bait shop: four things make a small harbour."),
   ] },

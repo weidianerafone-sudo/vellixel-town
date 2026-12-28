@@ -127,7 +127,6 @@ const REACHES: Reach[] = [...NEEDS, "ride", "post", "ward"];
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const WAYS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 
-const BESIDE_WATER = /^building\.(watermill|harbor|fishery|landing)$|^tide\.\d\.(ferry|marina|shipyard|rescue)$/;
 const LATER_NEEDS: Need[] = ["clean", "health", "learn", "safety"];
 
 /** The first thing to build for each need. */
@@ -1191,7 +1190,6 @@ export class Town {
     if (!verdict.ok) return verdict;
     const under = tilesUnder(this.world, spot as Placed);
     if (under.some((k) => isRoad(this.world.mat[k])) && !["decor.lantern", "building.torii", "building.smalltorii", "light.string"].includes(spot.key) && !spot.key.startsWith("rail.")) return { ok: false, why: "The road has to stay free" };
-    if (BESIDE_WATER.test(spot.key) && !this.wetNear(under)) return { ok: false, why: "Needs to stand beside water" };
     if (!moves && spot.key === "building.castle" && this.count("building.castle")) return { ok: false, why: "The town has its castle" };
     if (!moves && spot.key === "building.moongate" && this.count("building.moongate")) return { ok: false, why: "One gate is enough" };
     if (spot.key === "building.tollgate" && !under.some((k) => this.door[k] >= 0 && this.doorFar[k] <= 2)) return { ok: false, why: "Needs to stand right beside a road" };
@@ -1248,11 +1246,6 @@ export class Town {
   name(d: Deal): Deal {
     const add = d.add.map((o) => (o.id < 0 ? { ...o, id: this.id() } : o));
     return { ...d, add, ...(d.moved ? { moved: [d.moved[0], add[0].id] as [number, number] } : {}) };
-  }
-
-  private wetNear(tiles: number[]): boolean {
-    const { mat } = this.world;
-    return tiles.some((k) => [-2, -1, 0, 1, 2].some((b) => [-2, -1, 0, 1, 2].some((a) => isWet(mat[k + b * this.n + a]))));
   }
 
   /** Takes away buildings and things, and the road or field where nothing stands. */

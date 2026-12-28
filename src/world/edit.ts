@@ -2,6 +2,7 @@ import { isOver, isSpan, isTube } from "./over";
 import { footingOf, isPlant, type GroundTool } from "../art/catalog";
 import { footprintOf, type SpriteKey } from "../art/registry";
 import type { Box } from "../engine/depth";
+import { fromShore, isWalkway, shoreNeeds, touchesLand } from "./ashore";
 import { PIER, pierNeeds } from "./pier";
 import { standing, type Spot } from "./place";
 import { isWet, Mat, MAX_LEVEL, type Placed, type World } from "./types";
@@ -103,6 +104,8 @@ export function canPlace(world: World, o: Spot, ignore?: number): Verdict {
   const footing = footingOf(o.key);
   if (footing === "land" && tiles.some((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs dry land" };
   if (footing === "water" && tiles.some((k) => !isWet(world.mat[k]))) return { ok: false, why: "Needs water" };
+  const missing = shoreNeeds(world, o.key, tiles, () => new Set(world.objects.filter((q) => isWalkway(q.key) && q.id !== ignore && Math.abs(q.x - o.x) < FAR && Math.abs(q.y - o.y) < FAR).flatMap((q) => tilesUnder(world, q))));
+  if (missing) return { ok: false, why: missing };
   if (footing === "track" && !world.objects.some((q) => (/^rail\.\d(\.span|\.fast|\.ground)?$/.test(q.key) || /^transit\.\d\.(station|halt)$/.test(q.key)) && tilesUnder(world, q).includes(tiles[0]))) return { ok: false, why: "Trains stand on tracks" };
   const { box } = standing(world, o);
   const clears: Placed[] = [];
@@ -168,7 +171,7 @@ export function shapeGround(world: World, tool: GroundTool, tiles: number[], fla
   const changed = new Set<number>();
   for (const [k, [m, l]] of want) if (m !== mat[k] || l !== level[k]) changed.add(k);
   const remove: Placed[] = [];
-  const next = (k: number) => (changed.has(k) ? want.get(k)! : [mat[k], level[k]]);
+  const next = (k: number): [mat: number, level: number] => (changed.has(k) ? want.get(k)! : [mat[k], level[k]]);
   for (const o of world.objects) {
     const under = tilesUnder(world, o);
     if (!under.some((k) => changed.has(k))) continue;
@@ -180,6 +183,13 @@ export function shapeGround(world: World, tool: GroundTool, tiles: number[], fla
     if (fits && !buried) continue;
     if (isPlant(o.key)) remove.push(o);
     else for (const k of under) changed.delete(k);
+  }
+  // The last bit of land or platform that a pier hangs on stays.
+  for (const o of world.objects) {
+    if (!fromShore(o.key)) continue;
+    const under = tilesUnder(world, o);
+    const near = under.flatMap((k) => [k + 1, k - 1, k + n, k - n]).filter((k) => changed.has(k));
+    if (near.length && touchesLand(world, under) && !touchesLand(world, under, next)) for (const k of near) if (!isWet(mat[k])) changed.delete(k);
   }
   return { tiles: [...changed].map((k) => [k, mat[k], level[k], ...want.get(k)!] as TileChange), add: [], remove };
 }

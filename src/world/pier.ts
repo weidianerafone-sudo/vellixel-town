@@ -1,5 +1,6 @@
 import type { SpriteKey } from "../art/registry";
-import { snap } from "./edit";
+import { fromShore } from "./ashore";
+import { snap, tilesUnder } from "./edit";
 import { isWet, Mat, type Placed, type World } from "./types";
 
 /**
@@ -35,7 +36,8 @@ export function pierNeeds(world: World, o: { x: number; y: number; facing: numbe
 
 /** Turns the dock to the sea and pulls it to the shore when the pointer comes close to a good place. */
 export function berth(world: World, spot: Spot, tx: number, ty: number, may: (s: Spot) => { ok: boolean }): Spot {
-  if (spot.key !== PIER || may(spot).ok) return spot;
+  if (spot.key !== PIER) return ashore(world, spot, tx, ty, may);
+  if (may(spot).ok) return spot;
   let best: Spot | null = null;
   let score = Infinity;
   for (let q = 0; q < 4; q++) {
@@ -50,4 +52,17 @@ export function berth(world: World, spot: Spot, tx: number, ty: number, may: (s:
       }
   }
   return best ?? spot;
+}
+
+/** Pulls a jetty, a harbour and the like to the shore when the pointer is on the water close to it. */
+function ashore(world: World, spot: Spot, tx: number, ty: number, may: (s: Spot) => { ok: boolean }): Spot {
+  if (!fromShore(spot.key) || !tilesUnder(world, spot).some((k) => isWet(world.mat[k])) || may(spot).ok) return spot;
+  const near: [number, number][] = [];
+  for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) near.push([a, b]);
+  near.sort(([a, b], [c, d]) => Math.hypot(a, b) - Math.hypot(c, d));
+  for (const [a, b] of near) {
+    const s = { ...spot, ...snap(spot.key, spot.facing, tx + a, ty + b) };
+    if (tilesUnder(world, s).some((k) => isWet(world.mat[k])) && may(s).ok) return s;
+  }
+  return spot;
 }

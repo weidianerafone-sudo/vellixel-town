@@ -4606,7 +4606,6 @@ export const ID: Record<string, string> = {
   "Put up two banners. A month before a festival people also tell you three wishes: each one is worth a star and brings more guests in costume.": "Pasang dua umbul-umbul. Sebulan sebelum festival, warga juga menyampaikan tiga permintaan: tiap permintaan bernilai satu bintang dan mendatangkan lebih banyak tamu berkostum.",
   "Life at the water": "Hidup di tepi air",
   "Piers, boats, and what fishers do with the catch": "Dermaga, perahu, dan hasil tangkapan nelayan",
-  "Anglers need a pier. It may stand on land or in the water.": "Pemancing butuh dermaga. Boleh di darat, boleh di air.",
   "A boat belongs in the water. The catch goes to your collection, and the kitchens cook with it.": "Perahu tempatnya di air. Tangkapannya masuk ke koleksimu, dan dapur memasaknya.",
   "A smokehouse, nets or a bait shop: four things make a small harbour.": "Rumah asap, jaring, atau toko umpan: empat hal sudah jadi pelabuhan kecil.",
   "A clean and safe town": "Kota bersih dan aman",
@@ -6323,4 +6322,6 @@ export const ID: Record<string, string> = {
   "Fire station with a tower": "Pos pemadam bermenara",
   "Platform on water": "Platform di atas air",
   "Lies on sea, lake or river. Houses, zones and anything else can stand on it": "Digelar di laut, danau, atau sungai. Rumah, zona, dan apa pun bisa berdiri di atasnya",
+  "Anglers need a pier. It begins at the shore and reaches into the water.": "Pemancing butuh dermaga. Mulainya dari tepi, lalu menjorok ke air.",
+  "Has to touch land, a platform or a bridge": "Harus menempel ke daratan, platform, atau jembatan",
 };
