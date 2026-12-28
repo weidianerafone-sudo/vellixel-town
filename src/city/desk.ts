@@ -219,7 +219,10 @@ export function strike(t: Town, sort: Sort): string | null {
       return t.unleash("fire");
     }
     default: {
-      const at = sort === "rite" ? t.yardOf() : busyRoad(t);
+      // Not every yard has room to stand, so a gathering looks at a few of them and else takes the road.
+      let at: number | undefined = -1;
+      for (let q = 0; sort === "rite" && at < 0 && q < 12; q++) at = t.yardOf();
+      if (at < 0) at = busyRoad(t);
       if (at === undefined || at < 0) return "There is nothing here to hit yet";
       raise(t, sort, at);
       return null;
