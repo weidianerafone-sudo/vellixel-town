@@ -36,42 +36,44 @@ for (const w of [2, 3, 4]) {
   check(`world ${w} has lessons too`, (await page.locator("[data-lesson-card]").count()) >= 15);
 }
 await press(page.locator('[data-world="1"]'));
-// The metro waits for its age.
+// The railway waits for its age.
 await page.evaluate(() => { const { mayor } = window.vellixel.game; mayor.town.city.eras = []; mayor.touch(); });
 await wait();
-check("a lesson waits for its age", await page.locator('[data-begin="metro"]').isDisabled());
+check("a lesson waits for its age", await page.locator('[data-begin="line"]').isDisabled());
 await shot("early");
 await page.evaluate(() => { const { mayor } = window.vellixel.game; mayor.town.city.eras = Array(5).fill(0); mayor.touch(); });
 await wait();
-await press(page.locator('[data-begin="metro"]'));
+await press(page.locator('[data-begin="line"]'));
 await wait(900);
-check("a lesson begins", (await state("town.lesson.id")) === "metro", await state("town.lesson"));
-check("Kon explains it", await page.locator('[data-lesson="metro"]').isVisible());
+check("a lesson begins", (await state("town.lesson.id")) === "line", await state("town.lesson"));
+check("Kon explains it", await page.locator('[data-lesson="line"]').isVisible());
 await shot("lesson");
-const line = await page.locator('[data-lesson="metro"]').evaluate((e) => { const b = e.getBoundingClientRect(); return [b.left >= 0, b.right <= innerWidth, e.scrollWidth <= e.clientWidth + 1]; });
+const line = await page.locator('[data-lesson="line"]').evaluate((e) => { const b = e.getBoundingClientRect(); return [b.left >= 0, b.right <= innerWidth, e.scrollWidth <= e.clientWidth + 1]; });
 check("the words fit on the screen", line.every(Boolean), line);
 await press(page.locator("[data-teach]"));
 await wait();
-check("the thing is in the hand", (await state("item")) === "transit.1.metro", await state("item"));
+check("the thing is in the hand", (await state("item")) === "line.1.ground", await state("item"));
 await set({ item: null, panel: null });
-// Two entrances and a tunnel, through the rules of the town.
+// Two stops, then a third, through the hands of the builder.
 await page.evaluate(() => {
   const { game } = window.vellixel;
   const { town } = game.mayor;
   const spots = [];
-  for (let k = town.n * 20; k < town.n * (town.n - 20) && spots.length < 2; k++) {
-    const [x, y] = [k % town.n, Math.floor(k / town.n)];
-    if (x < 20 || x > town.n - 20 || (spots[0] && (y !== spots[0][1] || x < spots[0][0] + 6))) continue;
-    const o = town.offerThing({ key: "transit.1.metro", variant: 0, facing: 0, x, y, mine: true });
-    if (o.ok) { town.buy(town.name(o.deal)); spots.push([x, y]); }
+  const n = town.n;
+  for (let k = n * 20; k < n * (n - 20) && spots.length < 3; k++) {
+    const [x, y] = [k % n, Math.floor(k / n)];
+    if (x < 20 || x > n - 20 || spots.some(([p, q]) => Math.hypot(p - x, q - y) < 14) || (spots[0] && Math.hypot(spots[0][0] - x, spots[0][1] - y) > 40)) continue;
+    if (town.offerThing({ key: "transit.1.halt", variant: 0, facing: 0, x, y, mine: true }).ok) spots.push([x, y]);
   }
+  window.lay = (list) => { game.editor.stops = list.map(([x, y]) => y * n + x); game.editor.buildLine({ id: "line.1.ground", kind: "ground", realm: 1 }); };
   window.spots = spots;
+  window.lay(spots.slice(0, 2));
 });
 await until(async () => (await state("town.lesson.at")) === 1);
 check("then the next step", (await state("town.lesson.at")) === 1, await state("town.lesson"));
-await page.evaluate(() => { const { town } = window.vellixel.game.mayor; const [[a, y], [b]] = window.spots; for (let x = a - 1; x < b; x++) { const o = town.offerThing({ key: "rail.1.tube", variant: 0, facing: 0, x: x + 0.5, y: y - 0.5, mine: true }); if (o.ok) town.buy(town.name(o.deal)); } });
+await page.evaluate(() => window.lay(window.spots.slice(1)));
 await until(async () => (await state("town.lesson")) === null);
-check("and at the end it is learned", (await state("town.lesson")) === null && (await state("town.lessons")).includes("metro.1"), [await state("town.lesson"), await state("town.lessons")]);
+check("and at the end it is learned", (await state("town.lesson")) === null && (await state("town.lessons")).includes("line.1"), [await state("town.lesson"), await state("town.lessons")]);
 check("Kon gives a gift", await page.locator("[data-prize]").isVisible());
 await press(page.locator("[data-prize] button"));
 await press(page.locator('[data-opens="quests"]').first());

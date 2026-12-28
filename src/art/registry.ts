@@ -12,6 +12,7 @@ import * as og from "./sprites/seagarden";
 import * as fe from "./sprites/feast";
 import * as fo from "./sprites/foes";
 import * as le from "./sprites/leisure";
+import * as gd from "./sprites/grid";
 import * as tr from "./sprites/transit";
 import * as jb from "./sprites/trades";
 import * as td from "./sprites/tide";
@@ -412,7 +413,7 @@ const street = Object.fromEntries(AGES.flatMap((a) => [
 ])) as Record<`ages.${e.Age}.lamp` | `people.ride${e.Age}` | `people.rail${e.Age}`, SpriteDef>;
 
 // What every world has in a dress of its own: zoos, water parks, ranches, the shore, restaurants, festivals and trains.
-const FAMILIES = { zoo: (w: World) => ({ ...GREAT_ZOOS, ...le.zooOf(w) }), waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, tide: td.tideOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf, craft: cr.craftOf, keep: cr.keepOf, garden: cr.gardenOf, rides: rd.ridesOf, crop: cp.cropsOf, tower: sl.skylineOf, street: st.streetOf, job: jb.jobsOf, care: jb.careOf, air: jb.airOf } as const;
+const FAMILIES = { zoo: (w: World) => ({ ...GREAT_ZOOS, ...le.zooOf(w) }), waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, tide: td.tideOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf, craft: cr.craftOf, keep: cr.keepOf, garden: cr.gardenOf, rides: rd.ridesOf, crop: cp.cropsOf, tower: sl.skylineOf, street: st.streetOf, job: jb.jobsOf, care: jb.careOf, air: jb.airOf, grid: gd.gridOf } as const;
 export type FamilyName = keyof typeof FAMILIES;
 /** Families whose things have a name of their own in each world. */
 const OWN_NAME = new Set<FamilyName>(["craft", "keep", "garden", "crop"]);
@@ -433,15 +434,16 @@ const living = Object.fromEntries(WORLDS.flatMap((w) => [
 const movers = Object.fromEntries(WORLDS.flatMap((w) => [
   [`rail.${w}`, def(called(w, "elevated track"), 32, 1, [1, 1], tr.track(w))],
   [`rail.${w}.fast`, def(called(w, "fast track"), 32, 1, [1, 1], tr.track(w, true))],
+  [`rail.${w}.ground`, def(called(w, "railway track"), 32, 1, [1, 1], tr.groundTrack(w))],
   [`rail.${w}.span`, def(called(w, "floating track"), 769, 1, [1, 1], tr.over(w))],
   [`rail.${w}.tube`, def(called(w, "railway tunnel"), 16, 1, [1, 1], tr.tube(w))],
   [`foe.${w}`, def(fo.FOE_NAMES[w], 2, 2, [3, 3], fo.foe(w))],
-  ...([0, 1, 2, 3] as const).map((t) => [`people.sky${w}${t}`, turns(tr.TRAINS[w][t], 6, tr.car(w, t))]),
+  ...([0, 1, 2, 3] as const).map((t) => [`people.sky${w}${t}`, turns(tr.TRAINS[w][t], 18, tr.car(w, t))]),
   ...Object.entries(jb.planesOf(w)).map(([id, [name, make]]) => [`people.plane${w}${id}`, turns(called(w, name), 4, make)]),
   ...Object.entries(td.boatsOf(w)).map(([id, [name, make]]) => [`people.boat${w}${id}`, turns(called(w, name), 4, make)]),
   ...Object.entries(tr.fleet[w]).map(([id, [name, make]]) => [`people.fleet${w}${id}`, turns(name, 4, make)]),
   ...Object.entries(tr.MOUNTS[w]).map(([id, [name, make]]) => [`people.mount${w}${id}`, turns(name, 3, make)]),
-])) as Record<`rail.${World}` | `rail.${World}.span` | `rail.${World}.fast` | `rail.${World}.tube` | `foe.${World}` | `people.sky${World}${0 | 1 | 2 | 3}` | `people.fleet${World}${string}` | `people.boat${string}` | `people.plane${string}` | `people.mount${World}${string}`, SpriteDef>;
+])) as Record<`rail.${World}` | `rail.${World}.span` | `rail.${World}.fast` | `rail.${World}.ground` | `rail.${World}.tube` | `foe.${World}` | `people.sky${World}${0 | 1 | 2 | 3}` | `people.fleet${World}${string}` | `people.boat${string}` | `people.plane${string}` | `people.mount${World}${string}`, SpriteDef>;
 const costumed = Object.fromEntries(Object.entries(fo.COSPLAY).map(([k, [label, make]]) => [`people.cos${k}`, turns(label, 3, make)])) as Record<`people.cos${keyof typeof fo.COSPLAY}`, SpriteDef>;
 /** The things of one family in one world. */
 export const familyOf = (of: FamilyName, w: World) => Object.keys(FAMILIES[of](w)).map((id): `${FamilyName}.${World}.${string}` => `${of}.${w}.${id}`);

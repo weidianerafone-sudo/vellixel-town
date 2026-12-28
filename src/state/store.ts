@@ -103,7 +103,8 @@ export interface TownView {
   /** Trips that leave the roads. */
   riders: number;
   mana: [asked: number, there: number];
-  power: [asked: number, there: number];
+  /** Electricity in kW. */
+  grid: { asked: number; made: number; carried: number; there: number };
   trade: Trade;
   gate: Gate;
   /** Adventurers, against what they need to be. */

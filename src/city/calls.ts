@@ -1,11 +1,13 @@
 import type { SpriteKey } from "../art/registry";
 import { cityItem, NEEDS, Zone, type Need } from "./rules";
+import { drawOf } from "./realm";
+import { worldRealm } from "../joy/joy";
 import { PHRASE, type Town } from "./town";
 import { zoneSize } from "./zones";
 
 /** Places on the island where something is missing, what it is, and the best free place for what would help. */
 export interface Call {
-  kind: Need | "burning" | "rubbish" | "road";
+  kind: Need | "burning" | "rubbish" | "road" | "power";
   /** What is missing, in a sentence: "Needs {what}". */
   text: string;
   what?: string;
@@ -88,6 +90,14 @@ export function callsOf(t: Town): Call[] {
   place("burning", "On fire! A bell tower helps", undefined, fires, HELP.fire);
   place("rubbish", "Rubbish piles up. A bin helps", undefined, heaps, ["decor.trashbin", "building.dump"]);
   for (const q of NEEDS) place(q, "Needs {what}", PHRASE[q], lacks.get(q)!, HELP[q]);
+  // The largest thing that runs on too little power.
+  if (t.dim) {
+    const r = worldRealm(t.world);
+    const { made, there } = t.flow.grid;
+    const hungry = t.world.objects.filter((o) => o.mine && drawOf(o.key) >= 10).map((o) => t.tileOf(o));
+    place("power", "Needs {what}", "power", hungry.slice(0, 40), made > there + 1 ? [`grid.${r}.mast`, `grid.${r}.substation`] : [`grid.${r}.plant`, `grid.${r}.solar`, "building.windmill"]);
+    out.splice(0, out.length, ...out.filter((c, i) => c.kind !== "power" || out.findIndex((q) => q.kind === "power") === i));
+  }
   // Plots that nobody can reach.
   const lost: number[] = [];
   city.zones.forEach((z, k) => z && z !== Zone.None && !t.full[k] && !t.reaches(k, z as Exclude<Zone, Zone.None>) && lost.push(k));

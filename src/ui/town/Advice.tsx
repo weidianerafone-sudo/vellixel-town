@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { cardNow } from "../../city/eras";
 import { GUIDE } from "../../city/guide";
 import type { Cause } from "../../city/unrest";
 import type { EventKind } from "../../city/state";
@@ -123,6 +124,42 @@ function Guide({ step: n }: { step: number }) {
   );
 }
 
+/** A lesson of Kon: why, how much is done, and what to press or click right now, with an arrow at it. */
+function Teach({ town, lesson }: { town: TownView; lesson: NonNullable<TownView["lesson"]> }) {
+  const { draft, item: held, panel, send } = useIsland();
+  const { tab } = useTab();
+  const card = lesson.item ? cityItem(lesson.item) : undefined;
+  // Only Japan changes with the ages.
+  const age = realmOf(town.place) === 1 ? town.era.now : 0;
+  const name = card ? tr(cardNow(card.id, age).label ?? card.label) : "";
+  const holds = !!card && held === card.id;
+  const line = !!card?.id.startsWith("line.");
+  const drags = !!card && (card.each || card.id.startsWith("rail."));
+  const at: string[] = [];
+  let now = "";
+  if (card && holds && draft?.ok) [now] = [tr("Now press the green tick"), at.push('[data-do="yes"]')];
+  else if (holds) now = line ? tr(draft ? "Click where it stops next" : "Click the first glowing place, then the second") : tr(drags ? "Drag it over the ground" : "Click the glowing place on the island");
+  else if (card && panel !== "inventory") [now] = [tr("Press {name}", { name: tr("Build") }), at.push('nav [data-opens="inventory"]')];
+  else if (card && card.tab !== tab) [now] = [tr("Open the tab {name}", { name: tr(card.tab) }), at.push(`[id="tab-${card.tab}"]`)];
+  else if (card) [now] = [tr("Pick the card {name}", { name }), at.push(`#cards [data-item="${card.id}"]`)];
+  else if (lesson.open === "fish") now = tr("Tap the fish that leap out of the water");
+  else if (lesson.open && panel !== lesson.open) [now] = [tr("Press the button with the arrow"), at.push(`aside [data-opens="${lesson.open}"]`, `[data-opens="${lesson.open}"]`, `[data-room="${lesson.open}"]`, 'nav [data-opens="hall"]')];
+  return (
+    <>
+      <div className={`${t.line} ${t.teach}`} role="status" data-lesson={lesson.id}>
+        <span className={t.kon}><Fox size={36} /></span>
+        <span>
+          <b>{tr(lesson.name)} {lesson.at + 1}/{lesson.of}</b> {tr(lesson.text)}{lesson.need > 1 && ` (${lesson.have}/${lesson.need})`}
+          {now && <em className={t.next} data-next="">{now}</em>}
+        </span>
+        {!holds && <button type="button" className={t.go} data-teach="" onClick={() => teachMe(town)}>{card ? tr("Build") : tr("Open")}</button>}
+        <button type="button" aria-label={tr("End the lesson")} title={tr("End the lesson")} onClick={() => send({ do: "learn", id: null })}><Icon name="close" size={16} /></button>
+      </div>
+      {at.length > 0 && <Pointer at={at} />}
+    </>
+  );
+}
+
 /** What one resident wants, how much of it is there, and the gift for it. */
 function Ask({ q, town, build }: { q: TownView["favours"]["list"][number]; town: TownView; build: (item: string) => void }) {
   const { set, send } = useIsland.getState();
@@ -172,14 +209,7 @@ export default function Advice({ town }: { town: TownView }) {
   const events = town.events.filter((e) => TEXT[e.kind] && !(MENDED.includes(e.kind) && !e.lots && !e.fields) && !(e.kind === "lord" && e.handled) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
   return (
     <div className={t.news} data-news="">
-      {!guided && town.lesson && (
-        <div className={`${t.line} ${t.teach}`} role="status" data-lesson={town.lesson.id}>
-          <span className={t.kon}><Fox size={36} /></span>
-          <span><b>{tr(town.lesson.name)} {town.lesson.at + 1}/{town.lesson.of}</b> {tr(town.lesson.text)}{town.lesson.need > 1 && ` (${town.lesson.have}/${town.lesson.need})`}</span>
-          <button type="button" className={t.go} data-teach="" onClick={() => teachMe(town)}>{town.lesson.item ? tr("Build") : tr("Open")}</button>
-          <button type="button" aria-label={tr("End the lesson")} title={tr("End the lesson")} onClick={() => send({ do: "learn", id: null })}><Icon name="close" size={16} /></button>
-        </div>
-      )}
+      {!guided && town.lesson && <Teach town={town} lesson={town.lesson} />}
       {!guided && tips && !town.lesson && ask && <Ask q={ask} town={town} build={(item) => putUp(item, ask.at)} />}
       {!guided && tips && !town.lesson && !ask && (
         <div className={t.line} role="status">

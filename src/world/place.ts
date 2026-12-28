@@ -24,6 +24,8 @@ export function standing(world: World, o: Spot): Standing {
   const [w, d] = footprintOf(o.key, o.facing);
   const large = w > 1 || d > 1;
   const r = radius(o.key);
+  // Everybody walks over rails on the ground.
+  if (o.key.endsWith(".ground") && o.key.startsWith("rail.")) return { box: { x0: o.x - 0.5, y0: o.y - 0.5, x1: o.x - 0.4, y1: o.y - 0.4 }, at: [o.x, o.y], lift: levelUnder(world, o) * LEVEL_H };
   return {
     box: large ? { x0: o.x - w, y0: o.y - d, x1: o.x, y1: o.y } : { x0: o.x - r, y0: o.y - r, x1: o.x + r, y1: o.y + r },
     at: large ? [o.x - w, o.y - d] : [o.x, o.y],

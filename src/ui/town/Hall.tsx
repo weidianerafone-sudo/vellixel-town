@@ -37,7 +37,8 @@ export default function Hall({ town }: { town: TownView }) {
         ))}
       </div>
       <dl className={t.facts}>
-        <div><dt>{tr("Turning power")}</dt><dd>{number(town.power[1])} / {number(town.power[0])}</dd></div>
+        <div data-power=""><dt>{tr("Electricity, there and asked for")}</dt><dd>{number(Math.round(town.grid.there))} / {number(Math.round(town.grid.asked))} kW</dd></div>
+        <div><dt>{tr("Made by power stations, carried by lines")}</dt><dd>{number(Math.round(town.grid.made))} / {number(Math.round(town.grid.carried))} kW</dd></div>
         <div><dt>{tr("Mana")}</dt><dd>{number(town.mana[1])} / {number(town.mana[0])}</dd></div>
         <div><dt>{tr("Trips by palanquin, boat and tram")}</dt><dd>{number(town.riders)}</dd></div>
         <div><dt>{tr("Trips on crowded roads")}</dt><dd>{Math.round(town.crowded * 100)}%</dd></div>

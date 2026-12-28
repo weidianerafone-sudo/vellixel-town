@@ -13,6 +13,7 @@ import { tr } from "../i18n";
 import { useOptions } from "../state/options";
 import { useIsland, type IslandState } from "../state/store";
 import { canPlace, snap, tilesUnder } from "../world/edit";
+import { joinedLook, lineOf, stopOf, type Line } from "../world/route";
 import { spinDeal, spinTile } from "../world/spin";
 import type { Placed } from "../world/types";
 import type { Point } from "./camera";
@@ -46,6 +47,8 @@ interface Shape {
   variant: number;
   facing: number;
   lies: Layout["state"] | null;
+  /** Stops of a line that waits. */
+  stops: number[];
 }
 
 /** The hand of the player in a town: roads in lines, zones and fields in rectangles, and everything has a price. */
@@ -97,6 +100,7 @@ export class Builder implements Hand {
         if (s.moving) s.set({ moving: false });
         this.layout.take(s.item);
       }
+      if (s.item !== was.item && lineOf(s.item)) s.say(tr("Click where the line begins, then every stop on its way"));
       if (s.item !== was.item && s.item) {
         const key = this.key(s);
         this.variant = key && isPlant(key) ? Math.floor(Math.random() * defOf(key).variants) : 0;
@@ -138,6 +142,7 @@ export class Builder implements Hand {
       this.strokes = this.strokes.map((q) => ({ ...q, tiles: q.tiles.map((k) => spinTile(n, k)), roads: q.roads.map((k) => spinTile(n, k)), ...(q.block ? { block: spunBlock(n, q.block) } : {}), ...(q.box ? { box: [n - 1 - q.box[1], q.box[0], n - 1 - q.box[3], q.box[2]] as [number, number, number, number] } : {}) }));
       this.built = this.built.map((b) => spunBlock(n, b));
       this.layout.spun();
+      this.stops = this.stops.map((k) => spinTile(n, k));
     }
     this.strokes = this.strokes.map((q) => ({ ...q, end: at(q.end) }));
     this.from = this.to = this.hold = null;
@@ -152,6 +157,7 @@ export class Builder implements Hand {
   private settle(): void {
     this.pinned = false;
     this.hold = null;
+    this.stops = [];
     this.strokes = [];
     [this.trail, this.ahead] = [[], []];
     this.block = this.base = null;
@@ -160,7 +166,7 @@ export class Builder implements Hand {
   }
 
   private get shape(): Shape {
-    return { strokes: [...this.strokes], pinned: this.pinned, at: this.at, variant: this.variant, facing: this.facing, lies: this.layout.held ? this.layout.state : null };
+    return { strokes: [...this.strokes], pinned: this.pinned, at: this.at, variant: this.variant, facing: this.facing, lies: this.layout.held ? this.layout.state : null, stops: this.stops };
   }
   private restore(q: Shape): void {
     this.strokes = [...q.strokes];
@@ -168,6 +174,7 @@ export class Builder implements Hand {
     this.at = q.pinned ? q.at : null;
     [this.variant, this.facing] = [q.variant, q.facing];
     if (q.lies) this.layout.state = q.lies;
+    this.stops = q.stops;
     this.block = this.base = this.from = this.to = this.hold = null;
     this.grabbed = this.lifted = false;
   }
@@ -179,10 +186,61 @@ export class Builder implements Hand {
   }
   /** Something lies on the island and waits. */
   private get waiting(): boolean {
-    return this.pinned || !!this.strokes.length || !!this.layout.held;
+    return this.pinned || !!this.strokes.length || !!this.layout.held || !!this.stops.length;
   }
   private get steps(): { undo: boolean; redo: boolean } {
     return { undo: this.trail.length > 0 || (this.waiting && !this.layout.held && !this.carried), redo: this.ahead.length > 0 };
+  }
+
+  // Whole lines, from stop to stop
+
+  /** Tiles where the player wants the line to stop. */
+  private stops: number[] = [];
+  private known: { name: string; offer: ReturnType<Town["offerLine"]> } | null = null;
+  /** Works a line out anew only when something changed. */
+  private lineOffer(line: Line): ReturnType<Town["offerLine"]> {
+    const name = [line.kind, line.realm, this.stops.join(), this.town.city.day, this.stage.world.objects.length, this.town.city.rank].join();
+    if (this.known?.name !== name) this.known = { name, offer: this.town.offerLine(line, this.stops) };
+    return this.known.offer;
+  }
+  private addStop(p: Point): void {
+    const [x, y] = this.tile(p);
+    const n = this.stage.world.size;
+    if (this.stops.some((k) => Math.hypot((k % n) - x, Math.floor(k / n) - y) < 6)) return useIsland.getState().say(tr("The stops need more room between them"));
+    this.mark();
+    this.stops = [...this.stops, y * n + x];
+    this.report();
+    this.refresh();
+  }
+  private showLine(line: Line): void {
+    const { stage, town, stops, at } = this;
+    stage.redden([]);
+    stage.reach(null);
+    const o = stops.length ? this.lineOffer(line) : null;
+    const poor = !!o?.ok && !town.affords(o.cost);
+    stage.plan(o ? joinedLook(stage.world, o.laid.add) : [], o && !o.ok && o.laid.why ? "red" : "solid");
+    stage.hide(o?.laid.clears.map((q) => q.id) ?? []);
+    const key = stopOf(line);
+    const [w, d] = defOf(key).size;
+    // What a click here would add.
+    const next = at && !this.finger ? this.tile(at) : null;
+    const square = next ? tilesUnder(stage.world, { key, facing: 0, ...snap(key, 0, next[0] + 0.5, next[1] + 0.5) }) : [];
+    stage.outline([...new Set([...(o?.laid.tiles ?? []), ...(o?.laid.roads ?? []), ...(square.length === w * d ? square : [])])], !o || o.ok || !o.laid.why);
+    if (stops.length) showDraft({ ok: o!.ok && !poor && stops.length > 1, why: !o!.ok ? o!.why : stops.length < 2 ? "Now click the next stop" : poor ? "Not enough money" : null, cost: o!.ok && stops.length > 1 ? o!.cost : null, turns: false, again: false, ...this.steps });
+    else if (this.ahead.length) showDraft({ ok: false, why: null, cost: null, turns: false, again: false, ...this.steps });
+  }
+  /** Buys the line. */
+  private buildLine(line: Line): void {
+    if (this.stops.length < 2) return useIsland.getState().say(tr("Now click the next stop"));
+    const s = useIsland.getState();
+    if (!this.take(this.lineOffer(line))) return;
+    this.settle();
+    this.at = null;
+    s.set({ item: null, panel: null });
+    const flies = line.kind === "plane";
+    s.say(tr(flies ? "The airfields are open. Planes fly between them." : "The line is ready. You can join more stops to it at any time."));
+    this.report();
+    this.refresh();
   }
 
   /** Side of the blocks that a zone is painted in, or 0 for drags of any size. */
@@ -224,6 +282,10 @@ export class Builder implements Hand {
     if (this.layout.held) return this.layout.pin();
     const key = this.key(useIsland.getState());
     if (this.pinned && this.at && key) return this.stage.frontOf(this.spot(key, this.at));
+    if (this.stops.length) {
+      const [k, n] = [this.stops[this.stops.length - 1], this.stage.world.size];
+      return this.stage.cornerAt((k % n) + 2, Math.floor(k / n) + 2);
+    }
     const last = this.strokes[this.strokes.length - 1] ?? this.ahead[this.ahead.length - 1]?.strokes.at(-1);
     if (this.from || !last) return this.from ? null : (this.ahead.at(-1)?.at ?? null);
     // Beside the nearest corner of the drag, so that the buttons never lie on it.
@@ -242,7 +304,7 @@ export class Builder implements Hand {
   /** How a drag with the tool in hand spreads, or null for things that are put down one by one. */
   private drags(s: IslandState): Drag | null {
     if (s.erasing) return "rect";
-    if (!s.item || this.key(s)) return null;
+    if (!s.item || this.key(s) || lineOf(s.item)) return null;
     return cityItem(s.item)?.tab === "Roads" || s.item === "ground.rail" || s.item === "ground.lane" ? "line" : "rect";
   }
 
@@ -388,6 +450,8 @@ export class Builder implements Hand {
     const { stage, at, town } = this;
     const { world } = stage;
     const key = this.key(s);
+    const line = s.erasing ? null : lineOf(s.item);
+    if (line) return this.showLine(line);
     if (this.layout.held) {
       const o = town.offerQuarter(this.layout.held, ...this.layout.place);
       const poor = o.ok && !town.affords(o.cost);
@@ -595,6 +659,7 @@ export class Builder implements Hand {
       this.layout.tap(p);
       return this.refresh();
     }
+    if (lineOf(s.item) && !s.erasing) return this.addStop(p);
     const { x, y } = this.stage.tileAt(p);
     let star = 0;
     const key = this.key(s);
@@ -624,6 +689,7 @@ export class Builder implements Hand {
 
   drop(p: Point): void {
     const s = useIsland.getState();
+    if (lineOf(s.item)) return this.addStop(p);
     const key = this.key(s);
     if (key && this.rest(p)) return;
     if (key) this.take(this.place(this.spot(key, p)));
@@ -671,6 +737,8 @@ export class Builder implements Hand {
   confirm(again: boolean): void {
     if (this.layout.held) return this.build(again);
     const s = useIsland.getState();
+    const line = lineOf(s.item);
+    if (line) return this.buildLine(line);
     const key = this.key(s);
     if (this.pinned && this.at && key) {
       if (this.carried) again = false;
@@ -690,7 +758,7 @@ export class Builder implements Hand {
 
   discard(): void {
     const { item, say } = useIsland.getState();
-    this.dropped = item && !this.carried && (this.strokes.length || this.pinned || this.trail.length) ? { item, shape: this.shape, trail: this.trail } : null;
+    this.dropped = item && !this.carried && (this.strokes.length || this.pinned || this.trail.length || this.stops.length) ? { item, shape: this.shape, trail: this.trail } : null;
     if (this.dropped) say(tr("Taken back. Undo brings it again."));
     this.settle();
     this.from = null;
@@ -846,7 +914,7 @@ export class Builder implements Hand {
   /** The town grew by itself. */
   grown(): void {
     this.report();
-    if (this.at || this.strokes.length || this.layout.held || useIsland.getState().selected) this.refresh();
+    if (this.at || this.strokes.length || this.layout.held || this.stops.length || useIsland.getState().selected) this.refresh();
   }
 
   private report(): void {

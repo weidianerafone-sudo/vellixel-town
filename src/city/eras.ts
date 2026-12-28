@@ -117,9 +117,9 @@ const ONES: Partial<Record<Renewed, string[]>> = { well: ["decor.well"], hokora:
 const RENEW = new Map((Object.keys(RENEWED) as Renewed[]).flatMap((k) => (ONES[k] ?? [`building.${k}`]).map((q) => [q as SpriteKey, k] as const)));
 /** Inns and workshops take over the houses of the day. A quarry stays a quarry. */
 const CRAFTED: Partial<Record<SpriteKey, (age: 1 | 2 | 3 | 4 | 5) => SpriteKey>> = {
-  "craft.1.inn": (a) => `ages.${a}.villa`, "craft.1.lumber": (a) => `ages.${a}.workshop`, "craft.1.brew": (a) => `ages.${a}.storehouse`, "craft.1.weave": (a) => `ages.${a}.storehouse`, "craft.1.kiln": (a) => `renew.${a}.kiln` as SpriteKey,
-  "job.1.office": (a) => `ages.${a}.store`, "job.1.courier": (a) => `ages.${a}.storehouse`, "job.1.salon": (a) => `ages.${a}.ramen`, "job.1.tailor": (a) => `ages.${a}.ramen`,
-  "care.1.library": (a) => `ages.${a}.school`, "care.1.pharmacy": (a) => `ages.${a}.ramen`, "care.1.policebox": (a) => `ages.${a}.watchhouse`,
+  "craft.1.inn": (a) => `ages.${a}.villa`, "craft.1.lumber": (a) => `ages.${a}.workshop`, "craft.1.brew": (a) => `ages.${a}.storehouse`, "craft.1.weave": (a) => `ages.${a}.storehouse`,
+  "job.1.office": (a) => `ages.${a}.store`, "job.1.courier": (a) => `ages.${a}.storehouse`,
+  "care.1.library": (a) => `ages.${a}.school`, "care.1.policebox": (a) => `ages.${a}.watchhouse`,
   "craft.1.tea": (a) => `ages.${a}.plot`, "craft.1.smoke": (a) => `ages.${a}.workshop`, "craft.1.smith": (a) => `ages.${a}.workshop`,
 };
 const LAMPS: SpriteKey[] = ["light.post", "light.street", "decor.lantern", "light.garden", "light.andon", "light.bamboo", "light.torch"];
@@ -149,6 +149,45 @@ export function renewedLook(o: Pick<Placed, "key" | "variant" | "x" | "y">, age:
   const [aged, renewed] = [LOOKS.get(o.key), RENEW.get(o.key)];
   const key: SpriteKey = CRAFTED[o.key] ? CRAFTED[o.key]!(age) : aged ? `ages.${age}.${aged}` : renewed ? (`renew.${age}.${renewed}` as SpriteKey) : LAMPS.includes(o.key) ? `ages.${age}.lamp` : RIDERS.includes(o.key) ? `people.ride${age}` : FOLK[age][dice % FOLK[age].length];
   return { key, variant: (o.variant * 5 + dice) % defOf(key).variants };
+}
+
+/** What people call the things that the ages turn into something else. The rest keep their names. */
+const CALLED: Partial<Record<Renewed, [string, string, string, string, string]>> = {
+  well: ["Hand pump", "Red water pump", "Drinking tap", "Drinking tap", "Water spring"],
+  cart: ["Parked car", "Parked car", "Parked car", "Parked car", "Parked car"],
+  sake: ["Sake barrels", "Drinks machines", "Drinks machines", "Drinks machines", "Drinks machines"],
+  rice: ["Rice crate", "Snack machine", "Snack machine", "Snack machine", "Snack machine"],
+  firewood: ["Stacked crates", "Parcels", "Parcels", "Parcels", "Parcels"],
+  granary: ["Brick granary", "Grain silos", "Grain silos", "Grain silos", "Grain silos"],
+  kiln: ["Coal power station", "Coal power station", "Cooling tower power station", "Cooling tower power station", "Fusion power station"],
+  watermill: ["Brick waterworks", "Water treatment works", "Water treatment works", "Water treatment works", "Water treatment works"],
+  relay: ["Coach station", "Bus and parcel centre", "Bus and parcel centre", "Bus and parcel centre", "Bus and parcel centre"],
+  kago: ["Taxi stand", "Taxi stand", "Taxi stand", "Taxi stand", "Taxi stand"],
+  fishery: ["Fish hall", "Fish hall", "Fish hall", "Fish hall", "Fish hall"],
+  wasteyard: ["Recycling yard", "Recycling yard", "Recycling yard", "Recycling yard", "Recycling yard"],
+  cornerpost: ["Crossing lamp", "Traffic light", "Traffic light", "Traffic light", "Traffic light"],
+};
+const STREETS: Record<string, [string, string][]> = {
+  "ground.flag": [["Cobbled street", "ground.setts"], ["Asphalt road", "ground.asphalt"], ["Asphalt road", "ground.asphalt"], ["Asphalt road", "ground.asphalt"], ["Light street", "ground.glide"]],
+  "ground.grand": [["Wide cobbled street", "ground.setts"], ["Avenue", "ground.avenue"], ["Avenue", "ground.avenue"], ["Avenue", "ground.avenue"], ["Avenue of light", "ground.glide"]],
+};
+/** Name of a thing as it looks now, or null where it keeps its own. */
+export function nowCalled(key: SpriteKey, look: SpriteKey): string | null {
+  const m = /^renew\.([1-5])\.(\w+)$/.exec(look);
+  if (m) return CALLED[m[2] as Renewed]?.[Number(m[1]) - 1] ?? null;
+  if (/^(craft|care|job)\./.test(key)) return null;
+  return /^(ages\.\d\.|cloud|kingdom)/.test(look) ? defOf(look).label : null;
+}
+/** What a card builds in this age: its name and its picture, so that nobody gets something else than what they picked. */
+export function cardNow(id: string, age: Age): { label?: string; face: string } {
+  if (!age) return { face: id };
+  const street = STREETS[id]?.[age - 1];
+  if (street) return { label: street[0], face: street[1] };
+  if (id.startsWith("ground.") || id.startsWith("zone.") || id.startsWith("plan.") || id.startsWith("line.")) return { face: id };
+  const look = renewedLook({ key: id as SpriteKey, variant: 0, x: 0, y: 0 }, age);
+  if (!look || id.startsWith("people.")) return { face: id };
+  const label = nowCalled(id as SpriteKey, look.key);
+  return { ...(label ? { label } : {}), face: `${look.key}#${look.variant}` };
 }
 
 /** How an object looks in the age of the town, or null when it looks as it always did. */

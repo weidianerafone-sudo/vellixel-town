@@ -44,7 +44,7 @@ import { Builder } from "./builder";
 import { Crowd, FACES, type Passer } from "./crowd";
 import { Fair } from "./fair";
 import { Parade, type Extra } from "./parade";
-import { DIGS, isOver, isTube, trackLook, tracksOf, tubesOf } from "../world/rails";
+import { DIGS, isOver, isTube, LOW_TRACK, trackLook, tracksOf, tubesOf } from "../world/rails";
 import { worldRealm } from "../joy/joy";
 import { Editor, type Hand, type Stage, type Turned } from "./editor";
 import { CLOUD_H, CLOUD_W, FinalPass } from "./finalPass";
@@ -938,18 +938,25 @@ export class Game implements Stage {
 
   /** The guide shows on the ground what to do: the tiles glow, and a hand makes the move. */
   private teach(town: Town, s: IslandState): void {
-    const step = GUIDE[town.city.guide];
-    if (!step?.room || s.welcome || (s.panel && s.panel !== "inventory")) {
+    // First the guide, and later whatever Kon teaches.
+    const guide = GUIDE[town.city.guide];
+    const lesson = guide ? null : (s.town?.lesson ?? null);
+    const step = guide?.room ? { id: guide.id, item: guide.item } : lesson?.item ? { id: `${lesson.id}.${lesson.at}.${lesson.have}.${town.city.place}`, item: lesson.item } : null;
+    if (!step || s.welcome || (s.panel && s.panel !== "inventory")) {
       this.coach.visible = false;
       this.notes.point(null);
       return;
     }
-    if (this.coachAt !== this.version || this.coachStep !== step.id) {
+    // Finding a place in a whole town takes a while, so a lesson keeps the one it has until it is taken.
+    const stays = !!lesson && this.coachStep === step.id && (!this.coachSpot || !town.full[this.coachSpot.from]);
+    if (!stays && (this.coachAt !== this.version || this.coachStep !== step.id)) {
       if (this.coachStep === step.id && this.frame % 20) return;
       this.coachStep = step.id;
       this.coachAt = this.version;
       const was = this.coachSpot;
-      const spot = town.guideSpot();
+      const look = this.cam;
+      const eye = lesson ? pickTile(this.world, look.x, look.y, this.terrain) : null;
+      const spot = eye ? town.lessonSpot(step.item!, Math.min(this.world.size - 8, Math.max(8, Math.floor(eye.y))) * this.world.size + Math.min(this.world.size - 8, Math.max(8, Math.floor(eye.x)))) : town.guideSpot();
       this.coachSpot = spot;
       if (!spot) {
         this.coach.visible = false;
@@ -959,8 +966,8 @@ export class Game implements Stage {
       const n = this.world.size;
       const [x0, x1] = [Math.min(spot.from % n, spot.to % n), Math.max(spot.from % n, spot.to % n)];
       const [y0, y1] = [Math.min(Math.floor(spot.from / n), Math.floor(spot.to / n)), Math.max(Math.floor(spot.from / n), Math.floor(spot.to / n))];
-      const tiles: number[] = [];
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles.push(y * n + x);
+      const tiles: number[] = [...((spot as { tiles?: number[] }).tiles ?? [])];
+      if (!tiles.length) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles.push(y * n + x);
       this.lay(this.coach, tiles, 0);
       this.coachMid = Math.round((y0 + y1) / 2) * n + Math.round((x0 + x1) / 2);
       if (was?.from !== spot.from || was.to !== spot.to) this.goTo(this.coachMid);
@@ -1255,6 +1262,7 @@ export class Game implements Stage {
     // The town enters a new building in its books after it is on the island.
     for (const o of this.begun.splice(0)) if (town.city.lots.has(o.id)) crowd.build(o.id, tilesUnder(this.world, o), town);
     // With motion off they stand where they are, but they are there.
+    crowd.closed = this.parade.closed;
     crowd.step(dt, town, s.hour, near, (id) => this.works.busy(id), useOptions.getState().people * this.ease);
     const out = new Set(crowd.all);
     for (const p of passers.keys()) if (!out.has(p) && !this.marching.has(p)) this.dropPasser(p);
@@ -1267,7 +1275,7 @@ export class Game implements Stage {
     const n = world.size;
     const age = (world.city ? ageOf(world.city) : placeOf(world) === "home" ? (world.time?.age ?? 0) : 0) as Age;
     parade.step(dt, this.version, {
-      realm: worldRealm(world), age, hour: s.hour, season: this.elsewhere() ? "spring" : s.season, amount: useOptions.getState().people * this.ease, revel: this.fair?.revel() ?? null, town: !!world.city,
+      realm: worldRealm(world), age, hour: s.hour, season: this.elsewhere() ? "spring" : s.season, amount: useOptions.getState().people * this.ease, revel: this.fair?.revel() ?? null, town: !!world.city, dim: !!this.mayor?.town.dim,
       near: (k) => {
         const p = toScreen(k % n, Math.floor(k / n), this.terrain);
         return Math.abs(p.x - cam.x) < cam.w * 0.65 && Math.abs(p.y - cam.y) < cam.h * 0.65;
@@ -1347,7 +1355,7 @@ export class Game implements Stage {
         break;
       }
     this.roofs.clear();
-    for (const a of this.list) if (a.o.key.startsWith("rail.") && !isTube(a.o.key)) this.roofs.set(Math.floor(a.o.y) * n + Math.floor(a.o.x), a);
+    for (const a of this.list) if (a.o.key.startsWith("rail.") && !isTube(a.o.key) && !LOW_TRACK.test(a.o.key)) this.roofs.set(Math.floor(a.o.y) * n + Math.floor(a.o.x), a);
   }
 
   private footAt(tx: number, ty: number): number {

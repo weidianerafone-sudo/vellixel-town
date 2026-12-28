@@ -1,7 +1,7 @@
 import { PixelCanvas } from "../canvas";
 import { hash } from "../noise";
 import { FIRE, PAPER_LIT, R } from "../palette";
-import type { Pen } from "../piece";
+import { type Pen, Slant } from "../piece";
 import * as a from "./animals";
 import { bubbles, dome, kelp, CORAL, GLASS, INK as DARK } from "./depths";
 import * as k from "./folk";
@@ -41,6 +41,31 @@ const pillar = (p: Pen, w: World, x = 0, y = 0, z = LIFT) => {
   p.turn(x, y, 0, z - 4, (t) => (w === 1 ? 2.8 : 2.4) + max(0, t - 0.75) * 12 + max(0, 0.15 - t) * 8, STONE[w], 2.3, (t, q) => (w === 2 && hash(floor(q * 4), floor(t * 9), 3) > 0.8 ? R.foliage[3] : w === 4 && floor(t * 20) % 6 === 0 ? R.water[3] : 0));
   if (w === 3) puff(p, 2, x, y, 0, 4.4);
 };
+/** The two sides of the tile that a bend joins, or null where the track runs straight or forks. 1 back-left, 2 front-right, 4 back-right, 8 front-left. */
+const bendOf = (m: number): [number, number, number, number] | null => (m === 5 || m === 6 || m === 9 || m === 10 ? [m & 1 ? -8 : 8, 0, 0, m & 4 ? -8 : 8] : null);
+/**
+ * A deck that cuts the corner of its tile. Bends in a row, left and right by turns, make one straight slanted line.
+ * `z` is its height `t` of the way along, and `paint` gets the length along it, the place across it and how far below the top.
+ */
+const slanted = (p: Pen, [ax, ay, bx, by]: [number, number, number, number], half: number, thick: number, z: (t: number) => number, paint: (along: number, across: number, down: number) => number) => {
+  const long = hypot(bx - ax, by - ay);
+  const [ux, uy] = [(bx - ax) / long, (by - ay) / long];
+  // A little longer than the bend, so that no gap is left beside a straight piece.
+  const more = 2.6;
+  const at = (x: number, y: number): [number, number] => [(x + 0.5 - ax) * ux + (y + 0.5 - ay) * uy, (x + 0.5 - ax) * -uy + (y + 0.5 - ay) * ux];
+  p.field(-14, 14, -14, 14, (x, y) => {
+    const [t, e] = at(x, y);
+    return t < -more || t > long + more || abs(e) > half ? NaN : z(max(0, min(1, t / long)));
+  }, thick, (x, y, d) => paint(...at(x, y), d));
+  const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
+  for (const t of [-0.35, 0, 0.35]) p.cast(mx + ux * long * t - 4, my + uy * long * t - 4, z(0.5) - thick, mx + ux * long * t + 4, my + uy * long * t + 4, z(0.5));
+};
+/** A line of dots along a bend, `e` to the side of it. */
+const beside = ([ax, ay, bx, by]: [number, number, number, number], each: (at: (e: number) => [number, number], t: number) => void) => {
+  const long = hypot(bx - ax, by - ay);
+  const [ux, uy] = [(bx - ax) / long, (by - ay) / long];
+  for (let t = -2; t < long + 2; t += 0.5) each((e) => [ax + ux * t - uy * e, ay + uy * t + ux * e], t);
+};
 /** One tile of it. The variant says which neighbours it joins (1 back-left, 2 front-right, 4 back-right, 8 front-left), and 16 more that it stands on a pillar. */
 export const track = (w: World, fast = false): Make => (v) => draw(`rail.${w}`, [1, 1], 48, false, [], (p) => {
   const m = v % 16 || 3;
@@ -48,13 +73,31 @@ export const track = (w: World, fast = false): Make => (v) => draw(`rail.${w}`, 
   const [xa, xb, ya, yb] = [m & 1, m & 2, m & 4, m & 8];
   const alongX = xa || xb;
   const alongY = ya || yb;
+  const bend = bendOf(m);
+  const line = [R.water[3], R.sakura[2], R.lamp[1], R.lamp[1]][w - 1];
+  const r = STONE[w];
+  if (bend) {
+    const far = fast ? 7.6 : 6;
+    slanted(p, bend, far, 5, () => LIFT, (t, e, d) => {
+      const q = abs(e);
+      if (d) return d === 1 && !fast ? (w === 1 ? R.lacquer[2] : w === 2 ? R.bark[3] : w === 3 ? GOLD : R.water[3]) : floor(t + 80) % 5 === 0 ? r[1] : r[2];
+      return q > 5 ? r[4] ?? WHITE : q > 2 && q < 3.4 ? RAIL[w] : floor(t + 80) % 4 === 0 ? (w === 1 ? R.wood[1] : r[1]) : r[3];
+    });
+    if (fast) for (const e of [-7, 7]) beside(bend, (at) => { const [x, y] = at(e); for (let h = -3; h < 4; h++) p.dot(x, y, LIFT + h, h === 0 || h === 1 ? line : R.plaster[3]); });
+    if (w === 4) beside(bend, (at, t) => {
+      for (let g = 0; g <= PI; g += 0.09) {
+        const rib = floor(t) % 6 === 0;
+        if (rib || round(g * 100) % 7 === 0) p.dot(...at(cos(g) * 7), LIFT + sin(g) * 17, rib ? R.stone[4] : R.water[g < 1.4 ? 3 : 5]);
+      }
+    });
+    return;
+  }
   if (alongY && !(alongX && !(ya && yb))) span(p, w, "y", ya || !alongX ? -8 : -6, yb || !alongX ? 8 : 6);
   if (alongX) span(p, w, "x", xa || !alongY ? -8 : -6, xb || !alongY ? 8 : 6);
   if (alongX && ya && !yb) span(p, w, "y", -8, -4);
   if (alongX && yb && !ya) span(p, w, "y", 4, 8);
   if (fast) {
     // White walls with a line of colour, so that it looks as quick as it is.
-    const line = [R.water[3], R.sakura[2], R.lamp[1], R.lamp[1]][w - 1];
     for (let q = -8; q < 8; q++) for (const e of [-7, 7]) for (let h = -3; h < 4; h++) {
       const c = h === 0 || h === 1 ? line : R.plaster[3];
       if (alongX && (e < 0 ? !ya : !yb) && (alongY ? (q >= 0 ? xb : xa) : true)) p.dot(q, e, LIFT + h, c);
@@ -75,6 +118,33 @@ export const track = (w: World, fast = false): Make => (v) => draw(`rail.${w}`, 
     if (alongY) ribs("y", ya || !alongX ? -8 : 0, yb || !alongX ? 8 : 0);
   }
 }, { room: 8 });
+
+/** How high the rails lie on the ground. */
+export const LOW = 2;
+const BALLAST: Record<World, Ramp> = { 1: R.stone, 2: R.earth, 3: R.plaster, 4: R.sand };
+/** Rails on the ground. The variant says which neighbours it joins, and 16 more that a road crosses here. */
+export const groundTrack = (w: World): Make => (v) => draw(`rail.${w}.ground`, [1, 1], 20, false, [], (p) => {
+  const m = v % 16 || 3;
+  const road = v > 15;
+  const r = BALLAST[w];
+  const look = (t: number, e: number, d: number): number => {
+    const q = abs(e);
+    if (q > 2 && q < 3.3) return d ? 0 : R.stone[4];
+    if (road) return !d && q < 5.4 ? (q < 2 ? R.stone[2] : R.stone[1]) : 0;
+    if (q < 5 && floor(t + 80) % 4 < 2) return w === 3 ? GOLD : w === 4 ? R.water[2] : R.wood[1];
+    return r[q > 5.6 ? 1 : 1 + floor(hash(floor(t * 2) + 40, floor(e * 2) + 40, w) * 2.4)] ?? r[1];
+  };
+  const bend = bendOf(m);
+  if (bend) return slanted(p, bend, 6.4, 1, () => LOW, look);
+  const lay = (axis: "x" | "y", from: number, to: number) => {
+    const at = (x: number, y: number): [number, number] => (axis === "x" ? [x + 0.5, y + 0.5] : [y + 0.5, x + 0.5]);
+    if (axis === "x") p.field(from, to, -7, 7, (_x, y) => (abs(y + 0.5) > 6.4 ? NaN : LOW), 1, (x, y, d) => look(...at(x, y), d));
+    else p.field(-7, 7, from, to, (x) => (abs(x + 0.5) > 6.4 ? NaN : LOW), 1, (x, y, d) => look(...at(x, y), d));
+  };
+  const [x, y] = [m & 3, m & 12];
+  if (y) lay("y", m & 4 ? -8 : x ? 0 : -8, m & 8 ? 8 : x ? 0 : 8);
+  if (x) lay("x", m & 1 ? -8 : y ? 0 : -8, m & 2 ? 8 : y ? 0 : 8);
+}, { room: 6 });
 
 /** Height of the rails in the middle of a tile: on pillars, and on the three steps up to the track over the roofs. */
 export const STEPS = [LIFT, 33, 46, 60] as const;
@@ -106,6 +176,15 @@ export const over = (w: World): Make => (v) => draw(`rail.${w}.span`, [1, 1], v 
     if (axis === "x") p.field(from, to, -half, half, lift, 8, paint);
     else p.field(-half, half, from, to, lift, 8, paint);
   };
+  const bend = bendOf(sides.reduce((c, q, i) => c + (q ? 1 << i : 0), 0));
+  if (bend) {
+    const [from, to] = [edge[bend[0] < 0 ? 0 : 1], edge[bend[3] < 0 ? 2 : 3]];
+    return slanted(p, bend, half, 6, (t) => (t < 0.5 ? from + (z - from) * t * 2 : z + (to - z) * (t * 2 - 1)), (t, e, d) => {
+      const q = abs(e);
+      if (!d) return q > 5 ? r[4] ?? WHITE : q > 2 && q < 3.4 ? RAIL[w] : floor(t + 80) % 4 === 0 ? (w === 1 ? R.wood[1] : r[1]) : r[2];
+      return d < 4 ? (d === 1 ? r[3] : r[1]) : w === 1 ? R.lacquer[d - 3] : w === 2 ? R.bark[2] : w === 3 ? GOLD : R.water[2];
+    });
+  }
   if (alongY) deck("y", sides[2] ? -8 : -6, sides[3] ? 8 : 6);
   if (alongX) deck("x", sides[0] ? -8 : -6, sides[1] ? 8 : 6);
 }, { room: 8 });
@@ -136,8 +215,11 @@ const LIVERY: Record<World, Livery[][]> = {
 /**
  * One car of a train. Its variant is the colour times three plus the part: 0 between others, 1 with its nose to the front, 2 with its nose to the back.
  * Types: 0 an old local train, 1 metro, 2 commuter, 3 express with a long nose.
+ * From 6 on it runs aslant: to the right on screen, and from 12 on straight down.
  */
-export const car = (w: World, type: 0 | 1 | 2 | 3): Make => (v, mirror) => draw(`people.sky${w}${type}`, [1, 1], 60, mirror, [[0, 6, 10, 22]], (p, f) => {
+export const car = (w: World, type: 0 | 1 | 2 | 3): Make => (v, flip) => draw(`people.sky${w}${type}`, [1, 1], 60, v < 6 && flip, [[0, 6, 10, 22]], (pen, f) => {
+  const p = v < 6 ? pen : new Slant(pen, v < 12);
+  const mirror = v < 6 && flip;
   const part = v % 3;
   const [body, s, band, t] = LIVERY[w][type][floor(v / 3) % 2];
   const z = w === 1 ? 2 : 3;
@@ -197,20 +279,46 @@ export const TRAINS = NAMES;
 const TRAIN_ART = ["..rrrrrrrr..", ".rwwwrrwwwr.", ".rcccrrcccr.", ".rcccrrcccr.", ".rrrrrrrrrr.", ".ryrrrrrryr.", ".rrrrrrrrrr.", "..kk....kk.."];
 export const transitOf = (_w: World): Family => ({
   station: kind("elevated station", [3, 2], 84, (p, w, v, f, W, D) => {
+    const top = LIFT + 3;
     for (const [x, y] of [[8, 8], [40, 8]]) pillar(p, w, x, y);
     span(p, w, "x", 0, W, 8);
-    p.box(1, 15, 0, 20, D - 2, LIFT, STONE[w], 2, (q, i, j) => (q !== "top" && i % 9 > 2 && j % 11 > 3 ? PAPER_LIT[1] : 0));
-    for (const x of [30, 44]) p.box(x, 24, 0, x + 3, 27, LIFT, STONE[w], 2);
-    // Stairs down to the street.
-    p.field(20, 46, D - 7, D - 1, (x) => LIFT + 2 - floor((x - 20) / 2) * 2.1, 3, (x, _y, d) => (d ? STONE[w][1] : (x >> 1) % 2 ? STONE[w][3] : STONE[w][4] ?? WHITE));
-    p.box(0, 14, LIFT, W, D - 7, LIFT + 3, STONE[w], 3, (q, _i, j) => (q === "top" && j === 15 ? GOLD : 0));
-    for (const x of [3, 24, W - 5]) p.post(x, 17, LIFT + 3, LIFT + 24, WOOD[w], 2);
-    folk(p, w, v, 13, 19, LIFT + 3, f);
-    folk(p, w, v + 1, 33, 20, LIFT + 3, f, true);
-    p.box(17, 20, LIFT + 3, 26, 22, LIFT + 7, R.wood, 2);
-    drape(p, hue(w, v), 0, 2, W, D - 8, LIFT + 30, w);
-    placard(p, w, TRAIN_ART.map((l) => l.replace(/r/g, "b")), 11, D - 7, LIFT + 6, 18, 12);
-    for (const x of [1, W - 3]) light(p, w, x, D - 6, LIFT + 12, v);
+    // The ticket hall under the platform.
+    p.box(2, 13, 0, W - 2, 23, LIFT - 1, STONE[w], 2, (q, i, j) => (q === "top" ? 0 : j < 3 || j > 21 ? STONE[w][1] : i % 8 > 1 ? (j === 12 ? WOOD[w][1] : PAPER_LIT[j > 12 ? 2 : 1]) : 0));
+    p.box(0, 14, LIFT - 1, W, 24, top, STONE[w], 3, (q, i, j) => (q === "top" ? (j === 15 ? GOLD : 0) : j === LIFT ? hue(w, v)[2] : (i & 7) === 0 ? STONE[w][2] : 0));
+    // A landing, and one even flight of steps along the front.
+    const [low, high] = [30.5, 24.5];
+    p.box(2, 24, 0, 12, 31, top, STONE[w], 2, (q, i, j) => (q === "top" ? 0 : j === top - 1 ? hue(w, v)[2] : j > 5 && j < 19 && i % 10 > 3 ? PAPER_LIT[1] : 0));
+    for (let i = 0; i < 8; i++) {
+      const z = round(top * (1 - (i + 1) / 9));
+      p.box(12 + i * 4, 24, 0, 16 + i * 4, 31, z, STONE[w], 2, (q, _i, j) => (q === "top" ? STONE[w][4] ?? WHITE : q === "right" && j === z - 1 ? WHITE : j === z - 1 ? STONE[w][3] : 0));
+    }
+    for (const y of [high, low]) {
+      for (const i of [0, 2, 4, 6, 8]) { const z = top * (1 - i / 9); p.line([12 + i * 4, y, z], [12 + i * 4, y, z + 7], WOOD[w][1]); }
+      p.line([12, y, top + 7], [44, y, top / 9 + 7], hue(w, v)[2]);
+      p.line([12, y, top + 6], [44, y, top / 9 + 6], hue(w, v)[1]);
+    }
+    for (const x of [2, 11]) p.line([x, low, top], [x, low, top + 7], WOOD[w][1]);
+    p.line([2, low, top + 7], [11, low, top + 7], hue(w, v)[2]);
+    // Bench, posts, a light roof over the platform and the name board.
+    for (const x of [4, W - 5]) p.post(x, 16, top, top + 23, WOOD[w], 2);
+    p.box(20, 16, top, 30, 18, top + 4, R.wood, 2);
+    folk(p, w, v, 38, 20, top, f, true);
+    drape(p, hue(w, v), 1, 10, W - 1, 23, top + 26, w);
+    placard(p, w, TRAIN_ART.map((l) => l.replace(/r/g, "b")), 40, 23, top + 12, 15, 10);
+    light(p, w, 1, 23, top + 10, v);
+  }, true),
+  halt: kind("railway station", [3, 2], 66, (p, w, v, f, W, D) => {
+    p.box(0, 1, 0, W, 15, LOW, BALLAST[w], 2, (q, i, j) => (q !== "top" ? 0 : abs(j - 7.5) > 2 && abs(j - 7.5) < 3.3 ? R.stone[4] : abs(j - 7.5) < 5 && i % 4 < 2 ? (w === 3 ? GOLD : w === 4 ? R.water[2] : R.wood[1]) : BALLAST[w][1 + floor(hash(i, j, w) * 2.4)] ?? 0));
+    p.box(0, 15, 0, W, D - 1, 5, STONE[w], 3, (q, i, j) => (q === "top" ? (j === 16 ? GOLD : (i + j * 3) % 12 === 0 ? STONE[w][2] : 0) : i % 8 === 0 ? STONE[w][1] : 0));
+    // Three steps down to the street.
+    for (let i = 0; i < 2; i++) p.box(34, D - 4 + i * 2, 0, 44, D - 2 + i * 2, 3 - i * 2, STONE[w], 3);
+    p.box(3, 20, 5, 19, 29, 20, WOOD[w], 2, (q, i, j) => (q === "top" ? 0 : j > 8 && j < 17 && (i + 60) % 6 > 1 ? PAPER_LIT[2] : j === 5 ? STONE[w][1] : 0));
+    p.box(22, 19, 5, 30, 21, 9, R.wood, 2);
+    folk(p, w, v, 33, 20, 5, f, true);
+    for (const x of [24, W - 5]) p.post(x, 18, 5, 26, WOOD[w], 2);
+    p.gable(0, W - 1, 15, D, 25, 8, (["slate", "moss", "copper", "ink"] as const)[w - 1]);
+    placard(p, w, TRAIN_ART.map((l) => l.replace(/r/g, "b")), 11, 30, 24, 15, 10);
+    light(p, w, W - 2, D - 3, 5, v);
   }, true),
   hall: kind("ticket hall", [3, 3], 82, (p, w, v, f, W, D, z) => {
     house(p, w, v, 4, 4, W - 5, D - 14, z, 20, f, "wdhdw", 12);

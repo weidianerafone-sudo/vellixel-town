@@ -51,6 +51,7 @@ const ANYWHERE: SpriteKey[] = ["building.seatorii", "building.jetty", "building.
 export function footingOf(key: SpriteKey): Footing {
   if (key.startsWith("people.sky") && /\d\d$/.test(key)) return "track";
   if (key.startsWith("people.plane")) return "any";
+  if (/^rail\.\d\.ground$/.test(key)) return "land";
   if (/^rail\.|^transit\.\d\.station|^fishing\.\d\.(pier|deck|boathouse|lighthouse)/.test(key)) return "any";
   if (/^tide\.\d\.(ferry|marina|shipyard|rescue)$/.test(key)) return "any";
   if (/^fishing\.\d\.(boat|raft)$|^tide\.|^people\.boat\d/.test(key)) return "water";
@@ -67,7 +68,7 @@ export const isCrop = (key: string) => key.startsWith("crop.");
 export const PORTALS: SpriteKey[] = ["building.moongate", "building.rocket", "building.subpier"];
 
 /** Zoos, water parks, ranches, piers, restaurants, festival stalls, tracks and trophies: every world has its own. */
-export const OUTING = /^(zoo|waterpark|ranch|fishing|tide|dining|festival|transit|trophy|rail|craft|keep|garden|rides|crop|tower|street|job|care|air)\.([1-4])/;
+export const OUTING = /^(zoo|waterpark|ranch|fishing|tide|dining|festival|transit|trophy|rail|craft|keep|garden|rides|crop|tower|street|job|care|air|grid)\.([1-4])/;
 /** The name on a card. Where a shelf holds one world only, its things need not say which. */
 export const shortName = (id: string, label: string): string => {
   const plain = OUTING.test(id) && !id.startsWith("crop.") ? id.replace(/\.[2-4]/, ".1") : id;
@@ -241,10 +242,10 @@ export const ITEMS: Item[] = [
       ...own("On the water", ...of("tide"), ...of("fishing")),
       ...own("Dining", ...of("dining")),
       ...own("Festival", ...of("festival")),
-      ...own("Transit", `rail.${w}`, `rail.${w}.fast`, `rail.${w}.span`, `rail.${w}.tube`, ...of("transit"), ...moving("sky"), ...of("air")),
+      ...own("Transit", `rail.${w}`, `rail.${w}.fast`, `rail.${w}.ground`, `rail.${w}.span`, `rail.${w}.tube`, ...of("transit"), ...moving("sky"), ...of("air")).map((i) => (/\.(tube|metro)$/.test(i.id) ? { ...i, old: true as const } : i)),
       ...own("Shrines", ...of("trophy")),
       ...own("Work", ...of("craft"), ...of("job")),
-      ...own("Public", ...of("care")),
+      ...own("Public", ...of("care"), ...of("grid")),
       ...own("Decor", ...of("keep")),
       ...own("Garden", ...of("garden")),
       ...own("Decor", ...of("street")),

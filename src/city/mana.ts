@@ -1,7 +1,7 @@
 import { footprintOf } from "../art/registry";
 import type { Placed } from "../world/types";
 import { suits } from "../world/shores";
-import { EXPORTS, isMana, MAGES, MANA_GIVE, MANA_LINK, MANA_USE, MOST_REP, ORDERS, POWER_GIVE, TRADE_SLOTS, WARES, type Good, type Ware } from "./realm";
+import { CARRY, drawOf, EXPORTS, isElsewhere, isMana, LINE_LEAST, MAGES, MANA_GIVE, MANA_LINK, MANA_USE, MOST_REP, ORDERS, POWER_GIVE, TRADE_SLOTS, WARES, type Good, type Ware } from "./realm";
 import { Zone } from "./rules";
 import type { Town } from "./town";
 import { boost, gradeOf } from "./upgrades";
@@ -20,6 +20,8 @@ export interface Flow {
   /** Asked for, and there. */
   mana: [asked: number, there: number];
   power: [asked: number, there: number];
+  /** All power in kW: what everything asks for, what the stations make, what the masts can carry, and what reaches the town. */
+  grid: { asked: number; made: number; carried: number; there: number };
   /** Everything that has to do with mana. */
   linked: Set<number>;
 }
@@ -58,15 +60,25 @@ export function flowOf(t: Town, nodes: Placed[]): Flow {
   }
   const live = new Set<number>();
   for (const g of groups) if (g.there > 0 && g.there >= g.asked) for (const id of g.ids) live.add(id);
-  let [asked, there] = [0, 0];
+  let [asked, there, far, carried, use] = [0, 0, 0, LINE_LEAST, 0];
   for (const l of t.city.lots.values()) if ((l.zone === Zone.Work || l.zone === Zone.Shop) && l.tier > 2) asked += l.tier === 3 ? 2 : 7;
   for (const o of t.world.objects) {
+    if (o.mine && !t.city.closed.has(o.id)) {
+      use += drawOf(o.key);
+      carried += (CARRY[o.key] ?? 0) * boost(gradeOf(t.city, o.id));
+    }
     const p = POWER_GIVE[o.key];
     if (!p || t.city.closed.has(o.id) || !o.mine) continue;
-    there += boost(gradeOf(t.city, o.id)) * (o.key === "building.manaworks" ? p * fuel * (0.4 + 0.6 * staffed) : p) * suits(t.world, o);
+    const kw = boost(gradeOf(t.city, o.id)) * (o.key === "building.manaworks" ? p * fuel * (0.4 + 0.6 * staffed) : p) * suits(t.world, o);
+    if (o.key.startsWith("grid.")) far += kw;
+    else there += kw;
   }
-  if (storm) there *= 0.25;
-  return { groups, live, linked: new Set(list.map((o) => o.id)), mana: [groups.reduce((c, g) => c + g.asked, 0), groups.reduce((c, g) => c + g.there, 0)], power: [asked, there] };
+  if (storm) [there, far] = [there * 0.25, far * 0.8];
+  const made = there + far;
+  there += Math.min(far, carried);
+  // Trains run on steam until the age of electricity.
+  const extra = isElsewhere(t.city.place) || t.city.eras.length > 1 ? use : 0;
+  return { groups, live, linked: new Set(list.map((o) => o.id)), mana: [groups.reduce((c, g) => c + g.asked, 0), groups.reduce((c, g) => c + g.there, 0)], power: [asked, there], grid: { asked: asked + extra, made, carried: carried > LINE_LEAST ? carried : LINE_LEAST, there } };
 }
 
 export interface Trade {

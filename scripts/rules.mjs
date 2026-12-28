@@ -1079,10 +1079,14 @@ test("a tax that rises makes people angry, a crowd gathers, and listening helps"
 test("everyday wishes: every world has its own, they can be granted, and they do not repeat", async () => {
   const { grants, itemFor, lacking, WISHES, wishesFor } = await import("../src/city/wishes.ts");
   const { accept, progress, thank, tellOf } = await import("../src/city/favours.ts");
+  const { lineOf, stopOf } = await import("../src/world/route.ts");
   for (const r of [1, 2, 3, 4]) {
     const own = WISHES.filter((q) => q.realms?.includes(r));
     assert.ok(own.length >= 8, `world ${r} has ${own.length}`);
-    for (const q of WISHES.filter((w) => !w.realms || w.realms.includes(r))) assert.ok(cityItem(itemFor(q, r)) && grants(q.id, itemFor(q, r)), `${q.id} in world ${r}`);
+    for (const q of WISHES.filter((w) => !w.realms || w.realms.includes(r))) {
+      const item = itemFor(q, r);
+      assert.ok(cityItem(item) && grants(q.id, item.startsWith("line.") ? stopOf(lineOf(item)) : item), `${q.id} in world ${r}`);
+    }
   }
   const town = begin();
   settle(town);
@@ -1172,6 +1176,38 @@ test("tracks climb over houses, tunnels join metros, and neither takes a tile aw
   const again = unpack(JSON.parse(JSON.stringify(pack(world))));
   assert.equal(R.linkedMetros(again).size, 2);
   assert.deepEqual([...R.tracksOf(again)].sort(), [...tracks].sort());
+});
+
+test("a line joins all its stops in one go, cuts corners and stands on few pillars", async () => {
+  const R = await import(src("world/rails"));
+  const { lineOf, layLine } = await import(src("world/route"));
+  const { Mat } = await import(src("world/types"));
+  for (const kind of ["train", "fast", "ground"]) {
+    const world = makeIsland();
+    const n = world.size;
+    world.mat.fill(Mat.Grass);
+    world.level.fill(1);
+    world.objects = [];
+    const laid = layLine(world, lineOf(`line.1.${kind}`), [[80, 80], [110, 95], [140, 80]].map(([x, y]) => y * n + x), () => false);
+    assert.ok(!laid.why, `${kind}: ${laid.why}`);
+    assert.equal(laid.add.filter((o) => /station|halt/.test(o.key)).length, 3, kind);
+    laid.add.forEach((o, i) => world.objects.push({ ...o, id: i + 1, mine: true }));
+    const tracks = R.tracksOf(world);
+    const looks = world.objects.filter((o) => /^rail/.test(o.key)).map((o) => R.trackLook(world, tracks, new Set(), o));
+    if (kind !== "ground") assert.ok(looks.filter((v) => (v & 16) !== 0).length <= tracks.size / 6 + 8, `${kind}: too many pillars`);
+    // Every tile of the line hangs together.
+    const seen = new Set([[...tracks.keys()][0]]);
+    for (const k of seen) for (const d of [1, -1, n, -n]) if (tracks.has(k + d)) seen.add(k + d);
+    assert.equal(seen.size, tracks.size, `${kind}: in one piece`);
+    assert.ok(tracks.size < 140, `${kind}: ${tracks.size} tiles`);
+  }
+});
+
+test("a card shows what will stand there in this age, and a dirt road stays one", async () => {
+  const { cardNow } = await import(src("city/eras"));
+  assert.equal(cardNow("ground.path", 4).label, undefined);
+  assert.ok(cardNow("ground.flag", 4).label);
+  assert.notDeepEqual(cardNow("decor.well", 4), cardNow("decor.well", 0));
 });
 
 test("every lesson and mission asks for things that exist, in every world", async () => {

@@ -1,4 +1,5 @@
 import { isDock, OLD_DOCK, PIER } from "../world/pier";
+import { layLine, lineOf, stopOf, trackOf, type Laid as LaidLine, type Line as Route } from "../world/route";
 import { isOver, linkedMetros, METRO } from "../world/rails";
 import { FERRY, linkedFerries, suits } from "../world/shores";
 import { GOODS, REALM_IDS, type Realm } from "../joy/goods";
@@ -22,7 +23,7 @@ import { bedPay, guestsIn } from "./procession";
 import { DIKE, DIKE_REACH, restore } from "./dikes";
 import { craftOf, ponder, roomOf, upkeepOf } from "./eras";
 import { daily, fixPriceOf, monthly, settleEvent, unleash } from "./affairs";
-import { KINS, ORE, WAYS } from "./realm";
+import { KINS, ORE, WAYS, drawOf } from "./realm";
 import { flowOf, tradeOf, type Flow } from "./mana";
 import { realmOf } from "../joy/goods";
 import { progress, tellOf, tendFavours } from "./favours";
@@ -188,7 +189,7 @@ export class Town {
   /** Trips that leave the roads for palanquins, boats, trams and warp stones. */
   riders = 0;
   /** Mana and turning power: what there is and what is asked for. */
-  flow: Flow = { groups: [], live: new Set(), mana: [0, 0], power: [0, 0], linked: new Set() };
+  flow: Flow = { groups: [], live: new Set(), mana: [0, 0], power: [0, 0], grid: { asked: 0, made: 0, carried: 0, there: 0 }, linked: new Set() };
   /** Stone road and highway of the town, in tiles. */
   paved = 0;
   employed = 1;
@@ -423,6 +424,8 @@ export class Town {
     const tollgates: Placed[] = [];
     const mana: Placed[] = [];
     let gate: Placed | null = null;
+    // Trains that lack power come late, and fewer people take them.
+    const dim = this.dim;
     let metros: Map<number, number> | null = null;
     let ferries: Set<number> | null = null;
     this.idle = [];
@@ -448,6 +451,7 @@ export class Town {
       if (o.key === "light.mana" || s!.need === "mana" || s!.need === "gate" || s!.need === "ward" || o.key === "building.magetower" || o.key === "building.warpstone") mana.push(o);
       if (CATCH[o.key]) this.caught += CATCH[o.key]! * boost(grade) * suits(world, o);
       if (o.key === "building.kiln") this.soil(at, 7);
+      if (/^grid\.\d\.plant$/.test(o.key)) this.soil(at, 9);
       if (!s) continue;
       if (o.key === "building.moongate") gate = o;
       if (o.key === "building.station") stations.push(o.id);
@@ -457,7 +461,7 @@ export class Town {
       else if (METRO.test(o.key) && !(metros ??= linkedMetros(world)).has(o.id)) this.idle.push(o.id);
       // Neither does a ferry pier with no other one on its water.
       else if (FERRY.test(o.key) && !(ferries ??= linkedFerries(world)).has(o.id)) this.idle.push(o.id);
-      else if (s.need === "ride" && o.key !== "building.warpstone") this.serve("ride", at, this.reach(o), shareOf(o.key, grade));
+      else if (s.need === "ride" && o.key !== "building.warpstone") this.serve("ride", at, this.reach(o), shareOf(o.key, grade) * (dim && drawOf(o.key) ? 0.6 : 1));
       else if (s.need !== "ward" && s.need in this.cover) this.spread(this.cover[s.need as Reach], at, this.reach(o), 1 + grade);
     }
     this.beds = [...grown.values()].reduce((a, b) => a + b, 0);
@@ -1183,6 +1187,28 @@ export class Town {
     d.zones = under.filter((k) => this.city.zones[k] && !isPlant(spot.key) && !isOver(spot.key)).map((k) => [k, this.city.zones[k], 0]);
     if (spot.key === "building.mound") this.ring(d, under);
     return { ok: true, deal: d, cost: costOf(d) };
+  }
+
+  /** A whole line from stop to stop: stations, what lies between them, and the road where a bus finds none. */
+  offerLine(line: Route, points: number[]): Offer & { laid: LaidLine } {
+    this.fresh();
+    const { world, city } = this;
+    const laid = layLine(world, line, points, isRoad);
+    const track = trackOf(line);
+    const why = this.barred(cityItem(`line.${line.realm}.${line.kind}`)) ?? (track && this.barred(cityItem(track))) ?? laid.why;
+    if (why) return { ok: false, why, laid };
+    const d = noDeal();
+    d.add = laid.add.map((o) => ({ ...o, id: -1 }));
+    d.addPrice = d.add.length ? d.add.reduce((s, o) => s + (cityItem(o.key)?.price ?? 0), 0) / d.add.length : 0;
+    d.remove = laid.clears;
+    if (laid.roads.length) {
+      const e = shapeGround(world, { op: "paint", mat: Mat.Flag }, laid.roads, 0);
+      d.tiles = e.tiles;
+      d.tilePrice = e.tiles.map(() => ROAD[Mat.Flag]!.price);
+      d.remove = [...d.remove, ...e.remove.filter((o) => !d.remove.includes(o))];
+    }
+    d.zones = laid.tiles.filter((k) => city.zones[k]).map((k): [number, number, number] => [k, city.zones[k], 0]);
+    return { ok: true, deal: d, cost: Math.round(costOf(d)), laid };
   }
 
   /** A roundabout lays its own ring of stone road, wherever the ground allows it. */
@@ -2007,6 +2033,12 @@ export class Town {
     return list;
   }
 
+  /** Trains, stations and the rest get less power than they ask for. */
+  get dim(): boolean {
+    const grid = this.flow?.grid;
+    return !!grid && grid.asked > grid.there + 0.5;
+  }
+
   /** Part of the turning power that is asked for and there, 0 to 1. */
   get drive(): number {
     const [asked, there] = this.flow.power;
@@ -2236,6 +2268,13 @@ export class Town {
       if (cause?.id === "tax") return { text: "The people are angry about the tax. Lower it, or listen to them.", open: "money" };
       if (cause) return { text: "The people are angry. See what they miss most.", open: "mood" };
     }
+    const { grid } = this.flow;
+    if (this.dim && homes.length && city.day % 14 < 7) {
+      const r = worldRealm(this.world);
+      const wires = grid.made > grid.there + 1;
+      const item = wires ? `grid.${r}.mast` : [`grid.${r}.plant`, `grid.${r}.solar`, "building.windmill"].find((q) => this.mayBuild(q as SpriteKey));
+      return { text: wires ? "The power stations make enough, but the lines are too thin. Put up power masts or a substation." : "Trains and workshops ask for {n} kW, and only {m} kW are there. Build a power station.", with: { n: Math.round(grid.asked), m: Math.round(grid.there) }, item };
+    }
     if (!homes.length && !this.hasRoom(Zone.Home)) return { text: "Paint a home zone beside a road.", item: "zone.home" };
     const dry = lacks("water");
     if (most(dry, 0.25)) return { text: "Homes have no water. Build a well near them.", item: "decor.well", at: spot(dry[0]) };
@@ -2338,6 +2377,27 @@ export class Town {
       this.pay(-GUIDE_GIFT);
       this.news.push({ kind: "good", text: "Well done! Here are {n} mon to go on with. Missions bring more.", with: { n: GUIDE_GIFT } });
     } else this.news.push({ kind: "step", text: "" });
+  }
+
+  /** Where the thing of a lesson fits, near what the player looks at. A line has two ends. */
+  lessonSpot(item: string, near: number): { from: number; to: number; tiles?: number[] } | null {
+    const { n, world } = this;
+    const line = lineOf(item);
+    const key = line ? stopOf(line) : itemOf(item) && !("ground" in itemOf(item)!) && !isCrop(item) && !item.startsWith("rail.") ? (item as SpriteKey) : null;
+    if (!key) return null;
+    const find = (at: number) => {
+      const s = this.siteFor(key, at);
+      const under = s ? tilesUnder(world, { key, facing: s.facing, x: s.x, y: s.y }) : [];
+      return under.length ? { mid: Math.floor(s!.y - footprintOf(key, s!.facing)[1] / 2) * n + Math.floor(s!.x - footprintOf(key, s!.facing)[0] / 2), under } : null;
+    };
+    const a = find(near);
+    if (!a) return null;
+    if (!line) return { from: a.mid, to: a.mid, tiles: a.under };
+    // The other end a good way off, towards the middle of the island.
+    const [x, y] = [a.mid % n, Math.floor(a.mid / n)];
+    const side = x < n / 2 ? 16 : -16;
+    const b = find(y * n + x + side) ?? find((y + (y < n / 2 ? 16 : -16)) * n + x);
+    return b && b.mid !== a.mid ? { from: a.mid, to: b.mid, tiles: [...a.under, ...b.under] } : { from: a.mid, to: a.mid, tiles: a.under };
   }
 
   /** Where the guide wants something built: the ends of a road, the corners of a zone, or one tile. */

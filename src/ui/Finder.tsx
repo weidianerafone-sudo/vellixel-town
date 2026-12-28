@@ -8,7 +8,7 @@ export type Scope = "all" | "every" | "locked";
 export type Group = "All" | "Ground" | "Buildings" | "Attractions" | "Decoration" | "Life";
 
 export const GROUPS: Record<Exclude<Group, "All">, readonly string[]> = {
-  Ground: ["Paths", "Terrain", "Nature", "Roads", "Traffic", "Transit", "Zones", "Fields"],
+  Ground: ["Paths", "Terrain", "Nature", "Roads", "Traffic", "Power and water", "Transit", "Zones", "Fields"],
   Buildings: ["Homes", "Shops", "Work", "Farms", "Public", "Skyline", "Portals", "Shrines", "Services", "Trade", "Magic", "Story"],
   Attractions: ["Leisure", "Zoo", "Rides", "Ranch", "On the water", "Dining", "Festival", "Attractions", "Restaurants"],
   Decoration: ["Decor", "Garden", "Lights", "Magic decor", "Far decor", "Nature"],

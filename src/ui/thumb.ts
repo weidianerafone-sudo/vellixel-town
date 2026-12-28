@@ -4,6 +4,7 @@ import { buildLut, MARK, R } from "../art/palette";
 import { getSprite, type SpriteKey } from "../art/registry";
 import { planOf, type Plan } from "../world/plans";
 import { quarterOf } from "../world/quarter";
+import { lineOf, stopOf } from "../world/route";
 import { bakeRegion, worldSize } from "../world/chunk";
 import { Mat, type World } from "../world/types";
 
@@ -105,6 +106,8 @@ function plotPicture(plan: Plan, max: number): Picture {
 export function picture(id: string, max: number): ImageData {
   let img = known.get(id);
   if (img) return img;
+  const line = lineOf(id);
+  if (line) return known.set(id, (img = picture(stopOf(line), max))).get(id)!;
   const item = itemOf(ZONE_PICTURE[id] ?? id);
   const plan = planOf(id);
   const p = plan ? plotPicture(plan, max) : item && "ground" in item ? groundPicture(item.ground) : spritePicture((item?.id ?? id.split("#")[0]) as SpriteKey, Number(id.split("#")[1] ?? 0));

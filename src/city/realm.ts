@@ -104,8 +104,23 @@ export const isMana = (key: SpriteKey) => key === "decor.conduit" || MANA_GIVE[k
 /** Crystals that one mana works burns in a month. */
 export const FUEL = 8;
 
+const ofEach = (id: string, n: number) => Object.fromEntries([1, 2, 3, 4].map((w) => [`grid.${w}.${id}`, n])) as Partial<Record<SpriteKey, number>>;
 /** Turning power, for the large workshops and stores. */
-export const POWER_GIVE: Partial<Record<SpriteKey, number>> = { "building.watermill": 40, "building.kiln": 90, "building.windmill": 30, "building.manaworks": 260, "tide.1.turbine": 120, "tide.2.turbine": 120, "tide.3.turbine": 120, "tide.4.turbine": 120 };
+export const POWER_GIVE: Partial<Record<SpriteKey, number>> = { "building.watermill": 40, "building.kiln": 90, "building.windmill": 30, "building.manaworks": 260, "tide.1.turbine": 120, "tide.2.turbine": 120, "tide.3.turbine": 120, "tide.4.turbine": 120, ...ofEach("solar", 120), ...ofEach("plant", 600) };
+/** What masts and substations carry, in kW. Without them only a little leaves a power station. The old mills and wheels stand in the town and need none. */
+export const CARRY: Partial<Record<SpriteKey, number>> = { ...ofEach("mast", 150), ...ofEach("substation", 600) };
+export const LINE_LEAST = 100;
+/** What trains, planes and large buildings use, in kW. */
+const DRAW: [RegExp, number][] = [
+  [/^transit\.\d\.station$/, 20], [/^transit\.\d\.(halt|metro|depot|hall)$/, 12], [/^building\.station$/, 12], [/^rail\.\d\.fast$/, 0.6], [/^rail\.\d(\.span|\.ground)?$/, 0.25],
+  [/^air\.\d\.(strip|hangar|heliport|tower)$/, 10], [/^air\.\d\.airport$/, 60], [/^air\.\d\.skyport$/, 90], [/^grid\.\d\.pump$/, 40], [/^building\.(hospital|radiotower|wheel)$/, 12], [/^building\.rocket$/, 80], [/^job\.\d\.(lab|callhall|studio)$/, 15],
+];
+const draws = new Map<string, number>();
+export function drawOf(key: SpriteKey): number {
+  let kw = draws.get(key);
+  if (kw === undefined) draws.set(key, (kw = DRAW.find(([test]) => test.test(key))?.[1] ?? 0));
+  return kw;
+}
 
 /** Magic steel that a building takes. */
 export const ORE: Partial<Record<SpriteKey, number>> = { "building.pylon": 15, "building.guild": 10, "building.dragonpad": 30, "building.magetower": 10, "building.warpstone": 20 };

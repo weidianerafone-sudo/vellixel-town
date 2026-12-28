@@ -1,3 +1,4 @@
+import { stopOf, type LineKind } from "../world/route";
 import type { Plan } from "../world/plans";
 import { towersIn } from "../art/sprites/skyline";
 import { PLOTS } from "../world/plots";
@@ -193,6 +194,7 @@ for (const { id } of ITEMS) {
   const size = worthOf(id as SpriteKey);
   if (m[1] === "transit") {
     if (m[2] === "station") SERVICES[id as SpriteKey] = { need: "ride", range: 13, price: 2600, upkeep: 60, rank: 2, share: 45 };
+    if (m[2] === "halt") SERVICES[id as SpriteKey] = { need: "ride", range: 12, price: 1500, upkeep: 38, rank: 2, share: 40 };
     if (m[2] === "metro") SERVICES[id as SpriteKey] = { need: "ride", range: 11, price: 1600, upkeep: 40, rank: 3, share: 40 };
   } else if (size >= 4) SERVICES[id as SpriteKey] = { need: "fun", range: Math.min(24, 7 + w + d), price: 130 * size, upkeep: 5 + size * 3, rank: GREAT[m[2]] ?? (size > 9 ? 3 : size > 4 ? 2 : 1) };
 }
@@ -248,6 +250,26 @@ for (const w of [1, 2, 3, 4]) {
   for (const [id, p] of Object.entries(PLACES)) SERVICES[`job.${w}.${id}` as SpriteKey] = { need: "work", range: 0, price: p.price, upkeep: p.upkeep, rank: p.rank };
   for (const [of, list] of [["care", CARE], ["air", AIR]] as const) for (const [id, { about: _, ...it }] of Object.entries(list)) SERVICES[`${of}.${w}.${id}` as SpriteKey] = it;
 }
+
+/** Power and water. What each of them carries or makes is in realm.ts. */
+const GRID: Record<string, Service & { about: string }> = {
+  plant: { need: "power", range: 0, price: 8200, upkeep: 150, rank: 3, about: "600 kW for trains and the whole town. Masts and substations carry it, and nobody wants to live beside it" },
+  solar: { need: "power", range: 0, price: 2400, upkeep: 12, rank: 2, about: "120 kW from the sun, clean and quiet. Masts and substations carry it" },
+  substation: { need: "power", range: 0, price: 1900, upkeep: 34, rank: 2, about: "Carries 600 kW from power stations into the town" },
+  mast: { need: "power", range: 0, price: 240, upkeep: 4, rank: 1, about: "Carries 150 kW from power stations into the town" },
+  pump: { need: "water", range: 30, price: 4800, upkeep: 86, rank: 3, about: "Clean water for a whole town. The pumps need 40 kW" },
+};
+for (const w of [1, 2, 3, 4]) for (const [id, { about: _, ...it }] of Object.entries(GRID)) SERVICES[`grid.${w}.${id}` as SpriteKey] = it;
+
+/** Lines that are built in one go, from stop to stop. The price is that of one stop, and the way in between is added. */
+const LINES: Record<LineKind, { label: string; rank: number; about: string }> = {
+  train: { label: "Elevated line", rank: 2, about: "Click where it begins, then each stop. Stations and track on pillars come by themselves" },
+  fast: { label: "Bullet train line", rank: 2, about: "Click where it begins, then each stop. Fast track and stations come by themselves, also over the sea" },
+  ground: { label: "Railway line", rank: 2, about: "Click where it begins, then each stop. An ordinary train on the ground, with crossings where it meets a road" },
+  bus: { label: "Bus line", rank: 1, about: "Click where it begins, then each stop. Buses follow the road, and missing road is laid" },
+  plane: { label: "Flight line", rank: 2, about: "Click the first airfield, then the next. Planes fly between them, also to other islands" },
+};
+const lines: CityItem[] = ([1, 2, 3, 4] as Realm[]).flatMap((realm) => (Object.keys(LINES) as LineKind[]).map((k): CityItem => ({ id: `line.${realm}.${k}`, label: LINES[k].label, tab: "Traffic", price: SERVICES[stopOf({ kind: k, realm })]?.price ?? 90, rank: LINES[k].rank, realm, about: LINES[k].about })));
 
 /** Life on the water. */
 const TIDE: Record<string, Omit<Service, "need"> & { need: Service["need"]; about: string }> = {
@@ -407,8 +429,8 @@ export const WORKERS = 0.5;
 export const SHOP_SHARE = 0.2;
 export const WORK_SHARE = 0.31;
 
-export type CityTab = "Roads" | "Traffic" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Far decor" | "Skyline" | "On the water" | "Attractions" | "Restaurants" | "Festival" | "Portals" | "Story" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
-export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Zones", "Services", "Leisure", "Skyline", "On the water", "Attractions", "Restaurants", "Festival", "Portals", "Trade", "Magic", "Magic decor", "Far decor", "Story", "Fields", "Nature", "Decor", "Lights", "Animals"];
+export type CityTab = "Roads" | "Traffic" | "Power and water" | "Zones" | "Services" | "Leisure" | "Trade" | "Magic" | "Magic decor" | "Far decor" | "Skyline" | "On the water" | "Attractions" | "Restaurants" | "Festival" | "Portals" | "Story" | "Fields" | "Nature" | "Decor" | "Lights" | "Animals";
+export const CITY_TABS: CityTab[] = ["Roads", "Traffic", "Power and water", "Zones", "Services", "Leisure", "Skyline", "On the water", "Attractions", "Restaurants", "Festival", "Portals", "Trade", "Magic", "Magic decor", "Far decor", "Story", "Fields", "Nature", "Decor", "Lights", "Animals"];
 
 export interface CityItem {
   id: string;
@@ -439,7 +461,8 @@ export interface CityItem {
 const ground = (id: string, tab: CityTab, price: number, rank: number, label?: string, about?: string): CityItem => ({ id, label: label ?? itemOf(id)!.label, tab, price, rank, each: true, about });
 const SERVICE_ORDER: SpriteKey[] = ["decor.well", "building.watermill", "decor.hokora", "building.shrine", "building.temple", "building.pagoda", "building.bell", "building.firetower", "decor.trashbin", "building.dump", "building.wasteyard", "building.bathhouse", "building.watchhouse", "building.magistrate", "building.clinic", "building.hospital", "building.school", "building.academy", "building.graveyard", "building.funeral"];
 const LEISURE: SpriteKey[] = ["building.gazebo", "building.hotspring", "building.park", "building.sumo", "building.theatre", "building.observatory", "building.goldhall", "building.expo", "building.radiotower", "building.wheel"];
-const TRADES: SpriteKey[] = ["building.granary", "building.relay", "building.windmill", "building.kiln", "building.castle"];
+const TRADES: SpriteKey[] = ["building.granary", "building.relay", "building.castle"];
+const POWER: SpriteKey[] = ["building.windmill", "building.kiln"];
 const TRAFFIC: SpriteKey[] = ["building.cornerpost", "building.mound", "building.tollgate", "building.kago", "building.station", "building.warpstone"];
 const QUAYS: SpriteKey[] = ["building.landing", "building.fishery", "building.harbor"];
 const MAGIC: SpriteKey[] = ["building.caravanserai", "building.moonmarket", "building.tavern", "building.grove", "building.lodge", "building.magetower", "building.guild", "decor.conduit", "building.manaworks", "building.pylon", "building.dragonpad"];
@@ -467,10 +490,10 @@ export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "
 
 /** Things of Japan that only a later age brings: 1 Meiji, 2 Showa, 3 Heisei, 4 Reiwa, 5 the future. */
 const BROUGHT: Record<1 | 2 | 3 | 4 | 5, RegExp> = {
-  1: /^(building\.(expo|station)|job\.1\.(press|bank|depot)|care\.1\.watertower|air\.1\.balloon|ground\.rail|rail\.1|transit\.1\.(station|hall|depot|tower|stand)|people\.sky10|decor\.(postbox|fountain)|rides\.1\.(carousel|circus|train|wheel|balloons|floss|helter|swings)|dining\.1\.(steak|bakery|icecream|coffee)|zoo\.1\.(great|tank|reptile)|fishing\.1\.lighthouse|festival\.1\.photo|street\.1\.news)$/,
-  2: /^(rail\.1\.fast|job\.1\.(arcade|studio)|care\.1\.ambulance|air\.1\.(strip|hangar)|people\.plane10|building\.(radiotower|subdock|subpier)|rail\.1\.tube|transit\.1\.metro|tide\.1\.(liner|marina|paddle)|people\.sky11|decor\.(vending|phonebox|playground)|light\.(neon|signal)|rides\.1\.(coaster|bumpers|cups|planes|ship)|waterpark\.1\.(?!racer|funnel|wave)\w+|dining\.1\.(buffet|juice)|zoo\.1\.safari|fishing\.1\.crane|festival\.1\.confetti|street\.1\.(telly|cooler))$/,
+  1: /^(building\.(expo|station)|job\.1\.(press|bank|depot)|care\.1\.watertower|air\.1\.balloon|ground\.rail|rail\.1|rail\.1\.ground|line\.1\.(train|ground|bus)|grid\.1\.(plant|mast|pump)|transit\.1\.(station|halt|hall|depot|tower|stand)|people\.sky10|decor\.(postbox|fountain)|rides\.1\.(carousel|circus|train|wheel|balloons|floss|helter|swings)|dining\.1\.(steak|bakery|icecream|coffee)|zoo\.1\.(great|tank|reptile)|fishing\.1\.lighthouse|festival\.1\.photo|street\.1\.news)$/,
+  2: /^(rail\.1\.fast|line\.1\.(fast|plane)|grid\.1\.substation|job\.1\.(arcade|studio)|care\.1\.ambulance|air\.1\.(strip|hangar)|people\.plane10|building\.(radiotower|subdock|subpier)|rail\.1\.tube|transit\.1\.metro|tide\.1\.(liner|marina|paddle)|people\.sky11|decor\.(vending|phonebox|playground)|light\.(neon|signal)|rides\.1\.(coaster|bumpers|cups|planes|ship)|waterpark\.1\.(?!racer|funnel|wave)\w+|dining\.1\.(buffet|juice)|zoo\.1\.safari|fishing\.1\.crane|festival\.1\.confetti|street\.1\.(telly|cooler))$/,
   3: /^(job\.1\.callhall|care\.1\.recycling|air\.1\.(tower|heliport|airport)|people\.plane1[123]|building\.wheel|tide\.1\.turbine|rail\.1\.span|people\.sky12|rides\.1\.(drop|flume|arcade)|waterpark\.1\.(racer|funnel|wave)|street\.1\.(bikes|map))$/,
-  4: /^(job\.1\.lab|building\.rocket|people\.sky13|street\.1\.(charger|screen|lockers|courier))$/,
+  4: /^(job\.1\.lab|grid\.1\.solar|building\.rocket|people\.sky13|street\.1\.(charger|screen|lockers|courier))$/,
   5: /^(air\.1\.skyport|street\.1\.(hologram|drones|floater|capsule|watcher))$/,
 };
 export function eraOf(id: string): number | undefined {
@@ -494,6 +517,7 @@ const outings: CityItem[] = ITEMS.flatMap((i): CityItem[] => {
     const sort = i.id.split(".")[2];
     if (sort === "span") return [{ ...base, tab: "Traffic", price: 160, rank: 2, about: "No pillars: it climbs up from an elevated track and crosses over houses and roads" }];
     if (sort === "fast") return [{ ...base, tab: "Traffic", price: 180, rank: 2, about: "Twice as fast. Drag it over land or right across the water to another island, with a station at each end" }];
+    if (sort === "ground") return [{ ...base, tab: "Traffic", price: 40, rank: 2, about: "An ordinary train on the ground. Roads cross it, and everybody waits while a train passes" }];
     if (sort === "tube") return [{ ...base, tab: "Traffic", price: 120, rank: 3, about: "Runs below everything. It joins two metro entrances, and shows only while you work on it" }];
     return [{ ...base, tab: "Traffic", price: 70, rank: 2, about: "On pillars, over streets and over water. Trains run once a station joins it" }];
   }
@@ -502,9 +526,10 @@ const outings: CityItem[] = ITEMS.flatMap((i): CityItem[] => {
   if (kind === "job") return [{ ...base, tab: "Zones", price: s!.price, rank: s!.rank, about: PLACES[sort].about }];
   if (kind === "care") return [{ ...base, tab: "Services", price: s!.price, rank: s!.rank, about: CARE[sort].about }];
   if (kind === "air") return [{ ...base, tab: "Traffic", price: s!.price, rank: s!.rank, about: AIR[sort].about }];
+  if (kind === "grid") return [{ ...base, tab: "Power and water", price: s!.price, rank: s!.rank, about: GRID[sort].about }];
   if (kind === "tide") return [{ ...base, tab: "On the water", price: s?.price ?? 60 * w * d, rank: s?.rank ?? 0, about: tideAbout(i.id) }];
   if (kind === "tower") return [{ ...base, tab: "Skyline", price: s!.price, rank: s!.rank, about: "A landmark that everybody sees: fun around it, and guests who come for the view" }];
-  const about = kind === "transit" && i.id.endsWith(".metro") ? "Trains below the streets. Join two of these with a tunnel" : s?.need === "ride" ? "Trains above the streets take the crowds off the roads" : s ? "Fun for a district, guests, and goods for your collection" : undefined;
+  const about = kind === "transit" && i.id.endsWith(".metro") ? "Trains below the streets. Join two of these with a tunnel" : kind === "transit" && i.id.endsWith(".halt") ? "Trains on the ground stop here. Join two of these with railway track" : s?.need === "ride" ? "Trains above the streets take the crowds off the roads" : s ? "Fun for a district, guests, and goods for your collection" : undefined;
   return [{ ...base, tab: kind === "transit" ? "Traffic" : kind === "dining" ? "Restaurants" : kind === "festival" ? "Festival" : kind === "fishing" ? "On the water" : "Attractions", price: s?.price ?? 45 * w * d, rank: s?.rank ?? 1, about }];
 });
 
@@ -523,11 +548,11 @@ const ABOUT: Partial<Record<SpriteKey, string>> = {
   "building.park": "Pond, bridge and trees", "building.sumo": "Wrestlers draw a crowd", "building.theatre": "Plays for a whole town", "building.observatory": "Visitors come to see the stars", "building.goldhall": "Visitors come from everywhere",
   "building.expo": "All the wonders of steam under one roof", "building.radiotower": "The whole region listens to your town", "building.wheel": "Fun for a whole town, with a view", "building.rocket": "Leads above the clouds", "building.subpier": "Stands at the sea, with a submarine that dives to the domes on the sea floor", "building.subdock": "Submarines dive to the domes on the sea floor",
   "building.fishery": "Fish for 70 people, beside water", "building.relay": "Travellers bring money to shops", "building.harbor": "Ships sell what workshops make, beside water",
-  "building.windmill": "30 power without smoke", "building.kiln": "90 power, but it smokes",
+  "building.windmill": "30 kW without smoke", "building.kiln": "90 kW, but it smokes",
   "building.cornerpost": "Crossings nearby pass twice as many", "building.mound": "A roundabout with its ring of road", "building.tollgate": "Earns from everyone on the road beside it",
   "building.kago": "A quarter of the trips nearby leave the road", "building.landing": "Boats take 40% of the trips, beside water", "building.station": "Takes 60% of the trips. Join two with rails", "building.warpstone": "Takes 75% of the trips. Needs mana",
   "building.moongate": "Opens the way to the magic world", "building.caravanserai": "One more kind of goods through the gate", "building.moonmarket": "Folk of both worlds trade and have fun",
-  "building.dragonpad": "Dragon couriers: two more goods, and wild dragons stay away", "building.manaworks": "160 mana and 260 power from crystals", "decor.conduit": "Carries mana 7 tiles further",
+  "building.dragonpad": "Dragon couriers: two more goods, and wild dragons stay away", "building.manaworks": "160 mana and 260 kW from crystals", "decor.conduit": "Carries mana 7 tiles further",
   "building.tavern": "45 dwarfs settle here", "building.grove": "40 elves settle here", "building.lodge": "45 beastfolk settle here", "building.magetower": "24 mages settle here", "building.guild": "Adventurers fight what comes out of rifts",
   "building.pylon": "A dome against monsters and dragons. Needs mana",
 };
@@ -548,6 +573,7 @@ export const CITY_ITEMS: CityItem[] = ([
   ground("ground.board", "Roads", ROAD[Mat.Board]!.price, 2, "Raised road", "Runs above crossings, also over water"),
   ground("ground.rail", "Traffic", TRACK[Mat.Rail]!.price, 4, "Tram rails", "Joins tram stations"),
   ground("ground.lane", "Traffic", TRACK[Mat.Lane]!.price, 3, "Caravan lane", "Keeps caravans off the roads"),
+  ...lines,
   { id: "zone.home", label: "Homes", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "People live here" },
   { id: "zone.shop", label: "Shops", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Trade and food" },
   { id: "zone.work", label: "Workshops", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Work for many" },
@@ -555,7 +581,7 @@ export const CITY_ITEMS: CityItem[] = ([
   { id: "zone.none", label: "Clear zone", tab: "Zones", price: 0, rank: 0, each: true, about: "Empty tiles only" },
   ...outings.filter((i) => i.tab === "Zones"),
   ...PLOTS.map((p): CityItem => ({ id: `plan.${p.id}`, label: p.label, tab: "Zones", price: plotPrice(p), rank: 0, about: p.about })),
-  ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Portals", PORTALS], ["Trade", TRADES], ["On the water", QUAYS], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id] }))),
+  ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Portals", PORTALS], ["Trade", TRADES], ["Power and water", POWER], ["On the water", QUAYS], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id] }))),
   ...PRIZES.map((id, i): CityItem => ({ id, label: defOf(id).label, tab: "Story", price: 250, rank: 0, chapter: i + 1, about: "Everybody around it is proud" })),
   { id: "building.sunaltar", label: defOf("building.sunaltar").label, tab: "Story", price: 30000, rank: 5, sun: true, about: "Brings the sun back above the clouds" },
   ground("ground.paddy", "Fields", RICE.price, 0, undefined, "Feeds 5 people a tile"),

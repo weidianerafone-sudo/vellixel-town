@@ -62,7 +62,7 @@ const LANE = 0.2;
 export const MOST = 150;
 
 /** On foot, looking over a plot, in a caravan, on rails, or something that came out of a rift. */
-type Gait = "field" | "play" | "walk" | "plan" | "caravan" | "tram" | "haunt" | "mob" | "errand" | "pet" | "stall" | "air" | "gift" | "foe" | "sail" | "shoal";
+type Gait = "field" | "play" | "walk" | "plan" | "caravan" | "tram" | "haunt" | "mob" | "errand" | "pet" | "stall" | "air" | "gift" | "foe" | "sail" | "shoal" | "steps";
 
 export interface Passer {
   key: SpriteKey;
@@ -140,6 +140,8 @@ export class Crowd {
         p.late -= (p.pace * dt) / TILE;
         continue;
       }
+      // A train passes.
+      if (this.closed?.size && p.t > 0.2 && p.t < 0.45 && this.closed.has(p.path[p.i + 1]) && !this.closed.has(p.path[p.i])) continue;
       p.t += (p.pace * dt) / TILE;
       if (p.t < 1) continue;
       p.t -= 1;
@@ -353,6 +355,9 @@ export class Crowd {
     const [x, y] = along(n, p.path[p.i - 1] ?? null, a, b, p.path[p.i + 2] ?? null, p.t, p.gait === "tram" ? 0 : LANE);
     return [x, y, Math.round(lift)];
   }
+
+  /** Level crossings where a train passes. */
+  closed: ReadonlySet<number> | null = null;
 
   clear(): void {
     this.all.length = 0;

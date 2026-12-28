@@ -278,6 +278,58 @@ export interface PieceOptions {
 
 const K = [SHADOW_DIR[0] * 0.75, SHADOW_DIR[1] * 0.75];
 
+/** Draws a small thing turned by an eighth: its length lies across the screen, or runs straight down it. Only boxes, fields, dots, lines and round solids turn along. */
+export class Slant extends Pen {
+  constructor(private readonly pen: Pen, private readonly across: boolean) {
+    super(pen.c, false);
+  }
+  override at(x: number, y: number, z: number): [number, number] {
+    return this.across ? [Math.round(x * Math.SQRT2), Math.round(y * Math.SQRT1_2 - z)] : [Math.round(-y * Math.SQRT2), Math.round(x * Math.SQRT1_2 - z)];
+  }
+  override cast(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
+    // Pieces of it, laid along the slanted way.
+    const steps = Math.max(1, Math.round((x1 - x0) / 5));
+    const half = Math.max(1, (y1 - y0) / 2);
+    for (let i = 0; i < steps; i++) {
+      const [t, e] = [x0 + ((i + 0.5) * (x1 - x0)) / steps, (y0 + y1) / 2];
+      const [x, y] = this.across ? [(t + e) * Math.SQRT1_2, (e - t) * Math.SQRT1_2] : [(t - e) * Math.SQRT1_2, (t + e) * Math.SQRT1_2];
+      this.pen.cast(x - half, y - half, z0, x + half, y + half, z1);
+    }
+  }
+  override box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, ramp: Ramp, s: number, paint?: FacePaint): void {
+    this.cast(x0, y0, z0, x1, y1, z1);
+    const { across } = this;
+    const face: Face = across ? "left" : "right";
+    const slot = (f: Face, a: number, z: number) => paint?.(f, a, z) || pick(ramp, f === "top" ? s + 1 : f === "left" ? s : s - 1);
+    // Width runs over the screen, depth down it.
+    const [a0, a1, b0, b1] = across ? [x0, x1, y0, y1] : [-y1, -y0, x0, x1];
+    for (let sx = Math.round(a0 * Math.SQRT2); sx < Math.round(a1 * Math.SQRT2); sx++) {
+      const a = Math.min(a1 - 0.01, Math.max(a0, (sx + 0.5) / Math.SQRT2));
+      const [top, edge] = [Math.round(b0 * Math.SQRT1_2), Math.round(b1 * Math.SQRT1_2)];
+      for (let sy = top; sy < edge; sy++) {
+        const b = Math.min(b1 - 0.01, Math.max(b0, (sy + 0.5) * Math.SQRT2));
+        this.c.set(sx, sy - z1, across ? slot("top", Math.floor(a), Math.floor(b)) : slot("top", Math.floor(b), Math.floor(-a)));
+      }
+      for (let z = z0; z < z1; z++) this.c.set(sx, edge - z - 1, slot(face, across ? Math.floor(a) : Math.floor(-a), Math.floor(z)));
+    }
+  }
+  override field(x0: number, x1: number, y0: number, y1: number, z: (x: number, y: number) => number, thick: number, paint: (x: number, y: number, down: number) => number): void {
+    const { across } = this;
+    const [a0, a1, b0, b1] = across ? [x0, x1, y0, y1] : [-y1, -y0, x0, x1];
+    for (let b = b0; b < b1; b += 0.5)
+      for (let sx = Math.round(a0 * Math.SQRT2); sx < a1 * Math.SQRT2; sx++) {
+        const a = (sx + 0.5) / Math.SQRT2;
+        const [x, y] = across ? [Math.floor(a), Math.floor(b)] : [Math.floor(b), Math.floor(-a)];
+        const h = z(x, y);
+        if (Number.isNaN(h)) continue;
+        for (let d = thick - 1; d >= 0; d--) {
+          const slot = paint(x, y, d);
+          if (slot) this.c.set(sx, Math.floor(b * Math.SQRT1_2 - h) + d - 1, slot);
+        }
+      }
+  }
+}
+
 /** The shadow of some solids. Each one is only looked at where its shadow can fall. */
 function castShadow(solids: Solid[], w: number, h: number, ox: number, oy: number, flip: number, ax: number, ay: number) {
   const best = new Float32Array(w * h);

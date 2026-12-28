@@ -407,6 +407,16 @@
   display: none;
 }
 
+.pointer {
+  animation: ring 1.1s steps(2) infinite;
+}
+
+@keyframes ring {
+  50% {
+    border-color: #d95763;
+  }
+}
+
 .pointer i {
   position: absolute;
   left: 50%;
@@ -1621,9 +1631,27 @@
   color: #373b60;
 }
 
-.teach b {
+.line.teach b {
   color: #95243b;
   font-weight: 400;
+}
+
+.teach .next {
+  display: block;
+  margin-top: 2px;
+  color: #95243b;
+  font-style: normal;
+}
+
+.teach .next::before {
+  content: "";
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-right: 6px;
+  border: 5px solid transparent;
+  border-left: 7px solid #95243b;
+  border-right: 0;
 }
 
 .line.teach button {

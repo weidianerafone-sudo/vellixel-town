@@ -9,6 +9,8 @@ export default function Pointer({ at }: { at: string[] }) {
   useEffect(() => {
     let frame = 0;
     let last: Element | null = null;
+    let tries = 0;
+    let since = 0;
     const step = () => {
       frame = requestAnimationFrame(step);
       const el = ref.current!;
@@ -17,7 +19,15 @@ export default function Pointer({ at }: { at: string[] }) {
       if (!found) return;
       if (found !== last) {
         last = found;
-        found.scrollIntoView({ block: "nearest", inline: "nearest" });
+        tries = 0;
+        since = -1000;
+      }
+      // A menu that has just opened scrolls to its own tab first, so look again whether the goal really shows.
+      if (tries < 4 && performance.now() - since > 350) {
+        [tries, since] = [tries + 1, performance.now()];
+        const q = found.getBoundingClientRect();
+        const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        if (!top || !found.contains(top)) found.scrollIntoView({ block: "nearest", inline: "center" });
       }
       // The frame lies in the menus, which may be drawn larger.
       const { ui } = useOptions.getState();

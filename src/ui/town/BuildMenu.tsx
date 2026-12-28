@@ -3,7 +3,7 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react"
 import { create } from "zustand";
 import { CITY_ITEMS, CITY_TABS, cityItem, RANKS, type CityItem, type CityTab } from "../../city/rules";
 import { shortName } from "../../art/catalog";
-import { EPOCHS } from "../../city/eras";
+import { cardNow, EPOCHS, type Age } from "../../city/eras";
 import { number, tr } from "../../i18n";
 import { useIsland } from "../../state/store";
 import css from "../hud.module.css";
@@ -21,7 +21,7 @@ export const showTab = (item: string) => useTab.setState({ tab: cityItem(item)?.
 
 const COLOUR: Record<string, string> = { "zone.home": t.homes, "zone.shop": t.shops, "zone.work": t.works, "zone.farm": t.farms };
 
-function Card({ item, rank, money, chapter, era, sun }: { item: CityItem; rank: number; money: number; chapter: number; era: number; sun: boolean }) {
+function Card({ item, face, rank, money, chapter, era, sun }: { item: CityItem; face: string; rank: number; money: number; chapter: number; era: number; sun: boolean }) {
   const on = useIsland((s) => s.item === item.id);
   const from = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
@@ -70,8 +70,8 @@ function Card({ item, rank, money, chapter, era, sun }: { item: CityItem; rank: 
         }
       }}
     >
-      <span className={css.picture}><Thumb id={item.id} /></span>
-      <span className={css.label}>{COLOUR[item.id] && <i className={`${t.swatch} ${COLOUR[item.id]}`} />}{tr(shortName(item.id, item.label))}</span>
+      <span className={css.picture}><Thumb id={face} /></span>
+      <span className={css.label}>{COLOUR[item.id] && <i className={`${t.swatch} ${COLOUR[item.id]}`} />}{tr(face === item.id ? shortName(item.id, item.label) : item.label)}</span>
       {locked ? <span className={t.locked}><Icon name="lock" size={16} />{!kept ? tr("Keepsake") : beast ? `${won} / ${item.wins}` : dark ? tr("Cloud Kingdom") : early ? tr(EPOCHS[item.era!].name) : told ? tr(RANKS[item.rank].name) : tr("Chapter {n}", { n: item.chapter! })}</span> : <span className={`${t.price} ${item.price > money ? t.minus : ""}`}>{item.price ? tr(item.each ? "{n} a tile" : "{n} mon", { n: item.price }) : tr("Free")}</span>}
     </button>
   );
@@ -89,7 +89,9 @@ export default function BuildMenu({ rank, money, sandbox, chapter, era, sun }: {
   const { text, scope, group } = useFinder();
   const paddy = useIsland((s) => s.town?.paddyPrice);
   // Seedlings are cheap in spring.
-  const items = CITY_ITEMS.map((i) => (i.id === "ground.paddy" && paddy ? { ...i, price: paddy } : i)).filter((i) => !i.old && (!i.realm || i.realm === world) && (scope === "all" || (scope === "every") === !i.realm) && inGroup(group, i.tab));
+  // A card shows what stands on the island after a click, so it changes with the age.
+  const now = useIsland((s) => (s.joy?.realm === 1 ? (s.town?.era.now ?? 0) : 0)) as Age;
+  const items = CITY_ITEMS.map((i) => { const c = cardNow(i.id, now); return { ...i, ...(c.label ? { label: c.label } : {}), face: c.face, ...(i.id === "ground.paddy" && paddy ? { price: paddy } : {}) }; }).filter((i) => !i.old && (!i.realm || i.realm === world) && (scope === "all" || (scope === "every") === !i.realm) && inGroup(group, i.tab));
   const kinds = CITY_TABS.filter((c) => items.some((i) => i.tab === c));
   const shown = kinds.includes(tab) ? tab : (kinds[0] ?? tab);
   const wish = text.trim();
@@ -127,7 +129,7 @@ export default function BuildMenu({ rank, money, sandbox, chapter, era, sun }: {
       <Finder count={wish || group === "All" ? found.length : items.length} />
       <Scroller key={`${shown}-${wish}-${scope}`} className={`${css.cards} ${t.cards}`} id="cards" role="tabpanel" aria-labelledby={`tab-${shown}`}>
         {!found.length && <p className={css.aside}>{tr("Nothing fits. Try another word or filter.")}</p>}
-        {found.slice(0, wish ? FOUND : undefined).map((i) => <Card key={i.id} item={i} rank={sandbox ? 99 : rank} money={sandbox ? Infinity : money} chapter={sandbox ? 99 : chapter} era={sandbox ? 99 : era} sun={sandbox || sun} />)}
+        {found.slice(0, wish ? FOUND : undefined).map((i) => <Card key={i.id} item={i} face={i.face} rank={sandbox ? 99 : rank} money={sandbox ? Infinity : money} chapter={sandbox ? 99 : chapter} era={sandbox ? 99 : era} sun={sandbox || sun} />)}
       </Scroller>
       {carried && <Dragged id={carried} />}
     </section>

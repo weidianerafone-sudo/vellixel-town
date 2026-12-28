@@ -103,11 +103,11 @@ export function canPlace(world: World, o: Spot, ignore?: number): Verdict {
   const footing = footingOf(o.key);
   if (footing === "land" && tiles.some((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs dry land" };
   if (footing === "water" && tiles.some((k) => !isWet(world.mat[k]))) return { ok: false, why: "Needs water" };
-  if (footing === "track" && !world.objects.some((q) => (/^rail\.\d(\.span|\.fast)?$/.test(q.key) || /^transit\.\d\.station$/.test(q.key)) && tilesUnder(world, q).includes(tiles[0]))) return { ok: false, why: "Trains stand on elevated tracks" };
+  if (footing === "track" && !world.objects.some((q) => (/^rail\.\d(\.span|\.fast|\.ground)?$/.test(q.key) || /^transit\.\d\.(station|halt)$/.test(q.key)) && tilesUnder(world, q).includes(tiles[0]))) return { ok: false, why: "Trains stand on tracks" };
   const { box } = standing(world, o);
   const clears: Placed[] = [];
   for (const q of world.objects) {
-    if (isOver(q.key) && !(isSpan(q.key) && (/^rail\./.test(o.key) || TALL.test(o.key)))) continue;
+    if (isOver(q.key) && !(isSpan(q.key) && (/^rail\.\d(\.fast)?$/.test(o.key) || TALL.test(o.key)))) continue;
     if (q.id === ignore || Math.abs(q.x - o.x) > FAR || Math.abs(q.y - o.y) > FAR) continue;
     if (!overlap(box, standing(world, q).box) || (footing === "track" && !q.key.startsWith("people."))) continue;
     if (isPlant(q.key) && !isPlant(o.key)) clears.push(q);

@@ -1,6 +1,6 @@
 import { REVELS } from "../joy/revels";
 import type { Realm } from "../joy/goods";
-import { isSpan, linkedMetros, STATION, rowOf, tracksOf } from "../world/rails";
+import { isSpan, meets, STATION, rowOf, tracksOf } from "../world/rails";
 import { linkedFerries } from "../world/shores";
 import { PART_IDS } from "./abyss";
 import type { Town } from "./town";
@@ -76,20 +76,20 @@ export const many = (test: RegExp) => (t: Town) => {
 };
 
 /** Lines above the ground: how many stations and floating tiles the best of them has. */
-function lines(t: Town): { stations: number; spans: number }[] {
+function lines(t: Town): { stations: number; spans: number; low: boolean }[] {
   const { world } = t;
   const n = world.size;
   const tracks = tracksOf(world);
   const left = new Set(tracks.keys());
   const stops = world.objects.filter((o) => STATION.test(o.key)).map((o) => rowOf(world, o)[0]);
   const spans = new Set(world.objects.filter((o) => isSpan(o.key)).map((o) => Math.floor(o.y) * n + Math.floor(o.x)));
-  const out: { stations: number; spans: number }[] = [];
+  const out: { stations: number; spans: number; low: boolean }[] = [];
   for (const from of tracks.keys()) {
     if (!left.delete(from)) continue;
     const line = [from];
-    for (const k of line) for (const d of [1, -1, n, -n]) if (Math.abs(world.level[k + d] - world.level[k]) <= 1 && left.delete(k + d)) line.push(k + d);
+    for (const k of line) for (const d of [1, -1, n, -n]) if (meets(world, tracks, k, k + d) && left.delete(k + d)) line.push(k + d);
     const on = new Set(line);
-    out.push({ stations: stops.filter((k) => on.has(k)).length, spans: line.filter((k) => spans.has(k)).length });
+    out.push({ stations: stops.filter((k) => on.has(k)).length, spans: line.filter((k) => spans.has(k)).length, low: tracks.get(from)! < 0 });
   }
   return out;
 }
@@ -97,7 +97,10 @@ function lines(t: Town): { stations: number; spans: number }[] {
 export const joined = (t: Town) => lines(t).reduce((s, l) => s + (l.stations > 1 ? l.stations : 0), 0);
 /** Tiles of floating track on lines with a station. */
 export const floats = (t: Town) => lines(t).reduce((s, l) => s + (l.stations ? l.spans : 0), 0);
-export const metros = (t: Town) => linkedMetros(t.world).size;
+/** Kilowatts that reach the town. */
+export const watts = (t: Town) => Math.round(t.flow.grid.there);
+/** Stations on the ground that rails join to another one. */
+export const grounded = (t: Town) => lines(t).reduce((s, l) => s + (l.low && l.stations > 1 ? l.stations : 0), 0);
 export const ferries = (t: Town) => linkedFerries(t.world).size;
 /** Shoals that were caught by hand. */
 export const nets = (t: Town) => t.world.joy?.caught ?? 0;
@@ -187,9 +190,17 @@ export const LESSONS: Lesson[] = [
     s("dining.{r}.ramen", 1, built("dining.{r}.ramen", "dining.{r}.sushi", "dining.{r}.steak"), "A large kitchen gives a whole district something to look forward to."),
     s("dining.{r}.bakery", 6, kinds("dining"), "Six kitchens: that is what guests tell their friends about."),
   ] },
-  { id: "metro", name: "Trains below the streets", about: "Metro entrances and tunnels", face: "transit.{r}.metro", rank: 3, gift: 1200, steps: [
-    s("transit.{r}.metro", 2, built("transit.{r}.metro"), "Where there is no room left, trains go underground. Build two metro entrances, some way apart."),
-    s("rail.{r}.tube", 2, metros, "Now join them with the railway tunnel. Drag it right below houses and roads. Tunnels only show while you work on them, or when you press the eye."),
+  { id: "line", name: "A railway in one go", about: "Stations and rails from place to place, with as many stops as you like", face: "transit.{r}.halt", rank: 2, gift: 900, steps: [
+    s("line.{r}.ground", 2, grounded, "Take the railway line. Click where it begins, then where it should stop next. Rails and stations come by themselves. The green tick builds it all."),
+    s("line.{r}.ground", 3, grounded, "One more stop! Take the line again, click a station that stands already, and then a new place. Watch the people get off when the train comes in."),
+  ] },
+  { id: "bus", name: "A bus for everybody", about: "Buses from stop to stop on the roads", face: "transit.{r}.shelter", rank: 1, gift: 400, steps: [
+    s("line.{r}.bus", 2, built("transit.{r}.shelter"), "Take the bus line and click two or more places beside your roads. A shelter comes to each, and buses go from one to the next."),
+  ] },
+  { id: "power", name: "Power for the town", about: "Power stations, masts and substations", face: "grid.{r}.plant", rank: 3, gift: 1200, steps: [
+    s("grid.{r}.plant", 1, (t, r) => built("grid.{r}.plant", "grid.{r}.solar")(t, r), "Trains, airfields and tall workshops need electricity. Build a power station, a little away from the homes."),
+    s("grid.{r}.mast", 3, built("grid.{r}.mast"), "Its power has to get into town. Each mast carries 150 kW, so put up three of them."),
+    s("grid.{r}.substation", 1, built("grid.{r}.substation"), "A substation carries as much as four masts. Under Town hall you see how many kW there are, and how many are asked for."),
   ] },
   { id: "tram", name: "Trams in the street", about: "Rails on the road for the later ages", face: "building.station", rank: 4, gift: 1500, steps: [
     s("building.station", 2, built("building.station"), "A tram runs on the ground, between the houses. It needs two stations."),

@@ -5,7 +5,7 @@ import { tradeOf } from "./mana";
 import { KINS, type Land as Place } from "./realm";
 import { REALM_IDS, realmOf, type Realm } from "../joy/goods";
 import { PART_IDS } from "./abyss";
-import { beasts, built, ferries, floats, held, joined, kinds, many, metros, nets, sorts, stars, tally } from "./lessons";
+import { beasts, built, ferries, floats, held, joined, kinds, many, grounded, nets, sorts, stars, tally, watts } from "./lessons";
 import type { Town } from "./town";
 
 /** One lesson for a new player. It ends by doing the thing, never by pressing "next". */
@@ -214,7 +214,7 @@ const fun = (r: Realm): Quest[] => {
     q("afloat12", "Residents want a floating town: {n} things on the water", 12, kinds("tide"), 2500, "tide.{r}.teahouse"),
     q("ferries5", "Residents want ferries everywhere: join {n} piers", 5, ferries, 1800, "tide.{r}.ferry"),
     q("star6", "Residents want great festivals: earn {n} stars", 6, stars, 1500, "festival.{r}.photo"),
-    q("dig2", "Residents want a metro: join {n} entrances with a tunnel", 2, metros, 1500, "transit.{r}.metro"),
+    q("dig2", "Residents want a railway: join {n} stations on the ground", 2, grounded, 1500, "line.{r}.ground"),
     q("mount1", "Couriers want something to ride: give a mount to {n} of them", 1, (t) => Object.keys(joy(t)?.mounts ?? {}).length, 1000, "ranch.{r}.stable"),
     q("zoo8", "Residents want to see {n} kinds of animals", 8, beasts, 2500, "zoo.{r}.great"),
     q("ride10", "Residents want to splash: open {n} things in a water park", 10, kinds("waterpark"), 2500, "waterpark.{r}.wave"),
@@ -224,7 +224,12 @@ const fun = (r: Realm): Quest[] => {
     q("jobs10", "Residents want new kinds of work: open {n} offices, studios or stands", 10, kinds("job"), 3000, "job.{r}.bank"),
     q("fly5", "Residents want to fly: build {n} things for the air", 5, kinds("air"), 9000, "air.{r}.airport"),
     q("line4", "Residents want trains: join {n} elevated stations", 4, joined, 3000, "transit.{r}.station"),
-    q("dig4", "Residents want a metro: join {n} entrances with a tunnel", 4, metros, 3500, "transit.{r}.metro"),
+    q("dig4", "Residents want a railway: join {n} stations on the ground", 4, grounded, 3500, "line.{r}.ground"),
+    q("bus3", "Residents want to ride a bus: put up {n} stops", 3, built("transit.{r}.shelter"), 700, "line.{r}.bus"),
+    q("watt300", "Residents want light and trains: bring {n} kW into the town", 300, watts, 2000, "grid.{r}.plant"),
+    q("mast5", "The electricians ask for {n} power masts", 5, built("grid.{r}.mast"), 1200, "grid.{r}.mast"),
+    q("pump1", "Residents want clean water from the tap: build {n} waterworks", 1, built("grid.{r}.pump"), 2500, "grid.{r}.pump"),
+    q("watt1200", "Residents want light and trains: bring {n} kW into the town", 1200, watts, 8000, "grid.{r}.substation"),
     q("hold5", "Residents want to dance: hold all {n} festivals of this world", 5, held, 4000, "festival.{r}.stage"),
     q("craft6", "Residents want work: open {n} workshops", 6, kinds("craft"), 3000, "craft.{r}.weave"),
     q("shop50", "Residents want {n} shops", 50, open(Zone.Shop), 3000, "zone.shop"),
