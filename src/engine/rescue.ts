@@ -4,6 +4,8 @@ import { AID_KEY, JOBS, rescue, type Alarm, type Car } from "../city/desk";
 import type { Town } from "../city/town";
 import { realmOf } from "../joy/goods";
 import { LEVEL_H } from "../art/iso";
+import { tr } from "../i18n";
+import type { IslandState } from "../state/store";
 import type { Camera } from "./camera";
 import type { Extra } from "./parade";
 import { along } from "./way";
@@ -15,13 +17,28 @@ const PROP: Partial<Record<Alarm["sort"], SpriteKey>> = { pipe: "fx.spout", hole
 
 const born = (key: SpriteKey, variant = 0): Extra => ({ key, variant, pace: 0, path: [0, 0], gait: "air", yard: false, i: 0, t: 0, run: 0, facing: 0, spot: [0, 0, 0], frame: 0 });
 
+/** A sign over the town: an emergency with a clock, or damage and trouble that waits for the mayor. */
+export interface Pin {
+  key: string;
+  id?: number;
+  at: number;
+  lot?: number;
+  state: Alarm["state"];
+  sort: string;
+  /** Part of the time that is left. */
+  share: number;
+  late: boolean;
+  aid?: Car["aid"];
+}
+type Shown = Pick<IslandState, "call" | "aiming" | "set">;
+
 export class Rescue {
   all: Extra[] = [];
   private kept = new Map<string, Extra>();
-  private pins = new Map<number, HTMLButtonElement>();
+  private pins = new Map<string, HTMLButtonElement>();
   private layer = document.createElement("div");
 
-  constructor(host: HTMLElement, private act: (id: number, seen: boolean) => void) {
+  constructor(host: HTMLElement, private act: (pin: Pin, away: boolean) => void) {
     this.layer.className = "vellixel-pins";
     host.appendChild(this.layer);
   }
@@ -101,41 +118,59 @@ export class Rescue {
     for (const [k, e] of this.kept) if (!names.has(e)) this.kept.delete(k);
   }
 
-  /** The clocks. They stay inside the window, so that nothing burns unseen. `top` tells how high a place is, in world pixels. */
-  place(town: Town | null, cam: Camera, size: { w: number; h: number }, top: (a: Alarm) => { x: number; y: number }, hidden: boolean): void {
-    const list = town && !hidden ? town.desk.alarms : [];
-    for (const [id, el] of this.pins) if (!list.some((a) => a.id === id)) {
+  /** The signs over the places in need, and the text box of the one that was pressed. They stay inside the window, so that nothing burns unseen. */
+  place(list: Pin[], s: Shown, cam: Camera, size: { w: number; h: number }, top: (a: Pin) => { x: number; y: number }, hidden: boolean): void {
+    if (hidden) list = [];
+    for (const [key, el] of this.pins) if (!list.some((a) => a.key === key)) {
       el.remove();
-      this.pins.delete(id);
+      this.pins.delete(key);
     }
+    // What is over closes its box, and nobody waits for a help that has nowhere to go.
+    if (s.call && !list.some((a) => a.key === s.call)) s.set({ call: null });
+    if (s.aiming && !list.some((a) => a.state === "open" && a.aid === s.aiming)) s.set({ aiming: null });
     if (!list.length) return;
     const k = cam.scale / (window.devicePixelRatio || 1);
     const small = size.w < 760;
-    const [mx, up, low] = small ? [84, 230, 150] : [150, 250, 150];
+    const [mx, up, low] = small ? [84, 190, 150] : [150, 200, 150];
     for (const a of list) {
-      let el = this.pins.get(a.id);
+      let el = this.pins.get(a.key);
       if (!el) {
         const made = document.createElement("button");
         made.type = "button";
-        made.dataset.alarm = String(a.id);
-        made.tabIndex = -1;
-        made.append(document.createElement("b"));
-        made.addEventListener("click", () => this.act(a.id, !made.dataset.away));
+        made.dataset.pin = a.key;
+        made.dataset.sort = a.sort;
+        made.append(document.createElement("b"), document.createElement("i"));
         this.layer.appendChild(made);
-        this.pins.set(a.id, (el = made));
+        this.pins.set(a.key, (el = made));
       }
+      el.onclick = () => this.act(a, !!this.pins.get(a.key)?.dataset.away);
+      const name = a.id === undefined ? "" : JOBS[a.sort as Alarm["sort"]].name;
+      el.ariaLabel = name ? tr(name) : tr("Something happened here");
       const p = top(a);
-      const [x, y] = [(p.x - cam.left) * k, (p.y - cam.top) * k];
+      // Two signs over the same station hang side by side.
+      const beside = list.filter((q) => q.at === a.at);
+      const [x, y] = [(p.x - cam.left) * k + (beside.indexOf(a) - (beside.length - 1) / 2) * 52, (p.y - cam.top) * k];
       const [cx, cy] = [Math.max(mx, Math.min(size.w - mx, x)), Math.max(up, Math.min(size.h - low, y))];
-      if (Math.hypot(cx - x, cy - y) > 30) el.dataset.away = "1";
-      else delete el.dataset.away;
-      el.dataset.state = a.state;
-      el.dataset.sort = a.sort;
-      if (a.left < 12) el.dataset.late = "";
-      const text = a.state === "open" ? String(Math.ceil(a.left)) : a.state === "coming" ? "..." : "+";
-      if (el.firstChild!.textContent !== text) el.firstChild!.textContent = text;
-      el.style.setProperty("--left", `${Math.round((a.state === "open" ? a.left / a.of : 1) * 360)}deg`);
+      const mark = (what: string, on: boolean) => (on ? (el!.dataset[what] = "") : delete el!.dataset[what]);
+      mark("away", Math.hypot(cx - x, cy - y) > 30);
+      mark("late", a.late && a.state === "open");
+      mark("target", !!s.aiming && a.aid === s.aiming && a.state === "open");
+      mark("open", s.call === a.key);
+      el.firstChild!.textContent ||= "!";
+      el.style.setProperty("--left", `${Math.round(a.share * 100)}%`);
       el.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px) translate(-50%, -100%)`;
+      if (s.call !== a.key) continue;
+      const box = document.querySelector<HTMLElement>("[data-callbox]");
+      if (!box) continue;
+      // The interface may be drawn larger, and counts its pixels in that size.
+      const r = box.getBoundingClientRect();
+      const ui = r.width / box.offsetWidth || 1;
+      const edge = (document.querySelector("[data-hudbar]") ?? document.querySelector("header"))?.getBoundingClientRect().bottom ?? 60;
+      const bx = Math.max(8, Math.min(size.w - r.width - 8, cx - r.width / 2));
+      const above = cy - 62 - r.height;
+      const by = above > edge + 6 ? above : Math.max(edge + 6, Math.min(size.h - r.height - 84, cy + 8));
+      box.style.transform = `translate(${Math.round(bx / ui)}px, ${Math.round(by / ui)}px)`;
+      box.style.visibility = "visible";
     }
   }
 

@@ -97,7 +97,8 @@ export class Controls {
         return;
       }
       const main = e.button === 0;
-      const mode = !main ? "pan" : tool.press(at(e)) ? "tool" : "wait";
+      // Help that waits to be sent takes the tap, and a drag still moves the island.
+      const mode = !main ? "pan" : useIsland.getState().aiming ? "wait" : tool.press(at(e)) ? "tool" : "wait";
       pointers.set(e.pointerId, { ...from, from, mode });
       if (mode !== "tool") cam.grab();
       this.cursor();
@@ -139,7 +140,9 @@ export class Controls {
       if (p.mode === "tool") lost ? tool.cancel() : tool.release(at(e));
       else if (p.mode === "wait") {
         cam.halt();
-        if (!lost) tool.tap(at(e), e.pointerType === "touch");
+        if (lost) return this.cursor();
+        if (useIsland.getState().call) useIsland.getState().set({ call: null });
+        tool.tap(at(e), e.pointerType === "touch");
       } else if (p.mode === "pan") cam.drop();
       else if (!pointers.size) cam.halt();
       this.cursor();
@@ -239,7 +242,8 @@ export class Controls {
     } else if (/^[123]$/.test(key)) s.set({ speed: Number(key) as Speed });
     else if (key === "escape" && s.helping && !s.item && !s.draft && !s.panel) s.send({ do: "calls", off: true });
     else if (key === "escape") {
-      if (s.draft) s.send({ do: "discard" });
+      if (s.aiming || s.call) s.set({ aiming: null, call: null });
+      else if (s.draft) s.send({ do: "discard" });
       else if (s.carrying || s.item) s.set({ item: null, carrying: false });
       else if (s.selected) s.set({ selected: null });
       else if (s.person) s.set({ person: null });

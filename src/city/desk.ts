@@ -4,6 +4,7 @@ import { gossip } from "./civic";
 import { ageOf } from "./eras";
 import { farewell } from "./life";
 import { SERVICES, Zone, type Need } from "./rules";
+import type { EventKind } from "./state";
 import type { Town } from "./town";
 
 /** The emergency desk: what goes wrong right now, the seconds that are left, and whoever drives there. It only runs while somebody plays, never in the books of the town. */
@@ -21,6 +22,8 @@ export interface Alarm {
   /** Nobody was called, help is on its way, or help is there. */
   state: "open" | "coming" | "work";
   work: number;
+  /** The nearest building of those who help, where the sign for the mayor hangs. */
+  home?: number;
   /** A fire jumps over only once. */
   spread?: boolean;
 }
@@ -160,8 +163,24 @@ export function wayFor(t: Town, at: number, aid: Aid, lot?: number): { way: numb
   return { way, guest: from < 0, foot: false };
 }
 
+/** The building of your own helpers that is nearest to a place. */
+export function stationOf(t: Town, aid: Aid | undefined, at: number): number | undefined {
+  if (!aid) return undefined;
+  let [best, far]: [number | undefined, number] = [undefined, Infinity];
+  for (const q of t.world.objects) {
+    const s = SERVICES[q.key];
+    if (!s || !NEED[aid].includes(s.need) || t.city.closed.has(q.id) || q.key.endsWith(".mast")) continue;
+    const k = t.tileOf(q);
+    const d = Math.hypot((k % t.n) - (at % t.n), Math.floor(k / t.n) - Math.floor(at / t.n));
+    if (d < far) [best, far] = [q.id, d];
+  }
+  return best;
+}
+
 export function raise(t: Town, sort: Sort, at: number, lot?: number, secs = JOBS[sort].secs): Alarm {
   const a: Alarm = { id: t.desk.id++, sort, at, ...(lot === undefined ? {} : { lot }), left: secs, of: secs, state: "open", work: JOBS[sort].work };
+  const home = stationOf(t, JOBS[sort].aid, at);
+  if (home !== undefined) a.home = home;
   t.desk.alarms.push(a);
   t.alarmed.push(a);
   return a;
@@ -353,6 +372,8 @@ export function tick(t: Town, dt: number, calm = false): void {
 }
 
 export interface AlarmView {
+  /** The station with the sign. Without one the sign hangs over the place itself. */
+  home?: number;
   id: number;
   sort: Sort;
   at: number;
@@ -365,6 +386,13 @@ export interface AlarmView {
 export const alarmsOf = (t: Town): AlarmView[] =>
   t.desk.alarms.map((a) => {
     const c = t.desk.cars.find((q) => q.alarm === a.id);
-    return { id: a.id, sort: a.sort, at: a.at, left: Math.ceil(a.left), of: a.of, state: a.state, ...(c && a.state === "coming" ? { eta: Math.max(1, Math.ceil((c.way.length - 1 - c.gone) / c.pace)) } : {}) };
+    return { id: a.id, sort: a.sort, ...(a.home !== undefined && t.objects.has(a.home) ? { home: a.home } : {}), at: a.at, left: Math.ceil(a.left), of: a.of, state: a.state, ...(c && a.state === "coming" ? { eta: Math.max(1, Math.ceil((c.way.length - 1 - c.gone) / c.pace)) } : {}) };
   });
 export const AID_KEY = (w: 1 | 2 | 3 | 4, aid: Aid) => `people.aid${w}${aid}` as SpriteKey;
+
+/** What lasts for days and has a place gets its sign there. The rest is told in words at the top. */
+const PLACED: EventKind[] = ["typhoon", "quake", "flood", "meteor", "sick", "rift", "dragon", "protest", "leak"];
+export const onSpot = (e: { kind: EventKind; at?: number; home?: number; boss: boolean; lots: number; fields?: number; handled: boolean }): boolean =>
+  !e.boss && (e.at ?? e.home) !== undefined && PLACED.includes(e.kind) && (e.kind === "sick" || !e.handled) && (!["typhoon", "quake", "flood", "meteor"].includes(e.kind) || !!e.lots || !!e.fields);
+/** Who looks after damage and illness. Everything else has its sign where it happens. */
+export const CARER: Partial<Record<EventKind, Aid>> = { typhoon: "crew", quake: "crew", flood: "crew", meteor: "crew", sick: "medic" };

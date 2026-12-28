@@ -1,170 +1,152 @@
-.desk {
+/* The box looks like the shouts over the town: cream paper with the corners cut off. */
+.box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  visibility: hidden;
   display: grid;
-  gap: 4px;
-  width: min(560px, 100%);
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 16px));
+  padding: 14px 14px 16px;
+  background: #fbf0d8;
+  color: #232241;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px), 0 8px, 4px 8px, 4px 4px, 8px 4px);
   pointer-events: auto;
 }
 
-.card {
-  position: relative;
+.box h2 {
   display: flex;
   align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-  min-height: 60px;
-  padding: 6px 6px 12px 12px;
-  background: #7c1f34;
+  gap: 8px;
+  margin: 0;
+  padding-right: 40px;
+  color: #95243b;
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.box h2 > svg {
+  flex: none;
+}
+
+.box p {
+  margin: 0;
+  line-height: 1.2;
+}
+
+.box small {
+  color: #5a4a57;
+  font-size: 1.25rem;
+}
+
+.box small[data-late] {
+  color: #b3261e;
+}
+
+.box > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: #e6d3ac;
+  color: #232241;
+  text-align: left;
+}
+
+.box > button:hover {
+  background: #dcc592;
+}
+
+.box > .close:hover {
+  background: #6a5a6d;
+}
+
+.box > .main {
+  background: #b5332b;
   color: #fff6e0;
 }
 
-.card[data-state="coming"],
-.card[data-state="work"] {
-  background: #2c4a63;
+.box > .main:hover {
+  background: #cf4035;
 }
 
-.card > svg {
-  flex: none;
+.box > .main:disabled {
+  background: #b9a98c;
+  color: #4b4152;
 }
 
-.words {
-  display: grid;
-  flex: 1 1 0;
-  gap: 4px;
-  min-width: 0;
-}
-
-.words b {
-  color: #ffe193;
-  font-size: 1.6rem;
-  font-weight: 400;
-  line-height: 1;
-}
-
-.words small {
-  font-size: 1.25rem;
-  line-height: 1;
-}
-
-.card > i {
+.box > .close {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 6px;
-  background: #fdb04e;
-  transition: width 1s linear;
+  right: 4px;
+  top: 4px;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  background: #4b4152;
 }
 
-.card[data-late] > i {
-  background: #ff6b5a;
-}
-
-.card .call,
-.more .call {
-  flex: none;
-  min-height: 44px;
-  padding: 6px 14px;
-  background: #ffe193;
-  color: #232241;
-}
-
-.card .call:hover,
-.more .call:hover {
-  background: #fff6e0;
-}
-
-.card .look {
-  flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  background: rgb(30 27 48 / 0.5);
-}
-
-.more {
+/* Which place gets the help that was picked. */
+.aim {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 136px);
+  z-index: 3;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
+  gap: 8px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 2px 2px 2px 12px;
+  background: var(--base);
+  transform: translateX(-50%);
+  pointer-events: auto;
 }
 
-.more span {
-  padding: 8px 10px;
-  background: rgb(30 27 48 / 0.92);
+.aim > svg {
+  flex: none;
+}
+
+.aim button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
+.told {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .danger {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  box-shadow: inset 0 0 90px 18px rgb(207 64 53 / 0.5);
-  opacity: 0.75;
+  box-shadow: inset 0 0 70px 10px rgb(207 64 53 / 0.45);
+  opacity: 0.6;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .danger {
-    animation: throb 1.6s steps(8) infinite alternate;
-  }
-
-  .danger[data-late] {
-    animation-duration: 0.45s;
-  }
-
-  .card[data-late] .words small {
-    animation: throb 0.4s steps(3) infinite alternate;
+    animation: throb 0.9s steps(6) infinite alternate;
   }
 }
 
 @keyframes throb {
   from {
-    opacity: 0.35;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@media (max-width: 760px) {
-  .card {
-    flex-wrap: wrap;
-    gap: 6px 8px;
-    padding: 6px 6px 10px 8px;
-  }
-
-  .card .call {
-    order: 1;
-    flex: 1 1 100%;
-  }
-
-  .desk .card + .card {
-    display: none;
-  }
-}
-
-/* With a menu open, one card is enough: the menu begins right below it. */
-:global([data-mode]):has(section[class*="panel"]) .desk .card + .card,
-:global([data-mode]):has(section[class*="panel"]) .more {
-  display: none;
-}
-
-@media (max-width: 760px) {
-  /* A menu below leaves room for one row: what happened, how long, and the button. */
-  :global([data-mode]):has(section[class*="panel"]) .card {
-    flex-wrap: nowrap;
-    max-height: 112px;
-    overflow: hidden;
-  }
-
-  :global([data-mode]):has(section[class*="panel"]) .card .call {
-    order: 0;
-    flex: 0 1 45%;
-  }
-
-  :global([data-mode]):has(section[class*="panel"]) .card .look,
-  :global([data-mode]):has(section[class*="panel"]) .card > svg {
-    display: none;
-  }
-
-  :global([data-mode]):has(section[class*="panel"]) .words b {
-    font-size: 1.35rem;
+    opacity: 0.25;
   }
 }

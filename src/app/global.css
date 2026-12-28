@@ -163,51 +163,71 @@ body {
   pointer-events: none;
 }
 
+/* A sign on paper with a tail, like the shouts of the people, and the time that is left in a bar. */
 .vellixel-pins > button {
   position: absolute;
   left: 0;
   top: 0;
   display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  padding: 0;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 48px;
+  height: 58px;
+  padding: 0 0 10px;
   border: 0;
-  border-radius: 50%;
-  background: conic-gradient(#ffe193 var(--left, 360deg), #232241 0);
-  color: #fff6e0;
-  font: 2.1rem/1 "Jersey 10", system-ui, sans-serif;
+  background: #fbf0d8;
+  color: #cf4035;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 14px), calc(100% - 4px) calc(100% - 14px), calc(100% - 4px) calc(100% - 10px), 30px calc(100% - 10px), 24px 100%, 18px calc(100% - 10px), 4px calc(100% - 10px), 4px calc(100% - 14px), 0 calc(100% - 14px), 0 4px, 4px 4px);
+  font: 2.8rem/0.8 "Jersey 10", system-ui, sans-serif;
   cursor: pointer;
   pointer-events: auto;
 }
 
 .vellixel-pins > button > b {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: #cf4035;
   font-weight: 400;
 }
 
-.vellixel-pins > button[data-late] {
-  background: conic-gradient(#ff6b5a var(--left, 360deg), #232241 0);
+.vellixel-pins > button > i {
+  width: 32px;
+  height: 5px;
+  background: linear-gradient(90deg, #cf4035 var(--left, 100%), #d9c7a4 0);
 }
 
-.vellixel-pins > button:not([data-state="open"]) > b {
-  background: #3a6689;
+.vellixel-pins > button[data-pin^="e"] {
+  color: #a35a12;
+}
+
+.vellixel-pins > button[data-pin^="e"] > i {
+  display: none;
+}
+
+.vellixel-pins > button[data-open] {
+  background: #ffe193;
+}
+
+.vellixel-pins > button[data-target] {
+  background: #ffc95c;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .vellixel-pins > button[data-late][data-state="open"] > b {
+  .vellixel-pins > button:not([data-pin^="e"]) > b {
+    animation: hop 0.9s steps(3) infinite alternate;
+  }
+
+  .vellixel-pins > button[data-late] {
     animation: late 0.4s steps(2) infinite alternate;
+  }
+}
+
+@keyframes hop {
+  to {
+    transform: translateY(-4px);
   }
 }
 
 @keyframes late {
   to {
-    background: #ffe193;
-    color: #7c1f34;
+    background: #ff9d85;
   }
 }

@@ -53,7 +53,8 @@ import { Calendar } from "./calendar";
 import { Mayor } from "./mayor";
 import { lookNow } from "../world/time";
 import { Notes } from "./notes";
-import { Rescue, JOBS } from "./rescue";
+import { Rescue, JOBS, type Pin } from "./rescue";
+import { onSpot } from "../city/desk";
 import { chat as post, rumour } from "../city/civic";
 import { ReachMap, type Reach } from "./reachMap";
 import { Sky } from "./sky";
@@ -291,7 +292,7 @@ export class Game implements Stage {
   /** What a mana leak keeps in the air. */
   private floats = new Set<number>();
   private passers = new Map<Passer, { node: PixiSprite; shadow: PixiSprite; glow?: PixiSprite; z: number }>();
-  private fires = new Map<number, { node: PixiSprite; glow: PixiSprite }>();
+  private fires = new Map<number, { nodes: PixiSprite[]; spots: [x: number, y: number][]; glow: PixiSprite }>();
   /** Goes up with every change, also those that the town makes itself. */
   private version = 0;
   private sky = new Sky();
@@ -357,11 +358,11 @@ export class Game implements Stage {
     this.host.appendChild(canvas);
     this.notes = new Notes(this.host);
     this.talk = new Talk(this.host);
-    this.rescue = new Rescue(this.host, (id, seen) => {
-      const a = this.mayor?.town.desk.alarms.find((q) => q.id === id);
-      if (!a) return;
-      if (a.state === "open" && seen) useIsland.getState().send({ do: "rescue", id });
-      else useIsland.getState().send({ do: "look", at: a.at });
+    this.rescue = new Rescue(this.host, (pin, away) => {
+      const s = useIsland.getState();
+      if (away) s.send({ do: "look", at: pin.at });
+      if (s.aiming && pin.id !== undefined && !away) return this.sendHelp(pin.id);
+      s.set({ call: s.call === pin.key && !away ? null : pin.key, aiming: null, panel: null, selected: null, person: null, item: null, erasing: false });
     });
     this.cam = new Camera(canvas);
     this.build();
@@ -375,7 +376,7 @@ export class Game implements Stage {
     const hand = () => this.editor!;
     this.controls = new Controls(canvas, this.cam, {
       hover: (p, touch) => hand().hover(p, touch), leave: () => hand().leave(), press: (p) => hand().press(p), drag: (p) => hand().drag(p),
-      release: (p) => hand().release(p), cancel: () => hand().cancel(), tap: (p, touch) => hand().tap(p, touch), drop: (p) => hand().drop(p),
+      release: (p) => hand().release(p), cancel: () => hand().cancel(), tap: (p, touch) => (useIsland.getState().aiming ? this.sendTo(p) : hand().tap(p, touch)), drop: (p) => hand().drop(p),
     });
     new ResizeObserver((_e, ob) => (this.dead ? ob.disconnect() : this.resize())).observe(this.host);
     // The picture is drawn by the tick itself, so that a tick without anything new costs nothing.
@@ -1052,7 +1053,7 @@ export class Game implements Stage {
 
   private dropFire(id: number): void {
     const f = this.fires.get(id)!;
-    f.node.destroy();
+    for (const q of f.nodes) q.destroy();
     f.glow.destroy();
     this.fires.delete(id);
   }
@@ -1424,6 +1425,31 @@ export class Game implements Stage {
     }
   }
 
+  /** The help in hand goes to this emergency, when it is the right one. */
+  private sendHelp(id: number): void {
+    const s = useIsland.getState();
+    const { alarms } = this.mayor!.town.desk;
+    const a = alarms.find((q) => q.id === id)!;
+    if (JOBS[a.sort].aid !== s.aiming) return s.say(tr("They need other help there. Press the sign to see what happened."));
+    s.send({ do: "rescue", id });
+    // More of the same can be sent at once.
+    if (!alarms.some((q) => q !== a && q.state === "open" && JOBS[q.sort].aid === s.aiming)) s.set({ aiming: null });
+  }
+
+  /** Finds the emergency at a point that was pressed: the building itself, or what lies close to it. */
+  private sendTo(p: Point): void {
+    const town = this.mayor?.town;
+    if (!town) return;
+    const hit = this.objectAt(p)?.id;
+    const t = this.tileAt(p);
+    const n = this.world.size;
+    const far = (a: { at: number }) => Math.hypot((a.at % n) + 0.5 - t.x, Math.floor(a.at / n) + 0.5 - t.y);
+    const open = town.desk.alarms.filter((a) => a.state === "open");
+    const a = open.find((q) => q.lot !== undefined && q.lot === hit) ?? open.filter((q) => far(q) < 4).sort((q, r) => far(q) - far(r))[0];
+    if (a) this.sendHelp(a.id);
+    else useIsland.getState().say(tr("Nobody needs help here. Press the place under the sign."));
+  }
+
   /** Engines, what they drive to, and the shouts from there. */
   private aid(town: Town, dt: number, s: IslandState): void {
     const { rescue, talk, cam } = this;
@@ -1443,12 +1469,26 @@ export class Game implements Stage {
       return { x: p.x, y: p.y - this.world.level[a.at] * LEVEL_H - 30 };
     };
     const size = { w: this.host.clientWidth, h: this.host.clientHeight };
-    rescue.place(town, cam, size, top, !!s.curtain || !!s.welcome || !!s.scene || s.panel === "hunt");
+    // The sign hangs over the station of those who help. Once their help is picked, the places in need show themselves.
+    const marks: Pin[] = [];
+    for (const a of [...town.desk.alarms].sort((q, r) => q.left - r.left)) {
+      if (a.state !== "open") continue;
+      const { aid } = JOBS[a.sort];
+      const mark = { state: a.state, sort: a.sort, share: a.left / a.of, late: a.left < 12, aid };
+      const home = a.home === undefined ? undefined : town.objects.get(a.home);
+      if (!home || s.aiming === aid) marks.push({ key: `a${a.id}`, id: a.id, at: a.at, lot: a.lot, ...mark });
+      else if (!marks.some((q) => q.key === `s.${aid}`)) marks.push({ key: `s.${aid}`, at: town.tileOf(home), lot: home.id, ...mark });
+    }
+    for (const e of s.town?.events ?? []) {
+      const home = e.home === undefined ? undefined : town.objects.get(e.home);
+      if (onSpot(e)) marks.push({ key: `e.${e.kind}`, at: home ? town.tileOf(home) : e.at!, lot: home?.id, state: "open", sort: e.kind, share: 1, late: false });
+    }
+    rescue.place(marks, s, cam, size, top, !!s.curtain || !!s.welcome || !!s.scene || s.panel === "hunt");
     const cry = (a: (typeof town.desk.alarms)[number], aloud: boolean) => {
       const { cries, sign } = JOBS[a.sort];
       const text = any(cries);
       const name = any(namesOf(realmOf(town.city.place)));
-      if (aloud) post(town, text, { who: name, bad: true });
+      if (aloud) post(town, text, { who: name, bad: true, at: a.at });
       if (!useOptions.getState().voices || this.each > 1) return;
       const head = () => {
         const p = top(a);
@@ -1481,16 +1521,28 @@ export class Game implements Stage {
       if (!a) continue;
       let f = this.fires.get(l.id);
       if (!f) {
-        f = { node: new PixiSprite(art.frames[0]), glow: new PixiSprite(art.glows[0]) };
-        this.objects.addChild(f.node);
+        // Flames stand along the roof, as many as the building is wide.
+        const house = a.worn.sprite.frames[0];
+        const spots: [number, number][] = [];
+        const many = Math.max(2, Math.min(7, Math.round(house.w / 26)));
+        for (let i = 0; i < many; i++) {
+          const x = Math.floor(((i + 0.5) / many) * house.w);
+          let y = 0;
+          while (y < house.h && !house.get(x - house.ox, y - house.oy)) y++;
+          if (y < house.h) spots.push([x - house.ox, Math.min(house.h, y + 6 + ((i * 7) % 11)) - house.oy]);
+        }
+        f = { spots, nodes: spots.map(() => new PixiSprite(art.frames[0])), glow: new PixiSprite(art.glows[0]) };
+        this.objects.addChild(...f.nodes);
         this.halos.addChild(f.glow);
         this.fires.set(l.id, f);
       }
       const { box, lift } = a.stand;
       const p = toScreen((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, this.terrain);
-      f.node.texture = art.frames[Math.floor(this.time * 8) % art.frames.length];
-      f.node.position.set(p.x - art.sprite.frames[0].ox, p.y - art.sprite.frames[0].oy - lift);
-      f.node.zIndex = a.node.zIndex + 0.3;
+      f.nodes.forEach((node, i) => {
+        node.texture = art.frames[Math.floor(this.time * 8 + i * 1.7) % art.frames.length];
+        node.position.set(a.x + f.spots[i][0] - art.sprite.frames[0].ox, a.y + f.spots[i][1] - lift - art.sprite.frames[0].oy);
+        node.zIndex = a.node.zIndex + 0.3 + i / 100;
+      });
       const [g] = art.sprite.glows!;
       f.glow.position.set(p.x + g.x - g.r, p.y + g.y - g.r - lift);
     }

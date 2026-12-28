@@ -127,3 +127,19 @@
 .bar > i > i[data-bad] {
   background: #ee7440;
 }
+
+.chat > p > button {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex: none;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 10px;
+}
+
+@media (max-width: 760px) {
+  .chat > p > button > span {
+    display: none;
+  }
+}

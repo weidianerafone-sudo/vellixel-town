@@ -18,7 +18,8 @@ import { putUp } from "./site";
 import Face from "./Faces";
 import Fox from "./Fox";
 import Pointer from "./Pointer";
-import Alarms from "./Alarm";
+import { onSpot } from "../../city/desk";
+import { Notices } from "./Alarm";
 import { listen } from "./Story";
 import t from "./town.module.css";
 
@@ -57,7 +58,14 @@ export const PLACARD: Record<Cause, string> = {
   trash: "Protest in the square: \"Clean our streets!\"", crowd: "Protest in the square: \"Better roads!\"", gloom: "Protest in the square: \"Look after us!\"",
 };
 const MENDED: EventKind[] = ["typhoon", "quake", "flood", "meteor"];
-const SIGN: Partial<Record<EventKind, IconName>> = { fire: "fire", festival: "note", typhoon: "storm", quake: "storm", flood: "storm", storm: "storm", meteor: "storm", rift: "gate", protest: "people", leak: "gate", dragon: "fire", lord: "people" };
+const SIGN: Partial<Record<EventKind, IconName>> = { fire: "fire", sick: "heart", festival: "note", typhoon: "storm", quake: "storm", flood: "storm", storm: "storm", meteor: "storm", rift: "gate", protest: "people", leak: "gate", dragon: "fire", lord: "people" };
+
+/** What an event says to the mayor, what can be done, and its picture. */
+export function eventText(e: TownView["events"][number], town: TownView): { text: string; act: string; icon: IconName } {
+  const [first, act] = TEXT[e.kind] ?? ["", ""];
+  const text = e.kind === "lord" && !e.way ? "The great guests stay {d} more days." : e.fields ? (e.lots ? "{n} buildings are damaged, and {f} fields lie under mud." : "{f} fields lie under mud.") : first;
+  return { text: tr(e.kind === "protest" && town.unrest.causes[0] ? PLACARD[town.unrest.causes[0].id] : text, { n: e.lots, d: e.way || e.days, f: e.fields ?? 0, b: town.beds, m: e.need ?? 0 }), act, icon: SIGN[e.kind] ?? "sun" };
+}
 
 /** Puts what the lesson is about in the hand, or opens its panel. */
 export const teachMe = (town: TownView) => {
@@ -210,7 +218,7 @@ export default function Advice({ town }: { town: TownView }) {
   const events = town.events.filter((e) => TEXT[e.kind] && e.kind !== "fire" && !(MENDED.includes(e.kind) && !e.lots && !e.fields) && !(e.kind === "lord" && e.handled) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
   return (
     <div className={t.news} data-news="">
-      <Alarms />
+      <Notices />
       {(all ? events : events.slice(0, 2)).map((e) => {
         if (e.boss)
           return (
@@ -221,18 +229,16 @@ export default function Advice({ town }: { town: TownView }) {
               {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
             </div>
           );
-        const [first, act] = TEXT[e.kind]!;
+        const { text, act, icon } = eventText(e, town);
         const lord = e.kind === "lord";
         const beds = lord && !!e.way && town.beds < (e.need ?? 0);
-        const text = lord && !e.way ? "The great guests stay {d} more days." : e.fields ? (e.lots ? "{n} buildings are damaged, and {f} fields lie under mud." : "{f} fields lie under mud.") : first;
         return (
           <div key={e.kind} className={`${t.line} ${e.kind === "festival" || e.kind === "visitor" || (lord && !beds) ? "" : t.alarm}`} role="status">
-            <Icon name={SIGN[e.kind] ?? "sun"} size={16} />
-            <span>{tr(e.kind === "protest" && town.unrest.causes[0] ? PLACARD[town.unrest.causes[0].id] : text, { n: e.lots, d: e.way || e.days, f: e.fields ?? 0, b: town.beds, m: e.need ?? 0 })}</span>
-            {e.kind === "sick" && <button type="button" className={t.go} data-stay="" aria-pressed={town.shut} onClick={() => send({ do: "stayhome", on: !town.shut })}>{tr(town.shut ? "Open the town again" : "Everybody stays home")}</button>}
+            <Icon name={icon} size={16} />
+            <span>{text}</span>
             {beds && <button type="button" className={t.go} onClick={() => help(`craft.${realmOf(town.place)}.inn`)}>{tr("Build an inn")}</button>}
-            {act && !e.handled && <button type="button" className={t.go} disabled={!town.sandbox && town.money < e.price} onClick={() => send({ do: "fix", what: e.kind })}>{tr(act)}{!town.sandbox && ` (${tr("{n} mon", { n: e.price })})`}</button>}
-            {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
+            {act && !e.handled && !onSpot(e) && <button type="button" className={t.go} disabled={!town.sandbox && town.money < e.price} onClick={() => send({ do: "fix", what: e.kind })}>{tr(act)}{!town.sandbox && ` (${tr("{n} mon", { n: e.price })})`}</button>}
+            {e.at !== undefined && !onSpot(e) && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
           </div>
         );
       })}

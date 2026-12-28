@@ -53,7 +53,7 @@ import Region from "./town/Region";
 import Rules from "./town/Rules";
 import Stats from "./town/Stats";
 import Talk from "./town/Talk";
-import { Danger } from "./town/Alarm";
+import { CallBox, Danger } from "./town/Alarm";
 import TopBar from "./town/TopBar";
 import Trouble from "./town/Trouble";
 import Welcome from "./town/Welcome";
@@ -178,6 +178,7 @@ export default function Hud() {
   const guided = !!city && city.guide >= 0 && city.guide < GUIDE.length;
   // On a phone the columns at the sides step back while something is built.
   const building = useIsland((s) => !s.panel && (!!s.draft || !!s.quote || !!zoneOf(s.item ?? "") || cityItem(s.item ?? "")?.tab === "Roads"));
+  const calling = useIsland((s) => !!s.call || !!s.aiming);
   const askClear = () =>
     setQuestion({
       title: tr("Delete all"),
@@ -203,11 +204,12 @@ export default function Hud() {
     });
   const askNew = () => setStarting(true);
   return (
-    <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected || person ? "" : undefined} data-busy={building ? "" : undefined}>
+    <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected || person ? "" : undefined} data-busy={building || calling ? "" : undefined} data-calling={calling ? "" : undefined}>
       {city && !curtain && !welcome && <Danger />}
       {city && !curtain && <Prize />}
       {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && !guided && <Aim town={city} />}</> : time ? <><FreeBar time={time} open={() => open("eras")} />{!curtain && !welcome && <Aim town={null} />}</> : null}
       {!curtain && !welcome && <Side town={city || null} open={open} />}
+      {city && !curtain && !welcome && <CallBox town={city} />}
       <div className={css.stack}>
         <Hint askClear={askClear} askFlat={askFlat} />
         {panel === "inventory" && (city ? <BuildMenu rank={city.rank} money={city.money} sandbox={city.sandbox} chapter={city.tale.at} era={city.era.now} sun={city.heaven.pieces === 4} /> : <Inventory />)}

@@ -1,3 +1,4 @@
+import type { Aid } from "../art/sprites/alarm";
 import type { UnrestView } from "../city/unrest";
 import type { Woe } from "../city/woes";
 import type { Terrain } from "../world/terrain";
@@ -82,7 +83,7 @@ export interface TownView {
   lessons: string[];
   quests: { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string; world: Realm }[];
   questsDone: number;
-  events: { kind: EventKind; price: number; handled: boolean; boss: boolean; days: number; lots: number; at?: number; /** Fields under mud. */ fields?: number; /** Beds that guests ask for, and days until they come. */ need?: number; way?: number }[];
+  events: { kind: EventKind; price: number; handled: boolean; boss: boolean; days: number; lots: number; at?: number; /** The station that looks after it. */ home?: number; /** Fields under mud. */ fields?: number; /** Beds that guests ask for, and days until they come. */ need?: number; way?: number }[];
   feastPrice: number;
   /** Months until another festival may be held. */
   feastIn: number;
@@ -345,6 +346,10 @@ export interface IslandState {
   alarms: AlarmView[];
   /** Somebody is on the way: with a bell in the oldest age, later with a siren. */
   siren: "bell" | "wail" | null;
+  /** The sign over the town whose text box is open: "a12" for an emergency, "e.sick" for what lasts longer. */
+  call: string | null;
+  /** Help that was picked, until the player has shown it where to go. */
+  aiming: Aid | null;
 
   mode: Mode;
   /** The country on screen, also without a town. */
@@ -440,6 +445,8 @@ export const useIsland = create<IslandState>((set) => ({
   cue: null,
   alarms: [],
   siren: null,
+  call: null,
+  aiming: null,
   pack: null,
   chart: null,
   frames: null,

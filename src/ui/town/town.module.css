@@ -1804,14 +1804,7 @@
   }
 }
 
-/* An emergency comes before everything else that could be said. */
-@media (max-width: 760px), (max-height: 520px) {
-  .news:has(> [role="alert"]) > :not([role="alert"]) {
-    display: none;
-  }
-}
-
-/* An open menu covers what is said at the top. Only emergencies and lessons stay. */
+/* An open menu covers what is said at the top. Only lessons stay. */
 :global([data-mode]):has(section[class*="panel"]) .news > .line:not([data-lesson]) {
   display: none;
 }
@@ -1839,6 +1832,17 @@
 
   /* Three messages at a time: more of them would cover the town. */
   .news:not(:has([aria-expanded="true"])) > .line ~ .line ~ .line ~ .line {
+    display: none;
+  }
+}
+
+/* Whoever answers an emergency sees only that, and on a phone nothing else hides the houses while it lasts. */
+:global([data-calling]) .news > :not([data-notice]) {
+  display: none;
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  .news:has(> [data-notice]) > :not([data-notice]) {
     display: none;
   }
 }

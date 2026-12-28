@@ -120,15 +120,17 @@ export interface Said {
   n?: number;
   day: number;
   bad?: boolean;
+  /** Where it happens, for those who want to go there. */
+  at?: number;
 }
 const LONG = 40;
 const tellers = (t: Town) => namesOf(realmOf(t.city.place));
 let lines = 1;
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
-export function chat(t: Town, text: string, more: { who?: string; n?: number; bad?: boolean } = {}): void {
+export function chat(t: Town, text: string, more: { who?: string; n?: number; bad?: boolean; at?: number } = {}): void {
   const id = lines++;
-  t.chat.push({ id, name: more.who ?? any(tellers(t)), face: any(facesOf(realmOf(t.city.place))), text, day: t.city.day, ...(more.n === undefined ? {} : { n: more.n }), ...(more.bad ? { bad: true } : {}) });
+  t.chat.push({ id, name: more.who ?? any(tellers(t)), face: any(facesOf(realmOf(t.city.place))), text, day: t.city.day, ...(more.n === undefined ? {} : { n: more.n }), ...(more.bad ? { bad: true } : {}), ...(more.at === undefined ? {} : { at: more.at }) });
   if (t.chat.length > LONG) t.chat.splice(0, t.chat.length - LONG);
 }
 

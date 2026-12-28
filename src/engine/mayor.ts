@@ -11,7 +11,7 @@ import { tradeOf } from "../city/mana";
 import { COUNTRIES, MANA_USE } from "../city/realm";
 import { appetite, now as seasonNow, priceNow, seasonOf } from "../city/seasons";
 import { civicView, decide } from "../city/civic";
-import { alarmsOf, guestPrice, rescue, strike, tick as watch } from "../city/desk";
+import { alarmsOf, CARER, stationOf, guestPrice, rescue, strike, tick as watch } from "../city/desk";
 import { barred, link, regionOf } from "../city/region";
 import { accept, favourView, thank } from "../city/favours";
 import { advance, eraView, lookOf } from "../city/eras";
@@ -219,7 +219,7 @@ export class Mayor {
     return {
       upgrades: upgradesOf(town), afar: useIsland.getState().panel === "services" ? afarOf(town) : (closeAfar(), {}), money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, work: { jobs: Math.round(town.jobs.shop + town.jobs.work + town.jobs.farm + town.extra.jobs), taken: Math.round(town.staff.shop + town.staff.work + town.staff.farm + town.extra.staff), brake: town.brake }, fed: town.fed, season: seasonNow(town), eats: Math.round(town.pop * appetite(town)), paddyPrice: priceNow(town, "ground.paddy", RICE.price), dryPaddies: town.dryPaddies, paddies: town.paddies, crowded: town.crowded, beds: bedsOf(town), rice: city.rice,
       demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide, quests: this.quests(), lesson: town.lesson(), lessons: [...city.lessons], questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
-      events: city.events.map((e) => ({ kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, boss: !!e.boss, days: Math.max(0, e.until - city.day), lots: e.lots.length, fields: e.fields?.length, ...(e.kind === "lord" ? { need: e.need, way: e.stays ? 0 : wayOf(town, e) } : {}), at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
+      events: city.events.map((e) => ({ home: stationOf(town, CARER[e.kind], e.at ?? 0), kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, boss: !!e.boss, days: Math.max(0, e.until - city.day), lots: e.lots.length, fields: e.fields?.length, ...(e.kind === "lord" ? { need: e.need, way: e.stays ? 0 : wayOf(town, e) } : {}), at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
       feastPrice: town.feastPrice, feastIn: Math.max(0, 2 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], rates: { ...city.rates }, loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, grid: town.flow.grid, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
