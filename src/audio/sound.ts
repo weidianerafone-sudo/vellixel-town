@@ -25,6 +25,7 @@ class Sound {
   private noise: AudioBuffer;
   private nextCall = 0;
   private lastCue = 0;
+  private nextWail = 0;
   private timer: number;
   private stops: (() => void)[] = [];
 
@@ -104,6 +105,16 @@ class Sound {
     const now = this.ctx.currentTime;
     const set = useSound.getState();
     const s = useIsland.getState();
+    if (s.siren && s.speed && set.effects.on && now > this.nextWail - 0.3) {
+      const at = Math.max(now, this.nextWail);
+      if (s.siren === "bell") for (let i = 0; i < 4; i++) this.tone(this.out.effects, at + i * 0.22, 1480, 1420, 0.3, 0.12, "triangle");
+      else {
+        // Up and down, as everybody knows it.
+        this.tone(this.out.effects, at, 620, 1240, 0.5, 0.1, "triangle");
+        this.tone(this.out.effects, at + 0.46, 1240, 620, 0.5, 0.1, "triangle");
+      }
+      this.nextWail = at + (s.siren === "bell" ? 1.1 : 0.94);
+    }
     if (set.music.on) this.lofi.fill(now + 0.6);
     if (!set.nature.on) return;
     const wet = s.now === "rain";
@@ -125,7 +136,7 @@ class Sound {
     }
   }
 
-  private cue(kind: "place" | "erase" | "ground" | "good" | "bad"): void {
+  private cue(kind: "place" | "erase" | "ground" | "good" | "bad" | "alarm"): void {
     const now = this.ctx.currentTime;
     if (!useSound.getState().effects.on || now - this.lastCue < 0.06) return;
     this.lastCue = now;
@@ -136,6 +147,8 @@ class Sound {
     } else if (kind === "good") [523, 659, 784].forEach((f, i) => this.tone(effects, now + i * 0.11, f, f, 0.3, 0.16, "triangle"));
     // The strike of a wooden bell.
     else if (kind === "bad") [0, 0.28, 0.56].forEach((t) => this.tone(effects, now + t, 392, 370, 0.24, 0.3, "triangle"));
+    // The fire bell of old towns: fast, and with a rest.
+    else if (kind === "alarm") [0, 0.17, 0.34, 0.51, 0.95, 1.12, 1.29, 1.46].forEach((t) => (this.tone(effects, now + t, 1180, 1120, 0.4, 0.2, "triangle"), this.tone(effects, now + t, 2960, 2900, 0.16, 0.06)));
     else if (kind === "erase") this.tone(effects, now, 420, 760, 0.1, 0.25, "triangle");
     else this.tone(effects, now, 180, 110, 0.07, 0.3, "triangle");
   }

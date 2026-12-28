@@ -170,15 +170,20 @@ export function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return mine;
 }
 
+/** Writing a large town takes a moment that one can feel on a phone, and a town changes all the time by itself. */
+const GAP = { city: 15000, free: 1500 };
+
 /** Keeps the island in the browser while the player builds. Returns a function that stops it. */
 export function autosave(): () => void {
   let timer = 0;
+  let wrote = 0;
   const flush = (closing = false) => {
     // The calendar of a town runs between changes, so a closing page always writes it.
     if (!timer && !(closing && useIsland.getState().mode === "city" && useIsland.getState().pack)) return;
     if (closing && useIsland.getState().mode === "city") useSaves.setState({ unsaved: true });
     clearTimeout(timer);
     timer = 0;
+    wrote = performance.now();
     // A closing page runs nothing later, so the write starts at once.
     (closing && !useSaves.getState().busy ? write() : inTurn(write)).catch(trouble);
   };
@@ -191,7 +196,7 @@ export function autosave(): () => void {
     if (list?.some((q) => q.id === current && q.link)) useSaves.setState({ unsaved: true, list: list.map((q) => (q.id === current && q.link ? { ...q, link: byHand ? { ...q.link, mine: q.link.mine + 1 } : { ...q.link, days: true } } : q)) });
     else if (!unsaved) useSaves.setState({ unsaved: true });
     clearTimeout(timer);
-    timer = window.setTimeout(() => flush(), 250);
+    timer = window.setTimeout(() => flush(), Math.max(250, wrote ? wrote + GAP[s.mode] - performance.now() : 0));
   });
   const hide = () => document.visibilityState === "hidden" && flush(true);
   document.addEventListener("visibilitychange", hide);

@@ -1,0 +1,129 @@
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.tabs button {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 4px 8px;
+}
+
+.chat {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  height: min(380px, 48vh);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.chat > p {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+
+.chat > p > i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  background: rgb(251 240 216 / 0.14);
+}
+
+.chat > p > span {
+  padding: 6px 10px 8px;
+  background: rgb(251 240 216 / 0.1);
+  overflow-wrap: anywhere;
+}
+
+.chat > p[data-bad] > span {
+  background: rgb(207 64 53 / 0.32);
+}
+
+.chat b {
+  display: block;
+  margin-bottom: 2px;
+  color: #ffe193;
+  font-weight: 400;
+}
+
+.desk {
+  display: grid;
+  gap: 10px;
+}
+
+.file {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: rgb(251 240 216 / 0.1);
+}
+
+.file small {
+  color: #d4c5b2;
+  font-size: inherit;
+}
+
+.file h3,
+.file p {
+  margin: 0;
+  font-weight: 400;
+}
+
+.file h3 {
+  color: #ffe193;
+  font-size: 1.6rem;
+}
+
+.file button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 12px;
+  text-align: left;
+  background: rgb(30 27 48 / 0.55);
+}
+
+.file button b {
+  flex: none;
+  color: #c4c058;
+  font-weight: 400;
+}
+
+.file button b[data-bad] {
+  color: #ffb59a;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+}
+
+.bar b {
+  font-weight: 400;
+}
+
+.bar > i {
+  grid-column: 1 / -1;
+  display: block;
+  height: 8px;
+  background: rgb(251 240 216 / 0.16);
+}
+
+.bar > i > i {
+  display: block;
+  height: 100%;
+  background: #98a640;
+}
+
+.bar > i > i[data-bad] {
+  background: #ee7440;
+}

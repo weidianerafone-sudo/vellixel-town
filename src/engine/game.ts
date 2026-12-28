@@ -53,6 +53,8 @@ import { Calendar } from "./calendar";
 import { Mayor } from "./mayor";
 import { lookNow } from "../world/time";
 import { Notes } from "./notes";
+import { Rescue, JOBS } from "./rescue";
+import { chat as post, rumour } from "../city/civic";
 import { ReachMap, type Reach } from "./reachMap";
 import { Sky } from "./sky";
 import { light, Spectacle } from "./spectacle";
@@ -61,6 +63,8 @@ import { Walkers, type Walker } from "./walkers";
 import { windAt, windFrame } from "./wind";
 import { Works } from "./works";
 
+/** Milliseconds of a frame for repainting buildings of a new age. */
+const REFIT = 5;
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 /** Their picture follows what is in them. */
 const FILLED: SpriteKey[] = ["decor.trashbin", "building.dump", "building.graveyard"];
@@ -215,6 +219,9 @@ export class Game implements Stage {
   /** Chunks in or beside the view. */
   private close = new Set<string>();
   private notes!: Notes;
+  private rescue!: Rescue;
+  private helpers = new Set<Passer>();
+  private criedAt = 0;
   private talk!: Talk;
   /** Buildings that a zone would get. */
   private plans: PixiSprite[] = [];
@@ -350,6 +357,12 @@ export class Game implements Stage {
     this.host.appendChild(canvas);
     this.notes = new Notes(this.host);
     this.talk = new Talk(this.host);
+    this.rescue = new Rescue(this.host, (id, seen) => {
+      const a = this.mayor?.town.desk.alarms.find((q) => q.id === id);
+      if (!a) return;
+      if (a.state === "open" && seen) useIsland.getState().send({ do: "rescue", id });
+      else useIsland.getState().send({ do: "look", at: a.at });
+    });
     this.cam = new Camera(canvas);
     this.build();
     this.show(world);
@@ -463,6 +476,7 @@ export class Game implements Stage {
     this.plan([]);
     this.coachSpot = null;
     this.coachAt = -1;
+    this.wait.clear();
     for (const a of this.actors.values()) this.dropActor(a);
     this.world = world;
     world.age = world.city ? roadsOf(world.city) : world.time?.age;
@@ -506,6 +520,9 @@ export class Game implements Stage {
     this.floats.clear();
     for (const p of this.passers.keys()) this.dropPasser(p);
     for (const id of this.fires.keys()) this.dropFire(id);
+    this.rescue.clear();
+    this.helpers.clear();
+    this.halos.visible = true;
     this.version++;
     this.preview(null);
     this.outline([], true);
@@ -554,6 +571,14 @@ export class Game implements Stage {
 
   /** Seconds since the last picture. The calendar goes by them, so that a day takes as long on a slow computer. */
   private passed = 0;
+  visit(x: number, y: number, tiles: number): void {
+    const s = useIsland.getState();
+    // Two tiles fill the width of one, and the bars above and below need their part of the height.
+    const fits = Math.min((innerWidth * 0.94) / (tiles * 16), (innerHeight * 0.6) / (tiles * 8));
+    if (fits < s.zoom) s.set({ zoom: Math.max(s.widest, fits) });
+    this.goTo(Math.min(this.world.size - 1, y) * this.world.size + Math.min(this.world.size - 1, x));
+  }
+
   private goTo(k: number): void {
     const n = this.world.size;
     const p = toScreen((k % n) + 0.5, Math.floor(k / n) + 0.5, this.terrain);
@@ -612,13 +637,31 @@ export class Game implements Stage {
       for (const t of this.thumbs.values()) t.old = true;
     }
     if (!age && !anew) return;
+    for (const a of this.list) if (!a.red && this.outdated(a)) this.wait.add(a);
+    this.scaffolds = 6;
+    this.refit();
+  }
+
+  /** Buildings that get the look of a new age as soon as there is time. */
+  private wait = new Set<Actor>();
+  private scaffolds = 0;
+
+  private outdated(a: Actor): ArtId | null {
+    const to = this.lookFor(a.o);
+    return to.key === a.look.key && to.variant === a.look.variant && to.grade === a.look.grade ? null : to;
+  }
+
+  /** Changes what waits, a few at a time: a new picture has to be painted for most of them. */
+  private refit(): void {
+    if (!this.wait.size) return;
+    const until = performance.now() + REFIT;
     const gone = new Set<Actor>();
     let whole = false;
-    let shown = 0;
-    for (const a of [...this.list]) {
-      if (a.red) continue;
-      const to = this.lookFor(a.o);
-      if (to.key === a.look.key && to.variant === a.look.variant && to.grade === a.look.grade) continue;
+    for (const a of this.wait) {
+      if (performance.now() > until) break;
+      this.wait.delete(a);
+      const to = !a.red && this.actors.get(a.o.id) === a && this.outdated(a);
+      if (!to) continue;
       if (a.walker) {
         this.disguise(a, to);
         continue;
@@ -633,8 +676,8 @@ export class Game implements Stage {
       else b.node.zIndex = this.sorted.rank[b.index];
       this.list.push(b);
       // A few at a time stand in scaffolding, the others are done overnight.
-      if (shown < 6 && !a.o.key.startsWith("rail.") && this.inView(b) && !useIsland.getState().still) {
-        shown++;
+      if (this.scaffolds > 0 && !a.o.key.startsWith("rail.") && this.inView(b) && !useIsland.getState().still) {
+        this.scaffolds--;
         this.works.begin(b);
       }
     }
@@ -1042,6 +1085,10 @@ export class Game implements Stage {
         const [sign, text] = who.gait === "mob" ? [16, any(SLOGANS[town.city.unrest.stage >= 3 ? causesOf(town)[0]?.id ?? "gloom" : "gloom"])] : who.gait === "pet" ? [13, undefined] : who.gait === "haunt" ? [16, undefined] : (ON_DUTY[who.key] ?? [14, undefined]);
         return talk.say(who, head, sign, sign === 15 ? -1 : 1, aloud ? text : undefined);
       }
+      if (who.key === "people.hooded") return talk.say(who, head, 16, -1, aloud ? any(JOBS.rite.cries) : undefined);
+      // Those who are ill show it, and what the whole town talks about is heard in every street.
+      const said = rumour(town);
+      if (said) return talk.say(who, head, said.sign, said.sign === 14 ? 1 : -1, aloud ? said.text : undefined, aloud ? any(namesOf(realmOf(town.city.place))) : undefined);
       const k = who.path[who.i];
       const home = town.nearestLot(k);
       if (!home) return;
@@ -1148,6 +1195,7 @@ export class Game implements Stage {
     p.soul ??= Math.floor(Math.random() * 1e6);
     const { spot } = p as Extra;
     const k = spot ? Math.floor(spot[1]) * this.world.size + Math.floor(spot[0]) : p.path[p.i];
+    if (p.key.startsWith("people.aid") || p.key.startsWith("fx.")) return this.talk.say(p, this.headOf(a.node, () => this.passers.get(p) !== a), 21, 1, "Make way! Every second counts!");
     const animal = p.gait === "pet" || p.gait === "haunt" || p.key.startsWith("animal.");
     if (animal) return this.speak(p, true);
     let person: Person;
@@ -1183,6 +1231,7 @@ export class Game implements Stage {
 
   /** The town: its calendar, zones on the ground, people on the roads and flames. */
   private live(dt: number, s: IslandState): void {
+    this.refit();
     const { mayor } = this;
     if (!mayor) {
       // Zones of the town before must not stay on the ground.
@@ -1221,6 +1270,8 @@ export class Game implements Stage {
     this.teach(town, s);
     this.recall(town, s);
     this.burn(town);
+    this.aid(town, dt, s);
+    this.halos.visible = !town.dark;
     const calm = frozen(s) || map || this.each > 1;
     this.spectacle.update(frozen(s) ? 0 : dt, this.time, town, this.terrain, this.cam, (id) => this.actors.get(id), calm);
     this.hover(town, frozen(s));
@@ -1265,7 +1316,7 @@ export class Game implements Stage {
     crowd.closed = this.parade.closed;
     crowd.step(dt, town, s.hour, near, (id) => this.works.busy(id), useOptions.getState().people * this.ease);
     const out = new Set(crowd.all);
-    for (const p of passers.keys()) if (!out.has(p) && !this.marching.has(p)) this.dropPasser(p);
+    for (const p of passers.keys()) if (!out.has(p) && !this.marching.has(p) && !this.helpers.has(p)) this.dropPasser(p);
     crowd.all.forEach((p, i) => this.stand(p, crowd.at(p, town), dt, i));
   }
 
@@ -1370,6 +1421,53 @@ export class Game implements Stage {
       const a = this.actors.get(l.id)!;
       const sum = Math.round(l.pop * town.tiers[l.zone][l.tier - 1].tax * ((l.zone === Zone.Home ? town.city.tax : l.zone === Zone.Shop ? town.city.shopTax : l.zone === Zone.Farm ? town.city.rates.Farms : town.city.workTax) / 10));
       if (sum > 0) this.notes.add(`+${number(sum)}`, "gain", a.x, a.y - a.lift - 10);
+    }
+  }
+
+  /** Engines, what they drive to, and the shouts from there. */
+  private aid(town: Town, dt: number, s: IslandState): void {
+    const { rescue, talk, cam } = this;
+    rescue.step(town, this.time);
+    const out = new Set<Passer>(rescue.all);
+    for (const p of this.helpers) if (!out.has(p)) this.dropPasser(p);
+    this.helpers = out;
+    rescue.all.forEach((p, i) => this.stand(p, p.spot, dt, i, p));
+    const top = (a: { at: number; lot?: number }) => {
+      const act = a.lot === undefined ? undefined : this.actors.get(a.lot);
+      if (act) {
+        const f = act.worn.sprite.frames[0];
+        return { x: act.x - f.ox + f.w / 2, y: act.y - act.lift - f.oy + 4 };
+      }
+      const n = this.world.size;
+      const p = toScreen((a.at % n) + 0.5, Math.floor(a.at / n) + 0.5, this.terrain);
+      return { x: p.x, y: p.y - this.world.level[a.at] * LEVEL_H - 30 };
+    };
+    const size = { w: this.host.clientWidth, h: this.host.clientHeight };
+    rescue.place(town, cam, size, top, !!s.curtain || !!s.welcome || !!s.scene || s.panel === "hunt");
+    const cry = (a: (typeof town.desk.alarms)[number], aloud: boolean) => {
+      const { cries, sign } = JOBS[a.sort];
+      const text = any(cries);
+      const name = any(namesOf(realmOf(town.city.place)));
+      if (aloud) post(town, text, { who: name, bad: true });
+      if (!useOptions.getState().voices || this.each > 1) return;
+      const head = () => {
+        const p = top(a);
+        const seen = p.x > cam.left && p.x < cam.left + cam.w && p.y > cam.top && p.y < cam.top + cam.h;
+        // Beside the clock and not under it.
+        return seen && town.desk.alarms.includes(a) ? { x: p.x, y: p.y - 40 / (cam.scale / (window.devicePixelRatio || 1)) } : null;
+      };
+      talk.say(a, head, sign, -1, text, name);
+    };
+    for (const a of town.alarmed.splice(0)) {
+      cry(a, true);
+      s.set({ cue: { kind: "alarm", at: performance.now() } });
+      this.mayor?.touch();
+      this.criedAt = this.time;
+    }
+    const open = town.desk.alarms.filter((a) => a.state === "open");
+    if (open.length && this.time - this.criedAt > 6) {
+      this.criedAt = this.time;
+      cry(any(open), Math.random() < 0.5);
     }
   }
 

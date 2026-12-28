@@ -84,6 +84,8 @@ export interface Happening {
   /** Beds that great guests need, and whether they stay in town now. */
   need?: number;
   stays?: boolean;
+  /** Everybody stays at home while an illness goes round. */
+  shut?: boolean;
 }
 
 export interface City {
@@ -357,7 +359,7 @@ export function unpackCity(data: unknown, size: number, places: (number | undefi
   }
   for (const e of list<Happening>(d.events, 100)) {
     if (!e || !KINDS.includes(e.kind)) throw damaged;
-    c.events.push({ kind: e.kind, until: num(e.until, 0, 1e7, true), handled: e.handled === true, ...(e.boss === true ? { boss: true } : {}), ...(e.stays === true ? { stays: true } : {}), ...(e.need === undefined ? {} : { need: num(e.need, 0, 1000, true) }), ...(e.fields === undefined ? {} : { fields: list<number>(e.fields, 200).map((k) => num(k, 0, size * size - 1, true)) }), ...(e.at === undefined ? {} : { at: num(e.at, 0, size * size - 1, true) }), ...(e.from === undefined ? {} : { from: num(e.from, 0, 1e7, true) }), lots: list<number>(e.lots, places.length).map((at) => places[num(at, 0, places.length - 1, true)]).filter((id) => id !== undefined) });
+    c.events.push({ kind: e.kind, until: num(e.until, 0, 1e7, true), handled: e.handled === true, ...(e.boss === true ? { boss: true } : {}), ...(e.stays === true ? { stays: true } : {}), ...(e.shut === true ? { shut: true } : {}), ...(e.need === undefined ? {} : { need: num(e.need, 0, 1000, true) }), ...(e.fields === undefined ? {} : { fields: list<number>(e.fields, 200).map((k) => num(k, 0, size * size - 1, true)) }), ...(e.at === undefined ? {} : { at: num(e.at, 0, size * size - 1, true) }), ...(e.from === undefined ? {} : { from: num(e.from, 0, 1e7, true) }), lots: list<number>(e.lots, places.length).map((at) => places[num(at, 0, places.length - 1, true)]).filter((id) => id !== undefined) });
   }
   for (const r of list<Report>(d.reports, 1000)) c.reports.push(Object.fromEntries([...REPORT, ...LATER].map((q) => [q, num(r?.[q] ?? (LATER.includes(q) ? 0 : undefined), -1e9, 1e9)])) as unknown as Report);
   return c;

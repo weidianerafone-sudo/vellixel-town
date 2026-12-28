@@ -52,10 +52,11 @@ export const folkOf = (realm: 1 | 2 | 3 | 4, age: Age, hour = 12): [SpriteKey, n
   Math.random() < lit(realm, age, hour) ? NIGHT[realm] : realm === 2 ? PEOPLE[any(KINS)] : realm === 3 ? (Math.random() < 0.6 ? any(CLOUDS) : COURTIERS[any([1, 2, 3, 4] as const)]) : realm === 4 ? any(DIVERS) : age && Math.random() < KEEN[age] ? any(LATER[age]) : any(KINDS);
 /** Lies along its way. Most designs count twice: towards the viewer and away. */
 const rolls = (key: SpriteKey) => /^people\.(tram|ride|rail|craft)/.test(key);
+const HOODED: [key: SpriteKey, variants: number, pace: number] = ["people.hooded", 3, 8];
 const PUPIL: [key: SpriteKey, variants: number, pace: number] = ["people.pupil", 4, 16];
 const PETS: SpriteKey[] = ["animal.cat", "animal.shiba", "animal.rabbit"];
 /** Everybody who may turn up, so that their pictures are ready. */
-export const FACES: [key: SpriteKey, variants: number][] = [...[...KINDS, ...GOODS.slice(0, 2), BUILDER, PUPIL].map(([k, v]): [SpriteKey, number] => [k, v]), ...Object.values(ERRANDS).flatMap((e) => e.who), ...Object.values(NIGHT).slice(0, 1).map(([k, v]): [SpriteKey, number] => [k, v]), ["people.planter", 4], ["people.temari", 4], ...PETS.map((k): [SpriteKey, number] => [k, 1])];
+export const FACES: [key: SpriteKey, variants: number][] = [...[...KINDS, ...GOODS.slice(0, 2), BUILDER, PUPIL, HOODED].map(([k, v]): [SpriteKey, number] => [k, v]), ...Object.values(ERRANDS).flatMap((e) => e.who), ...Object.values(NIGHT).slice(0, 1).map(([k, v]): [SpriteKey, number] => [k, v]), ["people.planter", 4], ["people.temari", 4], ...PETS.map((k): [SpriteKey, number] => [k, 1])];
 const TILE = 18;
 /** Tiles beside the middle of the road, so those who meet pass each other. */
 const LANE = 0.2;
@@ -106,7 +107,7 @@ export class Crowd {
     this.amount = amount;
     this.hour = hour;
     const awake = hour > 6 && hour < 20 ? 1 : 0.5;
-    const want = town.pop >= 1 ? Math.ceil(Math.min(MOST, (11 + town.pop * 0.28) * awake) * amount) : 0;
+    const want = town.pop >= 1 ? Math.ceil(Math.min(MOST, (11 + town.pop * 0.28) * awake) * amount * (town.city.events.some((e) => e.shut) ? 0.3 : 1)) : 0;
     if (!amount) for (let q = this.all.length - 1; q >= 0; q--) if (this.all[q].gait === "walk" || this.all[q].gait === "plan") this.all.splice(q, 1);
     const walkers = this.all.reduce((c, p) => c + (p.gait === "walk" ? 1 : 0), 0);
     if (walkers < want && Math.random() < 0.3) {
@@ -306,6 +307,7 @@ export class Crowd {
     if (town.city.place === "moon" && Math.random() < 0.75) return PEOPLE[any(KINS)];
     if (town.city.place === "deep") return any(DIVERS);
     if (town.city.place === "sky" && Math.random() < 0.85) return Math.random() < 0.5 ? any(CLOUDS) : COURTIERS[any(settled(town.city.heaven))];
+    if (Math.random() < Math.min(0.5, (town.city.life.cult - 25) / 130)) return HOODED;
     let dice = Math.random();
     for (const q of KINS) if ((dice -= town.kinShare(q)) < 0) return PEOPLE[q];
     if (town.open("building.school") + town.open("building.academy") && Math.random() < 0.14) return PUPIL;

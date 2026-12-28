@@ -7,6 +7,8 @@ import { isWay, isWet, Mat, type Placed, type World } from "./types";
 /** Turns a plan into ground and things, any way round, and finds out whether it fits on the island. */
 
 export interface Quarter {
+  /** A whole district: a town leaves out what it may not have yet. */
+  big?: true;
   w: number;
   d: number;
   /** For each tile what is laid there: the id of a ground or a zone, or null for what grows there already. */
@@ -58,7 +60,7 @@ export function quarterOf(plan: Plan, town: boolean, turn = 0): Quarter {
     [w, d] = [od, ow];
   }
   const made: Quarter = {
-    w, d, ground,
+    w, d, ground, ...(plan.big ? { big: true as const } : {}),
     // What covers more than one tile is placed by its front corner, the rest by its middle.
     things: things.map((o) => ({ key: o.key, variant: o.variant, facing: o.facing, x: o.w > 1 || o.d > 1 ? o.x + o.w : o.x + 0.5, y: o.w > 1 || o.d > 1 ? o.y + o.d : o.y + 0.5, mine: true })),
   };
@@ -115,6 +117,29 @@ export function lay(world: World, q: Quarter, x0: number, y0: number, keeps: (k:
   });
   out.edit.add = placedAt(q, x0, y0).map((o) => ({ ...o, id: -1 }));
   return out;
+}
+
+/** The place nearest to a tile where a quarter fits, or null when the island has none. */
+export function roomFor(world: World, q: Quarter, tx: number, ty: number, keeps: (k: number) => boolean = () => false): [number, number] | null {
+  const n = world.size;
+  const full = new Uint8Array(n * n);
+  world.mat.forEach((m, k) => (full[k] = Number(isWet(m) || keeps(k))));
+  for (const o of world.objects) if (!isPlant(o.key)) for (const k of tilesUnder(world, o)) full[k] = 1;
+  // How much is full in the rectangle from the corner to each tile.
+  const m = n + 1;
+  const sum = new Int32Array(m * m);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) sum[(y + 1) * m + x + 1] = full[y * n + x] + sum[y * m + x + 1] + sum[(y + 1) * m + x] - sum[y * m + x];
+  let best: [number, number] | null = null;
+  let least = Infinity;
+  const [cx, cy] = cornerOf(q, n, tx, ty);
+  for (let y = 0; y + q.d <= n; y++)
+    for (let x = 0; x + q.w <= n; x++) {
+      const far = (x - cx) ** 2 + (y - cy) ** 2;
+      if (far >= least || sum[(y + q.d) * m + x + q.w] - sum[y * m + x + q.w] - sum[(y + q.d) * m + x] + sum[y * m + x]) continue;
+      least = far;
+      best = [x, y];
+    }
+  return best;
 }
 
 export const placedAt = (q: Quarter, x0: number, y0: number): Omit<Placed, "id">[] => q.things.map((o) => ({ ...o, x: o.x + x0, y: o.y + y0 }));

@@ -915,8 +915,9 @@
 }
 
 @media (max-height: 520px) and (min-width: 761px) {
+  /* The row with the eye and the camera lies at the right. */
   .news {
-    right: 72px;
+    right: 232px;
   }
 
   .side {
@@ -1800,5 +1801,44 @@
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
+  }
+}
+
+/* An emergency comes before everything else that could be said. */
+@media (max-width: 760px), (max-height: 520px) {
+  .news:has(> [role="alert"]) > :not([role="alert"]) {
+    display: none;
+  }
+}
+
+/* An open menu covers what is said at the top. Only emergencies and lessons stay. */
+:global([data-mode]):has(section[class*="panel"]) .news > .line:not([data-lesson]) {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  /* A message with one answer takes one row, with the answer at its right. */
+  .news > .line:not([data-lesson]):not(:has(button + button)) {
+    flex-wrap: nowrap;
+  }
+
+  .news > .line:not([data-lesson]):not(:has(button + button)) > span:not(.kon) {
+    display: -webkit-box;
+    flex: 1 1 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    font-size: 1.35rem;
+    line-height: 1.25;
+  }
+
+  .news > .line:not([data-lesson]) > .go {
+    max-width: 40%;
+    padding-inline: 8px;
+  }
+
+  /* Three messages at a time: more of them would cover the town. */
+  .news:not(:has([aria-expanded="true"])) > .line ~ .line ~ .line ~ .line {
+    display: none;
   }
 }

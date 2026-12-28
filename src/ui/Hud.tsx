@@ -52,6 +52,8 @@ import Side from "./town/Side";
 import Region from "./town/Region";
 import Rules from "./town/Rules";
 import Stats from "./town/Stats";
+import Talk from "./town/Talk";
+import { Danger } from "./town/Alarm";
 import TopBar from "./town/TopBar";
 import Trouble from "./town/Trouble";
 import Welcome from "./town/Welcome";
@@ -202,6 +204,7 @@ export default function Hud() {
   const askNew = () => setStarting(true);
   return (
     <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected || person ? "" : undefined} data-busy={building ? "" : undefined}>
+      {city && !curtain && !welcome && <Danger />}
       {city && !curtain && <Prize />}
       {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && !guided && <Aim town={city} />}</> : time ? <><FreeBar time={time} open={() => open("eras")} />{!curtain && !welcome && <Aim town={null} />}</> : null}
       {!curtain && !welcome && <Side town={city || null} open={open} />}
@@ -219,6 +222,7 @@ export default function Hud() {
         {!city && panel === "gate" && <FreeGate />}
         {city && panel === "region" && <Region town={city} />}
         {city && panel === "quests" && <Quests town={city} />}
+        {city && panel === "talk" && <Talk town={city} />}
         {city && panel === "story" && <StoryBook town={city} />}
         {city && panel === "mood" && <Feelings town={city} />}
         {city && panel === "heaven" && <Heaven town={city} />}

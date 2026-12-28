@@ -154,3 +154,60 @@ body {
 @keyframes vellixel-hop {
   50% { transform: translateY(-5px); }
 }
+
+/* Clocks over whoever waits for help. */
+.vellixel-pins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.vellixel-pins > button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(#ffe193 var(--left, 360deg), #232241 0);
+  color: #fff6e0;
+  font: 2.1rem/1 "Jersey 10", system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.vellixel-pins > button > b {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #cf4035;
+  font-weight: 400;
+}
+
+.vellixel-pins > button[data-late] {
+  background: conic-gradient(#ff6b5a var(--left, 360deg), #232241 0);
+}
+
+.vellixel-pins > button:not([data-state="open"]) > b {
+  background: #3a6689;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vellixel-pins > button[data-late][data-state="open"] > b {
+    animation: late 0.4s steps(2) infinite alternate;
+  }
+}
+
+@keyframes late {
+  to {
+    background: #ffe193;
+    color: #7c1f34;
+  }
+}

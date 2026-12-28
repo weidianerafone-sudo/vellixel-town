@@ -236,6 +236,37 @@ export const careOf = (_w: World): Family => ({
     for (const x of [9, W - 9]) { p.post(x, D - 8, z, z + 9, R.stone, 3); light(p, w, x, D - 8, z + 9, v); }
     plant(p, w, 7, 10, v, z, f);
   }),
+  church: kind("church", [3, 4], 128, (p, w, v, f, W, D, z) => {
+    const wall: Ramp = w === 2 ? R.wood : R.plaster;
+    p.box(4, 3, z, W - 4, D - 5, z + 2, R.stone, 3);
+    // The nave, with tall windows, and the tower over the door.
+    p.box(8, 6, z + 2, W - 8, D - 18, z + 24, wall, 3, (q, i, e) => (q !== "top" && e > z + 8 && e < z + 20 - (abs((i % 10) - 5) > 1 ? 2 : 0) && i % 10 > 2 && i % 10 < 8 ? PAPER_LIT[1 + (i % 2)] : 0));
+    p.gableY(5, W - 5, 4, D - 17, z + 24, 13, w === 1 ? "slate" : "copper");
+    const m = W / 2;
+    p.box(m - 7, D - 21, z + 2, m + 7, D - 8, z + 46, wall, 3, (q, i, e) => (q === "left" && e < z + 14 && abs(i - m) < 3.5 ? (abs(i - m) < 0.6 ? R.bark[0] : R.wood[1]) : q !== "top" && e > z + 30 && e < z + 40 && abs(i - (q === "left" ? m : D - 14.5)) < 2.6 ? R.lamp[2] : e === z + 26 ? R.stone[2] : 0));
+    p.hip(m, D - 14.5, 9, 9, z + 46, 22, w === 1 ? "slate" : "copper");
+    p.box(m - 0.5, D - 15, z + 68, m + 1, D - 13.5, z + 80, R.lamp, 2);
+    p.box(m - 3, D - 15, z + 75, m + 4, D - 13.5, z + 77, R.lamp, 2);
+    folk(p, w, v, m + 12, D - 6, z, f, true); plant(p, w, 7, D - 9, v, z, f);
+  }),
+  mosque: kind("mosque", [4, 4], 124, (p, w, v, f, W, D, z) => {
+    const dome: Ramp = [R.foliage, R.water, R.foliage, R.water][w - 1];
+    const cap = (x: number, y: number, e: number, r: number) => {
+      p.turn(x, y, e, e + round(r * 1.35), (t) => r * 1.06 * Math.sqrt(max(0, 1 - t ** 2.4)), dome, 2.6, (t) => (t < 0.12 ? R.lamp[1] : 0));
+      p.post(x, y, e + round(r * 1.3), e + round(r * 1.3) + 6, R.lamp, 2);
+    };
+    p.box(3, 3, z, W - 3, D - 5, z + 3, R.stone, 3);
+    p.box(9, 8, z + 3, W - 11, D - 17, z + 25, R.plaster, 3, (q, i, e) => (q !== "top" && e > z + 8 && e < z + 21 - (abs((i % 11) - 5) > 1.5 ? 3 : 0) && i % 11 > 2 && i % 11 < 9 ? (i % 2 ? dome[1] : PAPER_LIT[1]) : e === z + 23 ? dome[1] : 0));
+    p.box(7, 6, z + 25, W - 9, D - 15, z + 27, R.plaster, 3);
+    // A porch of arches, and the washing place beside it.
+    p.box(16, D - 17, z + 3, W - 18, D - 10, z + 19, R.plaster, 3, (q, i, e) => (q === "left" && e < z + 14 - (abs((i % 8) - 4) > 1.5 ? 2 : 0) && i % 8 > 1 && i % 8 < 7 ? R.bark[1] : 0));
+    cap((W - 2) / 2, (D - 9) / 2, z + 27, 14);
+    for (const [x, y] of [[12, 11], [W - 14, D - 20]]) cap(x, y, z + 27, 5);
+    const [x, y] = [W - 7, 12];
+    p.turn(x, y, z, z + 62, (t) => 4.2 - t * 0.8, R.plaster, 3, (t) => (abs(t - 0.7) < 0.03 ? dome[1] : 0));
+    p.turn(x, y, z + 62, z + 65, () => 5.6, R.plaster, 3); p.turn(x, y, z + 65, z + 73, () => 2.6, R.plaster, 3); cap(x, y, z + 73, 4);
+    folk(p, w, v, 12, D - 6, z, f, true); folk(p, w, v + 1, W - 12, D - 6, z, f); light(p, w, 20, D - 9, z + 12, v);
+  }),
 });
 
 // Everything that flies

@@ -233,6 +233,8 @@ const CARE: Record<string, Service & { about: string }> = {
   policebox: { need: "safety", range: 10, price: 160, upkeep: 9, rank: 0, about: "Somebody is always awake here" },
   recycling: { need: "clean", range: 19, price: 760, upkeep: 26, rank: 1, about: "Turns rubbish into something new" },
   hall: { need: "fun", range: 16, price: 1150, upkeep: 32, rank: 1, about: "Dance, games and long evenings" },
+  church: { need: "faith", range: 18, price: 1700, upkeep: 44, rank: 1, about: "Bells, songs and a place to pray for a district" },
+  mosque: { need: "faith", range: 21, price: 2600, upkeep: 60, rank: 2, about: "A place to pray under a wide dome, for a large district" },
   prayer: { need: "faith", range: 13, price: 680, upkeep: 18, rank: 1, about: "Quiet for the streets around" },
 };
 /** Everything that flies. */
@@ -498,7 +500,7 @@ export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "
 
 /** Things of Japan that only a later age brings: 1 Meiji, 2 Showa, 3 Heisei, 4 Reiwa, 5 the future. */
 const BROUGHT: Record<1 | 2 | 3 | 4 | 5, RegExp> = {
-  1: /^(building\.(expo|station)|job\.1\.(press|bank|depot)|care\.1\.watertower|air\.1\.balloon|ground\.rail|rail\.1|rail\.1\.ground|line\.1\.(train|ground|bus)|grid\.1\.(plant|mast|pump)|transit\.1\.(station|halt|hall|depot|tower|stand)|people\.sky10|decor\.(postbox|fountain)|rides\.1\.(carousel|circus|train|wheel|balloons|floss|helter|swings)|dining\.1\.(steak|bakery|icecream|coffee)|zoo\.1\.(great|tank|reptile)|fishing\.1\.lighthouse|festival\.1\.photo|street\.1\.news)$/,
+  1: /^(building\.(expo|station)|job\.1\.(press|bank|depot)|care\.1\.(watertower|church|mosque)|air\.1\.balloon|ground\.rail|rail\.1|rail\.1\.ground|line\.1\.(train|ground|bus)|grid\.1\.(plant|mast|pump)|transit\.1\.(station|halt|hall|depot|tower|stand)|people\.sky10|decor\.(postbox|fountain)|rides\.1\.(carousel|circus|train|wheel|balloons|floss|helter|swings)|dining\.1\.(steak|bakery|icecream|coffee)|zoo\.1\.(great|tank|reptile)|fishing\.1\.lighthouse|festival\.1\.photo|street\.1\.news)$/,
   2: /^(rail\.1\.fast|line\.1\.plane|grid\.1\.substation|job\.1\.(arcade|studio)|care\.1\.ambulance|air\.1\.(strip|hangar)|people\.plane10|building\.(radiotower|subdock|subpier)|rail\.1\.tube|transit\.1\.metro|tide\.1\.(liner|marina|paddle)|people\.sky11|decor\.(vending|phonebox|playground)|light\.(neon|signal)|rides\.1\.(coaster|bumpers|cups|planes|ship)|waterpark\.1\.(?!racer|funnel|wave)\w+|dining\.1\.(buffet|juice)|zoo\.1\.safari|fishing\.1\.crane|festival\.1\.confetti|street\.1\.(telly|cooler))$/,
   3: /^(job\.1\.callhall|care\.1\.recycling|air\.1\.(tower|heliport|airport)|people\.plane1[123]|building\.wheel|tide\.1\.turbine|rail\.1\.span|people\.sky12|rides\.1\.(drop|flume|arcade)|waterpark\.1\.(racer|funnel|wave)|street\.1\.(bikes|map))$/,
   4: /^(job\.1\.lab|grid\.1\.solar|building\.rocket|people\.sky13|street\.1\.(charger|screen|lockers|courier))$/,

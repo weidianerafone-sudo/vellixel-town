@@ -23,6 +23,8 @@ export interface Plan {
   houses: string;
   /** Has no use in a town. */
   free?: true;
+  /** A whole district with many zones, which the list shows first. */
+  big?: true;
 }
 
 /** The same thing a number of times, each a step further. */
@@ -72,6 +74,75 @@ const everywhere = (n: 1 | 2 | 3 | 4, realm: Realm, road: string, square: string
       `festival.${n}.costume 12 5`, `festival.${n}.photo 15 5`, `festival.${n}.wheel 12 8`, `festival.${n}.beast 15 8`, `festival.${n}.bonfire 11 11`, `festival.${n}.tent 14 10`),
   },
 ];
+
+/** What fills a zone on a free island: something of four tiles and something of three, in the manner of each world. */
+const FILL: Record<"H" | "S" | "W" | "F", [four: string, three: string][]> = {
+  H: [["building.villa", "building.house"], ["building.treehouse", "building.treehouse"], ["cloud.1.villa", "cloud.1.house"], ["deep.1.villa", "deep.1.house"]],
+  S: [["building.store", "building.teahouse"], ["building.bazaar", "building.dragoninn"], ["cloud.1.store", "cloud.1.teahouse"], ["deep.1.store", "deep.1.teahouse"]],
+  W: [["building.mill", "building.storehouse"], ["building.forge", "building.alchemy"], ["cloud.1.mill", "cloud.1.storehouse"], ["deep.1.mill", "deep.1.storehouse"]],
+  F: [["building.farm", "building.plot"], ["building.glasshouse", "building.glasshouse"], ["cloud.1.farm", "cloud.1.plot"], ["deep.1.farm", "deep.1.plot"]],
+};
+const TREES = [["tree.sakura", "tree.pine", "tree.maple"], ["tree.star", "tree.crystal", "tree.lantern"], ["tree.cloudtree", "tree.feathertree", "tree.dawncherry"], ["tree.kelptree", "tree.pearltree", "tree.fancoral"]];
+/** Blocks of ten by eight between streets, so that every plot touches a road and nothing is left over. */
+const [BW, BD] = [10, 8];
+/** Blocks with services, for towns of every rank, for a village, and for a city. */
+const CENTRES: Record<string, (n: number) => string[]> = {
+  a: (n) => [`care.${n}.spring 0 0`, ...[2, 4, 6, 8].map((x) => `${TREES[n - 1][0]} ${x} 0 0 ${x}`), ...[1, 5, 8].map((x) => `${TREES[n - 1][1]} ${x} 7 0 ${x}`), `festival.${n}.banner 3 4`, `festival.${n}.banner 6 4`],
+  b: (n) => [`care.${n}.spring 0 0`, `care.${n}.hall 3 0`, `care.${n}.policebox 8 0`, `care.${n}.pharmacy 8 2`, `care.${n}.prayer 0 5`, `care.${n}.library 6 5`, `${TREES[n - 1][0]} 4 5`, `${TREES[n - 1][2]} 4 7`],
+  c: (n) => [`care.${n}.firehouse 0 0`, `care.${n}.kinder 5 0`, `care.${n}.spring 8 0`, `care.${n}.recycling 0 5`, `care.${n}.pharmacy 5 6`, `care.${n}.policebox 8 6`, `${TREES[n - 1][0]} 8 3`, `${TREES[n - 1][2]} 0 3`, `${TREES[n - 1][1]} 5 4`],
+};
+
+/** A district out of a plan of letters: H homes, S shops, W workshops, F farms, p paddies, and a b c for blocks with services. */
+function district(n: 1 | 2 | 3 | 4, realm: Realm, road: string, square: string, id: string, label: string, about: string, tip: string, rows: string[]): Plan {
+  const [cols, lines] = [rows[0].length, rows.length];
+  // One row of trees all around, a street at the edge, and streets of two rows between the blocks.
+  const [x0, y0] = [(i: number) => 2 + i * (BW + 2), (j: number) => 2 + j * (BD + 2)];
+  const [w, d] = [x0(cols) - 2 + 2, y0(lines) - 2 + 2];
+  const ground = [`= 1 1 ${w - 2} ${d - 2}`];
+  const [things, houses]: [string[], string[]] = [[], []];
+  rows.forEach((row, j) => [...row].forEach((c, i) => {
+    const [x, y] = [x0(i), y0(j)];
+    const put = (list: string[], part: string) => { const [key, a, b, ...rest] = part.split(" "); list.push([key, x + Number(a), y + Number(b), ...rest].join(" ")); };
+    if (CENTRES[c]) {
+      ground.push(`+ ${x} ${y} ${BW} ${BD}`);
+      for (const part of CENTRES[c](n)) put(things, part);
+      return;
+    }
+    ground.push(`${c} ${x} ${y} ${BW} ${BD}`);
+    const fill = FILL[c as "H"]?.[n - 1];
+    if (!fill) return;
+    // Homes need water within reach.
+    const water = c === "H";
+    if (water) {
+      ground.push(`. ${x} ${y} 2 2`);
+      put(things, `care.${n}.spring 0 0`);
+    }
+    for (const low of [0, 1]) {
+      let at = 0;
+      [0, 1, 2].forEach((q) => {
+        const four = q === (i + j + low) % 3;
+        const wide = four && !(n === 2 && c !== "S");
+        if (water && !low && !q) put(houses, `${TREES[n - 1][0]} 2 0 0 ${i}`);
+        else put(houses, `${fill[four ? 0 : 1]} ${at} ${low ? (wide ? 4 : 5) : 0} 0 ${i * 5 + j * 3 + q + low}`);
+        at += four ? 4 : 3;
+      });
+    }
+  }));
+  const trees = TREES[n - 1];
+  for (let x = 0, q = 0; x < w; x += 3, q++) for (const y of [0, d - 1]) things.push(`${trees[(q + (y ? 1 : 0)) % 3]} ${x} ${y} 0 ${q}`);
+  for (let y = 3, q = 0; y < d - 1; y += 3, q++) for (const x of [0, w - 1]) things.push(`${trees[(q + (x ? 1 : 0)) % 3]} ${x} ${y} 0 ${q}`);
+  return { id: `${id}${n}`, label, about, tip, realm, size: [w, d], road, square, way: "ground.path", ground: ground.join("; "), things: things.join("; "), houses: houses.join("; "), big: true };
+}
+
+const districts = (n: 1 | 2 | 3 | 4, realm: Realm, road: string, square: string): Plan[] => [
+  ["hamlet", "Instant village", "Homes, shops, farms and a small square in one go", "Four blocks are enough to begin: homes bring people, and shops and farms give them work.", ["HS", "aF"]],
+  ["estate", "Housing estate", "Blocks of homes around a square with everything they need, and fields to feed them", "Homes grow when water, a doctor, a school and a place to pray are close. Here all of it stands in the middle.", ["HHS", "HbH", "FHp"]],
+  ["mall", "Shopping district", "Shops on wide streets, with homes behind them", "Shops need people who live nearby. One block of homes for two of shops keeps the streets full.", ["SHS", "SbS", "HSH"]],
+  ["works", "Factory district", "Workshops and storehouses with a fire station and clean streets", "Dirt stays among the workshops, and the fire station is only a corner away.", ["WWW", "WcW"]],
+  ["fields", "Farm belt", "Farms and paddies for a hungry town", "Farms work the paddies next to them, and the families live at the edge.", ["pFp", "FaF", "HpH"]],
+  ["whole", "Complete town", "Homes, shops, workshops and services for hundreds of people", "Shops in the middle, work at one end, homes all around: short ways, and quiet nights.", ["HHSH", "SbcH", "FpHW"]],
+  ["giant", "Giant city", "Sixteen blocks at once: the fastest way to a great town", "Four quarters, each with its own shops, share two centres. Nobody walks far, so the roads stay free.", ["HSHH", "HbSH", "SHcW", "FpHF"]],
+].map(([id, label, about, tip, rows]) => district(n, realm, road, square, id as string, label as string, about as string, tip as string, rows as string[]));
 
 const HAND_MADE: Plan[] = [
   {
@@ -235,6 +306,8 @@ export const PLANS: Plan[] = [
   ...HAND_MADE,
   ...everywhere(1, "Japanese", "ground.flag", "ground.gravel"), ...everywhere(2, "Magic", "ground.crystal", "ground.shell"),
   ...everywhere(3, "Cloud", "ground.ribbon", "ground.feather"), ...everywhere(4, "Abyss", "ground.porthole", "ground.nacre"),
+  ...districts(1, "Japanese", "ground.flag", "ground.gravel"), ...districts(2, "Magic", "ground.root", "ground.shell"),
+  ...districts(3, "Cloud", "ground.ribbon", "ground.feather"), ...districts(4, "Abyss", "ground.porthole", "ground.nacre"),
 ];
 
 const byId = new Map([...PLANS, ...PLOTS].map((p) => [`plan.${p.id}`, p]));

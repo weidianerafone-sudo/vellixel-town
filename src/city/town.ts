@@ -29,6 +29,8 @@ import { realmOf } from "../joy/goods";
 import { progress, tellOf, tendFavours } from "./favours";
 import { causesOf, ratesOf, simmer, smart, willing } from "./unrest";
 import { facesOf, itemFor, lacking, wishOf } from "./wishes";
+import { newDesk, type Alarm, type Desk } from "./desk";
+import { civic, temper, weekly, type Said } from "./civic";
 import { gloom, live, skill, type Errand } from "./life";
 import { GUIDE, QUESTS, type Quest } from "./guide";
 import { forWorld, lessonKey, lessonOf, lessonsOf, type Lesson } from "./lessons";
@@ -254,6 +256,12 @@ export class Town {
   stale = true;
   /** What people carry through the streets now. The picture takes them from here. */
   errands: Errand[] = [];
+  /** What goes wrong right now, those of it that are new, and what people write to each other. None of it is saved. */
+  desk: Desk = newDesk();
+  alarmed: Alarm[] = [];
+  chat: Said[] = [];
+  /** People were warned of what comes now. */
+  braced = false;
   /** The artist waits for the picture to be made. */
   sitting = false;
   /** Homes that somebody left for the last time, until the funeral. */
@@ -1108,6 +1116,7 @@ export class Town {
     });
     const d = noDeal();
     let things = 0;
+    if (q.big) laid.edit.add = laid.edit.add.filter((o) => !this.barred(cityItem(o.key)));
     for (const o of laid.edit.add) {
       const card = cityItem(o.key);
       const why = this.barred(card) ?? (o.key === "building.castle" && this.count(o.key) ? "The town has its castle" : null);
@@ -1410,11 +1419,16 @@ export class Town {
     return null;
   }
 
-  /** The player calls something down on the town. */
-  unleash(kind: EventKind): string | null {
+  /** A road so full that nothing gets through quickly. */
+  jam(k: number): boolean {
+    return this.load[k] > 60;
+  }
+
+  /** The player calls something down on the town. `ahead` leaves time for a warning. */
+  unleash(kind: EventKind, ahead = false): string | null {
     this.fresh();
     if (this.city.events.some((e) => e.kind === kind)) return "This is happening already";
-    return unleash(this, kind);
+    return unleash(this, kind, ahead);
   }
 
   calmFire(id: number): void {
@@ -1433,6 +1447,12 @@ export class Town {
 
   /** One day. */
   step(): void {
+    this.dawn();
+    this.dusk();
+  }
+
+  /** The first half of the day: ways to work and everyone's needs. The other half may follow a moment later. */
+  dawn(): void {
     const { city } = this;
     const before = season(this);
     city.day++;
@@ -1444,11 +1464,17 @@ export class Town {
     if (this.staleTrips || city.day % 3 === 0) this.travel();
     simmer(this);
     this.census(1);
+  }
+
+  /** The second half: what is built, and what happens. */
+  dusk(): void {
+    const { city } = this;
     this.burn();
     if (city.day % 2 === 0) this.grow();
     daily(this);
     labour(this);
     live(this);
+    civic(this);
     tendFavours(this);
     shine(this);
     press(this);
@@ -1754,6 +1780,7 @@ export class Town {
     if (city.shame > city.day) h -= 9;
     if (l.hurt) h -= 12;
     h -= gloom(this, l);
+    h += temper(this, cover.faith[at] > 0);
     h += boon(city, "lantern") + seaMood(city, this.pop) + moodOf(this.world, city.day);
     return clamp(h, 0, 100);
   }
@@ -2038,10 +2065,15 @@ export class Town {
     return list;
   }
 
+  /** The lights are out until somebody mends the lines. */
+  get dark(): boolean {
+    return this.desk.alarms.some((a) => a.sort === "dark");
+  }
+
   /** Trains, stations and the rest get less power than they ask for. */
   get dim(): boolean {
     const grid = this.flow?.grid;
-    return !!grid && grid.asked > grid.there + 0.5;
+    return (!!grid && grid.asked > grid.there + 0.5) || this.dark;
   }
 
   /** Part of the turning power that is asked for and there, 0 to 1. */
@@ -2116,6 +2148,8 @@ export class Town {
     const fire = city.events.find((e) => e.kind === "fire");
     if (!fire) return;
     const burning = [...city.lots.values()].filter((l) => l.burn);
+    // While somebody plays, seconds count and not days.
+    if (this.desk.on) return void (fire.until = burning.length ? city.day + 5 : city.day);
     for (const l of burning) {
       l.burn++;
       const o = this.objects.get(l.id)!;
@@ -2161,16 +2195,18 @@ export class Town {
     this.fresh();
     const { city } = this;
     const b: Books = { jobs: 0, homes: 0, shops: 0, works: 0, farms: 0, trade: 0, gate: 0, region: 0, services: 0, roads: this.roadUpkeep, fields: this.paddies * RICE.upkeep, office: RANKS[city.rank].office * (city.place === "home" ? 1 : 0.35 * Math.min(1, this.pop / 900)), loans: 0, decrees: 0 };
+    // People who trust their mayor pay honestly, and the others find a way around it.
+    const honest = 1 + Math.max(-0.08, Math.min(0.08, (city.life.trust - 50) * 0.003));
     const [home, shop, work] = [city.tax, city.shopTax, city.workTax].map((v) => v / TAX.start);
     const lift = 1 + 0.2 * this.drive;
     const clever = skill(this) * craftOf(city);
-    const robots = upkeepOf(city);
-    const market = (this.hasEvent("festival") ? 1.4 : 1) * (this.rules("market") ? 1.15 : 1);
+    const robots = upkeepOf(city) * (1 + Math.max(0, city.life.price - 104) / 100);
+    const market = (this.hasEvent("festival") ? 1.4 : 1) * (city.events.some((e) => e.shut) ? 0.6 : 1) * (this.rules("market") ? 1.15 : 1);
     const craft = (this.rules("guild") ? 1.15 : 1) * (1 + Math.min(0.5, this.kinShare("dwarf") * 2));
     const calm = [willing(this, Zone.Home), willing(this, Zone.Shop)];
     for (const l of city.lots.values()) {
       const t = l.pop * this.tiers[l.zone][l.tier - 1].tax;
-      if (l.zone === Zone.Home) b.homes += t * home * homeTax(this) * calm[0];
+      if (l.zone === Zone.Home) b.homes += t * home * homeTax(this) * calm[0] * honest;
       else if (l.zone === Zone.Shop) b.shops += t * calm[1] * shop * market * clever * (l.tier > 2 ? lift : 1);
       else if (l.zone === Zone.Farm) b.farms += t * calm[1] * (city.rates.Farms / TAX.start) * farmTax(this);
       else b.works += t * calm[1] * work * craft * clever * (l.tier > 2 ? lift : 1);
@@ -2234,6 +2270,7 @@ export class Town {
     }
     if (city.money < 0 && was >= 0) this.news.push({ kind: "bad", text: "The town is in debt. Open the money book to fix it." });
     monthly(this);
+    weekly(this);
     ponder(this);
     serve(this);
   }

@@ -50,7 +50,7 @@ await page.waitForTimeout(600);
 
 // The column at the left.
 const side = page.locator('nav[aria-label="Warga dan misi"]');
-check("nine buttons at the left", (await side.locator("button").count()) === 9, await side.locator("button").count());
+check("ten buttons at the left", (await side.locator("button").count()) === 10, await side.locator("button").count());
 const place = await page.evaluate(() => {
   const s = document.querySelector('nav[aria-label="Warga dan misi"]').getBoundingClientRect();
   const hit = [...document.querySelectorAll("header, [data-news] > *")].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.left < s.right - 1 && r.right > s.left + 1 && r.top < s.bottom - 1 && r.bottom > s.top + 1);

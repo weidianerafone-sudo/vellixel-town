@@ -177,6 +177,8 @@ export class Parade {
     this.nets = [];
     this.stalls = [];
     this.hands.clear();
+    this.fresh = true;
+    this.later = [];
     this.sailors.clear();
     this.flyers.clear();
     this.adopted.clear();
@@ -198,6 +200,7 @@ export class Parade {
   step(dt: number, version: number, s: Scene): void {
     // Reading the whole island again waits a few frames, so that it does not fall together with the work of a new day.
     if (version !== this.version && (this.version < 0 || ++this.waited > 4)) this.learn(version);
+    else this.later.shift()?.();
     this.party(s.revel, s.realm);
     if (!s.revel) this.crowdIn = 0;
     this.rails(dt, s);
@@ -213,6 +216,8 @@ export class Parade {
   }
 
   /** Reads roads, doors and tracks after the island changed. */
+  private fresh = true;
+  private later: (() => void)[] = [];
   private learn(version: number): void {
     this.version = version;
     this.waited = 0;
@@ -277,9 +282,11 @@ export class Parade {
     this.doors = [...doors];
     this.halls = [...halls];
     this.busStops = shelters.flatMap((under) => under.flatMap((k) => [k + n, k + 1, k - 1, k - n]).find((k) => isWay(world.mat[k])) ?? []);
-    this.hands.learn(world, (k) => !this.full[k] && !this.grown.has(k) && !isWet(world.mat[k]) && !isWay(world.mat[k]) && world.mat[k] !== Mat.Paddy);
-    this.sailors.learn(world, this.full);
-    this.flyers.learn(world);
+    const first = this.fresh;
+    this.fresh = false;
+    this.later = [() => this.hands.learn(world, (k) => !this.full[k] && !this.grown.has(k) && !isWet(world.mat[k]) && !isWay(world.mat[k]) && world.mat[k] !== Mat.Paddy), () => this.sailors.learn(world, this.full), () => this.flyers.learn(world)];
+    // On a new island everything has to be known at once, later one part a frame is enough.
+    if (first) for (const part of this.later.splice(0)) part();
     this.high = tracksOf(world);
     this.nets = [...this.link(track, stops), ...this.link(tunnel, [...metros.values()], true)];
     this.plant(placed);

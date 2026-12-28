@@ -19,6 +19,7 @@ import * as td from "./sprites/tide";
 import { WORLDS, type World } from "./sprites/worlds";
 import * as mk from "./sprites/marks";
 import * as pl from "./sprites/plenty";
+import * as al from "./sprites/alarm";
 import * as now from "./sprites/now";
 import * as b from "./sprites/buildings";
 import { bush, cedar } from "./sprites/cedar";
@@ -412,6 +413,9 @@ const street = Object.fromEntries(AGES.flatMap((a) => [
   [`people.rail${a}`, turns(RAILS[a - 1], 6, (v, m) => now.railcar(a, v, m))],
 ])) as Record<`ages.${e.Age}.lamp` | `people.ride${e.Age}` | `people.rail${e.Age}`, SpriteDef>;
 
+const AID = { fire: "Fire engine", medic: "Ambulance", guard: "Patrol car", crew: "Repair lorry" } as const;
+const aid = Object.fromEntries(([1, 2, 3, 4] as const).flatMap((w) => (Object.keys(AID) as al.Aid[]).map((k) => [`people.aid${w}${k}`, turns(AID[k], 6, (v, m) => al.engine(w, k, v, m))]))) as Record<`people.aid${1 | 2 | 3 | 4}${al.Aid}`, SpriteDef>;
+
 // What every world has in a dress of its own: zoos, water parks, ranches, the shore, restaurants, festivals and trains.
 const FAMILIES = { zoo: (w: World) => ({ ...GREAT_ZOOS, ...le.zooOf(w) }), waterpark: le.waterOf, ranch: le.ranchOf, fishing: le.fishOf, tide: td.tideOf, dining: fe.diningOf, festival: fe.festivalOf, transit: tr.transitOf, trophy: fo.statuesOf, craft: cr.craftOf, keep: cr.keepOf, garden: cr.gardenOf, rides: rd.ridesOf, crop: cp.cropsOf, tower: sl.skylineOf, street: st.streetOf, job: jb.jobsOf, care: jb.careOf, air: jb.airOf, grid: gd.gridOf } as const;
 export type FamilyName = keyof typeof FAMILIES;
@@ -457,6 +461,7 @@ export const SPRITES = {
   ...aged,
   ...renewed,
   ...street,
+  ...aid,
   ...kingdoms,
   ...skies,
   ...aloft,
@@ -606,6 +611,13 @@ export const SPRITES = {
   "people.mourner": turns("Mourner", 3, l.mourner),
   "people.healer": turns("Doctor on the way", 2, l.healer),
   "people.fireman": turns("Fireman", 2, l.fireman),
+  "people.hooded": turns("Somebody in a hood", 3, al.hooded),
+  "fx.ring": def("Ring of candles", 1, 1, [3, 3], al.ring),
+  "fx.spout": small("Burst water main", 1, al.spout),
+  "fx.pothole": small("Hole in the road", 1, al.pothole),
+  "fx.rubble": small("Rubble", 1, al.rubble),
+  "fx.wreck": turns("Accident", 1, al.wreck),
+  "fx.spray": turns("Water from the hose", 1, al.spray),
   "people.trashcart": turns("Trash collector", 3, l.trashcart),
   "people.pupil": turns("Pupil", 4, l.pupil),
   "building.theatre": def("Playhouse", 2, 2, [5, 4], c.theatre),

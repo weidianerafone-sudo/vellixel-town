@@ -4,6 +4,7 @@ import { tr } from "../../i18n";
 import { frozen, toggleMotion, useIsland, type Panel, type TownView } from "../../state/store";
 import Icon, { type IconName } from "../Icon";
 import { Sign } from "./Folk";
+import { useRead } from "./Talk";
 import t from "./town.module.css";
 
 /** Stops and starts people, animals, water and clouds, whatever the days do. */
@@ -49,6 +50,7 @@ function Fairground({ open }: { open: (p: Panel) => void }) {
 /** Buttons at the left edge: how the people feel, and what there is to do for them. */
 export default function Side({ town, open }: { town: TownView | null; open: (p: Panel) => void }) {
   const panel = useIsland((s) => s.panel);
+  const read = useRead((s) => s.id);
   // Free building has nobody to look after, and the guide shows one thing at a time.
   const guided = !!town && town.guide >= 0 && town.guide < GUIDE.length;
   if (guided) return <nav className={t.side} data-guided aria-label={tr("Motion")}><Motion /></nav>;
@@ -57,6 +59,7 @@ export default function Side({ town, open }: { town: TownView | null; open: (p: 
   const worst = mood.wishes.filter((w) => w.n >= town.pop * 0.25).length;
   const list: { id: Panel; name: string; icon: IconName | number; badge: number | string; hot?: boolean }[] = [
     { id: "mood", name: "Feelings", icon: town.pop < 1 ? 14 : town.happy > 62 ? 14 : town.happy > 45 ? 22 : town.happy > 30 ? 15 : 16, badge: worst },
+    { id: "talk", name: "Residents", icon: "people", badge: town.civic.file ? "!" : Math.min(99, town.civic.chat.filter((q) => q.id > read).length), hot: !!town.civic.file },
     { id: "story", name: "Story", icon: "book", badge: tale.stage === "new" || tale.stage === "done" || tale.fighting ? "!" : 0, hot: true },
     { id: "favours", name: "Requests", icon: "ask", badge: favours.list.length, hot: favours.list.some((f) => f.have >= f.want) },
     { id: "quests", name: "Missions", icon: "scroll", badge: quests.filter((q) => q.have >= q.need).length, hot: true },

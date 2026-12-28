@@ -4,6 +4,7 @@ import { Zone } from "./rules";
 import { FUEL, KIN, KIN_SHARE, KINS, MOST_REP, ORDERS, STOCK, WARES } from "./realm";
 import { tradeOf } from "./mana";
 import { active } from "./circle";
+import { raise } from "./desk";
 import { DIG, drown, restore } from "./dikes";
 import { announce, escort } from "./procession";
 import { hear, hearPrice } from "./unrest";
@@ -25,6 +26,7 @@ const pick = <T,>(t: Town, list: T[]): T => list[Math.floor(t.random() * list.le
 function some(t: Town, list: Lot[], count: number): Lot[] {
   const left = [...list];
   const out: Lot[] = [];
+  if (t.braced) count /= 3;
   // Prayers and good advice keep half of the harm away.
   if (active(t.city, "monk")) count /= 2;
   while (out.length < Math.min(count, MOST_HIT) && left.length) out.push(...left.splice(Math.floor(t.random() * left.length), 1));
@@ -83,6 +85,7 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
     const firm = t.rules("brace") && t.city.gate.stock.ore > 0;
     const hit = some(t, lots.filter((l) => l.tier > 1), Math.ceil(lots.length * (firm ? 0.02 : 0.09)));
     for (const l of hit) l.hurt = 80;
+    if (t.desk.on) for (const l of hit.filter((q) => q.zone === Zone.Home && q.pop >= 1).slice(0, 3)) raise(t, "rubble", placeOf(t, l), l.id);
     begin(t, "quake", hit.length ? 80 : 6, hit, { handled: !hit.length });
     t.news.push(!hit.length ? { kind: "info", text: "The ground shook, but every house still stands." } : firm ? { kind: "info", text: "An earthquake! The magic steel braces held almost everywhere." } : { kind: "bad", text: "An earthquake has damaged {n} buildings.", with: { n: hit.length }, at: hit[0] && placeOf(t, hit[0]) });
     return null;
@@ -103,15 +106,23 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
     t.news.push(hit.length ? { kind: "bad", text: "The water rose and flooded {n} buildings.", with: { n: hit.length }, at: placeOf(t, hit[0]) } : { kind: "info", text: "The water rose, but no building stands close to it." });
     return null;
   },
-  sick(t) {
+  sick(t, lots) {
     begin(t, "sick", 70);
-    t.news.push({ kind: "bad", text: "Many people are ill. Homes near a doctor get well quickly." });
+    // It starts in a few homes that have no doctor.
+    const homes = lots.filter((l) => l.zone === Zone.Home && l.pop >= 1);
+    const open = homes.filter((l) => !t.cover.health[placeOf(t, l)]);
+    for (let q = 0; q < 6 && homes.length; q++) t.city.life.ill.set(pick(t, open.length ? open : homes).id, 1);
+    t.news.push({ kind: "bad", text: "An illness goes from door to door! Homes near a doctor get well quickly." });
     return null;
   },
   thief(t, lots) {
     const open = lots.filter((l) => l.zone !== Zone.Farm && !t.cover.safety[placeOf(t, l)]);
     if (!open.length) return "Night watches keep the thieves away";
     const l = pick(t, open);
+    if (t.desk.on) {
+      raise(t, "thief", placeOf(t, l), l.id);
+      return null;
+    }
     const loss = Math.round(Math.min(t.city.money * 0.08, 60 + t.pop * 1.2) / 10) * 10;
     if (loss > 0) t.pay(loss);
     begin(t, "thief", 6, [], { handled: true });
@@ -195,9 +206,20 @@ export const DISASTERS: { kind: EventKind; name: string; magic?: boolean }[] = [
   { kind: "sick", name: "Illness" }, { kind: "harvest", name: "Poor harvest" }, { kind: "thief", name: "Thieves" }, { kind: "lord", name: "Great guests" }, { kind: "rift", name: "Rift with monsters", magic: true }, { kind: "storm", name: "Mana storm", magic: true }, { kind: "dragon", name: "Wild dragon", magic: true }, { kind: "leak", name: "Mana leak", magic: true },
 ];
 
-export function unleash(t: Town, kind: EventKind): string | null {
+/** While somebody plays, storm and water are seen before they come. */
+const AHEAD: Partial<Record<EventKind, "storm" | "water">> = { typhoon: "storm", flood: "water" };
+/** Calls it out first where there is time for that. False when it has to happen right away. */
+function warn(t: Town, kind: EventKind, lots: Lot[]): boolean {
+  const sort = AHEAD[kind];
+  if (!t.desk.on || !sort || !lots.length || t.desk.alarms.some((a) => a.sort === sort)) return false;
+  raise(t, sort, placeOf(t, pick(t, lots)));
+  return true;
+}
+
+export function unleash(t: Town, kind: EventKind, ahead = false): string | null {
   const lots = [...t.city.lots.values()].filter((l) => !l.burn);
   if (!lots.length) return "There is nothing here to hit yet";
+  if (ahead && warn(t, kind, lots)) return null;
   return START[kind](t, lots);
 }
 
@@ -410,7 +432,7 @@ function chance(t: Town): void {
   const magic = t.open("building.moongate") > 0 || city.place === "moon";
   const big = city.rank >= 2;
   const start = (kind: EventKind, rest = 7) => {
-    if (START[kind](t, lots) === null) city.calm = t.month + rest;
+    if (warn(t, kind, lots) || START[kind](t, lots) === null) city.calm = t.month + rest;
   };
   if ((m === 7 || m === 8) && roll < 0.1) start("typhoon");
   else if (m === 9 && roll < 0.14 && t.paddies) start("harvest");

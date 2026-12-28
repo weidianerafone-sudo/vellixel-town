@@ -34,9 +34,18 @@ export interface Life {
   healed: number;
   died: number;
   hauled: number;
+  /** What people think of the mayor, how many follow the Black Candle, prices (100 is normal), and envelopes that nobody has found yet. 0 to 100 each but the prices. */
+  trust: number;
+  cult: number;
+  price: number;
+  greed: number;
+  /** File on the desk of the mayor, the day of the next one, and the day of the vote. */
+  file: number;
+  due: number;
+  vote: number;
 }
 
-export const newLife = (): Life => ({ bins: new Map(), trash: new Map(), ill: new Map(), dump: 0, dead: 0, graves: 0, wits: 0, healed: 0, died: 0, hauled: 0 });
+export const newLife = (): Life => ({ bins: new Map(), trash: new Map(), ill: new Map(), dump: 0, dead: 0, graves: 0, wits: 0, healed: 0, died: 0, hauled: 0, trust: 55, cult: 0, price: 100, greed: 0, file: 0, due: 0, vote: 0 });
 
 /** The same as plain numbers. Buildings are named by their place in the list of the island. */
 export interface LifeData {
@@ -45,7 +54,7 @@ export interface LifeData {
   ill: number[];
   sums: number[];
 }
-const SUMS = ["dump", "dead", "graves", "wits", "healed", "died", "hauled"] as const;
+const SUMS = ["dump", "dead", "graves", "wits", "healed", "died", "hauled", "trust", "cult", "price", "greed", "file", "due", "vote"] as const;
 
 export function packLife(l: Life, place: Map<number, number>): LifeData {
   const list = (m: Map<number, number>) => [...m].filter(([id, v]) => place.has(id) && v >= 0.5).flatMap(([id, v]) => [place.get(id)!, Math.round(v)]);
@@ -62,7 +71,7 @@ export function unpackLife(d: LifeData | undefined, places: (number | undefined)
       if (id !== undefined) l[q].set(id, num(list[i + 1], 0, 200));
     }
   }
-  SUMS.forEach((q, i) => (l[q] = num(d.sums?.[i] ?? 0, 0, q === "wits" ? 100 : 1e7)));
+  SUMS.forEach((q, i) => (l[q] = num(d.sums?.[i] ?? l[q], 0, /^(wits|trust|cult|greed|file)$/.test(q) ? 100 : q === "price" ? 200 : 1e7)));
   return l;
 }
 
@@ -158,6 +167,8 @@ export function live(t: Town): void {
   if (city.rank < 1 && !s.bins.length && city.place === "home") return learn(t);
   const winter = t.monthOfYear < 2 || t.monthOfYear > 10;
   const plague = t.hasEvent("sick");
+  const shut = city.events.some((e) => e.kind === "sick" && e.shut);
+  if (plague) infect(t, shut);
   const homes: Lot[] = [];
   for (const l of city.lots.values()) {
     const o = t.objects.get(l.id);
@@ -170,7 +181,7 @@ export function live(t: Town): void {
     const doctor = t.cover.health[at] > 0;
     // A better doctor heals faster.
     const care = 1 + Math.max(0, t.cover.health[at] - 1) * 0.35;
-    const risk = 0.0007 * l.pop * (1 + (life.trash.get(l.id) ?? 0) / 45 + (t.cover.water[at] ? 0 : 0.8) + (life.dead > 4 ? 0.8 : 0)) * (doctor ? 0.7 : 1) * (winter ? 1.5 : 1) * (plague ? 6 : 1) * illOf(city);
+    const risk = 0.0007 * l.pop * (1 + (life.trash.get(l.id) ?? 0) / 45 + (t.cover.water[at] ? 0 : 0.8) + (life.dead > 4 ? 0.8 : 0)) * (doctor ? 0.7 : 1) * (winter ? 1.5 : 1) * (plague ? (shut ? 1.5 : 6) : 1) * illOf(city);
     if (t.chance() < risk && ill < l.pop * 0.4) {
       ill++;
       if (doctor && s.doctors.length && t.chance() < 0.5) errand(t, { kind: "doctor", from: tileOf(t, nearest(t, s.doctors, at)), to: at });
@@ -212,6 +223,18 @@ const nearest = (t: Town, list: number[], at: number) =>
     const d = (q: number) => Math.hypot((tileOf(t, q) % t.n) - (at % t.n), Math.floor(tileOf(t, q) / t.n) - Math.floor(at / t.n));
     return d(id) < d(best) ? id : best;
   }, list[0]);
+
+/** An illness goes from door to door, and much less so while people stay at home. */
+function infect(t: Town, shut: boolean): void {
+  const { life, lots } = t.city;
+  const near = (a: number, b: number) => Math.abs((a % t.n) - (b % t.n)) < 6 && Math.abs(Math.floor(a / t.n) - Math.floor(b / t.n)) < 6;
+  for (const id of [...life.ill.keys()].slice(0, 8)) {
+    if (t.chance() > (shut ? 0.04 : 0.22)) continue;
+    const at = tileOf(t, id);
+    const next = [...lots.values()].filter((l) => l.zone === Zone.Home && l.pop >= 1 && !life.ill.has(l.id) && !t.cover.health[tileOf(t, l.id)] && near(at, tileOf(t, l.id)));
+    if (next.length) life.ill.set(any(t, next).id, 1);
+  }
+}
 
 function rubbish(t: Town, l: Lot, at: number, s: Sites): void {
   const { life } = t.city;
@@ -255,7 +278,7 @@ export const NAMES = ["Sato", "Hana", "Kenji", "Yuki", "Taro", "Aiko", "Haru", "
 export const MAGIC_NAMES = ["Elandra", "Borin", "Fenn", "Mirel", "Thordak", "Lyssa", "Orrin", "Quill", "Sylwen", "Dagna", "Pip", "Zephyr"];
 export const FAREWELLS = GONE;
 
-function farewell(t: Town, l: Lot, at: number): void {
+export function farewell(t: Town, l: Lot, at: number): void {
   const { life } = t.city;
   l.pop = Math.max(0.5, l.pop - 1);
   life.dead++;

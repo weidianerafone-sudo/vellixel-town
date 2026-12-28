@@ -219,6 +219,7 @@ export class Controls {
     else if (key === "r") s.send({ do: "turn" });
     else if (key === "q") s.send({ do: "spin", back: e.shiftKey });
     else if (key === "h" && s.mode === "city") s.send({ do: "calls" });
+    else if (key === "c" && s.alarms.some((a) => a.state === "open")) s.send({ do: "rescue" });
     else if (key === "v") s.send({ do: "clear-view" });
     else if (key === "delete" || key === "backspace") s.send({ do: "remove" });
     else if (key === "[") s.set({ brush: Math.max(1, s.brush - 1) });

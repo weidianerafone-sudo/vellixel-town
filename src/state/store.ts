@@ -34,7 +34,7 @@ export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
 /** Stands in for the number of an age when the sun returns above the clouds. */
 export const SUNRISE = 99;
 
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds" | "plans" | "abyss" | "joy" | "hunt" | "season" | "market" | "circle" | "annals";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds" | "plans" | "abyss" | "joy" | "hunt" | "season" | "market" | "circle" | "annals" | "talk";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -42,6 +42,8 @@ export type Layer = Need | "happy" | "traffic" | "ride" | "dirt" | "mana" | "war
 
 /** What the interface shows of the town. A new object each time something changed. */
 import type { Person } from "../city/person";
+import type { civicView } from "../city/civic";
+import type { AlarmView, Sort } from "../city/desk";
 
 export interface TownView {
   money: number;
@@ -117,6 +119,10 @@ export interface TownView {
   tale: TaleView;
   life: LifeView;
   mood: Mood;
+  /** Trust, prices, the file on the desk, and the group of the neighbourhood. */
+  civic: ReturnType<typeof civicView>;
+  /** Everybody stays at home, because of an illness. */
+  shut: boolean;
   era: EraView;
   heaven: HeavenView;
   abyss: AbyssView;
@@ -149,6 +155,11 @@ export type Command =
   | { do: "borrow" | "repay"; id: number }
   | { do: "decree"; id: Decree["id"] }
   | { do: "unleash"; what: EventKind }
+  /** Help for one alarm, or for all of them; a drill; staying at home; and an answer to the file on the desk. */
+  | { do: "rescue"; id?: number }
+  | { do: "drill"; what: Sort }
+  | { do: "stayhome"; on: boolean }
+  | { do: "decide"; n: number }
   | { do: "sandbox"; on: boolean }
   | { do: "name"; id: number; name: string }
   | { do: "keep" | "redesign"; id: number }
@@ -329,7 +340,11 @@ export interface IslandState {
   /** Last change, for its sound. */
   /** Kon's gift for a lesson, until the player has seen it. */
   prize: { name: string; mon: number; goods: string[] } | null;
-  cue: { kind: "place" | "erase" | "ground" | "good" | "bad"; at: number } | null;
+  cue: { kind: "place" | "erase" | "ground" | "good" | "bad" | "alarm"; at: number } | null;
+  /** What goes wrong right now, with the seconds that are left. */
+  alarms: AlarmView[];
+  /** Somebody is on the way: with a bell in the oldest age, later with a siren. */
+  siren: "bell" | "wail" | null;
 
   mode: Mode;
   /** The country on screen, also without a town. */
@@ -423,6 +438,8 @@ export const useIsland = create<IslandState>((set) => ({
   months: 0,
   prize: null,
   cue: null,
+  alarms: [],
+  siren: null,
   pack: null,
   chart: null,
   frames: null,

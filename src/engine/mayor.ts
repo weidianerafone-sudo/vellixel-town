@@ -10,6 +10,8 @@ import { strength, threat } from "../city/affairs";
 import { tradeOf } from "../city/mana";
 import { COUNTRIES, MANA_USE } from "../city/realm";
 import { appetite, now as seasonNow, priceNow, seasonOf } from "../city/seasons";
+import { civicView, decide } from "../city/civic";
+import { alarmsOf, guestPrice, rescue, strike, tick as watch } from "../city/desk";
 import { barred, link, regionOf } from "../city/region";
 import { accept, favourView, thank } from "../city/favours";
 import { advance, eraView, lookOf } from "../city/eras";
@@ -86,17 +88,25 @@ export class Mayor {
     // The town waits while the page asks something.
     const goal = s.welcome || s.promoted !== null || s.dawn !== null || s.scene || s.panel === "hunt" ? 0 : PACES[s.speed] / (DAY_SECONDS * (s.joy?.revel ? FEAST_PACE : 1));
     // Pausing is immediate, going faster takes a moment.
+    // The clocks of the emergency desk run in seconds of the player, at every speed.
+    if (goal > 0) watch(town, Math.min(dt, 0.25), !!s.joy?.hunt || town.city.events.some((e) => e.boss));
+    this.desk(s);
     this.pace = goal < this.pace ? goal : this.pace + (goal - this.pace) * Math.min(1, dt * 3);
     this.since += dt * this.pace;
     let days = 0;
-    while (this.since >= 1 && days < 2) {
+    // One day a frame, in two halves, so that no picture waits long for a large town.
+    if (this.half) {
+      this.half = false;
+      days = 1;
+      town.dusk();
+    } else if (this.since >= 1) {
       this.since--;
       this.part = 0;
-      days++;
-      town.step();
+      this.half = true;
+      town.dawn();
     }
     const part = Math.floor(Math.min(0.999, this.since) * BEATS);
-    if (part > this.part) {
+    if (part > this.part && !this.half && !days) {
       this.part = part;
       town.beat();
       this.due = true;
@@ -121,6 +131,18 @@ export class Mayor {
       s.set({ town: this.view() });
     }
     return days > 0;
+  }
+
+  /** The day has begun and is not over. */
+  private half = false;
+  private told = "";
+  private desk(s: ReturnType<typeof useIsland.getState>): void {
+    const list = alarmsOf(this.town);
+    const on = list.some((a) => a.state === "coming");
+    const now = list.map((a) => `${a.id}${a.state}${a.left}${a.eta ?? ""}`).join() + on;
+    if (now === this.told) return;
+    this.told = now;
+    s.set({ alarms: list, siren: on ? (this.town.city.place === "home" && !this.town.city.eras.length ? "bell" : "wail") : null });
   }
 
   private season(): void {
@@ -176,6 +198,15 @@ export class Mayor {
     this.stale = true;
   }
 
+  /** Counting for every quest takes a while, so it is done when the day or the town changed. */
+  private counted: { at: string; list: ReturnType<Town["quests"]> } = { at: "", list: [] };
+  private quests(): ReturnType<Town["quests"]> {
+    const { city, world } = this.town;
+    const at = [city.day, world.objects.length, world.objects.at(-1)?.id, city.quests.size, city.place, city.rank, useIsland.getState().panel].join();
+    if (at !== this.counted.at) this.counted = { at, list: this.town.quests() };
+    return this.counted.list;
+  }
+
   view(): TownView {
     const { town } = this;
     check(town);
@@ -187,12 +218,12 @@ export class Mayor {
     }
     return {
       upgrades: upgradesOf(town), afar: useIsland.getState().panel === "services" ? afarOf(town) : (closeAfar(), {}), money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, work: { jobs: Math.round(town.jobs.shop + town.jobs.work + town.jobs.farm + town.extra.jobs), taken: Math.round(town.staff.shop + town.staff.work + town.staff.farm + town.extra.staff), brake: town.brake }, fed: town.fed, season: seasonNow(town), eats: Math.round(town.pop * appetite(town)), paddyPrice: priceNow(town, "ground.paddy", RICE.price), dryPaddies: town.dryPaddies, paddies: town.paddies, crowded: town.crowded, beds: bedsOf(town), rice: city.rice,
-      demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide, quests: town.quests(), lesson: town.lesson(), lessons: [...city.lessons], questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
+      demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide, quests: this.quests(), lesson: town.lesson(), lessons: [...city.lessons], questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
       events: city.events.map((e) => ({ kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, boss: !!e.boss, days: Math.max(0, e.until - city.day), lots: e.lots.length, fields: e.fields?.length, ...(e.kind === "lord" ? { need: e.need, way: e.stays ? 0 : wayOf(town, e) } : {}), at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
       feastPrice: town.feastPrice, feastIn: Math.max(0, 2 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], rates: { ...city.rates }, loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, grid: town.flow.grid, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
-      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), woes: woesOf(town), unrest: unrestView(town), market: marketView(town), circle: circleView(town), annals: annalsView(town), abyss: abyssView(town, barred(town, city.place === "deep" ? "home" : "deep")), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
+      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), civic: civicView(town), shut: city.events.some((e) => e.shut), era: eraView(town), favours: favourView(town), woes: woesOf(town), unrest: unrestView(town), market: marketView(town), circle: circleView(town), annals: annalsView(town), abyss: abyssView(town, barred(town, city.place === "deep" ? "home" : "deep")), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
     };
   }
 
@@ -245,8 +276,30 @@ export class Mayor {
         answer(town.decree(c.id));
         break;
       case "unleash":
-        answer(town.unleash(c.what));
+        answer(town.unleash(c.what, true));
         break;
+      case "drill":
+        answer(strike(town, c.what));
+        break;
+      case "rescue": {
+        const before = town.desk.cars.length;
+        const why = rescue(town, c.id);
+        const far = town.desk.cars.slice(before).filter((q) => q.guest).length;
+        answer(why, far ? tr("Nobody of your own is near. Help comes from the next town for {n} mon.", { n: number(far * guestPrice(town)) }) : tr("Help is on its way!"));
+        if (!why) s.set({ cue: { kind: "place", at: performance.now() } });
+        break;
+      }
+      case "stayhome": {
+        const e = city.events.find((q) => q.kind === "sick");
+        if (e) e.shut = c.on;
+        s.say(tr(c.on ? "Everybody stays at home. Shops earn less, but fewer people fall ill." : "People may go out again."));
+        break;
+      }
+      case "decide": {
+        const then = decide(town, c.n);
+        if (then) s.say(tr(then));
+        break;
+      }
       case "sandbox":
         city.sandbox = c.on;
         s.say(tr(c.on ? "Sandbox: everything is open and costs nothing." : "The rules of money are back."));
@@ -380,6 +433,6 @@ export class Mayor {
 
   destroy(): void {
     if (this.storm) useIsland.getState().set({ weather: this.storm.before });
-    useIsland.getState().set({ town: null, look: null, layer: null, promoted: null, dawn: null, scene: null, quote: null });
+    useIsland.getState().set({ town: null, alarms: [], siren: null, look: null, layer: null, promoted: null, dawn: null, scene: null, quote: null });
   }
 }

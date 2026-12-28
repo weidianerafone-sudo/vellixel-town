@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { DISASTERS } from "../../city/affairs";
+import { JOBS, type Sort } from "../../city/desk";
 import type { EventKind } from "../../city/state";
 import { tr } from "../../i18n";
 import { useIsland, type TownView } from "../../state/store";
 import css from "../hud.module.css";
 import PanelHead from "../PanelHead";
 import t from "./town.module.css";
+
+const DRILLS: Sort[] = ["ill", "thief", "crash", "rubble", "pipe", "dark", "hole", "rite"];
 
 /** Calls disasters down on the town, turns chance ones off, and opens the sandbox. */
 export default function Trouble({ town }: { town: TownView }) {
@@ -41,6 +44,10 @@ export default function Trouble({ town }: { town: TownView }) {
       </div>
       <h3 className={css.aside}>{tr("Test how strong your town is")}</h3>
       {tiles(false)}
+      <h3 className={css.aside}>{tr("Drills for the emergency desk")}</h3>
+      <div className={t.woes}>
+        {DRILLS.map((d) => <button key={d} type="button" data-drill={d} onClick={() => (send({ do: "drill", what: d }), set({ panel: null }))}>{tr(JOBS[d].name)}</button>)}
+      </div>
       <h3 className={css.aside}>{tr("From the magic world")}</h3>
       {tiles(true)}
       {town.magic

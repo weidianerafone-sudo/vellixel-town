@@ -18,6 +18,7 @@ import { putUp } from "./site";
 import Face from "./Faces";
 import Fox from "./Fox";
 import Pointer from "./Pointer";
+import Alarms from "./Alarm";
 import { listen } from "./Story";
 import t from "./town.module.css";
 
@@ -206,9 +207,50 @@ export default function Advice({ town }: { town: TownView }) {
   const { advice } = town;
   const ask = advice.ask === undefined ? undefined : town.favours.list.find((q) => q.id === advice.ask);
   // The newest first, and only two of them, so that a bad day does not hide the town.
-  const events = town.events.filter((e) => TEXT[e.kind] && !(MENDED.includes(e.kind) && !e.lots && !e.fields) && !(e.kind === "lord" && e.handled) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
+  const events = town.events.filter((e) => TEXT[e.kind] && e.kind !== "fire" && !(MENDED.includes(e.kind) && !e.lots && !e.fields) && !(e.kind === "lord" && e.handled) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
   return (
     <div className={t.news} data-news="">
+      <Alarms />
+      {(all ? events : events.slice(0, 2)).map((e) => {
+        if (e.boss)
+          return (
+            <div key="boss" className={`${t.line} ${t.alarm}`} role="status" data-boss="">
+              <span className={t.kon}><Face who="kagero" size={36} /></span>
+              <span>{tr("Kagero circles over the town. Strength: {n} of 100", { n: town.tale.hp })}</span>
+              <button type="button" className={t.go} onClick={() => set({ panel: "story", item: null, erasing: false, selected: null })}>{tr("Fight")}</button>
+              {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
+            </div>
+          );
+        const [first, act] = TEXT[e.kind]!;
+        const lord = e.kind === "lord";
+        const beds = lord && !!e.way && town.beds < (e.need ?? 0);
+        const text = lord && !e.way ? "The great guests stay {d} more days." : e.fields ? (e.lots ? "{n} buildings are damaged, and {f} fields lie under mud." : "{f} fields lie under mud.") : first;
+        return (
+          <div key={e.kind} className={`${t.line} ${e.kind === "festival" || e.kind === "visitor" || (lord && !beds) ? "" : t.alarm}`} role="status">
+            <Icon name={SIGN[e.kind] ?? "sun"} size={16} />
+            <span>{tr(e.kind === "protest" && town.unrest.causes[0] ? PLACARD[town.unrest.causes[0].id] : text, { n: e.lots, d: e.way || e.days, f: e.fields ?? 0, b: town.beds, m: e.need ?? 0 })}</span>
+            {e.kind === "sick" && <button type="button" className={t.go} data-stay="" aria-pressed={town.shut} onClick={() => send({ do: "stayhome", on: !town.shut })}>{tr(town.shut ? "Open the town again" : "Everybody stays home")}</button>}
+            {beds && <button type="button" className={t.go} onClick={() => help(`craft.${realmOf(town.place)}.inn`)}>{tr("Build an inn")}</button>}
+            {act && !e.handled && <button type="button" className={t.go} disabled={!town.sandbox && town.money < e.price} onClick={() => send({ do: "fix", what: e.kind })}>{tr(act)}{!town.sandbox && ` (${tr("{n} mon", { n: e.price })})`}</button>}
+            {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
+          </div>
+        );
+      })}
+      {events.length > 2 && <button type="button" className={`${t.line} ${t.rest}`} aria-expanded={all} onClick={() => setAll(!all)}>{all ? tr("Show less") : tr("{n} more", { n: events.length - 2 })}</button>}
+      {!guided && town.civic.file && (
+        <div className={t.line} role="status" data-filed="">
+          <Icon name="scroll" size={16} />
+          <span><b>{tr(town.civic.file.who)}:</b> {tr(town.civic.file.title)}</span>
+          <button type="button" className={t.go} onClick={() => set({ panel: "talk", item: null, erasing: false, selected: null })}>{tr("Read")}</button>
+        </div>
+      )}
+      {!guided && town.civic.cult > 30 && (
+        <div className={`${t.line} ${t.alarm}`} role="status" data-cult="">
+          <Icon name="fire" size={16} />
+          <span>{tr("Hooded people of the Black Candle win over homes that have no place to pray.")}</span>
+          <button type="button" className={t.go} onClick={() => help("decor.hokora")}>{tr("Build")}</button>
+        </div>
+      )}
       {!guided && town.lesson && <Teach town={town} lesson={town.lesson} />}
       {!guided && tips && !town.lesson && ask && <Ask q={ask} town={town} build={(item) => putUp(item, ask.at)} />}
       {!guided && tips && !town.lesson && !ask && (
@@ -235,31 +277,6 @@ export default function Advice({ town }: { town: TownView }) {
           <button type="button" className={t.go} onClick={() => set({ panel: "market", item: null, erasing: false, selected: null })}>{tr("Sell")}</button>
         </div>
       )}
-      {(all ? events : events.slice(0, 2)).map((e) => {
-        if (e.boss)
-          return (
-            <div key="boss" className={`${t.line} ${t.alarm}`} role="status" data-boss="">
-              <span className={t.kon}><Face who="kagero" size={36} /></span>
-              <span>{tr("Kagero circles over the town. Strength: {n} of 100", { n: town.tale.hp })}</span>
-              <button type="button" className={t.go} onClick={() => set({ panel: "story", item: null, erasing: false, selected: null })}>{tr("Fight")}</button>
-              {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
-            </div>
-          );
-        const [first, act] = TEXT[e.kind]!;
-        const lord = e.kind === "lord";
-        const beds = lord && !!e.way && town.beds < (e.need ?? 0);
-        const text = lord && !e.way ? "The great guests stay {d} more days." : e.fields ? (e.lots ? "{n} buildings are damaged, and {f} fields lie under mud." : "{f} fields lie under mud.") : first;
-        return (
-          <div key={e.kind} className={`${t.line} ${e.kind === "festival" || e.kind === "visitor" || (lord && !beds) ? "" : t.alarm}`} role="status">
-            <Icon name={SIGN[e.kind] ?? "sun"} size={16} />
-            <span>{tr(e.kind === "protest" && town.unrest.causes[0] ? PLACARD[town.unrest.causes[0].id] : text, { n: e.lots, d: e.way || e.days, f: e.fields ?? 0, b: town.beds, m: e.need ?? 0 })}</span>
-            {beds && <button type="button" className={t.go} onClick={() => help(`craft.${realmOf(town.place)}.inn`)}>{tr("Build an inn")}</button>}
-            {act && !e.handled && <button type="button" className={t.go} disabled={!town.sandbox && town.money < e.price} onClick={() => send({ do: "fix", what: e.kind })}>{tr(act)}{!town.sandbox && ` (${tr("{n} mon", { n: e.price })})`}</button>}
-            {e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
-          </div>
-        );
-      })}
-      {events.length > 2 && <button type="button" className={`${t.line} ${t.rest}`} aria-expanded={all} onClick={() => setAll(!all)}>{all ? tr("Show less") : tr("{n} more", { n: events.length - 2 })}</button>}
       {guided && <Guide step={town.guide} />}
     </div>
   );

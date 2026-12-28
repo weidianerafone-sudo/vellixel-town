@@ -30,15 +30,20 @@ function Picture({ plan }: { plan: Plan }) {
 }
 
 /** What a quarter asks of a town: the price on level ground, and the rank of its most demanding part. */
-function asks(plan: Plan): { price: number; rank: number } {
+function asks(plan: Plan, town: TownView): { price: number; rank: number; later: number } {
   const q = quarterOf(plan, true);
-  const cards = q.things.map((o) => cityItem(o.key)!);
+  const all = q.things.map((o) => cityItem(o.key)!);
+  // A large district comes without what the town may not have yet.
+  const cards = plan.big && !town.sandbox ? all.filter((c) => c.rank <= town.rank && (c.era ?? 0) <= town.era.now) : all;
   const ground = q.ground.reduce((sum, id) => sum + (id === null ? 0 : zoneOf(id) ? ZONE_PRICE : (cityItem(id)?.price ?? 0)), 0);
-  return { price: Math.round(cards.reduce((sum, c) => sum + c.price, ground)), rank: Math.max(...cards.map((c) => c.rank)) };
+  return { price: Math.round(cards.reduce((sum, c) => sum + c.price, ground)), rank: Math.max(0, ...cards.map((c) => c.rank)), later: new Set(all.filter((c) => !cards.includes(c))).size };
 }
 
 /** The services in it, each once. */
 const inside = (plan: Plan) => [...new Set(quarterOf(plan, true).things.filter((o) => SERVICES[o.key]).map((o) => defOf(o.key).label))];
+
+/** Blocks of the plan where people build by themselves. */
+const zones = (plan: Plan) => plan.ground.split("; ").filter((q) => /^[HSWFp] /.test(q)).length;
 
 const HOME: Record<string, Realm> = { moon: "Magic", sky: "Cloud", deep: "Abyss" };
 let last: Realm | null = null;
@@ -57,7 +62,7 @@ export default function Plans({ town }: { town: TownView | null }) {
     const wide = (p.size[0] + p.size[1]) * 16;
     set({ item: `plan.${p.id}`, erasing: false, selected: null, layer: null, ...(zoom > 1 && wide * zoom > innerWidth ? { zoom: 1 } : {}) });
   };
-  const list = PLANS.filter((p) => p.realm === realm && !(town && p.free));
+  const list = PLANS.filter((p) => p.realm === realm && !(town && p.free)).sort((a, b) => Number(!!b.big) - Number(!!a.big));
   return (
     <section data-away={away || undefined} data-plans="" className={`${css.panel} ${css.menu} ${s.plans}`} aria-label={tr("Templates")}>
       <PanelHead title={tr("Templates")} />
@@ -69,7 +74,7 @@ export default function Plans({ town }: { town: TownView | null }) {
       )}
       <ul className={s.list}>
         {list.map((p) => {
-          const need = town && asks(p);
+          const need = town && asks(p, town);
           const locked = !!need && !town!.sandbox && need.rank > town!.rank;
           const short = !!need && !town!.sandbox && !locked && need.price > town!.money;
           const why = locked ? tr("From the rank {name}", { name: tr(RANKS[need!.rank].name) }) : short ? tr("Not enough money") : null;
@@ -78,10 +83,11 @@ export default function Plans({ town }: { town: TownView | null }) {
             <li key={p.id} data-plan={p.id} data-locked={locked || undefined}>
               <div className={s.picture}><Picture plan={p} /></div>
               <div className={s.words}>
-                <h3>{tr(p.label)}</h3>
+                <h3>{tr(p.label)}{p.big && <small className={s.big}>{tr("{n} zones", { n: zones(p) })}</small>}</h3>
                 <p>{tr(p.about)}.</p>
                 <p className={css.aside}>{tr("Why it works")}: {tr(p.tip)}</p>
                 {town && services.length > 0 && <p className={css.aside}>{tr("Services")}: {services.map((l) => tr(l)).join(", ")}</p>}
+                {need && need.later > 0 && <p className={css.aside}>{tr("{n} services in it are still locked. Their places stay empty for later.", { n: need.later })}</p>}
               </div>
               <div className={s.foot}>
                 <span>{tr("{w} x {d} tiles", { w: p.size[0], d: p.size[1] })}</span>

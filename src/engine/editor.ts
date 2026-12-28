@@ -28,6 +28,8 @@ export interface Stage {
   /** World pixel of a corner between tiles, and the tile in the middle of the screen. */
   cornerAt(x: number, y: number): Point;
   middle(): Point;
+  /** Brings a tile to the middle, with room for something so many tiles wide and deep together. */
+  visit(x: number, y: number, tiles: number): void;
   /** Takes things out of the picture until the next preview. */
   hide(ids: number[]): void;
   preview(p: { spot: Omit<Placed, "id">; ok: boolean; lifted?: number } | null): void;

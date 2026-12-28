@@ -1,7 +1,8 @@
 import { useIsland } from "../state/store";
 import type { Spot } from "../city/town";
 import { planOf } from "../world/plans";
-import { cornerOf, placedAt, quarterOf, type Laid, type Quarter } from "../world/quarter";
+import { isWay } from "../world/types";
+import { cornerOf, roomFor, placedAt, quarterOf, type Laid, type Quarter } from "../world/quarter";
 import type { Point } from "./camera";
 import type { Stage } from "./editor";
 
@@ -42,8 +43,20 @@ export class Layout {
     this.grip = null;
     this.quarter = plan ? quarterOf(plan, this.town) : null;
     this.look = plan ? quarterOf(plan, false) : null;
-    if (plan) this.centre(this.stage.middle());
+    if (plan) this.seat(!!plan.big);
     return !!plan;
+  }
+
+  /** Starts where it fits, as near as possible to what the player looks at, and shows all of it. */
+  private seat(big: boolean): void {
+    const { stage } = this;
+    const q = this.quarter!;
+    this.centre(stage.middle());
+    const t = stage.tileAt(stage.middle());
+    const room = roomFor(stage.world, q, t.x, t.y, (k) => this.town && isWay(stage.world.mat[k]));
+    const moved = !!room && (room[0] !== this.corner[0] || room[1] !== this.corner[1]);
+    if (room) this.corner = room;
+    if (moved || big) stage.visit(this.corner[0] + (q.w >> 1), this.corner[1] + (q.d >> 1), q.w + q.d);
   }
 
   private centre(p: Point): void {

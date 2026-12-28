@@ -107,6 +107,21 @@
   gap: 8px;
 }
 
+/* Nothing that opens may ever reach under the bar at the top. */
+.hud:has(> header) .stack {
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--bar, 52px) + 8px);
+}
+
+.hud:has(> header):has([role="alert"]):has(.panel) .stack {
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--bar, 52px) + 76px);
+}
+
+@media (max-width: 760px) {
+  .hud:has(> header):has([role="alert"]):has(.panel) .stack {
+    top: calc(max(8px, env(safe-area-inset-top)) + var(--bar, 52px) + 124px);
+  }
+}
+
 .stack > * {
   pointer-events: auto;
 }

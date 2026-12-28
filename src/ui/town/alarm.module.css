@@ -1,0 +1,170 @@
+.desk {
+  display: grid;
+  gap: 4px;
+  width: min(560px, 100%);
+  pointer-events: auto;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 60px;
+  padding: 6px 6px 12px 12px;
+  background: #7c1f34;
+  color: #fff6e0;
+}
+
+.card[data-state="coming"],
+.card[data-state="work"] {
+  background: #2c4a63;
+}
+
+.card > svg {
+  flex: none;
+}
+
+.words {
+  display: grid;
+  flex: 1 1 0;
+  gap: 4px;
+  min-width: 0;
+}
+
+.words b {
+  color: #ffe193;
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.words small {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.card > i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 6px;
+  background: #fdb04e;
+  transition: width 1s linear;
+}
+
+.card[data-late] > i {
+  background: #ff6b5a;
+}
+
+.card .call,
+.more .call {
+  flex: none;
+  min-height: 44px;
+  padding: 6px 14px;
+  background: #ffe193;
+  color: #232241;
+}
+
+.card .call:hover,
+.more .call:hover {
+  background: #fff6e0;
+}
+
+.card .look {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  background: rgb(30 27 48 / 0.5);
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.more span {
+  padding: 8px 10px;
+  background: rgb(30 27 48 / 0.92);
+}
+
+.danger {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px 18px rgb(207 64 53 / 0.5);
+  opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .danger {
+    animation: throb 1.6s steps(8) infinite alternate;
+  }
+
+  .danger[data-late] {
+    animation-duration: 0.45s;
+  }
+
+  .card[data-late] .words small {
+    animation: throb 0.4s steps(3) infinite alternate;
+  }
+}
+
+@keyframes throb {
+  from {
+    opacity: 0.35;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 760px) {
+  .card {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 6px 6px 10px 8px;
+  }
+
+  .card .call {
+    order: 1;
+    flex: 1 1 100%;
+  }
+
+  .desk .card + .card {
+    display: none;
+  }
+}
+
+/* With a menu open, one card is enough: the menu begins right below it. */
+:global([data-mode]):has(section[class*="panel"]) .desk .card + .card,
+:global([data-mode]):has(section[class*="panel"]) .more {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  /* A menu below leaves room for one row: what happened, how long, and the button. */
+  :global([data-mode]):has(section[class*="panel"]) .card {
+    flex-wrap: nowrap;
+    max-height: 112px;
+    overflow: hidden;
+  }
+
+  :global([data-mode]):has(section[class*="panel"]) .card .call {
+    order: 0;
+    flex: 0 1 45%;
+  }
+
+  :global([data-mode]):has(section[class*="panel"]) .card .look,
+  :global([data-mode]):has(section[class*="panel"]) .card > svg {
+    display: none;
+  }
+
+  :global([data-mode]):has(section[class*="panel"]) .words b {
+    font-size: 1.35rem;
+  }
+}
