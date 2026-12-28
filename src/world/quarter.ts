@@ -112,7 +112,9 @@ export function lay(world: World, q: Quarter, x0: number, y0: number, keeps: (k:
     if (tool) out.drawn.push(k);
     const why = isWet(mat[k]) && !water ? "Needs dry land" : keeps(k, to);
     if (why) return refuse(k, why);
-    const next = water ? (isWet(mat[k]) ? mat[k] : Mat.Fresh) : tool && "mat" in tool ? tool.mat : isWay(mat[k]) || mat[k] === Mat.Paddy || mat[k] === Mat.Sand ? Mat.Grass : mat[k];
+    const wish = water ? (isWet(mat[k]) ? mat[k] : Mat.Fresh) : tool && "mat" in tool ? tool.mat : isWay(mat[k]) || mat[k] === Mat.Paddy || mat[k] === Mat.Sand ? Mat.Grass : mat[k];
+    // On a platform roads are of planks, and turf stays away.
+    const next = mat[k] !== Mat.Deck ? wish : wish === Mat.Grass ? Mat.Deck : isWay(wish) ? Mat.Board : wish;
     if (next !== mat[k] || flat !== level[k]) out.edit.tiles.push([k, mat[k], level[k], next, flat] as TileChange);
   });
   out.edit.add = placedAt(q, x0, y0).map((o) => ({ ...o, id: -1 }));

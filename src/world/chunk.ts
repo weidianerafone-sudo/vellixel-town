@@ -185,6 +185,8 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
             share[inside ? look[world.mat[t]] : tileMat(i + p - 1, j + q - 1)] += s;
             for (let l = inside ? world.level[t] : tileLvl(i + p - 1, j + q - 1); l > 0; l--) over[l] += s;
           }
+        // The water goes on under a platform.
+        share[share[Mat.Fresh] > share[Mat.Water] ? Mat.Fresh : Mat.Water] += share[Mat.Deck];
         const wet = share[Mat.Water] + share[Mat.Fresh];
         if (wet > 0.5) mat[k] = share[Mat.Fresh] > share[Mat.Water] ? Mat.Fresh : Mat.Water;
         else {
@@ -220,7 +222,7 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
     for (let k = 0; k < mask.length; k++) mask[k] = lut[mat[k]];
     return distance(mask, w, h);
   };
-  const toLand = field((m) => !isWet(m));
+  const toLand = field((m) => !isWet(m) && m !== Mat.Deck && m !== Mat.Board);
   const toWater = field(isWet);
   const toGrass = field(isTurf);
 
@@ -342,6 +344,30 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
         if (f < 0.16) return R.wood[0];
         if (along - Math.floor(along / 2) * 2 < 0.06) return R.bark[1];
         return vnoise(along * 1.4, row * 3.7, 169) > 0.62 ? R.wood[1] : f > 0.8 ? R.wood[3] : R.wood[2];
+      }
+      case Mat.Deck: {
+        // A landing stage: long planks, a beam round the edge, and a post at every half tile where water begins.
+        const [ti, tj] = [Math.floor(u), Math.floor(v)];
+        const [fu, fv] = [u - ti, v - tj];
+        const sea = (a: number, b: number) => isWet(tileMat(ti + a, tj + b));
+        const edge: [number, number, boolean][] = [];
+        if (sea(-1, 0)) edge.push([fu, fv, false]);
+        if (sea(0, -1)) edge.push([fv, fu, false]);
+        if (sea(1, 0)) edge.push([1 - fu, fv, true]);
+        if (sea(0, 1)) edge.push([1 - fv, fu, true]);
+        for (const [q, l, front] of edge) if (q < (front ? 0.24 : 0.12)) {
+          const post = Math.abs(((l * 2) % 1) - 0.5) < 0.14;
+          // In front one sees the posts go down into the shade of the water.
+          if (front) return q < 0.12 ? (post ? R.wood[1] : R.water[0]) : post ? R.wood[3] : R.bark[0];
+          return post ? R.wood[3] : R.wood[1];
+        }
+        const row = Math.floor(u * 4);
+        const f = u * 4 - row;
+        const along = v + hash(row, 7, 171) * 3;
+        const plank = Math.floor(along / 3);
+        if (f < 0.14) return R.wood[0];
+        if (along - plank * 3 < 0.07) return R.wood[0];
+        return hash(row, plank, 172) > 0.75 ? R.wood[1] : f > 0.82 && hash(x, y, 173) > 0.5 ? R.wood[3] : R.wood[2];
       }
       case Mat.Rail: {
         const [i, j] = [Math.floor(u), Math.floor(v)];

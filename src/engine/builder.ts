@@ -305,7 +305,7 @@ export class Builder implements Hand {
   private drags(s: IslandState): Drag | null {
     if (s.erasing) return "rect";
     if (!s.item || this.key(s) || lineOf(s.item)) return null;
-    return cityItem(s.item)?.tab === "Roads" || s.item === "ground.rail" || s.item === "ground.lane" ? "line" : "rect";
+    return (cityItem(s.item)?.tab === "Roads" && s.item !== "ground.deck") || s.item === "ground.rail" || s.item === "ground.lane" ? "line" : "rect";
   }
 
   private tile(p: Point): [number, number] {

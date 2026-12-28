@@ -1,5 +1,5 @@
 import { footingOf, isPlant } from "../art/catalog";
-import { tilesUnder, type Edit } from "./edit";
+import { tilesUnder, waterUnder, type Edit } from "./edit";
 import { isWet, Mat, type World } from "./types";
 
 /** What goes: trees, rocks and hills, or lakes and rivers as well, or everything but the magic gate. */
@@ -25,8 +25,9 @@ export function plainEdit(world: World, what: Plain): Edit {
     if (m === Mat.Water) return;
     let to = m;
     if (isWet(m)) to = what === "hills" || wet.has(k) ? m : Mat.Grass;
+    else if (m === Mat.Deck) to = what === "bare" && !keep.has(k) ? waterUnder(world, k) : m;
     else if (what === "bare" && m !== Mat.Sand && !keep.has(k)) to = Mat.Grass;
-    if (to !== m || level[k]) tiles.push([k, m, level[k], to, 0]);
+    if (to !== m || (level[k] && m !== Mat.Deck)) tiles.push([k, m, level[k], to, 0]);
   });
   return { tiles, add: [], remove };
 }

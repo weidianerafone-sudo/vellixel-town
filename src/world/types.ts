@@ -110,8 +110,10 @@ export enum Mat {
   Brine,
   Kelpbed,
   Glowbed,
+  /** Planks on posts in the water. It counts as dry land, so anything may stand on it. */
+  Deck,
 }
-export const MAT_COUNT = 86;
+export const MAT_COUNT = 87;
 
 /** What a road looks like in each age after Edo (a dirt road stays one), then above the clouds and on the sea floor. */
 export const REPAVED: Partial<Record<Mat, [Mat, Mat, Mat, Mat, Mat, Mat, Mat]>> = {
@@ -122,7 +124,7 @@ export const REPAVED: Partial<Record<Mat, [Mat, Mat, Mat, Mat, Mat, Mat, Mat]>> 
 export const seenAs = (m: Mat, age: number | undefined): Mat => (age ? (REPAVED[m]?.[age - 1] ?? m) : m);
 
 export const isWet = (m: number) => m === Mat.Water || m === Mat.Fresh;
-export const isTurf = (m: number) => m !== Mat.Water && m !== Mat.Fresh && m !== Mat.Sand;
+export const isTurf = (m: number) => m !== Mat.Water && m !== Mat.Fresh && m !== Mat.Sand && m !== Mat.Deck;
 /** Surfaces to walk on. They turn into steps where they meet a terrace. */
 export const isWay = (m: number) => m === Mat.Path || m === Mat.Flag || m === Mat.Gravel || m === Mat.Board || m === Mat.Rail || m === Mat.Lane || m === Mat.Grand || (m >= Mat.Crystal && m <= Mat.Mana && m !== Mat.Glowstep) || (m >= Mat.Setts && m <= Mat.Gear) || (m >= Mat.Feather && m <= Mat.Chime && m !== Mat.Puffs) || (m >= Mat.Nacre && m <= Mat.Abyssal);
 /** Materials whose edges follow the tile grid instead of bending. */

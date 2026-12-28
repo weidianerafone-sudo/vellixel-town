@@ -580,6 +580,7 @@ export const CITY_ITEMS: CityItem[] = ([
   ground("ground.flag", "Roads", ROAD[Mat.Flag]!.price, 1, "Stone road", "Carries many people"),
   ground("ground.grand", "Roads", ROAD[Mat.Grand]!.price, 3, "Highway", "Carries crowds"),
   ground("ground.bridge", "Roads", 18, 0, undefined, "Drag it straight over the water, from shore to shore. People and cars cross it at once"),
+  ground("ground.deck", "Roads", 16, 0, undefined, "Lies on sea, lake or river. Houses, zones and anything else can stand on it"),
   ground("ground.board", "Roads", ROAD[Mat.Board]!.price, 2, "Raised road", "Runs above crossings, also over water"),
   ground("ground.rail", "Traffic", TRACK[Mat.Rail]!.price, 4, "Tram rails", "Joins tram stations"),
   ground("ground.lane", "Traffic", TRACK[Mat.Lane]!.price, 3, "Caravan lane", "Keeps caravans off the roads"),

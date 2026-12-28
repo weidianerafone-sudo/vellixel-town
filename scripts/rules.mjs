@@ -1397,3 +1397,49 @@ test("no two cards of a shelf look the same or share a name, in any age", async 
     }
   }
 });
+
+test("a platform lies on water, carries roads, zones and buildings, and gives the water back", () => {
+  const town = begin();
+  town.city.money = 1e6;
+  town.city.rank = 6;
+  const { mat, level } = town.world;
+  // The nearest open water to the first road, 12 by 9 tiles.
+  const [cx, cy] = [118 + SX, 132 + SY];
+  let spot = null;
+  for (let y = 8; y < N - 20; y++)
+    for (let x = 8; x < N - 20; x++) {
+      const far = Math.hypot(x - cx, y - cy);
+      if (spot && far >= spot[2]) continue;
+      let wet = true;
+      for (let b = 0; b < 9 && wet; b++) for (let a = 0; a < 12 && wet; a++) wet = [Mat.Water, Mat.Fresh].includes(mat[(y + b) * N + x + a]);
+      if (wet) spot = [x, y, far];
+    }
+  assert.ok(spot);
+  const [x0, y0] = spot;
+  const box = (a0, b0, a1, b1) => rect(x0 + a0 - SX, y0 + b0 - SY, x0 + a1 - SX, y0 + b1 - SY);
+  const all = box(1, 1, 10, 7);
+  const before = all.map((k) => [mat[k], level[k]]);
+  assert.equal(town.offerGround("ground.deck", rect(119, 125, 121, 127), 1).why, "Needs water");
+  const deck = buy(town, town.offerGround("ground.deck", all, 0));
+  assert.ok(all.every((k) => mat[k] === Mat.Deck));
+  assert.equal(deck.tiles.length, 70);
+  // A road across it is one of planks, and goes away again without a hole.
+  buy(town, town.offerGround("ground.path", box(1, 4, 10, 4), 0));
+  assert.ok(box(1, 4, 10, 4).every((k) => mat[k] === Mat.Board));
+  buy(town, town.offerZone("zone.home", box(1, 1, 5, 3)));
+  buy(town, town.offerThing({ key: "building.clinic", variant: 0, facing: 0, x: x0 + 9, y: y0 + 4, mine: true }));
+  buy(town, town.offerThing({ key: "decor.well", variant: 0, facing: 0, x: x0 + 3.5, y: y0 + 5.5, mine: true }));
+  assert.equal(town.offerGround("ground.grass", box(1, 7, 10, 7), 0).ok, false);
+  live(town, 20);
+  // Saved and opened again it is the same.
+  const again = unpack(pack(town.world));
+  assert.ok(all.every((k) => again.mat[k] === mat[k]));
+  buy(town, town.offerClear([], box(1, 4, 10, 4)));
+  assert.ok(box(2, 4, 9, 4).every((k) => mat[k] === Mat.Deck));
+  const things = town.world.objects.filter((o) => o.x > x0 && o.x < x0 + 12 && o.y > y0 && o.y < y0 + 9 && !o.key.startsWith("people."));
+  assert.ok(things.length >= 2);
+  buy(town, town.offerClear(things, []));
+  buy(town, town.offerClear([], all));
+  assert.deepEqual(all.map((k) => [mat[k], level[k]]), before);
+  assert.ok(all.every((k) => !town.city.zones[k]));
+});

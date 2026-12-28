@@ -127,6 +127,19 @@ export function brushTiles(world: World, tx: number, ty: number, size: number): 
   return out;
 }
 
+/** The water under a platform: that of the first water next to it, sea or lake. */
+export function waterUnder(world: World, k: number): Mat {
+  const { mat, size: n } = world;
+  if (world.level[k]) return Mat.Fresh;
+  const seen = new Set([k]);
+  for (const at of seen)
+    for (const q of [at - 1, at + 1, at - n, at + n]) {
+      if (isWet(mat[q])) return mat[q];
+      if (mat[q] === Mat.Deck) seen.add(q);
+    }
+  return Mat.Water;
+}
+
 /** What a ground tool does to some tiles. `flat` is the level that Flatten spreads. */
 export function shapeGround(world: World, tool: GroundTool, tiles: number[], flat: number): Edit {
   const n = world.size;
@@ -135,7 +148,10 @@ export function shapeGround(world: World, tool: GroundTool, tiles: number[], fla
   for (const k of tiles) {
     const [m, l] = [mat[k], level[k]];
     let to: [number, number] = [m, l];
-    if (tool.op === "raise") to = isWet(m) && !l ? [Mat.Sand, 0] : [m, Math.min(MAX_LEVEL, l + 1)];
+    if ("mat" in tool && tool.mat === Mat.Deck) to = [isWet(m) ? Mat.Deck : m, l];
+    else if (m === Mat.Deck && (tool.op === "water" || ("mat" in tool && tool.mat === Mat.Grass))) to = [waterUnder(world, k), l];
+    else if (m === Mat.Deck && !("mat" in tool)) to = [m, l];
+    else if (tool.op === "raise") to = isWet(m) && !l ? [Mat.Sand, 0] : [m, Math.min(MAX_LEVEL, l + 1)];
     else if (tool.op === "lower") to = l ? [m, l - 1] : [Mat.Fresh, 0];
     else if (tool.op === "flatten") to = [m, m === Mat.Water ? l : flat];
     else if (tool.op === "water") to = [isWet(m) ? m : Mat.Fresh, l];

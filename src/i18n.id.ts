@@ -6321,4 +6321,6 @@ export const ID: Record<string, string> = {
   "Crossing lights": "Lampu persimpangan",
   "Fire bell tower": "Menara lonceng kebakaran",
   "Fire station with a tower": "Pos pemadam bermenara",
+  "Platform on water": "Platform di atas air",
+  "Lies on sea, lake or river. Houses, zones and anything else can stand on it": "Digelar di laut, danau, atau sungai. Rumah, zona, dan apa pun bisa berdiri di atasnya",
 };

@@ -160,6 +160,9 @@ export interface Budget extends Books {
  * The rules of the town. It knows nothing about the screen: changes to the island go out through `commit`,
  * which the engine draws and a test simply applies.
  */
+/** Stone road that a building lays round itself is one of planks where it lies on a platform. */
+const planked = (tiles: Edit["tiles"]): Edit["tiles"] => tiles.map((t) => (t[1] === Mat.Deck ? [t[0], t[1], t[2], Mat.Board, t[4]] : t));
+
 export class Town {
   readonly city: City;
   news: News[] = [];
@@ -858,15 +861,19 @@ export class Town {
     const tool = item.ground;
     const road = "mat" in tool && (isRoad(tool.mat) || isTrack(tool.mat));
     const raised = road && tool.mat === Mat.Board;
-    const dry = road && !raised ? free.filter((k) => !isWet(world.mat[k])) : free;
-    if ("mat" in tool && !road && tool.mat !== Mat.Paddy && dry.every((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs dry land" };
+    // Over water, and over a platform, a road becomes a raised one of planks.
+    const over = (k: number) => isWet(world.mat[k]) || world.mat[k] === Mat.Deck;
+    const deck = "mat" in tool && tool.mat === Mat.Deck;
+    if (deck && !free.some((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs water" };
+    const dry = road && !raised ? free.filter((k) => !over(k)) : free;
+    if ("mat" in tool && !road && !deck && tool.mat !== Mat.Paddy && dry.every((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs dry land" };
     if ("mat" in tool && tool.mat === Mat.Paddy && dry.every((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs dry land" };
     const parts: [Edit, number][] = [];
-    const usable = "mat" in tool && !road ? dry.filter((k) => !isWet(world.mat[k])) : dry;
+    const usable = "mat" in tool && !road && !deck ? dry.filter((k) => !(tool.mat === Mat.Grass ? over(k) : isWet(world.mat[k]))) : dry;
     // A road that is already good enough stays as it is.
     const fresh = road && tool.mat === Mat.Path ? usable.filter((k) => !isRoad(world.mat[k])) : usable;
     if (fresh.length) parts.push([shapeGround(world, tool, fresh, flat), priceNow(this, id, card.price)]);
-    if (road && dry.length < free.length) parts.push([shapeGround(world, { op: "paint", mat: Mat.Board }, free.filter((k) => isWet(world.mat[k])), flat), ROAD[Mat.Board]!.price]);
+    if (road && dry.length < free.length) parts.push([shapeGround(world, { op: "paint", mat: Mat.Board }, free.filter(over), flat), ROAD[Mat.Board]!.price]);
     const d = noDeal();
     for (const [e, price] of parts) {
       d.tiles.push(...e.tiles);
@@ -1212,7 +1219,7 @@ export class Town {
     d.remove = laid.clears;
     if (laid.roads.length) {
       const e = shapeGround(world, { op: "paint", mat: Mat.Flag }, laid.roads, 0);
-      d.tiles = e.tiles;
+      d.tiles = planked(e.tiles);
       d.tilePrice = e.tiles.map(() => ROAD[Mat.Flag]!.price);
       d.remove = [...d.remove, ...e.remove.filter((o) => !d.remove.includes(o))];
     }
@@ -1231,7 +1238,7 @@ export class Town {
         if (!under.includes(k) && !this.full[k] && !isWet(world.mat[k]) && world.level[k] === world.level[a]) tiles.push(k);
       }
     const e = shapeGround(world, { op: "paint", mat: Mat.Flag }, tiles.filter((k) => ![Mat.Flag, Mat.Grand, Mat.Board].includes(world.mat[k])), 0);
-    d.tiles = e.tiles;
+    d.tiles = planked(e.tiles);
     d.tilePrice = e.tiles.map(() => ROAD[Mat.Flag]!.price);
     d.remove = [...d.remove, ...e.remove.filter((o) => !d.remove.includes(o))];
     d.zones = [...d.zones, ...e.tiles.filter((t) => city.zones[t[0]] && !under.includes(t[0])).map((t): [number, number, number] => [t[0], city.zones[t[0]], 0])];
@@ -1258,10 +1265,11 @@ export class Town {
     const zones = new Set<number>();
     for (const o of objects) if (city.lots.has(o.id)) for (const k of tilesUnder(world, o)) if (city.zones[k]) zones.add(k);
     const bare = tiles.filter((k) => !this.full[k]);
-    const e = shapeGround(world, { op: "paint", mat: Mat.Grass }, bare.filter((k) => isRoad(world.mat[k]) || isTrack(world.mat[k]) || world.mat[k] === Mat.Paddy || world.mat[k] === Mat.Moss || world.mat[k] === Mat.Step), 0);
+    const e = shapeGround(world, { op: "paint", mat: Mat.Grass }, bare.filter((k) => isRoad(world.mat[k]) || isTrack(world.mat[k]) || [Mat.Paddy, Mat.Moss, Mat.Step, Mat.Deck].includes(world.mat[k])), 0);
     d.tiles = e.tiles;
-    // Bridges give the water back.
-    d.tiles = d.tiles.map(([k, m, l, to, l1]) => [k, m, l, m === Mat.Board && WAYS4.some(([a, b]) => isWet(world.mat[k + a + b * this.n])) ? (l ? Mat.Fresh : Mat.Water) : to, l1]);
+    // Bridges give the water back, and a road across a platform the platform.
+    d.tiles = d.tiles.map((t) => (t[1] === Mat.Board && WAYS4.filter(([a, b]) => world.mat[t[0] + a + b * this.n] === Mat.Deck).length > 1 ? [t[0], t[1], t[2], Mat.Deck, t[4]] : t));
+    d.tiles = d.tiles.map(([k, m, l, to, l1]) => [k, m, l, m === Mat.Board && to !== Mat.Deck && WAYS4.some(([a, b]) => isWet(world.mat[k + a + b * this.n])) ? (l ? Mat.Fresh : Mat.Water) : to, l1]);
     d.tilePrice = d.tiles.map(() => 0);
     for (const k of bare) if (city.zones[k]) zones.add(k);
     d.zones = [...zones].map((k) => [k, city.zones[k], 0]);

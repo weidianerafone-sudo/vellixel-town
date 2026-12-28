@@ -92,7 +92,7 @@ function Sizes({ item }: { item: string }) {
       </span>
     );
   }
-  if (cityItem(item)?.tab !== "Roads" || item === "ground.rail" || item === "ground.lane") return null;
+  if (cityItem(item)?.tab !== "Roads" || item === "ground.deck" || item === "ground.rail" || item === "ground.lane") return null;
   return (
     <span className={css.sizes} role="group" aria-label={tr("Rows of the road")} data-sizes="">
       {([1, 2] as const).map((n) => <button key={n} type="button" data-lanes={n} aria-pressed={lanes === n} onClick={() => set({ lanes: n })}>{tr(n === 1 ? "1 row" : "2 rows")}</button>)}

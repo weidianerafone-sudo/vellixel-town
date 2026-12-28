@@ -97,6 +97,7 @@ export const ITEMS: Item[] = [
   paint("ground.glide", "Light street", "Paths", Mat.Glide),
   paint("ground.paver", "Brick pavement", "Paths", Mat.Paver),
   { ...paint("ground.bridge", "Bridge between islands", "Paths", Mat.Board), realm: null },
+  { ...paint("ground.deck", "Platform on water", "Paths", Mat.Deck), realm: null },
   shape("raise", "Raise"),
   shape("lower", "Lower"),
   shape("flatten", "Flatten"),

@@ -154,7 +154,7 @@ const WHOLE = 6000;
 const ROUGH = 16;
 const ROUGH_SLOT: Partial<Record<Mat, number>> = {
   [Mat.Water]: R.water[1], [Mat.Fresh]: R.water[2], [Mat.Sand]: R.sand[3], [Mat.Path]: R.sand[1], [Mat.Flag]: R.stone[3],
-  [Mat.Gravel]: R.plaster[2], [Mat.Board]: R.wood[2], [Mat.Paddy]: R.water[3], [Mat.Rail]: R.earth[2], [Mat.Lane]: R.earth[3], [Mat.Grand]: R.stone[4],
+  [Mat.Gravel]: R.plaster[2], [Mat.Board]: R.wood[2], [Mat.Deck]: R.wood[3], [Mat.Paddy]: R.water[3], [Mat.Rail]: R.earth[2], [Mat.Lane]: R.earth[3], [Mat.Grand]: R.stone[4],
   [Mat.Crystal]: R.water[4], [Mat.Rune]: R.stone[3], [Mat.Star]: R.tile[1], [Mat.Cloud]: R.plaster[3], [Mat.Scale]: R.lacquer[1], [Mat.Root]: R.bark[2], [Mat.Mana]: R.tile[4],
   [Mat.Dust]: R.plaster[2], [Mat.Violet]: R.sakura[1], [Mat.Lume]: R.water[4], [Mat.Pool]: R.water[5], [Mat.Setts]: R.stone[2], [Mat.Asphalt]: R.tile[2], [Mat.Avenue]: R.tile[2], [Mat.Glide]: R.plaster[2], [Mat.Paver]: R.sand[2], [Mat.Ice]: R.water[4], [Mat.Ember]: R.lacquer[1], [Mat.Shell]: R.sand[3], [Mat.Rainbow]: R.lamp[1], [Mat.Gear]: R.wood[2],
   [Mat.Lava]: R.lacquer[2], [Mat.Frost]: R.plaster[3], [Mat.Coral]: R.sand[3], [Mat.CloudSea]: R.plaster[3], [Mat.Leaves]: R.earth[3], [Mat.Dry]: R.earth[3], [Mat.Snow]: R.plaster[3], [Mat.Court]: R.earth[3],
