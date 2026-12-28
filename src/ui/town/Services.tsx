@@ -3,7 +3,7 @@ import { countryOf, type Land } from "../../city/realm";
 import { realmOf, type Realm } from "../../joy/goods";
 import { defOf, type SpriteKey } from "../../art/registry";
 import { SERVICES } from "../../city/rules";
-import { BEST, GROUPS, type Gain, type Upgrade } from "../../city/upgrades";
+import { BEST, GROUPS, restPrice, type Gain, type Upgrade } from "../../city/upgrades";
 import { number, tr } from "../../i18n";
 import { useIsland, type TownView } from "../../state/store";
 import css from "../hud.module.css";
@@ -50,6 +50,21 @@ export function UpgradeButton({ of: u, free, name, land }: { of: Upgrade; free?:
   return (
     <button type="button" className={s.up} data-upgrade={u.id} disabled={!!u.why} title={u.why ? tr(u.why) : undefined} aria-label={name ? `${tr("Upgrade")}: ${name}` : undefined} onClick={() => send({ do: "upgrade", id: u.id, land })}>
       <Icon name="upgrade" size={16} /> {tr("Upgrade")} <Icon name="coin" size={16} />{free ? tr("Free") : number(u.price)}
+    </button>
+  );
+}
+
+/** Everything of a list up to five stars in one go. Shows the price of the next step and of all steps. */
+function MaxButton({ list, town, all }: { list: Upgrade[]; town: TownView; all?: boolean }) {
+  const { send } = useIsland.getState();
+  const open = list.filter((u) => u.price !== null);
+  if (!open.length) return null;
+  const rest = restPrice(open);
+  const least = Math.min(...open.map((u) => u.price!));
+  const short = !town.sandbox && town.money < rest;
+  return (
+    <button type="button" className={s.max} data-max={all ? "all" : list[0].key} disabled={!town.sandbox && town.money < least} title={tr(short ? "Your money is enough for a part of it. The cheapest steps come first." : "Every step up to five stars")} onClick={() => send({ do: "uplift", ids: open.map((u) => u.id) })}>
+      <Icon name="upgrade" size={16} /> {tr(all ? "Everything here to the maximum" : "To the maximum")} <Icon name="coin" size={16} />{town.sandbox ? tr("Free") : least === rest ? number(rest) : `${number(least)} - ${number(rest)}`}
     </button>
   );
 }
@@ -102,6 +117,7 @@ export default function Services({ town }: { town: TownView }) {
           {groups.map((g) => <button key={g.name} type="button" aria-pressed={group === g.name} onClick={() => setGroup(g.name)}>{tr(g.name)}</button>)}
         </div>
       )}
+      {here && <div className={s.every}><MaxButton list={list} town={town} all /></div>}
       <ul className={s.list}>
         {kinds.map(([key, units]) => {
           // The least grown one stands for its kind.
@@ -120,6 +136,7 @@ export default function Services({ town }: { town: TownView }) {
                 {here && SERVICES[key]!.range > 0 && <button type="button" className={s.show} data-see="" onClick={() => lookAtZone(first.id)}><Icon name="zone" size={16} /> {tr("See zone")}</button>}
                 {here && <button type="button" onClick={() => look(first)}>{tr("Look")}</button>}
                 <UpgradeButton of={first} free={town.sandbox} land={land} name={name} />
+                {here && first.price !== null && <MaxButton list={units} town={town} />}
               </div>
               {opened === key && units.length > 1 && (
                 <ol className={s.each}>

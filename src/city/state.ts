@@ -34,6 +34,8 @@ export interface Lot {
 }
 
 export interface Books {
+  /** Work outside the zones: offices, restaurants, drivers, teachers. */
+  jobs: number;
   homes: number;
   shops: number;
   works: number;
@@ -243,7 +245,7 @@ export function packCity(world: World, c: City): CityData {
 const KINDS: EventKind[] = ["fire", "harvest", "typhoon", "festival", "quake", "sick", "flood", "meteor", "visitor", "thief", "rift", "storm", "dragon", "leak", "lord", "protest"];
 const REPORT: (keyof Report)[] = ["month", "money", "pop", "homes", "shops", "works", "services", "roads", "fields", "office"];
 /** Not in the books of older towns. */
-const LATER: (keyof Report)[] = ["farms", "trade", "loans", "decrees", "gate", "region", "happy", "rice", "wares"];
+const LATER: (keyof Report)[] = ["jobs", "farms", "trade", "loans", "decrees", "gate", "region", "happy", "rice", "wares"];
 
 /** Reads a town. `places` gives the id of each object in the file, or undefined for one that was left out. */
 export function unpackCity(data: unknown, size: number, places: (number | undefined)[]): City {

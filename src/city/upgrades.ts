@@ -1,7 +1,7 @@
 import { defOf, type SpriteKey } from "../art/registry";
 import type { Placed } from "../world/types";
 import { MANA_GIVE, POWER_GIVE } from "./realm";
-import { CATCH, FISH_FOOD, RICE, SERVICES, type Service } from "./rules";
+import { CATCH, FISH_FOOD, RICE, SERVICES, workOf, type Service } from "./rules";
 import type { City } from "./state";
 import type { Town } from "./town";
 
@@ -31,6 +31,7 @@ export const GROUPS: { name: string; needs: Service["need"][] }[] = [
   { name: "Food", needs: ["rice", "food"] },
   { name: "Traffic", needs: ["ride", "post"] },
   { name: "Power and mana", needs: ["power", "mana"] },
+  { name: "Workplaces", needs: ["work"] },
   { name: "Trade and pride", needs: ["trade", "pride", "folk"] },
 ];
 
@@ -74,9 +75,11 @@ export function upgradeOf(t: Town, o: Placed): Upgrade | null {
   const holds = HOLDS[o.key] ?? (CATCH[o.key] ? (["Meals", CATCH[o.key]!] as const) : undefined) ?? (power ? (["Power", power] as const) : undefined);
   if (holds) gains.push(gain(holds[0], (g) => Math.round(holds[1] * boost(g))));
   else if (s.share) gains.push(gain("Trips off the roads", (g) => shareOf(o.key, g), "%"));
-  else if (o.key !== "building.cornerpost" && o.key !== "building.mound") gains.push(gain("Space and effect", (g) => boost(g) * 100, "%"));
+  else if (s.need !== "work" && o.key !== "building.cornerpost" && o.key !== "building.mound") gains.push(gain("Space and effect", (g) => boost(g) * 100, "%"));
+  const job = workOf(o.key);
+  if (job) gains.push(gain("Jobs", (g) => Math.round(job.n * boost(g))));
   if (MANA_GIVE[o.key]) gains.push(gain("Mana", (g) => Math.round(MANA_GIVE[o.key]! * boost(g))));
-  gains.push(gain("Costs a month", (g) => upkeepAt(o.key, g)));
+  gains.push(gain("Costs a week", (g) => upkeepAt(o.key, g)));
   const price = next === null ? null : upgradePrice(o.key, grade);
   return { id: o.id, key: o.key, at: t.tileOf(o), grade, gains, price, why: price !== null && !t.affords(price) ? "Not enough money" : null, given: city.names.get(o.id) };
 }
@@ -105,4 +108,28 @@ export function upgrade(t: Town, id: number): string | null {
   t.restyled = true;
   t.news.push({ kind: "good", text: "{what} is now at level {n}.", with: { what: u.given ?? defOf(o.key).label, n: u.grade + 2 } });
   return null;
+}
+
+/** What it costs to bring some services from where they are to their best. */
+export function restPrice(list: Upgrade[]): number {
+  let sum = 0;
+  for (const u of list) for (let g = u.grade; u.price !== null && g < BEST; g++) sum += upgradePrice(u.key, g);
+  return sum;
+}
+/** Makes services better, the least grown and cheapest first, for as long as the money lasts. Returns the steps taken and what they cost. */
+export function uplift(t: Town, ids: number[]): { steps: number; sum: number } {
+  const all = new Set(ids);
+  const keys = new Map(t.world.objects.filter((o) => all.has(o.id) && o.mine && grows(o.key)).map((o) => [o.id, o.key]));
+  let [steps, sum] = [0, 0];
+  for (let g = 0; g < BEST; g++)
+    for (const [id, key] of [...keys].filter(([q]) => gradeOf(t.city, q) === g).sort((a, b) => upgradePrice(a[1], g) - upgradePrice(b[1], g))) {
+      const price = upgradePrice(key, g);
+      if (!t.affords(price)) continue;
+      t.pay(price);
+      t.city.grades.set(id, g + 1);
+      steps++;
+      sum += price;
+    }
+  if (steps) t.stale = t.restyled = true;
+  return { steps, sum };
 }

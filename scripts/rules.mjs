@@ -108,14 +108,14 @@ test("people leave a bad town and come back to a good one", () => {
   assert.ok(town.pop > full * 0.7, `${town.pop} came back`);
 });
 
-test("each month closes with a report that adds up", () => {
+test("each week closes with a report that adds up", () => {
   const town = begin();
   settle(town);
   const start = town.city.money;
   live(town, 365);
   const { reports } = town.city;
-  assert.equal(reports.length, 12);
-  const sum = reports.reduce((s, r) => s + r.homes + r.shops + r.works - r.services - r.roads - r.fields - r.office, 0);
+  assert.equal(reports.length, 52);
+  const sum = reports.reduce((s, r) => s + r.homes + r.shops + r.works + r.farms + r.jobs + r.trade - r.services - r.roads - r.fields - r.office, 0);
   assert.ok(Math.abs(town.city.money - start - sum) < 80, `${town.city.money - start} and ${sum}`);
 });
 
@@ -1195,12 +1195,14 @@ test("every lesson and mission asks for things that exist, in every world", asyn
   for (const l of LESSONS) for (const s of l.steps) assert.ok(s.have(t, 1) >= 0, l.id);
   t.learn("treats");
   t.world.objects.push({ id: 95000, key: "dining.1.cart", variant: 0, facing: 0, x: 200, y: 200, mine: true });
+  t.stale = true;
   t.teach();
   assert.equal(t.lesson().at, 1);
   t.world.objects.push({ id: 95001, key: "dining.1.icecream", variant: 0, facing: 0, x: 204, y: 200, mine: true }, { id: 95002, key: "dining.1.bento", variant: 0, facing: 0, x: 208, y: 200, mine: true });
   const { money } = t.city;
+  t.stale = true;
   t.teach();
-  assert.ok(t.city.lessons.has("treats.1") && !t.city.lesson && t.city.money === money + 200);
+  assert.ok(t.city.lessons.has("treats.1") && !t.city.lesson && t.city.money === money + 400 && t.prize.goods.length === 3);
 });
 
 test("crops are sown like a zone, feed the town, and a great zoo is one place with many animals", async () => {
@@ -1287,4 +1289,36 @@ test("every age unlocks things, older saves keep their future, and the towers of
     assert.ok(f.w > 8 && f.h > 12, i.id);
     assert.ok(d.size[0] * d.size[1] >= 1);
   }
+});
+
+test("offices, drivers and airfields give work and tax, count for missions, and can be made better in one go", async () => {
+  const { siteFor } = { siteFor: (t, k, at) => t.siteFor(k, at) };
+  const { uplift, upgradesOf, restPrice } = await import("../src/city/upgrades.ts");
+  const { workOf, SERVICES } = await import("../src/city/rules.ts");
+  const town = begin();
+  settle(town);
+  const { city } = town;
+  city.disasters = false;
+  city.rank = 6;
+  city.eras = Array(5).fill(0);
+  city.money = 900000;
+  for (const r of [1, 2, 3, 4]) for (const k of ["job", "care", "air"]) assert.ok(Object.keys(SERVICES).filter((q) => q.startsWith(`${k}.${r}.`)).length >= 8, `${k} ${r}`);
+  assert.ok(workOf("job.1.office").n > 10 && workOf("dining.1.sushi").n > 0);
+  live(town, 40);
+  const before = town.budget().jobs;
+  const from = town.tileOf(town.world.objects.find((o) => city.lots.has(o.id)));
+  for (const key of ["job.1.office", "job.1.taxi", "dining.1.ramen", "air.1.kites"]) {
+    const spot = siteFor(town, key, from);
+    assert.ok(spot, `${key} finds a free place`);
+    const offer = town.offerThing({ key, variant: 0, facing: 0, x: spot.x, y: spot.y, mine: true });
+    assert.ok(offer.ok, `${key}: ${offer.why}`);
+    assert.equal(town.buy(town.name(offer.deal)), null);
+  }
+  live(town, 20);
+  const b = town.budget();
+  assert.ok(b.jobs > before && b.paths.length > 0, `jobs ${b.jobs}`);
+  const mine = upgradesOf(town).filter((u) => u.key === "job.1.office");
+  const [was, price] = [city.money, restPrice(mine)];
+  assert.deepEqual(uplift(town, mine.map((u) => u.id)), { steps: 4, sum: price });
+  assert.equal(city.money, was - price);
 });

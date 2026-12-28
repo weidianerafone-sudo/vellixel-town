@@ -78,7 +78,7 @@ export default function GatePanel({ town }: { town: TownView }) {
           );
         })}
       </ul>
-      <div className={css.head}><h3>{tr("Bring in every month")}</h3><span>{tr("in store")}</span></div>
+      <div className={css.head}><h3>{tr("Bring in every week")}</h3><span>{tr("in store")}</span></div>
       <ul className={t.goods}>
         {trade.wares.map((w) => {
           const x = WARES.find((q) => q.id === w.id)!;
@@ -96,7 +96,7 @@ export default function GatePanel({ town }: { town: TownView }) {
       <table className={t.book}><tbody>
         <tr><th scope="row">{tr("Sold")}</th><td>{number(trade.earns)}</td></tr>
         <tr><th scope="row">{tr("Bought")}</th><td>{number(-trade.pays)}</td></tr>
-        <tr className={t.sum}><th scope="row">{tr("Left over each month")}</th><td className={trade.net < 0 ? t.minus : t.plus}>{number(trade.net)}</td></tr>
+        <tr className={t.sum}><th scope="row">{tr("Left over each week")}</th><td className={trade.net < 0 ? t.minus : t.plus}>{number(trade.net)}</td></tr>
       </tbody></table>
       <h3 className={css.aside}>{tr("Folk from over there")}</h3>
       <ul className={t.goods}>

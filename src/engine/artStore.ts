@@ -94,7 +94,7 @@ export class ArtStore {
     for (const id of list) {
       if (this.known.has(name(id))) continue;
       const plain = getSprite(id.key, id.variant, id.facing);
-      const sprite = id.grade ? adorn(plain, defOf(id.key).size, id.facing, id.grade) : plain;
+      const sprite = id.grade ? adorn(plain, defOf(id.key).size, id.facing, id.grade, !/^(air|ages)\./.test(id.key)) : plain;
       const reach = reachOf(sprite);
       const art: Art = { sprite, frames: [], glows: [], reach, extent: extentOf(sprite, reach) };
       this.known.set(name(id), art);

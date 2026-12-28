@@ -197,7 +197,7 @@ export function live(t: Town): void {
     }
   haul(t, s);
   bury(t, s);
-  if (city.day % 30 === 0) {
+  if (city.day % 7 === 0) {
     life.graves = Math.max(0, life.graves * 0.985);
     life.dump = Math.max(0, life.dump * 0.93);
     if (life.dead >= 3 && graveRoom(t) < 1) t.news.push({ kind: "bad", text: "{n} people wait for their last rest. Build a graveyard.", with: { n: life.dead } });
@@ -368,7 +368,7 @@ export function stateOf(t: Town, id: number): { text: string; with?: Record<stri
     const ill = Math.round(life.ill.get(id) ?? 0);
     if (ill) out.push({ text: "{n} people are ill at home", with: { n: ill }, bad: true });
     out.push({ text: "Work for {p}% of those who seek it", with: { p: Math.round(t.jobOf(id) * 100) } });
-  } else if (l.pop >= 0.5) out.push({ text: "Each worker earns {n} mon a month. The town gets {t} mon of tax from here.", with: { n: wage(t, l), t: Math.round(l.pop * t.tiers[l.zone][l.tier - 1].tax * (l.zone === Zone.Shop ? t.city.shopTax : t.city.workTax) / 10) } });
+  } else if (l.pop >= 0.5) out.push({ text: "Each worker earns {n} mon a week. The town gets {t} mon of tax from here.", with: { n: wage(t, l), t: Math.round(l.pop * t.tiers[l.zone][l.tier - 1].tax * (l.zone === Zone.Shop ? t.city.shopTax : t.city.workTax) / 10) } });
   const trash = Math.round(life.trash.get(id) ?? 0);
   if (trash > 5) out.push({ text: "Rubbish at the door: {p}%", with: { p: trash }, bad: trash > 45 });
   return out;
@@ -430,10 +430,10 @@ export function duty(t: Town, id: number): { text: string; with?: Record<string,
     case "craft.2.inn":
     case "craft.3.inn":
     case "craft.4.inn":
-      return [{ text: "Beds in this inn: {n}. All open inns together: {m}.", with: { n: Math.round(BEDS * more), m: bedsOf(t) } }, { text: "Travellers bring {n} mon a month to the inns.", with: { n: Math.round(bedPay(t)) } }];
+      return [{ text: "Beds in this inn: {n}. All open inns together: {m}.", with: { n: Math.round(BEDS * more), m: bedsOf(t) } }, { text: "Travellers bring {n} mon a week to the inns.", with: { n: Math.round(bedPay(t)) } }];
     default: {
       const w = workOf(t, o);
-      if (w) return [w.why ? { text: w.why === "Needs {what}" ? "It stands still: no {what} in store." : WHY_STILL[w.why], with: w.lacks && { what: cargoName(w.lacks, realmOf(t.city.place)) }, bad: true } : { text: "Makes {n} {what} a month.", with: { n: Math.round(w.makes), what: cargoName(w.cargo, realmOf(t.city.place)) } }, { text: "In store: {n} of {m}.", with: { n: Math.floor(t.city.market.stock[w.cargo]), m: roomOf(t) } }];
+      if (w) return [w.why ? { text: w.why === "Needs {what}" ? "It stands still: no {what} in store." : WHY_STILL[w.why], with: w.lacks && { what: cargoName(w.lacks, realmOf(t.city.place)) }, bad: true } : { text: "Makes {n} {what} a week.", with: { n: Math.round(w.makes), what: cargoName(w.cargo, realmOf(t.city.place)) } }, { text: "In store: {n} of {m}.", with: { n: Math.floor(t.city.market.stock[w.cargo]), m: roomOf(t) } }];
       return range && pop ? [{ text: "{n} people live in reach.", with: { n } }] : [];
     }
   }

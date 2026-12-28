@@ -274,3 +274,14 @@
   justify-content: space-between;
   gap: 8px;
 }
+
+.max.max {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #ffe193;
+}
+.every { display: grid; }
+.every .max { width: 100%; padding: 10px; background: var(--pick); outline: 2px solid var(--edge); outline-offset: -2px; }

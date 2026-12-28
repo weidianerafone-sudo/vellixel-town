@@ -3,21 +3,57 @@ import type { Books, Report } from "../../city/state";
 import { number, tr } from "../../i18n";
 import { useIsland, type TownView } from "../../state/store";
 import css from "../hud.module.css";
-import Icon from "../Icon";
+import Icon, { type IconName } from "../Icon";
 import PanelHead from "../PanelHead";
 import t from "./town.module.css";
 
-const IN: [keyof Books, string][] = [["homes", "Tax on homes"], ["shops", "Tax on shops"], ["works", "Tax on workshops"], ["farms", "Tax on farms"], ["trade", "Harbours, tolls and visitors"]];
+const IN: [keyof Books, string][] = [["homes", "Tax on homes"], ["shops", "Tax on shops"], ["works", "Tax on workshops"], ["farms", "Tax on farms"], ["jobs", "Offices, restaurants, drivers and more"], ["trade", "Harbours, tolls and visitors"]];
 /** These can be a gain or a loss. */
 const BOTH: [keyof Books, string][] = [["gate", "Magic gate"], ["region", "Other towns"]];
 const OUT: [keyof Books, string][] = [["services", "Services"], ["roads", "Roads"], ["fields", "Fields"], ["office", "Town office"], ["loans", "Loans"], ["decrees", "Town rules"]];
-const ALWAYS: (keyof Books)[] = ["homes", "shops", "works", "services", "roads", "office"];
+const ALWAYS: (keyof Books)[] = ["homes", "shops", "works", "jobs", "services", "roads", "office"];
 
 const sum = (r: Books, keys: [keyof Books, string][]) => keys.reduce((s, [k]) => s + r[k], 0);
 const gains = (r: Books) => sum(r, IN) + BOTH.reduce((s, [k]) => s + Math.max(0, r[k]), 0);
 const losses = (r: Books) => sum(r, OUT) - BOTH.reduce((s, [k]) => s + Math.min(0, r[k]), 0);
-/** What was left at the end of a month. */
+/** What was left at the end of a week. */
 export const incomeOf = (r: Books | Report) => gains(r) - losses(r);
+
+const GROUPS: Record<string, IconName> = { "Offices and shops": "hall", "Restaurants": "gift", "Drivers and stations": "walk", "Trade and crafts": "work", "Boats and fishing": "ship", "Shows and outings": "star", "Schools, doctors and guards": "heart" };
+
+/** Everything that brings money, from the largest on, with a bar and the people who earn it. */
+function Sources({ town }: { town: TownView }) {
+  const { budget: b, staff } = town;
+  const list = [
+    { name: "Homes", icon: "home", sum: b.homes, people: 0 }, { name: "Shops", icon: "shop", sum: b.shops, people: staff.shop }, { name: "Workshops", icon: "work", sum: b.works, people: staff.work }, { name: "Farms", icon: "farm", sum: b.farms, people: staff.farm },
+    { name: "Harbours, tolls and visitors", icon: "ship", sum: b.trade, people: 0 }, ...b.paths.map((q) => ({ ...q, icon: GROUPS[q.name] ?? "coin" })),
+    ...BOTH.filter(([k]) => b[k] > 0).map(([k, name]) => ({ name, icon: "coin", sum: b[k], people: 0 })),
+  ].filter((q) => q.sum >= 0.5 || q.people > 0).sort((p, q) => q.sum - p.sum);
+  const most = Math.max(1, ...list.map((q) => q.sum));
+  return (
+    <div data-sources="">
+      <h3 className={css.aside}>{tr("Where the money comes from, each week")}</h3>
+      {!list.length && <p className={css.aside}>{tr("Nothing yet. People need homes first, and then work.")}</p>}
+      <ul className={t.sources}>
+        {list.map((q) => (
+          <li key={q.name}>
+            <Icon name={q.icon as IconName} size={16} />
+            <span>{tr(q.name)}{q.people > 0 && <small>{tr("{n} at work", { n: number(q.people) })}</small>}</span>
+            <b>+{number(q.sum)}</b>
+            <i style={{ width: `${Math.max(2, (q.sum / most) * 100)}%` }} aria-hidden="true" />
+          </li>
+        ))}
+      </ul>
+      <p className={css.aside}>{tr("{a} of {b} jobs are taken.", { a: number(town.work.taken), b: number(town.work.jobs) })} {tr(BRAKES[town.work.brake])}</p>
+    </div>
+  );
+}
+const BRAKES = {
+  work: "New people come as soon as there is more work: offices, restaurants, a drivers' stand, shops or fields.",
+  full: "Work is waiting, but every home is full. Lay out more homes at a road.",
+  mood: "People are not happy enough to move here. See what they miss.",
+  rice: "There is too little to eat. Lay out more paddies or fields.",
+} as const;
 
 const TAXES: [Zone, string][] = [[Zone.Home, "Homes"], [Zone.Shop, "Shops"], [Zone.Work, "Workshops and farms"]];
 
@@ -48,6 +84,13 @@ export default function MoneyBook({ town }: { town: TownView }) {
           <button type="button" className={css.main} onClick={() => send({ do: "help" })}>{tr("Ask the lord for help")}</button>
         </div>
       )}
+      <div className={t.purse}>
+        <div><small>{tr("In the chest")}</small><b className={town.money < 0 ? t.minus : undefined}>{number(town.money)}</b></div>
+        <div><small>{tr("Income")}</small><b className={t.plus}>+{number(budget.income)}</b></div>
+        <div><small>{tr("Expenses")}</small><b className={t.minus}>-{number(budget.costs)}</b></div>
+        <div data-net=""><small>{tr("Left over each week")}</small><b className={budget.net < 0 ? t.minus : t.plus}>{budget.net > 0 ? "+" : ""}{number(budget.net)}</b></div>
+      </div>
+      <Sources town={town} />
       <div>
         <h3 className={css.aside}>{tr("Tax")}</h3>
         {TAXES.map(([zone, name], i) => (
@@ -63,7 +106,7 @@ export default function MoneyBook({ town }: { town: TownView }) {
         <p className={css.aside}>{tr(high > 15 ? "Very high: many people will be unhappy or stay away." : high > TAX.start ? "High: homes are a little less happy, and fewer shops open." : Math.min(...town.taxes) < TAX.start ? "Low: people are happier, but less money comes in." : "Normal: nobody complains.")}</p>
       </div>
       <table className={t.book}>
-        <thead><tr><td /><th scope="col">{tr("Last month")}</th><th scope="col">{tr("Now")}</th></tr></thead>
+        <thead><tr><td /><th scope="col">{tr("Last week")}</th><th scope="col">{tr("Now")}</th></tr></thead>
         <tbody>
           {IN.map((r) => row(r, 1))}
           {BOTH.map((r) => (budget[r[0]] >= 0 ? row(r, 1) : null))}
@@ -77,7 +120,7 @@ export default function MoneyBook({ town }: { town: TownView }) {
       </table>
       {recent.length > 1 && (
         <figure className={t.chart}>
-          <figcaption>{tr("Left over in the last {n} months", { n: recent.length })}</figcaption>
+          <figcaption>{tr("Left over in the last {n} weeks", { n: recent.length })}</figcaption>
           <div>
             {recent.map((r) => {
               const v = incomeOf(r);
@@ -94,7 +137,7 @@ export default function MoneyBook({ town }: { town: TownView }) {
             const locked = l.rank > town.rank && !town.sandbox;
             return (
               <li key={l.name}>
-                <span><b>{tr(l.name)}</b><small>{mine ? tr("{pay} mon a month, {n} months left", { pay: l.pay, n: mine.left }) : tr("{pay} mon a month for {n} months", { pay: l.pay, n: l.months })}</small></span>
+                <span><b>{tr(l.name)}</b><small>{mine ? tr("{pay} mon a week, {n} weeks left", { pay: l.pay, n: mine.left }) : tr("{pay} mon a week for {n} weeks", { pay: l.pay, n: l.months })}</small></span>
                 {locked ? <span className={t.locked}><Icon name="lock" size={16} />{tr(RANKS[l.rank].name)}</span>
                   : mine ? <button type="button" disabled={town.money < mine.rest} onClick={() => send({ do: "repay", id })}>{tr("Pay back {n}", { n: mine.rest })}</button>
                     : <button type="button" data-loan={id} onClick={() => send({ do: "borrow", id })}>{tr("Borrow {n}", { n: l.sum })}</button>}

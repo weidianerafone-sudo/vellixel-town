@@ -146,16 +146,18 @@ export function play(seed, years, style, each = () => {}, size = SIZE) {
   const p = new Player(town, style);
   const ranks = [0];
   let [debt, fires] = [0, 0];
-  for (let d = 0; d < years * 360; d++) {
-    if (d % 4 === 0) p.act();
+  // One of these years is 90 days of 10 seconds, a quarter of an hour of play.
+  for (let d = 0; d < years * 90; d++) {
+    p.act();
     // A town with a full purse builds at more than one place at a time.
-    if (d % 4 === 2 && town.city.rank > 2 && town.city.money > 4000) p.act();
+    if (d % 2 && town.city.rank > 2 && town.city.money > 4000) p.act();
+    for (let i = 0; i < 3; i++) town.beat();
     town.step();
     for (const n of town.news.splice(0)) {
-      if (n.rank) ranks[n.rank] = +(d / 360).toFixed(1);
+      if (n.rank) ranks[n.rank] = +(d / 90).toFixed(1);
       if (/burnt/.test(n.text)) fires++;
     }
-    if (d % 30 === 0 && town.city.money < 0) debt++;
+    if (d % 7 === 0 && town.city.money < 0) debt++;
     each(town, d, p);
   }
   return { town, p, ranks, debt, fires };
@@ -166,10 +168,10 @@ if (process.argv[1].endsWith("sim.mjs")) {
   for (let seed = first; seed < first + seeds; seed++) {
     const lines = [];
     const { town, p, ranks, debt, fires } = play(seed * 7919, years, style, (t, d, p) => {
-      if (seed === first && d % 360 === 359) {
+      if (seed === first && d % 90 === 89) {
         const b = t.budget();
         const c = [1, 2, 3, 4].map((z) => [1, 2, 3, 4].map((q) => [...t.city.lots.values()].filter((l) => l.zone === z && l.tier === q).length).join("/"));
-        lines.push(`y${String((d + 1) / 360).padStart(2)} ${RANKS[t.city.rank].name.padEnd(13)} pop ${String(Math.round(t.pop)).padStart(5)} happy ${Math.round(t.happy)} money ${String(Math.round(t.city.money)).padStart(6)} net ${String(Math.round(b.net)).padStart(5)} (homes ${Math.round(b.homes)} shops ${Math.round(b.shops)} works ${Math.round(b.works)} | serv ${Math.round(b.services)} road ${Math.round(b.roads)} field ${Math.round(b.fields)} office ${b.office}) tax ${t.city.tax} jobs ${t.employed.toFixed(2)} fed ${t.fed.toFixed(2)} crowd ${t.crowded.toFixed(2)} D ${t.demand.slice(1).map((v) => v.toFixed(1))} lots ${c.join(" ")} blocks ${p.used} ${t.advice().text}`);
+        lines.push(`y${String((d + 1) / 90).padStart(2)} ${RANKS[t.city.rank].name.padEnd(13)} pop ${String(Math.round(t.pop)).padStart(5)} happy ${Math.round(t.happy)} money ${String(Math.round(t.city.money)).padStart(6)} net ${String(Math.round(b.net)).padStart(5)} (homes ${Math.round(b.homes)} shops ${Math.round(b.shops)} works ${Math.round(b.works)} | serv ${Math.round(b.services)} road ${Math.round(b.roads)} field ${Math.round(b.fields)} office ${b.office}) tax ${t.city.tax} jobs ${t.employed.toFixed(2)} fed ${t.fed.toFixed(2)} crowd ${t.crowded.toFixed(2)} D ${t.demand.slice(1).map((v) => v.toFixed(1))} lots ${c.join(" ")} blocks ${p.used} ${t.advice().text}`);
       }
     });
     if (lines.length) console.log(lines.join("\n"));

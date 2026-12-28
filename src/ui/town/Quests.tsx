@@ -11,7 +11,7 @@ import Icon from "../Icon";
 import { Thumb } from "../Inventory";
 import { teachMe } from "./Advice";
 import PanelHead from "../PanelHead";
-import { showTab } from "./BuildMenu";
+import { putUp } from "./site";
 import t from "./town.module.css";
 import { Asked } from "./Folk";
 import WorldTabs, { worldOpen } from "./WorldTabs";
@@ -32,7 +32,7 @@ function School({ town, world }: { town: TownView; world: Realm }) {
         return (
           <li key={q.id} data-lesson-card={q.id} data-done={done || undefined} data-on={now || undefined}>
             <span className={t.slate} aria-hidden="true"><Thumb id={forWorld(q.face, world)} /></span>
-            <span><b>{tr(q.name)}</b><small>{tr(q.about)}</small><small>{done ? tr("Learned") : small ? tr("From rank: {rank}", { rank: RANKS[q.rank].name }) : early ? tr("Comes with the age of {name}", { name: EPOCHS[age].name }) : tr("{n} steps, {m} mon", { n: q.steps.length, m: q.gift })}</small></span>
+            <span><b>{tr(q.name)}</b><small>{tr(q.about)}</small><small>{done ? tr("Learned") : small ? tr("From rank: {rank}", { rank: RANKS[q.rank].name }) : early ? tr("Comes with the age of {name}", { name: EPOCHS[age].name }) : tr("{n} steps. Gift: {m} mon and 3 finds", { n: q.steps.length, m: number(q.gift * 2) })}</small></span>
             {!here
               ? <button type="button" onClick={() => set({ panel: "worlds" })}>{tr("Change worlds")}</button>
               : now
@@ -51,6 +51,7 @@ export default function Quests({ town }: { town: TownView }) {
   const [world, pick] = useState<Realm>(realmOf(town.place));
   const [page, turn] = useState<"people" | "quests" | "school">(town.favours.list.length ? "people" : "quests");
   const list = town.quests.filter((q) => q.world === world);
+  const ready = list.filter((q) => q.have >= q.need);
   const asks = town.favours.list.length;
   const all = QUESTS.filter((q) => (q.world ?? 1) === world).length;
   return (
@@ -65,6 +66,7 @@ export default function Quests({ town }: { town: TownView }) {
       </div>
       {page === "people" && <Asked town={town} />}
       {page === "school" && <School town={town} world={world} />}
+      {page === "quests" && ready.length > 1 && <button type="button" className={css.main} data-claim-all="" onClick={() => ready.forEach((q) => send({ do: "claim", id: q.id }))}>{tr("Take all {n} gifts: {m} mon", { n: ready.length, m: number(ready.reduce((s, q) => s + q.gift, 0)) })}</button>}
       {page === "quests" && <ul className={t.quests}>
         {list.map((q) => {
           const done = q.have >= q.need;
@@ -75,7 +77,7 @@ export default function Quests({ town }: { town: TownView }) {
               <span className={t.gift}><Icon name="coin" size={16} />{number(q.gift)}</span>
               {done
                 ? <button type="button" className={t.take} onClick={() => send({ do: "claim", id: q.id })}>{tr("Take the gift")}</button>
-                : q.item && <button type="button" onClick={() => { showTab(q.item!); set({ panel: "inventory", item: null }); }}>{tr("Show me")}</button>}
+                : q.item && <button type="button" data-site="" onClick={() => putUp(q.item!)}>{tr("Show the place")}</button>}
             </li>
           );
         })}

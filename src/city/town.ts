@@ -1,20 +1,20 @@
 import { isDock, OLD_DOCK, PIER } from "../world/pier";
 import { isOver, linkedMetros, METRO } from "../world/rails";
 import { FERRY, linkedFerries, suits } from "../world/shores";
-import { REALM_IDS, type Realm } from "../joy/goods";
+import { GOODS, REALM_IDS, type Realm } from "../joy/goods";
 import { lay, type Laid, type Quarter } from "../world/quarter";
 import { defOf, footprintOf, type SpriteKey } from "../art/registry";
-import { isCrop, isPlant, itemOf } from "../art/catalog";
+import { footingOf, isCrop, isPlant, itemOf } from "../art/catalog";
 import { applyEdit, canPlace, isEmpty, nextId, shapeGround, tilesUnder, type Edit, type TileChange, snap } from "../world/edit";
 import { shiftOf } from "../world/generate";
 import { spunFrom } from "../world/spin";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { boost, gradeOf, reachOf, shareOf, upkeepAt } from "./upgrades";
-import { CATCH, capOfKey, charm, cityItem, CROP, CROSSING, DAYS, LEAST, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, YARD, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
+import { CATCH, workOf, capOfKey, charm, cityItem, CROP, CROSSING, DAYS, WEEK, LEAST, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, YARD, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
 import { remember, reward } from "./annals";
 import { active, circlePay, lift, serve } from "./circle";
 import { labour, storeOf } from "./market";
-import { guestsOf, moodOf, worldRealm } from "../joy/joy";
+import { gain, guestsOf, joyOf, moodOf, worldRealm } from "../joy/joy";
 import { press, seaMood } from "./abyss";
 import { altarBarred, ALTAR, boon, shine } from "./heaven";
 import { appetite, dampness, dryOnes, farmsNow, farmTax, fieldsNow, homeTax, now as season, priceNow, thirst, turn } from "./seasons";
@@ -149,6 +149,8 @@ export interface Budget extends Books {
   income: number;
   costs: number;
   net: number;
+  /** Where the tax on work outside the zones comes from, the largest first. */
+  paths: { name: string; people: number; sum: number }[];
 }
 
 /**
@@ -165,6 +167,16 @@ export class Town {
   pop = 0;
   /** Jobs that exist, by zone. */
   jobs = { shop: 0, work: 0, farm: 0 };
+  /** People at work in services, restaurants, offices and on boats, by building. */
+  readonly posts = new Map<number, number>();
+  /** Jobs that those have, and how many are taken. */
+  extra = { jobs: 0, staff: 0 };
+  /** Tiles of bridge that stand over water. */
+  bridged = 0;
+  /** What Kon gave for a lesson, until the player has seen it. */
+  prize: { name: string; mon: number; goods: string[] } | null = null;
+  /** What keeps new people away: no work, no empty homes, bad mood or hunger. */
+  brake: "work" | "full" | "mood" | "rice" = "work";
   /** People at work, by zone. */
   staff = { shop: 0, work: 0, farm: 0 };
   /** Residents by class: commoners, merchants, nobles. */
@@ -463,11 +475,12 @@ export class Town {
     for (const id of city.closed) if (!this.objects.has(id)) city.closed.delete(id);
 
     this.layRoads();
-    this.roadUpkeep = this.paved = 0;
+    this.roadUpkeep = this.paved = this.bridged = 0;
     for (let q = 0; q < this.roadTiles.length; q++) {
       const k = this.roadTiles[q];
       const m = world.mat[k];
       const road = ROAD[m as Mat]!;
+      if (m === Mat.Board && [1, -1, world.size, -world.size].some((d) => isWet(world.mat[k + d]))) this.bridged++;
       // The old paths over the hills are not the town's to keep.
       if (this.inTown(k)) {
         this.roadUpkeep += road.upkeep;
@@ -1002,7 +1015,10 @@ export class Town {
     if (!this.reaches(k, zone)) return "Too far from a road. Buildings stand within 3 tiles of one.";
     if (this.leftovers().has(k)) return "Too narrow or uneven for a building, so it becomes a garden.";
     if (this.city.money < 0 && !this.city.sandbox) return "The town is in debt, so nobody builds.";
-    if (this.demand[zone] <= 0.02) return zone === Zone.Home ? "This plot waits for new residents. They come when there is more work." : "This plot waits until more people live here.";
+    if (this.demand[zone] <= 0.02) {
+      if (zone !== Zone.Home) return "There are enough jobs of this kind. This plot waits until more people live here.";
+      return { work: "Nobody moves in, because there is too little work. Build restaurants, offices or other workplaces.", full: "Many homes are still empty. This plot is next when they fill up.", mood: "Nobody moves in, because people are unhappy. Look at the feelings at the left.", rice: "Nobody moves in, because there is too little food. Sow rice or vegetables." }[this.brake];
+    }
     return "This plot is ready. Builders come little by little.";
   }
 
@@ -1026,6 +1042,43 @@ export class Town {
     if (facing && defOf(key).facings < 2) return null;
     const at = snap(key, facing, x + 0.5, y + 0.5);
     return this.offerThing({ key, variant: 0, facing, ...at, mine: true }).ok ? { ...at, facing } : null;
+  }
+
+  /**
+   * The best free place for a thing near a tile: beside a road where people pass, on ground that nobody has plans for.
+   * In a full quarter it looks further and further away, so there is an answer as long as the island has room.
+   */
+  siteFor(key: SpriteKey, near: number): { x: number; y: number; facing: number; far: number } | null {
+    this.fresh();
+    const { n, city, world } = this;
+    const [x0, y0] = [near % n, Math.floor(near / n)];
+    const [w, d] = footprintOf(key, 0);
+    const wet = footingOf(key) === "water";
+    let best: { x: number; y: number; facing: number; far: number } | null = null;
+    let score = -Infinity;
+    for (let r = 0; r < n; r++) {
+      // A little further away is fine, much further is not worth it.
+      if (best && r > best.far + 5) break;
+      for (let b = -r; b <= r; b++)
+        for (let a = -r; a <= r; a += Math.abs(b) === r ? 1 : 2 * r || 1) {
+          const [x, y] = [x0 + a, y0 + b];
+          const k = y * n + x;
+          if (x < 5 || y < 5 || x > n - 6 || y > n - 6 || this.full[k] || isRoad(world.mat[k]) || isTrack(world.mat[k]) || isWet(world.mat[k]) !== wet && footingOf(key) !== "any") continue;
+          const s = this.placeFor(key, 0, x, y) ?? (w === d ? null : this.placeFor(key, 1, x, y));
+          if (!s) continue;
+          const plot = city.zones[k] ? 2.5 : 0;
+          const road = this.doorFar[k] < 9 ? this.doorFar[k] * 0.4 : wet ? 0 : 4;
+          const v = -r - plot - road;
+          if (v > score) [best, score] = [{ ...s, far: r }, v];
+        }
+    }
+    return best;
+  }
+
+  /** The same for a key, or that the purse is too light. */
+  whyNot(key: SpriteKey): string | null {
+    const card = cityItem(key);
+    return this.barred(card) ?? (this.affords(card!.price) ? null : "Not enough money");
   }
 
   /** Why the town may not have a thing yet. */
@@ -1201,7 +1254,7 @@ export class Town {
     if (!this.allows(loan.rank)) return "Still locked";
     city.loans.push({ id, left: loan.months });
     this.pay(-loan.sum);
-    this.news.push({ kind: "info", text: "Borrowed {n} mon. {pay} mon go back every month.", with: { n: loan.sum, pay: loan.pay } });
+    this.news.push({ kind: "info", text: "Borrowed {n} mon. {pay} mon go back every week.", with: { n: loan.sum, pay: loan.pay } });
     return null;
   }
 
@@ -1288,10 +1341,10 @@ export class Town {
   /** A festival that the player pays for. Once a year. */
   holdFeast(): string | null {
     const { city } = this;
-    if (this.month - city.feast < 12) return "One festival a year is enough";
+    if (this.month - city.feast < 2) return "The last festival was only just now";
     if (!this.affords(this.feastPrice)) return "Not enough money";
     this.pay(this.feastPrice);
-    this.feast(75);
+    this.feast(12);
     return null;
   }
 
@@ -1307,7 +1360,7 @@ export class Town {
     const { city } = this;
     if (city.money >= 0) return "The town is not in debt";
     city.money = 300 + city.rank * 400;
-    city.shame = city.day + 180;
+    city.shame = city.day + 40;
     this.news.push({ kind: "info", text: "The lord has paid the debt. People are less happy for half a year." });
     return null;
   }
@@ -1342,6 +1395,13 @@ export class Town {
 
   // Time
 
+  private beats = 0;
+  /** A part of a day: people move in and out, and builders go on. */
+  beat(): void {
+    this.census(1);
+    if (++this.beats % 2 === 0) this.grow();
+  }
+
   /** One day. */
   step(): void {
     const { city } = this;
@@ -1352,7 +1412,7 @@ export class Town {
     // Mana follows the crystals and the mages, not only what stands on the island.
     if (city.day % 5 === 0 && this.flow.linked.size) this.stale = true;
     this.fresh();
-    if (city.day % 10 === 0 || (this.staleTrips && city.day % 3 === 0)) this.travel();
+    if (this.staleTrips || city.day % 3 === 0) this.travel();
     simmer(this);
     this.census(1);
     this.burn();
@@ -1369,7 +1429,7 @@ export class Town {
       if (e.kind === "harvest") this.news.push({ kind: "good", text: "The fields give a full harvest again." });
       return false;
     });
-    if (city.day % DAYS === 0) this.closeMonth();
+    if (city.day % WEEK === 0) this.closeWeek();
     this.rise();
     if (city.day % 5 === 0) reward(this);
   }
@@ -1381,7 +1441,8 @@ export class Town {
     const { mat, level } = world;
     const next = new Float32Array(this.load.length);
     const spare = new Map<number, number>();
-    const at = new Map<number, Lot[]>();
+    type Post = { id: number; zone: Zone };
+    const at = new Map<number, Post[]>();
     const homes: [Lot, number][] = [];
     for (const l of city.lots.values()) {
       const o = this.objects.get(l.id);
@@ -1399,6 +1460,23 @@ export class Town {
         if (list) list.push(l);
         else at.set(door, [l]);
       }
+    }
+    // Cooks, teachers, drivers and clerks work outside the zones.
+    const posts: [number, number][] = [];
+    this.extra.jobs = 0;
+    for (const o of world.objects) {
+      const job = o.mine ? workOf(o.key) : null;
+      if (!job || city.closed.has(o.id)) continue;
+      const door = this.doorNear(o);
+      if (door < 0) continue;
+      const cap = Math.round(job.n * boost(gradeOf(city, o.id)));
+      this.extra.jobs += cap;
+      posts.push([o.id, cap]);
+      spare.set(o.id, cap);
+      const post = { id: o.id, zone: job.shop ? Zone.Shop : Zone.None };
+      const list = at.get(door);
+      if (list) list.push(post);
+      else at.set(door, [post]);
     }
     const trips: number[][] = [];
     const seen = new Int32Array(n * n).fill(-1);
@@ -1481,12 +1559,19 @@ export class Town {
     }
     this.crowded = all ? stuck / all : 0;
     this.employed = workers ? placed / workers : 1;
+    this.posts.clear();
+    this.extra.staff = 0;
+    for (const [id, cap] of posts) {
+      const n = cap - spare.get(id)!;
+      this.posts.set(id, n);
+      this.extra.staff += n;
+    }
     for (const l of city.lots.values()) if (l.zone !== Zone.Home && spare.has(l.id)) l.pop = this.capOf(l) - spare.get(l.id)!;
     this.trips = trips.length > 160 ? trips.filter((_, i) => i % Math.ceil(trips.length / 160) === 0) : trips;
   }
 
   /** Caravans go from the gate to the nearest shops and workshops. They fill the roads, unless a lane of their own leads there. */
-  private haul(at: Map<number, Lot[]>, load: Float32Array): number[][] {
+  private haul(at: Map<number, unknown>, load: Float32Array): number[][] {
     const { n, world, gateDoor } = this;
     if (gateDoor < 0) return [];
     const carts = (tradeOf(this).units * (this.laned ? 0.1 : 0.4)) / 4;
@@ -1516,6 +1601,19 @@ export class Town {
   /** Caravans have a lane of their own at the gate. */
   get lane(): boolean {
     return this.laned;
+  }
+
+  /** The door of a service. Piers and parks may lie a little further from the road than a house. */
+  doorNear(o: Placed): number {
+    const door = this.doorOf(o);
+    if (door >= 0) return door;
+    const at = this.tileOf(o);
+    let [best, far] = [-1, 99];
+    this.within(at, 9, (k) => {
+      const d = Math.hypot((k % this.n) - (at % this.n), Math.floor(k / this.n) - Math.floor(at / this.n));
+      if (d < far && this.isRoadAt(k)) [best, far] = [k, d];
+    });
+    return best;
   }
 
   doorOf(o: Placed): number {
@@ -1691,13 +1789,18 @@ export class Town {
     const room = homes - pop;
     const full = clamp(1 - (room - 6) / (homes * 0.2 + 10), -1, 1);
     const tax = (v: number) => clamp((v - TAX.start) / 12, -0.4, 1.4) * 0.6;
-    const call = (shop + work + farm + 10 - workers) / (8 + workers * 0.1);
-    const liked = clamp((this.happy - 32) / 14, -1, 1);
+    const other = this.extra.jobs;
+    // Some people always come on the chance of finding something.
+    const call = (shop + work + farm + other + 24 - workers) / (8 + workers * 0.1);
+    const liked = clamp((this.happy - 30) / 12, -1, 1);
+    const food = this.fed < 0.8 ? 0.1 : 1;
+    const least = Math.min(call, full, liked, food);
+    this.brake = least === liked ? "mood" : least === full ? "full" : least === food && food < 1 ? "rice" : "work";
     this.demand = [
       0,
-      clamp(Math.min(call, full, liked, this.fed < 0.8 ? 0.1 : 1), -1, 1),
+      clamp(least, -1, 1),
       clamp((pop * SHOP_SHARE + 2.5 - shop) / (3 + pop * 0.03) - tax(city.shopTax), -1, 1),
-      clamp((pop * WORK_SHARE + 3 - work - farm * 0.5) / (4 + pop * 0.035) - tax(city.workTax), -1, 1),
+      clamp((pop * WORK_SHARE + 3 - work - farm * 0.5 - other * 0.35) / (4 + pop * 0.035) - tax(city.workTax), -1, 1),
       // Farms are wanted while food is short and there are hands to work them.
       pop < 12 ? 0 : clamp(Math.min((pop * 1.2 - usual) / (8 + pop * 0.1), (workers - (shop + work + farm) * 0.8) / (4 + workers * 0.1) + 0.4) - tax(city.workTax), -1, 1),
     ];
@@ -1769,7 +1872,7 @@ export class Town {
     for (const zone of ZONES) {
       const wish = this.demand[zone];
       if (wish <= 0.02) continue;
-      let tries = wish * (0.2 + Math.sqrt(this.pop) / 60) * pace;
+      let tries = wish * (0.5 + Math.sqrt(this.pop) / 28) * pace;
       tries = Math.floor(tries) + (this.random() < tries % 1 ? 1 : 0);
       if (this.eager.delete(zone)) tries = Math.max(1, tries);
       const open = tries > 0 ? this.openTiles(zone) : [];
@@ -2020,7 +2123,7 @@ export class Town {
   budget(): Budget {
     this.fresh();
     const { city } = this;
-    const b: Books = { homes: 0, shops: 0, works: 0, farms: 0, trade: 0, gate: 0, region: 0, services: 0, roads: this.roadUpkeep, fields: this.paddies * RICE.upkeep, office: RANKS[city.rank].office * (city.place === "home" ? 1 : 0.35 * Math.min(1, this.pop / 900)), loans: 0, decrees: 0 };
+    const b: Books = { jobs: 0, homes: 0, shops: 0, works: 0, farms: 0, trade: 0, gate: 0, region: 0, services: 0, roads: this.roadUpkeep, fields: this.paddies * RICE.upkeep, office: RANKS[city.rank].office * (city.place === "home" ? 1 : 0.35 * Math.min(1, this.pop / 900)), loans: 0, decrees: 0 };
     const [home, shop, work] = [city.tax, city.shopTax, city.workTax].map((v) => v / TAX.start);
     const lift = 1 + 0.2 * this.drive;
     const clever = skill(this) * craftOf(city);
@@ -2034,6 +2137,16 @@ export class Town {
       else if (l.zone === Zone.Shop) b.shops += t * calm[1] * shop * market * clever * (l.tier > 2 ? lift : 1);
       else if (l.zone === Zone.Farm) b.farms += t * calm[1] * work * farmTax(this);
       else b.works += t * calm[1] * work * craft * clever * (l.tier > 2 ? lift : 1);
+    }
+    const paths = new Map<string, { people: number; sum: number }>();
+    for (const [id, n] of this.posts) {
+      const o = this.objects.get(id);
+      const job = o && workOf(o.key);
+      if (!job) continue;
+      const sum = n * job.pay * calm[1] * (job.shop ? shop : work) * clever * (job.shop ? market : 1);
+      b.jobs += sum;
+      const p = paths.get(job.group) ?? { people: 0, sum: 0 };
+      paths.set(job.group, { people: p.people + n, sum: p.sum + sum });
     }
     const yard = 1 + YARD * Math.min(2, [1, 2, 3, 4].reduce((c, w) => c + this.open(`tide.${w}.shipyard`), 0));
     for (const o of this.world.objects) {
@@ -2064,17 +2177,17 @@ export class Town {
     b.services += circlePay(city);
     for (const l of city.loans) b.loans += LOANS[l.id].pay;
     for (const d of DECREES) if (city.decrees.has(d.id)) b.decrees += d.each * this.pop;
-    const income = b.homes + b.shops + b.works + b.farms + b.trade + Math.max(0, b.gate) + Math.max(0, b.region);
+    const income = b.jobs + b.homes + b.shops + b.works + b.farms + b.trade + Math.max(0, b.gate) + Math.max(0, b.region);
     const costs = b.services + b.roads + b.fields + b.office + b.loans + b.decrees + Math.max(0, -b.gate) + Math.max(0, -b.region);
-    return { ...b, income, costs, net: income - costs };
+    return { ...b, income, costs, net: income - costs, paths: [...paths].map(([name, p]) => ({ name, people: Math.round(p.people), sum: p.sum })).sort((p, q) => q.sum - p.sum) };
   }
 
-  private closeMonth(): void {
+  private closeWeek(): void {
     const { city } = this;
-    const { income: _i, costs: _c, net, ...books } = this.budget();
+    const { income: _i, costs: _c, paths: _p, net, ...books } = this.budget();
     const was = city.money;
     this.pay(-net);
-    city.reports.push({ ...books, month: this.month - 1, money: city.money, pop: this.everyone, happy: this.happy, rice: city.rice, wares: storeOf(city.market) });
+    city.reports.push({ ...books, month: Math.floor(city.day / WEEK) - 1, money: city.money, pop: this.everyone, happy: this.happy, rice: city.rice, wares: storeOf(city.market) });
     if (city.reports.length > 240) city.reports.shift();
     for (const l of city.loans) l.left--;
     if (city.loans.some((l) => l.left <= 0)) {
@@ -2282,8 +2395,18 @@ export class Town {
   quests(): { id: string; text: string; with: Record<string, string | number>; have: number; need: number; gift: number; item?: string; world: Realm }[] {
     this.fresh();
     // Three of the great ones and three for fun at a time in every world.
-    const open = (w: Realm, fun: boolean) => QUESTS.filter((q) => (q.world ?? 1) === w && !!q.fun === fun && !this.city.quests.has(q.id) && this.reached(q.item) && (!fun || Math.max(1, cityItem(q.item!)?.rank ?? 0) <= this.city.rank)).slice(0, 3);
-    return REALM_IDS.flatMap((w) => [...open(w, false), ...open(w, true)]).map((q: Quest) => {
+    // Whatever is already finished comes on top, however far down the list it stands.
+    const here = realmOf(this.city.place);
+    const open = (w: Realm, fun: boolean) => {
+      const left = QUESTS.filter((q) => (q.world ?? 1) === w && !!q.fun === fun && !this.city.quests.has(q.id));
+      const ready = w === here ? left.filter((q) => q.have(this) >= q.need) : [];
+      return [...ready, ...left.filter((q) => !ready.includes(q) && this.reached(q.item) && (!fun || Math.max(1, cityItem(q.item!)?.rank ?? 0) <= this.city.rank)).slice(0, 3)];
+    };
+    return REALM_IDS.flatMap((w) => {
+      const all = [...open(w, false), ...open(w, true)];
+      const done = w === here ? all.filter((q) => q.have(this) >= q.need) : [];
+      return [...done, ...all.filter((q) => !done.includes(q))];
+    }).map((q: Quest) => {
       const need = q.need;
       return { id: q.id, text: q.text, with: { n: need, ...q.with }, have: Math.min(need, Math.floor(q.have(this))), need, gift: q.gift, item: q.item, world: q.world ?? 1 };
     });
@@ -2324,14 +2447,28 @@ export class Town {
     const from = city.lessonAt;
     while (city.lessonAt < lesson.steps.length && lesson.steps[city.lessonAt].have(this, r) >= lesson.steps[city.lessonAt].need) city.lessonAt++;
     if (city.lessonAt < lesson.steps.length) {
-      if (city.lessonAt > from) this.news.push({ kind: "good", text: "Well done! Kon knows what comes next." });
+      if (city.lessonAt > from) {
+        const once = !city.lessons.has(lessonKey(lesson.id, r));
+        const mon = Math.round(lesson.gift / 10) * (city.lessonAt - from);
+        if (once) this.pay(-mon);
+        this.news.push({ kind: "good", text: once ? "Well done! {n} mon from Kon. On to the next step." : "Well done! Kon knows what comes next.", with: { n: mon } });
+      }
       return;
     }
     const once = !city.lessons.has(lessonKey(lesson.id, r));
     [city.lesson, city.lessonAt] = [null, 0];
     city.lessons.add(lessonKey(lesson.id, r));
-    if (once) this.pay(-lesson.gift);
-    this.news.push({ kind: "good", text: once ? "Lesson learned: {name}! {n} mon for you." : "Lesson learned: {name}!", with: { name: lesson.name, n: lesson.gift } });
+    if (once) {
+      const mon = lesson.gift * 2;
+      this.pay(-mon);
+      // Three things for the collection, the rare ones less often.
+      const bag = GOODS.filter((g) => g.luck > 0 && (g.realm === null || g.realm === r));
+      const goods = [0, 1, 2].map((i) => bag[(lesson.id.length * 7 + city.day * 13 + i * 31) % bag.length].id);
+      const joy = joyOf(this.world);
+      for (const id of goods) gain(joy, id);
+      this.prize = { name: lesson.name, mon, goods };
+    }
+    this.news.push({ kind: "good", text: once ? "Lesson learned: {name}! {n} mon for you." : "Lesson learned: {name}!", with: { name: lesson.name, n: lesson.gift * 2 } });
   }
   /** The next lesson that this town has not had yet. */
   nextLesson(): Lesson | undefined {

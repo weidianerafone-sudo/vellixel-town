@@ -7,6 +7,7 @@ import { VOICES } from "../../city/voices";
 import { signPath } from "../../engine/talk";
 import { number, tr } from "../../i18n";
 import { useIsland, type TownView } from "../../state/store";
+import { putUp } from "./site";
 import css from "../hud.module.css";
 import Icon from "../Icon";
 import { Thumb } from "../Inventory";
@@ -160,7 +161,7 @@ export function Feelings({ town }: { town: TownView }) {
         </div>
       </div>
       <dl className={t.facts}>
-        <div><dt>{tr("Pay of a worker in a month")}</dt><dd>{tr("{n} mon", { n: number(life.pay) })}</dd></div>
+        <div><dt>{tr("Pay of a worker in a week")}</dt><dd>{tr("{n} mon", { n: number(life.pay) })}</dd></div>
         <div><dt>{tr("People who have died")}</dt><dd>{number(life.died)}</dd></div>
         <div><dt>{tr("Waiting for a grave")}</dt><dd>{number(life.dead)}</dd></div>
         <div><dt>{tr("Graves taken")}</dt><dd>{number(life.graves[0])} / {number(life.graves[1])}</dd></div>
@@ -213,7 +214,7 @@ export function Asked({ town }: { town: TownView }) {
                 {!ready && <button type="button" onClick={() => look(q.kind === "pet" && q.on ? q.at + 3 : q.at)}>{tr("Look")}</button>}
                 {!ready && act && !q.on && <button type="button" className={f.go} data-accept="" onClick={() => { send({ do: "accept", id: q.id }); if (q.kind === "pet") look(q.at); }}>{tr(act)}</button>}
                 {!ready && q.kind === "feast" && <button type="button" className={f.go} onClick={() => useIsland.getState().set({ panel: "money" })}>{tr("Money book")}</button>}
-                {!ready && item && (town.sandbox || item.rank <= town.rank) && <button type="button" className={f.go} onClick={() => build(q.item!)}>{tr("Build")}</button>}
+                {!ready && item && (town.sandbox || item.rank <= town.rank) && <button type="button" className={f.go} data-site="" onClick={() => putUp(q.item!, q.at)}>{tr("Show the place")}</button>}
                 {ready && <button type="button" className={f.take} data-thank="" onClick={() => send({ do: "thank", id: q.id })}>{tr(q.gift ? "Take the gift" : "You are welcome")}</button>}
               </div>
             </li>

@@ -81,7 +81,7 @@ export default function Market({ town }: { town: TownView }) {
                 <span className={m.face} aria-hidden="true"><Thumb id={w.key} /></span>
                 <span>
                   <b>{w.given ?? tr(defOf(w.key).label)}</b>
-                  <small>{w.work.why ? tr(w.work.why === "Needs {what}" ? "It stands still: no {what} in store." : WHY_STILL[w.work.why], w.work.lacks && { what: cargoName(w.work.lacks, realm) }) : tr("Makes {n} {what} a month.", { n: Math.round(w.work.makes), what: cargoName(w.work.cargo, realm) })}</small>
+                  <small>{w.work.why ? tr(w.work.why === "Needs {what}" ? "It stands still: no {what} in store." : WHY_STILL[w.work.why], w.work.lacks && { what: cargoName(w.work.lacks, realm) }) : tr("Makes {n} {what} a week.", { n: Math.round(w.work.makes), what: cargoName(w.work.cargo, realm) })}</small>
                 </span>
                 <button type="button" onClick={() => look(w.at)}>{tr("Look")}</button>
               </li>

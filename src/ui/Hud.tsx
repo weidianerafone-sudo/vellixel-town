@@ -26,6 +26,7 @@ import SkyPanel from "./SkyPanel";
 import SoundPanel from "./SoundPanel";
 import Advice from "./town/Advice";
 import Aim, { Help } from "./town/Aim";
+import Prize from "./town/Prize";
 import BuildMenu, { Price } from "./town/BuildMenu";
 import MiniMap from "./MiniMap";
 import Layers from "./town/Layers";
@@ -201,6 +202,7 @@ export default function Hud() {
   const askNew = () => setStarting(true);
   return (
     <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected || person ? "" : undefined} data-busy={building ? "" : undefined}>
+      {city && !curtain && <Prize />}
       {city ? <><TopBar town={city} />{!curtain && <Advice town={city} />}{!curtain && !welcome && !guided && <Aim town={city} />}</> : time ? <><FreeBar time={time} open={() => open("eras")} />{!curtain && !welcome && <Aim town={null} />}</> : null}
       {!curtain && !welcome && <Side town={city || null} open={open} />}
       <div className={css.stack}>

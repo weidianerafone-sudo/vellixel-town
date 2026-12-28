@@ -20,7 +20,7 @@ export default function Rules({ town }: { town: TownView }) {
           const locked = d.rank > town.rank && !town.sandbox;
           return (
             <li key={d.id} data-done={on || undefined} data-locked={locked || undefined}>
-              <span className={t.goal}><b>{tr(d.name)}</b><span>{d.each ? tr("{n} mon a month", { n: Math.max(1, Math.round(d.each * town.pop)) }) : tr("Free")}</span></span>
+              <span className={t.goal}><b>{tr(d.name)}</b><span>{d.each ? tr("{n} mon a week", { n: Math.max(1, Math.round(d.each * town.pop)) }) : tr("Free")}</span></span>
               <span className={css.aside}>{tr(d.about)}</span>
               {locked ? <span className={t.locked}><Icon name="lock" size={16} />{tr(RANKS[d.rank].name)}</span>
                 : <button type="button" className={css.toggle} aria-pressed={on} aria-label={`${tr(d.name)}: ${tr(on ? "On" : "Off")}`} disabled={!on && full} onClick={() => send({ do: "decree", id: d.id })}>{tr(on ? "On" : "Off")}</button>}
@@ -28,7 +28,7 @@ export default function Rules({ town }: { town: TownView }) {
           );
         })}
       </ul>
-      <p className={css.aside}>{tr("All rules together cost {n} mon a month.", { n: number(town.budget.decrees) })}</p>
+      <p className={css.aside}>{tr("All rules together cost {n} mon a week.", { n: number(town.budget.decrees) })}</p>
     </section>
   );
 }

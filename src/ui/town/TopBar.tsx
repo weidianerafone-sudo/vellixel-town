@@ -91,7 +91,7 @@ export default function TopBar({ town }: { town: TownView }) {
     <>
       <header ref={bar} className={t.bar} aria-label={tr("Town")}>
         <h1 className={t.rank}><Icon name="logo" />{tr(RANKS[town.rank].name)}</h1>
-        <button type="button" className={`${t.fact} ${town.money < 0 ? t.debt : ""}`} data-opens="money" title={tr("Money book")} aria-label={tr("Money: {n} mon, {m} a month", { n: town.money, m: town.budget.net })} onClick={() => set({ panel: panel === "money" ? null : "money", item: null, erasing: false, selected: null })}>
+        <button type="button" className={`${t.fact} ${town.money < 0 ? t.debt : ""}`} data-opens="money" title={tr("Money book")} aria-label={tr("Money: {n} mon, {m} a week", { n: town.money, m: town.budget.net })} onClick={() => set({ panel: panel === "money" ? null : "money", item: null, erasing: false, selected: null })}>
           <Icon name="coin" size={16} />
           <b>{town.sandbox ? tr("Free") : <Rolling value={Math.round(town.money)} />}</b>
           {!town.sandbox && <small className={town.budget.net < 0 ? t.minus : t.plus}>{signed(town.budget.net)}</small>}

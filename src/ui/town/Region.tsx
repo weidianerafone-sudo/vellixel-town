@@ -61,7 +61,7 @@ export default function Region({ town }: { town: TownView }) {
           <dl className={t.facts}>
             <div><dt>{tr("Residents")}</dt><dd>{number(stop.town.pop)}</dd></div>
             <div><dt>{tr("Happiness")}</dt><dd>{number(stop.town.happy)}</dd></div>
-            <div><dt>{tr("Earns each month")}</dt><dd>{number(stop.town.net)}</dd></div>
+            <div><dt>{tr("Earns each week")}</dt><dd>{number(stop.town.net)}</dd></div>
             {stop.links.length > 0 && <div><dt>{tr("Ways")}</dt><dd>{stop.links.map((w) => tr(WAYS[w].name)).join(", ")}</dd></div>}
           </dl>
         )}

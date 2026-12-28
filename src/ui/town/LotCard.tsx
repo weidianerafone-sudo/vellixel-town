@@ -64,7 +64,7 @@ export default function LotCard() {
       {duty.map((d) => <p key={d.text} className={d.bad ? css.problem : undefined} data-duty="">{tr(d.text, d.with)}</p>)}
       {s && (
         <p className={css.aside}>
-          {about && `${tr(about)}. `}{s.range > 0 && `${tr("Reaches {n} tiles", { n: v.zone?.sizes[Math.min(grown?.grade ?? 0, v.zone.sizes.length - 1)].reach ?? reachOf(key, grown?.grade ?? 0) })}. `}{tr("Costs {n} mon a month", { n: number(upkeepAt(key, grown?.grade ?? 0) / (service?.shut ? 4 : 1)) })}{service?.shut && `. ${tr("It is shut now")}`}.
+          {about && `${tr(about)}. `}{s.range > 0 && `${tr("Reaches {n} tiles", { n: v.zone?.sizes[Math.min(grown?.grade ?? 0, v.zone.sizes.length - 1)].reach ?? reachOf(key, grown?.grade ?? 0) })}. `}{tr("Costs {n} mon a week", { n: number(upkeepAt(key, grown?.grade ?? 0) / (service?.shut ? 4 : 1)) })}{service?.shut && `. ${tr("It is shut now")}`}.
           {service?.mana !== undefined && ` ${tr(service.mana ? "It gets the mana it needs." : "It has no mana. Join it to a gate or mana works with conduits.")}`}
         </p>
       )}

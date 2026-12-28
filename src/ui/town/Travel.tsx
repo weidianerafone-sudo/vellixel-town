@@ -52,7 +52,7 @@ export default function Travel({ town }: { town: TownView }) {
               <div>
                 <h3>{tr(REALM_NAME[r])}</h3>
                 <p>
-                  {s.town ? <>{tr("{n} residents", { n: number(s.town.pop) })}, {tr("{n} mon a month", { n: number(s.town.net) })}</>
+                  {s.town ? <>{tr("{n} residents", { n: number(s.town.pop) })}, {tr("{n} mon a week", { n: number(s.town.net) })}</>
                     : need ? reason(need)
                     : tr("Ready to be founded for {n} mon", { n: number(countryOf(id).price) })}
                 </p>

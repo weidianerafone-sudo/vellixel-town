@@ -81,7 +81,7 @@ function runsHere(world: World, o: Spot, k: number, ignore?: number): Verdict {
   const span = isSpan(o.key);
   for (const q of world.objects) {
     if (q.id === ignore || Math.abs(q.x - o.x) > FAR || Math.abs(q.y - o.y) > FAR) continue;
-    if (!(span ? /^rail\.\d(\.span)?$|^transit\.\d\.station$/.test(q.key) || TALL.test(q.key) : isTube(q.key)) || !tilesUnder(world, q).includes(k)) continue;
+    if (!(span ? /^rail\.\d(\.span|\.fast)?$|^transit\.\d\.station$/.test(q.key) || TALL.test(q.key) : isTube(q.key)) || !tilesUnder(world, q).includes(k)) continue;
     return { ok: false, why: TALL.test(q.key) ? "This building is too tall to cross" : "Something is already here" };
   }
   return { ok: true, clears: [] };
@@ -103,7 +103,7 @@ export function canPlace(world: World, o: Spot, ignore?: number): Verdict {
   const footing = footingOf(o.key);
   if (footing === "land" && tiles.some((k) => isWet(world.mat[k]))) return { ok: false, why: "Needs dry land" };
   if (footing === "water" && tiles.some((k) => !isWet(world.mat[k]))) return { ok: false, why: "Needs water" };
-  if (footing === "track" && !world.objects.some((q) => (/^rail\.\d(\.span)?$/.test(q.key) || /^transit\.\d\.station$/.test(q.key)) && tilesUnder(world, q).includes(tiles[0]))) return { ok: false, why: "Trains stand on elevated tracks" };
+  if (footing === "track" && !world.objects.some((q) => (/^rail\.\d(\.span|\.fast)?$/.test(q.key) || /^transit\.\d\.station$/.test(q.key)) && tilesUnder(world, q).includes(tiles[0]))) return { ok: false, why: "Trains stand on elevated tracks" };
   const { box } = standing(world, o);
   const clears: Placed[] = [];
   for (const q of world.objects) {

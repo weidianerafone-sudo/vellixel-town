@@ -69,14 +69,50 @@ function back(p: Pen, size: readonly [number, number], f: number): void {
   p.turn(x, y, h, h + 5, (t) => 2.2 - Math.abs(t - 0.5) * 3, R.lamp, 1.5);
 }
 
+/** How far it stands above the street: each step gets a higher base of stone. */
+const lifted = (grade: number, small: boolean) => (small ? [0, 0, 1, 2, 3] : [0, 0, 3, 5, 7])[grade];
+const base = (p: Pen, size: readonly [number, number], grade: number, h: number) => {
+  const [x0, y0, x1, y1] = edges(size);
+  p.box(x0, y0, 0, x1, y1, h, grade > 3 ? R.plaster : R.stone, 3, (_q, i, e) => (e === h - 1 && grade > 2 ? R.lamp[1] : (i + (e >> 1) * 3) % 7 === 0 ? (grade > 3 ? R.plaster[1] : R.stone[2]) : 0));
+};
+/** Finer roofs: copper from the third star, and an edge of silver, then of gold, along the outline of the house. */
+function gild(c: PixelCanvas, grade: number, roofs: boolean): PixelCanvas {
+  const out = new PixelCanvas(c.w, c.h, c.ox, c.oy);
+  out.px.set(c.px);
+  let top = c.h;
+  for (let k = 0; k < c.px.length && top === c.h; k++) if (c.px[k]) top = Math.floor(k / c.w);
+  const end = top + (c.oy - top) * 0.55;
+  const roof = new Map<number, number>();
+  const to = grade > 3 ? R.lacquer : R.water;
+  if (grade > 2 && roofs) R.tile.forEach((q, i) => roof.set(q, to[Math.min(i, to.length - 1)]));
+  if (roof.size) for (let k = 0; k < c.px.length; k++) out.px[k] = roof.get(c.px[k]) ?? c.px[k];
+  const trim = grade > 2 ? [R.lamp[1], R.lamp[0]] : [R.stone[4], R.stone[3]];
+  for (let x = 1; x < c.w - 1; x++) for (let y = top; y < end; y++) if (c.px[y * c.w + x]) {
+    // Thin things such as poles and ropes stay as they are.
+    if (!c.px[(y + 3) * c.w + x] || !c.px[(y + 2) * c.w + x - 1] || !c.px[(y + 2) * c.w + x + 1]) break;
+    out.px[y * c.w + x] = trim[0];
+    if (grade > 3) out.px[(y + 1) * c.w + x] = trim[1];
+    break;
+  }
+  return out;
+}
+
 /** The same picture with what it was given in `grade` steps, from 1 to 4. */
-export function adorn(s: Sprite, plain: readonly [number, number], facing: number, grade: number): Sprite {
+export function adorn(s: Sprite, plain: readonly [number, number], facing: number, grade: number, /** Not where the same colour lies on the ground. */ roofs = true): Sprite {
   if (grade < 1) return s;
   const [x0, y0, x1, y1] = edges(plain);
   const lamps: [number, number, number, number][] = grade < 2 ? [] : x1 - x0 < 20 ? [[x1 - 1, y1 - 1, 16, 12]] : [[x1 - 1, y0 + 1, 16, 13], [x0 + 1, y1 - 1, 16, 13], [x1 - 1, y1 - 1, 16, 13]];
   const over = draw("adorn", [plain[0], plain[1]], 24, facing > 0, lamps, (p) => front(p, plain, grade));
   const behind = grade > 3 ? draw("adorn", [plain[0], plain[1]], 48 + Math.max(...plain) * 12, facing > 0, [], (p) => back(p, plain, 0)) : null;
-  const layers = (c: PixelCanvas) => [...(behind ? [behind.frames[0]] : []), c, over.frames[0]];
+  const small = x1 - x0 < 20;
+  const lift = lifted(grade, small);
+  const foot = lift ? draw("adorn", [plain[0], plain[1]], 24, facing > 0, [], (p) => base(p, plain, grade, lift)).frames[0] : null;
+  const up = (c: PixelCanvas): PixelCanvas => {
+    const out = new PixelCanvas(c.w, c.h, c.ox, c.oy + lift);
+    out.px.set(c.px);
+    return out;
+  };
+  const layers = (c: PixelCanvas) => [...(foot ? [foot] : []), ...(behind ? [up(behind.frames[0])] : []), up(grade > 1 && !small ? gild(c, grade, roofs) : c), up(over.frames[0])];
   const stack = (list: PixelCanvas[]): PixelCanvas => {
     const [ox, oy] = [Math.max(...list.map((c) => c.ox)), Math.max(...list.map((c) => c.oy))];
     const out = new PixelCanvas(ox + Math.max(...list.map((c) => c.w - c.ox)), oy + Math.max(...list.map((c) => c.h - c.oy)), ox, oy);

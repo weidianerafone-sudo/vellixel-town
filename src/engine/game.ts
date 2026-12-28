@@ -221,7 +221,7 @@ export class Game implements Stage {
   private planned = "";
   private coach = new Container();
   private coachMid = 0;
-  private coachHeld = false;
+  private coachHeld = 0;
   private coachSpot: { from: number; to: number } | null = null;
   private coachAt = -1;
   private coachStep = "";
@@ -368,7 +368,10 @@ export class Game implements Stage {
     // The picture is drawn by the tick itself, so that a tick without anything new costs nothing.
     this.app.ticker.remove(this.app.render, this.app);
     this.app.ticker.add((t) => this.weigh(t.elapsedMS));
-    this.app.ticker.add((t) => this.tick(Math.min(0.05, t.deltaMS / 1000)) && this.app.render());
+    this.app.ticker.add((t) => {
+      this.passed = Math.min(0.5, t.elapsedMS / 1000);
+      if (this.tick(Math.min(0.05, t.deltaMS / 1000))) this.app.render();
+    });
     this.app.ticker.start();
     this.app.stage.addChild(this.pass.mesh);
     useIsland.getState().set({ renderer: this.app.renderer.name });
@@ -549,11 +552,13 @@ export class Game implements Stage {
     return r;
   }
 
+  /** Seconds since the last picture. The calendar goes by them, so that a day takes as long on a slow computer. */
+  private passed = 0;
   private goTo(k: number): void {
     const n = this.world.size;
     const p = toScreen((k % n) + 0.5, Math.floor(k / n) + 0.5, this.terrain);
     // An open menu covers the ground, so the tile goes to the middle of what is left.
-    const over = document.querySelector("[data-menu], [data-zone]")?.getBoundingClientRect();
+    const over = [...document.querySelectorAll("[data-menu], [data-zone]")].find((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))?.getBoundingClientRect();
     const menu = over && over.left < innerWidth / 2 ? over.top : undefined;
     const news = document.querySelector("[data-news]")?.getBoundingClientRect().bottom ?? 0;
     this.cam.slack = menu ? innerHeight - menu : 0;
@@ -800,7 +805,8 @@ export class Game implements Stage {
 
   private sort(): void {
     this.sortAt = 0;
-    this.list = this.world.objects.map((o) => this.actors.get(o.id)!);
+    // A thing without a picture is left out, so that one of them can never stop the whole game.
+    this.list = this.world.objects.flatMap((o) => this.actors.get(o.id) ?? []);
     this.sorted = new DepthOrder(
       this.list.map((a) => {
         const { reach } = a.art;
@@ -957,14 +963,15 @@ export class Game implements Stage {
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles.push(y * n + x);
       this.lay(this.coach, tiles, 0);
       this.coachMid = Math.round((y0 + y1) / 2) * n + Math.round((x0 + x1) / 2);
-      if (was?.from !== spot.from) this.goTo(this.coachMid);
+      if (was?.from !== spot.from || was.to !== spot.to) this.goTo(this.coachMid);
     }
     const move = this.coachSpot;
     if (!move) return;
     // The player may have looked elsewhere before the tool was in hand.
     const held = s.item === step.item;
-    if (held && !this.coachHeld) this.goTo(this.coachMid);
-    this.coachHeld = held;
+    // The menu needs a moment to make way, and the tile goes to the middle of what is then left.
+    this.coachHeld = held ? this.coachHeld + 1 : 0;
+    if (this.coachHeld === 4) this.goTo(this.coachMid);
     this.coach.visible = !s.still && Math.floor(this.clock * 3) % 3 === 0 ? false : true;
     const { from, to } = move;
     // One move takes two seconds, with a rest before the next.
@@ -1175,7 +1182,7 @@ export class Game implements Stage {
       this.ground.update(this.world, null, this.version, false, null, this.terrain);
       const { calendar } = this;
       if (!calendar) return;
-      if (s.ready && !s.curtain) calendar.tick(dt);
+      if (s.ready && !s.curtain) calendar.tick(this.passed);
       if (calendar.stale) {
         calendar.stale = false;
         this.follow(this.world.time!.age, true);
@@ -1188,7 +1195,7 @@ export class Game implements Stage {
     const { town } = mayor;
     const before = this.version;
     this.hasHand = false;
-    if (s.ready && !s.curtain) mayor.tick(dt);
+    if (s.ready && !s.curtain) mayor.tick(this.passed);
     this.hasHand = true;
     if (this.version !== before) (this.editor as Builder).grown();
     const now = useIsland.getState();
@@ -1855,6 +1862,8 @@ export class Game implements Stage {
         const at = this.parade.sailors.leaping;
         return at < 0 ? useIsland.getState().say(tr("No fish leap right now. Let the days run for a moment.")) : this.goTo(at);
       }
+      case "site":
+        return this.site(c.item as SpriteKey, c.at);
       case "clear-view":
         return useIsland.getState().set({ clear: !s.clear });
       case "spin":
@@ -1920,6 +1929,25 @@ export class Game implements Stage {
     this.callTurn = (this.callTurn + 1) % this.calls.length;
     this.markCalls(town);
     this.goTo(this.calls[this.callTurn].at);
+  }
+  /** Lays a thing ready on the best free place, and shows it. */
+  private site(key: SpriteKey, at?: number): void {
+    const { set, say } = useIsland.getState();
+    const { editor } = this;
+    const town = this.mayor?.town;
+    if (!town || !(editor instanceof Builder)) return set({ item: key, panel: null, selected: null, erasing: false });
+    const mid = this.centre();
+    const from = at !== undefined && at >= 0 ? at : Math.floor(mid.y) * this.world.size + Math.floor(mid.x);
+    const why = town.whyNot(key);
+    if (why) return say(tr(why));
+    const spot = town.siteFor(key, from);
+    if (!spot) {
+      set({ item: key, panel: null, selected: null, erasing: false });
+      return say(tr("There is no free place left for this. Clear some ground, or widen the island."));
+    }
+    editor.suggest(key, spot.x, spot.y, spot.facing);
+    this.goTo(Math.min(this.world.size - 1, Math.floor(spot.y)) * this.world.size + Math.floor(spot.x));
+    say(tr(spot.far > 12 ? "It is full there, so this is the nearest free place. It counts anywhere: drag it wherever you like, then press the tick." : "This is a good place. It counts anywhere in town: drag it if you like, then press the tick."));
   }
   private hush(): void {
     this.calls = [];

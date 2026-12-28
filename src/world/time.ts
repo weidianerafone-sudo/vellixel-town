@@ -20,7 +20,7 @@ export interface Time {
 }
 
 /** Days that an age lasts, that a building takes to follow by one age, and until everything has followed a leap. */
-export const AGE_DAYS = 8 * DAYS;
+export const AGE_DAYS = 2 * DAYS;
 const GROW = 40;
 const LEAP = 8;
 

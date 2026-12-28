@@ -1,3 +1,4 @@
+import { isSpriteKey } from "../art/registry";
 import { itemOf, shortName } from "../art/catalog";
 import type { JoyView } from "../engine/fair";
 import { number, tr } from "../i18n";
@@ -20,7 +21,8 @@ export function Stars({ n }: { n: number }) {
 
 /** Looks at the square and takes the thing in hand. */
 const place = (item: string, at: number) => {
-  const { send, set } = useIsland.getState();
+  const { send, set, town } = useIsland.getState();
+  if (town && isSpriteKey(item)) return send({ do: "site", item, at });
   if (at >= 0) send({ do: "look", at });
   set({ panel: null, selected: null, erasing: false, item });
 };

@@ -7,7 +7,7 @@ import { isWay, type Placed, type World } from "./types";
 export { isOver, isSpan, isTube };
 /** Tracks on pillars, tracks that float over the houses, and tunnels. */
 
-const TRACK = /^rail\.[1-4](\.span)?$/;
+const TRACK = /^rail\.[1-4](\.span|\.fast)?$/;
 /** Tunnels show only while somebody works on them. */
 export const DIGS = /^rail\.[1-4]\.tube$|^transit\.[1-4]\.metro$/;
 export const STATION = /^transit\.([1-4])\.station$/;

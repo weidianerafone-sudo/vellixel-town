@@ -323,6 +323,19 @@ export function bakeRegion(world: World, left: number, top: number, wide: number
         return f < 0.24 ? R.stone[3] : f < 0.5 ? R.plaster[2] : hash(x, y, 167) > 0.94 ? R.stone[4] : R.plaster[3];
       }
       case Mat.Board: {
+        // Over the water it is a bridge: red rails with posts and golden caps on both sides.
+        const [ti, tj] = [Math.floor(u), Math.floor(v)];
+        const [fu, fv] = [u - ti, v - tj];
+        const sea = (a: number, b: number) => isWet(tileMat(ti + a, tj + b));
+        const edge: [number, number][] = [];
+        if (sea(-1, 0)) edge.push([fu, fv]);
+        if (sea(1, 0)) edge.push([1 - fu, fv]);
+        if (sea(0, -1)) edge.push([fv, fu]);
+        if (sea(0, 1)) edge.push([1 - fv, fu]);
+        for (const [q, l] of edge) if (q < 0.17) {
+          const post = Math.abs(((l * 2) % 1) - 0.5) < 0.13;
+          return post ? (q < 0.09 ? R.lamp[1] : R.lacquer[1]) : q < 0.05 ? R.lacquer[1] : q < 0.12 ? R.lacquer[3] : R.wood[0];
+        }
         const row = Math.floor(v * 4);
         const f = v * 4 - row;
         const along = u + hash(row, 3, 168) * 2;

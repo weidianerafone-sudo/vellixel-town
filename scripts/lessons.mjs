@@ -22,7 +22,7 @@ await wait(900);
 await press(page.locator('[data-opens="quests"]').first());
 await wait();
 const quests = await page.evaluate(() => window.vellixel.state.getState().town.quests.filter((q) => q.world === 1).length);
-check("six missions at a time", quests === 6, quests);
+check("finished missions come first, then six open ones", await page.evaluate(() => { const l = window.vellixel.state.getState().town.quests.filter((q) => q.world === 1).map((q) => q.have >= q.need); return l.filter((d) => !d).length <= 6 && l.lastIndexOf(true) < (l.indexOf(false) + 1 || 999); }), quests);
 await shot("missions");
 await press(page.locator('[data-page="school"]'));
 await wait();
@@ -72,6 +72,8 @@ check("then the next step", (await state("town.lesson.at")) === 1, await state("
 await page.evaluate(() => { const { town } = window.vellixel.game.mayor; const [[a, y], [b]] = window.spots; for (let x = a - 1; x < b; x++) { const o = town.offerThing({ key: "rail.1.tube", variant: 0, facing: 0, x: x + 0.5, y: y - 0.5, mine: true }); if (o.ok) town.buy(town.name(o.deal)); } });
 await until(async () => (await state("town.lesson")) === null);
 check("and at the end it is learned", (await state("town.lesson")) === null && (await state("town.lessons")).includes("metro.1"), [await state("town.lesson"), await state("town.lessons")]);
+check("Kon gives a gift", await page.locator("[data-prize]").isVisible());
+await press(page.locator("[data-prize] button"));
 await press(page.locator('[data-opens="quests"]').first());
 await press(page.locator('[data-page="school"]'));
 await press(page.locator('[data-begin="rail"]'));

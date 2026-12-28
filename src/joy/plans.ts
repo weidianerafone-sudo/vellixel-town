@@ -35,8 +35,6 @@ export const TASKS: Record<string, [Task, Task, Task]> = {
   whalesong: [t("decor.clambench decor.bench", 4, "Whales sing all night long. We need {n} seats."), t(`${f("bonfire")} light.plankton light.post`, 1, "A warm light in the middle, so that nobody is afraid of the deep."), t("decor.gauge decor.fishbowl decor.bench", 1, "The children want to measure how deep the song goes.")],
 };
 
-/** What stands around the square counts, so that it all belongs together. */
-export const AROUND = 26;
 /** Open in every hamlet, whatever its rank. */
 const SIMPLE = "decor.flowerbed";
 /** Cards that count for a task: the one that this town can build, and everything finer than it. */
@@ -48,12 +46,8 @@ export function itemsOf(task: Task, realm: Realm, rank: number): string[] {
 /** Each time it is held, people hope for a little more. */
 export const wantOf = (task: Task, held: number) => task.want + Math.min(3, Math.floor(held * (task.want > 1 ? 1 : 0.5)));
 
-/** How many of these things stand around a tile. */
-export function countAround(w: World, at: number, keys: string[]): number {
-  const n = w.size;
-  const [x, y] = [at % n, Math.floor(at / n)];
-  return w.objects.reduce((c, o) => c + (Math.abs(o.x - x) <= AROUND && Math.abs(o.y - y) <= AROUND && keys.includes(o.key) ? 1 : 0), 0);
-}
+/** How many of these things stand on the island. Guests walk, so it does not matter where. */
+export const countOf = (w: World, keys: string[]): number => w.objects.reduce((c, o) => c + (keys.includes(o.key) ? 1 : 0), 0);
 
 /** A festival that is being prepared or held on the island on screen. */
 export interface Plan {
@@ -73,6 +67,6 @@ export function tasksOf(w: World, realm: Realm, plan: Plan, held: number): TaskV
     const items = itemsOf(task, realm, rank);
     const want = wantOf(task, held);
     const done = plan.done.includes(i);
-    return { item: items[items.length - 1], text: task.text, have: done ? want : Math.min(want, countAround(w, plan.at, items)), want, done };
+    return { item: items[items.length - 1], text: task.text, have: done ? want : Math.min(want, countOf(w, items)), want, done };
   });
 }

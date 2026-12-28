@@ -1,3 +1,4 @@
+import { DAYS, WEEK } from "../../city/rules";
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { CLASSES } from "../../city/rules";
 import type { Report } from "../../city/state";
@@ -13,7 +14,11 @@ import { incomeOf } from "./MoneyBook";
 const SPANS = [12, 36, 120, 240];
 const [W, H] = [240, 64];
 
-const when = (month: number) => `${tr(MONTHS[(month + 2) % 12]).slice(0, 3)} ${1 + Math.floor((month + 2) / 12)}`;
+/** Reports are written every week. */
+const when = (week: number) => {
+  const month = Math.floor((week * WEEK) / DAYS);
+  return `${tr(MONTHS[(month + 2) % 12]).slice(0, 3)} ${1 + Math.floor((month + 2) / 12)}`;
+};
 
 /** One line over the months. All of them share the month under the pointer. */
 function Line({ name, list, read, floor, at, pick }: { name: string; list: Report[]; read: (r: Report) => number; floor?: number; at: number | null; pick: (i: number | null) => void }) {
@@ -78,7 +83,7 @@ export default function Stats({ town }: { town: TownView }) {
         {SPANS.map((s) => <button key={s} type="button" aria-pressed={span === s} onClick={() => { setSpan(s); pick(null); }}>{tr(s === 12 ? "1 year" : "{n} years", { n: s / 12 })}</button>)}
         <button type="button" aria-pressed={table} onClick={() => setTable(!table)}>{tr("As a table")}</button>
       </div>
-      {list.length < 2 ? <p className={css.aside}>{tr("The first lines appear after two months.")}</p> : table ? (
+      {list.length < 2 ? <p className={css.aside}>{tr("The first lines appear after two weeks.")}</p> : table ? (
         <div className={t.sheet} tabIndex={0} role="region" aria-label={tr("Statistics")}>
           <table className={t.book}>
             <thead><tr><th scope="col">{tr("Month")}</th><th scope="col">{tr("Residents")}</th><th scope="col">{tr("Money")}</th><th scope="col">{tr("Left over")}</th><th scope="col">{tr("Happiness")}</th><th scope="col">{tr("Rice")}</th><th scope="col">{tr("Goods")}</th></tr></thead>
@@ -91,7 +96,7 @@ export default function Stats({ town }: { town: TownView }) {
           <div className={t.plots}>
             <Line name="Residents" list={list} read={(r) => r.pop} floor={0} at={at} pick={pick} />
             <Line name="Money" list={list} read={(r) => r.money} at={at} pick={pick} />
-            <Line name="Left over each month" list={list} read={incomeOf} floor={0} at={at} pick={pick} />
+            <Line name="Left over each week" list={list} read={incomeOf} floor={0} at={at} pick={pick} />
             <Line name="Rice in store" list={list} read={(r) => r.rice ?? 0} floor={0} at={at} pick={pick} />
             <Line name="Trade goods in store" list={list} read={(r) => r.wares ?? 0} floor={0} at={at} pick={pick} />
             <Line name="Happiness" list={list} read={(r) => r.happy} floor={0} at={at} pick={pick} />

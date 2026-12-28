@@ -13,6 +13,7 @@ import { useIsland, type TownView } from "../../state/store";
 import Icon, { type IconName } from "../Icon";
 import { showTab, useTab } from "./BuildMenu";
 import { Thumb } from "../Inventory";
+import { putUp } from "./site";
 import Face from "./Faces";
 import Fox from "./Fox";
 import Pointer from "./Pointer";
@@ -144,7 +145,7 @@ function Ask({ q, town, build }: { q: TownView["favours"]["list"][number]; town:
         : act && !q.on
           ? <button type="button" className={t.go} onClick={() => send({ do: "accept", id: q.id })}>{tr(act)}</button>
           : item && (town.sandbox || item.rank <= town.rank)
-            ? <button type="button" className={t.go} onClick={() => build(q.item!)}>{tr("Build")}</button>
+            ? <button type="button" className={t.go} data-site="" onClick={() => build(q.item!)}>{tr("Show the place")}</button>
             : <button type="button" className={t.go} onClick={() => send({ do: "look", at: q.at })}>{tr("Look")}</button>}
       <button type="button" aria-label={tr("All wishes")} title={tr("All wishes")} onClick={() => set({ panel: "favours", item: null, erasing: false, selected: null })}><Icon name="ask" size={16} />{town.favours.list.length}</button>
     </div>
@@ -179,7 +180,7 @@ export default function Advice({ town }: { town: TownView }) {
           <button type="button" aria-label={tr("End the lesson")} title={tr("End the lesson")} onClick={() => send({ do: "learn", id: null })}><Icon name="close" size={16} /></button>
         </div>
       )}
-      {!guided && tips && !town.lesson && ask && <Ask q={ask} town={town} build={(item) => help(item)} />}
+      {!guided && tips && !town.lesson && ask && <Ask q={ask} town={town} build={(item) => putUp(item, ask.at)} />}
       {!guided && tips && !town.lesson && !ask && (
         <div className={t.line} role="status">
           <span className={t.kon}>{advice.face ? <i className={t.who}><Thumb id={advice.face} /></i> : <Fox size={36} />}</span>

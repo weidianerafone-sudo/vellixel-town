@@ -22,7 +22,7 @@ export interface Revel {
   boats?: boolean;
 }
 /** Days that a festival lasts, from the first of its month. */
-export const LASTS = 40;
+export const LASTS = 14;
 /** Days before it in which people prepare. */
 export const AHEAD = 40;
 

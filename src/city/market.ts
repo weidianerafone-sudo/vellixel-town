@@ -3,7 +3,7 @@ import { sourcesOf } from "../joy/joy";
 import type { SpriteKey } from "../art/registry";
 import type { Placed } from "../world/types";
 import { farEnd } from "./procession";
-import { DAYS } from "./rules";
+import { WEEK } from "./rules";
 import type { Town } from "./town";
 import { boost, gradeOf } from "./upgrades";
 
@@ -68,8 +68,8 @@ export const roomOf = (t: Town) => 60 + Math.floor(t.might("building.harbor") * 
 /** Merchants in town take anything at any time, for less. */
 export const LOCAL = 0.6;
 /** Days that a ship stays, and days between two of them. */
-export const DOCKED = 24;
-export const APART = 36;
+export const DOCKED = 6;
+export const APART = 5;
 /** Farm workers that keep one loom busy, and rice in a cask of drink. */
 const LOOM = 5;
 const GRAIN = 2;
@@ -104,7 +104,7 @@ export function workOf(t: Town, o: Placed): Work | null {
   }
   if (c.id === "fish" && !t.open("building.fishery") && !sourcesOf(t.world).fishing.length && !t.caught) return say("Needs a fishing hut");
   if (c.id === "drink" && city.rice < t.pop * 0.5 + 10) return say("Waits for rice that is left over");
-  const lacks = c.takes.find(([q, n]) => stock[q] < (n * makes) / DAYS)?.[0];
+  const lacks = c.takes.find(([q, n]) => stock[q] < (n * makes) / WEEK)?.[0];
   return say(lacks ? "Needs {what}" : null, lacks);
 }
 
@@ -118,7 +118,7 @@ export function labour(t: Town): void {
   for (const o of shops) {
     const w = workOf(t, o);
     if (!w || w.why) continue;
-    const n = w.makes / DAYS;
+    const n = w.makes / WEEK;
     for (const [q, k] of cargoOf(w.cargo).takes) stock[q] = Math.max(0, stock[q] - n * k);
     if (w.cargo === "drink") city.rice = Math.max(0, city.rice - n * GRAIN);
     stock[w.cargo] = Math.min(room, stock[w.cargo] + n);
@@ -131,7 +131,7 @@ export function labour(t: Town): void {
     t.news.push(ship.paid > 0 ? { kind: "good", text: say.gone, with: { n: Math.round(ship.paid) } } : { kind: "info", text: say.idle });
     walk(t, true);
     market.ship = null;
-    market.rest = city.day + APART + Math.floor(t.chance() * 20);
+    market.rest = city.day + APART + Math.floor(t.chance() * 4);
   } else if (city.day >= market.rest && city.rank >= 1 && (shops.length || total(market) >= 1)) arrive(t);
 }
 const total = (m: { stock: Market["stock"] }) => Object.values(m.stock).reduce((a, b) => a + b, 0);

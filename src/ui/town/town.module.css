@@ -1698,3 +1698,73 @@
   height: 72px;
   overflow: hidden;
 }
+
+/* The money book: four numbers first, then where the money comes from. */
+.purse {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.purse > div {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--base);
+}
+.purse > [data-net] { outline: 2px solid var(--edge); outline-offset: -2px; }
+.purse small { color: var(--soft); }
+.purse b { font-weight: 400; font-size: 1.3em; }
+.sources {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.sources li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 10px;
+  background: var(--base);
+}
+.sources small { display: block; color: var(--soft); }
+.sources b { font-weight: 400; color: #c3ce6d; }
+.sources i { position: absolute; left: 0; bottom: 0; height: 4px; background: #98a640; }
+
+/* Kon's gift for a finished lesson. */
+.prize {
+  position: fixed;
+  z-index: 40;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 20px;
+  text-align: center;
+  color: var(--ink, #fdf0d5);
+  background: #232743;
+  outline: 3px solid var(--edge);
+  pointer-events: auto;
+}
+.prize h2, .prize p { margin: 0; font-weight: 400; }
+.prize ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.prize li { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; background: var(--base); }
+.prize b { font-weight: 400; }
+
+/* On a phone a wish takes three lines at most, so that the island stays in sight. The whole text is in the list of wishes. */
+@media (max-width: 760px) {
+  .line[data-ask] > span:not(.kon) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}

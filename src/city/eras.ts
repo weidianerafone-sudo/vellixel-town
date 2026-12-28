@@ -100,9 +100,9 @@ export const ageOf = (c: City): Age => (isElsewhere(c.place) ? 0 : (c.eras.lengt
 export const roadsOf = (c: City): number => (c.place === "sky" ? 6 : c.place === "deep" ? 7 : ageOf(c));
 
 /** Days in an age before the next can begin. */
-const LEAST = 4 * DAYS;
+const LEAST = DAYS;
 /** Days that the last buildings take to follow. */
-const SPREAD = 9 * DAYS;
+const SPREAD = 3 * DAYS;
 
 /** A number from 0 to 1 that belongs to a place. */
 export const mix = (x: number, y: number, q: number) => {
@@ -118,6 +118,8 @@ const RENEW = new Map((Object.keys(RENEWED) as Renewed[]).flatMap((k) => (ONES[k
 /** Inns and workshops take over the houses of the day. A quarry stays a quarry. */
 const CRAFTED: Partial<Record<SpriteKey, (age: 1 | 2 | 3 | 4 | 5) => SpriteKey>> = {
   "craft.1.inn": (a) => `ages.${a}.villa`, "craft.1.lumber": (a) => `ages.${a}.workshop`, "craft.1.brew": (a) => `ages.${a}.storehouse`, "craft.1.weave": (a) => `ages.${a}.storehouse`, "craft.1.kiln": (a) => `renew.${a}.kiln` as SpriteKey,
+  "job.1.office": (a) => `ages.${a}.store`, "job.1.courier": (a) => `ages.${a}.storehouse`, "job.1.salon": (a) => `ages.${a}.ramen`, "job.1.tailor": (a) => `ages.${a}.ramen`,
+  "care.1.library": (a) => `ages.${a}.school`, "care.1.pharmacy": (a) => `ages.${a}.ramen`, "care.1.policebox": (a) => `ages.${a}.watchhouse`,
   "craft.1.tea": (a) => `ages.${a}.plot`, "craft.1.smoke": (a) => `ages.${a}.workshop`, "craft.1.smith": (a) => `ages.${a}.workshop`,
 };
 const LAMPS: SpriteKey[] = ["light.post", "light.street", "decor.lantern", "light.garden", "light.andon", "light.bamboo", "light.torch"];

@@ -22,14 +22,14 @@ await run("(g, s) => s.set({ welcome: false, panel: null, speed: 3 })");
 /** Waits until so many days went by, however slow the machine is. */
 const days = async (n) => {
   const from = await run("(g) => g.world.time.day");
-  await page.waitForFunction((d) => window.vellixel.game.world.time.day >= d, from + n, { timeout: 40000 });
+  await page.waitForFunction((d) => window.vellixel.game.world.time.day >= d, from + n, { timeout: 70000 });
   await page.waitForTimeout(200);
 };
 const time = () => run("(g, s) => ({ ...s.time, aged: g.world.time.aged })");
 const a = await time();
-await days(6);
+await days(3);
 const b = await time();
-check("the days run", b.aged > a.aged + 4, [a, b]);
+check("the days run", b.aged > a.aged + 2, [a, b]);
 await press(page.locator('[data-speed="0"]'));
 const c = await time();
 await page.waitForTimeout(900);

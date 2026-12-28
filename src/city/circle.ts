@@ -19,10 +19,10 @@ export interface NotableFacts {
 const four = <T,>(a: T, b: T, c: T, d: T): Record<Realm, T> => ({ 1: a, 2: b, 3: c, 4: d });
 export const NOTABLES: NotableFacts[] = [
   { id: "builder", names: four("Master carpenter", "Dwarven master builder", "Cloud architect", "Dome builder"), face: four<SpriteKey>("people.carpenter", "people.dwarf", "people.cloudsailor", "people.engineer"), about: "Homes, shops and workshops go up and grow half as fast again", fee: 700, pay: 60 },
-  { id: "pedlar", names: four("Travelling merchant", "Goblin trader", "Star merchant", "Bubble merchant"), face: four<SpriteKey>("people.peddler", "people.goblin", "people.moonrabbit", "people.bubbleseller"), about: "Brings a rare find for your collection every month", fee: 600, pay: 45 },
+  { id: "pedlar", names: four("Travelling merchant", "Goblin trader", "Star merchant", "Bubble merchant"), face: four<SpriteKey>("people.peddler", "people.goblin", "people.moonrabbit", "people.bubbleseller"), about: "Brings a rare find for your collection every week", fee: 600, pay: 45 },
   { id: "monk", names: four("Wandering monk", "Druid", "Wind monk", "Tide priest"), face: four<SpriteKey>("people.monk", "people.druid", "people.windmonk", "people.tidepriest"), about: "Disasters hit only half as many buildings and fields", fee: 800, pay: 55 },
   { id: "chief", names: four("Fire chief", "Rune knight", "Storm knight", "Trench guard"), face: four<SpriteKey>("people.fireman", "people.runeknight", "people.stormknight", "people.trenchguard"), about: "Fire watches reach a third further", fee: 600, pay: 45 },
-  { id: "artist", names: four("Ukiyo-e artist", "Alchemist of colours", "Cloud painter", "Pearl painter"), face: four<SpriteKey>("people.dame", "people.alchemist", "people.painter", "people.mapmaker"), about: "Makes a print of your town for the album every month", fee: 500, pay: 40 },
+  { id: "artist", names: four("Ukiyo-e artist", "Alchemist of colours", "Cloud painter", "Pearl painter"), face: four<SpriteKey>("people.dame", "people.alchemist", "people.painter", "people.mapmaker"), about: "Makes a print of your town for the album every week", fee: 500, pay: 40 },
 ];
 export const notableOf = (id: Notable) => NOTABLES.find((q) => q.id === id)!;
 /** Rank that opens the door to them. */

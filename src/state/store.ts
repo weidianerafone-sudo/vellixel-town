@@ -51,6 +51,8 @@ export interface TownView {
   pop: number;
   happy: number;
   employed: number;
+  /** Everybody's work, and what keeps new people away. */
+  work: { jobs: number; taken: number; brake: "work" | "full" | "mood" | "rice" };
   fed: number;
   crowded: number;
   /** Null where time knows none. */
@@ -167,6 +169,9 @@ export type Command =
   | { do: "claim"; id: string }
   | { do: "learn"; id: string | null }
   | { do: "accept" | "thank"; id: number }
+  /** Lays a thing ready on the best free place near a tile, or near the middle of the town. */
+  | { do: "site"; item: string; at?: number }
+  | { do: "uplift"; ids: number[] }
   | { do: "guide" | "begin" }
   | { do: "finish"; end?: Ending }
   | { do: "fight"; move: Move }
@@ -320,6 +325,8 @@ export interface IslandState {
   /** How many of those the calendar made and nobody's hand. */
   months: number;
   /** Last change, for its sound. */
+  /** Kon's gift for a lesson, until the player has seen it. */
+  prize: { name: string; mon: number; goods: string[] } | null;
   cue: { kind: "place" | "erase" | "ground" | "good" | "bad"; at: number } | null;
 
   mode: Mode;
@@ -412,6 +419,7 @@ export const useIsland = create<IslandState>((set) => ({
   count: { mine: 0, all: 0 },
   revision: 0,
   months: 0,
+  prize: null,
   cue: null,
   pack: null,
   chart: null,

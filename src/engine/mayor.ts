@@ -5,7 +5,7 @@ import { circleView, invite } from "../city/circle";
 import { marketView, vend } from "../city/market";
 import { bedsOf, wayOf } from "../city/procession";
 import { GUIDE, QUESTS } from "../city/guide";
-import { DAYS, DAY_SECONDS, FEAST_PACE, PACES, RICE, SERVICES } from "../city/rules";
+import { BEATS, DAYS, DAY_SECONDS, FEAST_PACE, PACES, RICE, SERVICES, WEEK } from "../city/rules";
 import { strength, threat } from "../city/affairs";
 import { tradeOf } from "../city/mana";
 import { COUNTRIES, MANA_USE } from "../city/realm";
@@ -20,7 +20,7 @@ import { moodOf, type Mood } from "../city/voices";
 import { begin, check, fight, finish, taleView } from "../city/story";
 import type { Town } from "../city/town";
 import { afarOf, closeAfar, upgradeAfar } from "../city/afar";
-import { upgrade, upgradeOf, upgradesOf } from "../city/upgrades";
+import { uplift, upgrade, upgradeOf, upgradesOf } from "../city/upgrades";
 import { zoneOfBuilding } from "../city/zones";
 import { number, tr } from "../i18n";
 import { SUNRISE, useIsland, type Command, type LotView, type TownView, type Weather } from "../state/store";
@@ -38,6 +38,7 @@ export class Mayor {
   private stale = true;
   private storm: { until: number; before: Weather } | null = null;
   private month = -1;
+  private week = -1;
 
   /** Days in a second right now, which grows gently towards the speed that was asked for. */
   private pace = 0;
@@ -77,6 +78,8 @@ export class Mayor {
 
   /** True when a day went by. */
   private due = false;
+  /** Parts of the day that have gone by. */
+  private part = 0;
   tick(dt: number): boolean {
     const { town } = this;
     const s = useIsland.getState();
@@ -88,8 +91,15 @@ export class Mayor {
     let days = 0;
     while (this.since >= 1 && days < 2) {
       this.since--;
+      this.part = 0;
       days++;
       town.step();
+    }
+    const part = Math.floor(Math.min(0.999, this.since) * BEATS);
+    if (part > this.part) {
+      this.part = part;
+      town.beat();
+      this.due = true;
     }
     if (this.since > 1) this.since = 0;
     if (days || this.stale) this.season();
@@ -116,12 +126,16 @@ export class Mayor {
   private season(): void {
     const { town } = this;
     const s = useIsland.getState();
-    if (this.month !== town.month) {
-      // A new month is written into the save.
-      if (this.month >= 0) {
+    const week = Math.floor(town.city.day / WEEK);
+    if (this.week !== week) {
+      // Every week is written into the save.
+      if (this.week >= 0) {
         s.set({ revision: s.revision + 1, months: s.months + 1 });
         this.payday();
       }
+      this.week = week;
+    }
+    if (this.month !== town.month) {
       this.month = town.month;
       const season = seasonOf(town.city.place, town.monthOfYear);
       if (season !== s.season) s.set({ season });
@@ -166,11 +180,16 @@ export class Mayor {
     const { town } = this;
     check(town);
     const { city } = town;
+    if (town.prize) {
+      const { prize } = town;
+      town.prize = null;
+      queueMicrotask(() => useIsland.getState().set({ prize, cue: { kind: "good", at: performance.now() } }));
+    }
     return {
-      upgrades: upgradesOf(town), afar: useIsland.getState().panel === "services" ? afarOf(town) : (closeAfar(), {}), money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, fed: town.fed, season: seasonNow(town), eats: Math.round(town.pop * appetite(town)), paddyPrice: priceNow(town, "ground.paddy", RICE.price), dryPaddies: town.dryPaddies, paddies: town.paddies, crowded: town.crowded, beds: bedsOf(town), rice: city.rice,
+      upgrades: upgradesOf(town), afar: useIsland.getState().panel === "services" ? afarOf(town) : (closeAfar(), {}), money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, work: { jobs: Math.round(town.jobs.shop + town.jobs.work + town.jobs.farm + town.extra.jobs), taken: Math.round(town.staff.shop + town.staff.work + town.staff.farm + town.extra.staff), brake: town.brake }, fed: town.fed, season: seasonNow(town), eats: Math.round(town.pop * appetite(town)), paddyPrice: priceNow(town, "ground.paddy", RICE.price), dryPaddies: town.dryPaddies, paddies: town.paddies, crowded: town.crowded, beds: bedsOf(town), rice: city.rice,
       demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide, quests: town.quests(), lesson: town.lesson(), lessons: [...city.lessons], questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
       events: city.events.map((e) => ({ kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, boss: !!e.boss, days: Math.max(0, e.until - city.day), lots: e.lots.length, fields: e.fields?.length, ...(e.kind === "lord" ? { need: e.need, way: e.stays ? 0 : wayOf(town, e) } : {}), at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
-      feastPrice: town.feastPrice, feastIn: Math.max(0, 12 - (town.month - city.feast)), disasters: city.disasters,
+      feastPrice: town.feastPrice, feastIn: Math.max(0, 2 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, power: town.flow.power, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
       region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), era: eraView(town), favours: favourView(town), woes: woesOf(town), unrest: unrestView(town), market: marketView(town), circle: circleView(town), annals: annalsView(town), abyss: abyssView(town, barred(town, city.place === "deep" ? "home" : "deep")), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
@@ -332,6 +351,12 @@ export class Mayor {
       case "upgrade":
         answer(c.land && c.land !== city.place ? upgradeAfar(town, c.land, c.id) : upgrade(town, c.id));
         break;
+      case "uplift": {
+        const { steps, sum } = uplift(town, c.ids);
+        if (steps) s.set({ cue: { kind: "good", at: performance.now() } });
+        answer(steps ? null : "Not enough money", tr(town.city.sandbox ? "{n} steps up!" : "{n} steps up for {m} mon!", { n: number(steps), m: number(sum) }));
+        break;
+      }
       case "shut":
         town.toggle(c.id);
         break;

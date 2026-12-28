@@ -8,6 +8,7 @@ import css from "../hud.module.css";
 import { teachMe } from "./Advice";
 import Icon, { type IconName } from "../Icon";
 import { showTab } from "./BuildMenu";
+import { putUp } from "./site";
 import a from "./aim.module.css";
 
 interface Goal {
@@ -38,7 +39,7 @@ function goalOf(town: TownView): Goal | null {
   if (lesson) return { title: tr("Lesson: {name}", { name: lesson.name }), say: tr("Step {n} of {m}", { n: lesson.at + 1, m: lesson.of }), have: lesson.have, need: lesson.need, act: tr(lesson.item ? "Build" : "Open"), go: () => teachMe(town) };
   const { next } = town;
   const near = [...quests].sort((p, q) => part(q) - part(p))[0];
-  const mission = near && { title: tr("Mission"), say: tr(near.text, near.with), have: near.have, need: near.need, act: tr("Show me"), go: () => (near.item ? build(near.item) : missions()) };
+  const mission = near && { title: tr("Mission"), say: tr(near.text, near.with), have: near.have, need: near.need, act: tr("Show me"), go: () => (near.item ? putUp(near.item) : missions()) };
   if (!next) return mission ?? null;
   const title = tr("Become a {rank}", { rank: next.name });
   const people = town.everyone / next.pop;

@@ -18,9 +18,13 @@ export const ZONE_NAME = ["", "Homes", "Shops", "Workshops", "Farms"] as const;
 
 export const DAYS = 30;
 /** Seconds that one day takes at normal speed. */
-export const DAY_SECONDS = 1;
+export const DAY_SECONDS = 10;
+/** People move and builders build this many times a day, so that the streets do not wait for midnight. */
+export const BEATS = 4;
+/** The books are closed after this many days. */
+export const WEEK = 7;
 /** Days are longer while a festival is on, so that there is time to look at it. */
-export const FEAST_PACE = 2.5;
+export const FEAST_PACE = 1;
 /** How much faster than normal the calendar runs at each speed. */
 export const PACES = [0, 1, 2, 4] as const;
 /** The first day is the first of March. */
@@ -89,7 +93,7 @@ export const NEEDS: Need[] = ["water", "fire", "faith", "fun", "clean", "health"
 export const NEED_NAME: Record<Need, string> = { water: "Water", fire: "Fire watch", faith: "Shrine or temple", fun: "Entertainment", clean: "Cleanliness", health: "Doctor", learn: "School", safety: "Night watch" };
 
 export interface Service {
-  need: Need | "ride" | "post" | "ward" | "rice" | "castle" | "food" | "trade" | "pride" | "power" | "gate" | "mana" | "folk" | "guild" | "trash" | "grave";
+  need: Need | "work" | "ride" | "post" | "ward" | "rice" | "castle" | "food" | "trade" | "pride" | "power" | "gate" | "mana" | "folk" | "guild" | "trash" | "grave";
   /** Tiles from its middle. */
   range: number;
   price: number;
@@ -200,6 +204,51 @@ for (const w of [1, 2, 3, 4] as const)
     SERVICES[`tower.${w}.${id}`] = { need: "fun", range: Math.min(24, 8 + Math.round(k.floors / 2)), price: Math.round(worth * 9) * 10, upkeep: Math.round(5 + worth), rank: w === 1 ? [0, 2, 3, 3, 4, 5][k.age] : k.floors > 20 ? 5 : k.floors > 12 ? 4 : 3 };
   }
 
+/** Workplaces that are built for the work itself. */
+export const PLACES: Record<string, { n: number; pay: number; price: number; upkeep: number; rank: number; shop?: true; group?: string; about: string }> = {
+  office: { n: 34, pay: 1.35, price: 1500, upkeep: 30, rank: 1, about: "34 clerks keep the books of the town" },
+  bank: { n: 22, pay: 2.1, price: 3200, upkeep: 52, rank: 2, about: "22 people count money, and leave a good tax" },
+  taxi: { n: 16, pay: 1.2, price: 620, upkeep: 14, rank: 0, group: "Drivers and stations", about: "16 drivers wait here for guests" },
+  courier: { n: 24, pay: 1.15, price: 900, upkeep: 20, rank: 1, group: "Drivers and stations", about: "24 couriers carry parcels to every door" },
+  depot: { n: 40, pay: 1.1, price: 1900, upkeep: 40, rank: 2, group: "Drivers and stations", about: "40 people load, drive and count crates" },
+  press: { n: 20, pay: 1.3, price: 1200, upkeep: 26, rank: 1, about: "20 people write and print the news" },
+  salon: { n: 10, pay: 1.2, price: 420, upkeep: 9, rank: 0, shop: true, about: "10 people cut hair and tell the gossip" },
+  studio: { n: 26, pay: 1.5, price: 2600, upkeep: 46, rank: 2, about: "26 people make pictures that move everybody" },
+  tailor: { n: 12, pay: 1.15, price: 460, upkeep: 10, rank: 0, shop: true, about: "12 people cut and sew the clothes of the town" },
+  arcade: { n: 44, pay: 1.2, price: 2800, upkeep: 54, rank: 2, shop: true, about: "44 people sell in a covered street of little shops" },
+  lab: { n: 30, pay: 1.8, price: 5200, upkeep: 90, rank: 3, about: "30 people look for things nobody knew yet" },
+  callhall: { n: 60, pay: 1.25, price: 4200, upkeep: 76, rank: 3, about: "60 people at one long table, always in touch" },
+};
+/** More services, which every world has in a dress of its own. */
+const CARE: Record<string, Service & { about: string }> = {
+  spring: { need: "water", range: 11, price: 210, upkeep: 8, rank: 0, about: "Water for the streets around, and pretty" },
+  watertower: { need: "water", range: 26, price: 2100, upkeep: 58, rank: 2, about: "Water far around, and no river needed" },
+  library: { need: "learn", range: 13, price: 620, upkeep: 24, rank: 1, about: "Books for everybody nearby" },
+  kinder: { need: "learn", range: 10, price: 380, upkeep: 16, rank: 1, about: "The smallest ones learn here" },
+  pharmacy: { need: "health", range: 10, price: 340, upkeep: 15, rank: 1, about: "Medicine for the streets around" },
+  ambulance: { need: "health", range: 21, price: 2300, upkeep: 74, rank: 3, about: "Fast help for a large district" },
+  firehouse: { need: "fire", range: 19, price: 900, upkeep: 36, rank: 2, about: "Two engines that are never late" },
+  policebox: { need: "safety", range: 10, price: 160, upkeep: 9, rank: 0, about: "Somebody is always awake here" },
+  recycling: { need: "clean", range: 19, price: 760, upkeep: 26, rank: 1, about: "Turns rubbish into something new" },
+  hall: { need: "fun", range: 16, price: 1150, upkeep: 32, rank: 1, about: "Dance, games and long evenings" },
+  prayer: { need: "faith", range: 13, price: 680, upkeep: 18, rank: 1, about: "Quiet for the streets around" },
+};
+/** Everything that flies. */
+const AIR: Record<string, Service & { about: string }> = {
+  kites: { need: "fun", range: 13, price: 520, upkeep: 14, rank: 0, about: "The first things that flew: fun and guests" },
+  balloon: { need: "fun", range: 17, price: 1500, upkeep: 34, rank: 1, about: "Balloons rise over the town: fun and guests" },
+  strip: { need: "trade", range: 0, price: 4200, upkeep: 84, rank: 2, about: "Small planes bring guests and carry goods" },
+  hangar: { need: "trade", range: 0, price: 3000, upkeep: 60, rank: 2, about: "More planes in the air. It trades what workshops make" },
+  tower: { need: "safety", range: 24, price: 4600, upkeep: 96, rank: 3, about: "Watches over the sky and a large district" },
+  heliport: { need: "health", range: 30, price: 6800, upkeep: 150, rank: 3, about: "A doctor who comes by air" },
+  airport: { need: "trade", range: 0, price: 26000, upkeep: 340, rank: 4, about: "Airliners bring guests from the whole world" },
+  skyport: { need: "trade", range: 0, price: 48000, upkeep: 420, rank: 5, about: "Flying cars and shuttles of the future" },
+};
+for (const w of [1, 2, 3, 4]) {
+  for (const [id, p] of Object.entries(PLACES)) SERVICES[`job.${w}.${id}` as SpriteKey] = { need: "work", range: 0, price: p.price, upkeep: p.upkeep, rank: p.rank };
+  for (const [of, list] of [["care", CARE], ["air", AIR]] as const) for (const [id, { about: _, ...it }] of Object.entries(list)) SERVICES[`${of}.${w}.${id}` as SpriteKey] = it;
+}
+
 /** Life on the water. */
 const TIDE: Record<string, Omit<Service, "need"> & { need: Service["need"]; about: string }> = {
   ferry: { need: "ride", range: 14, price: 1100, upkeep: 34, rank: 1, share: 45, about: "Ferries sail once two piers lie on the same water. They take 45% of the trips nearby off the roads" },
@@ -215,7 +264,7 @@ const TIDE: Record<string, Omit<Service, "need"> & { need: Service["need"]; abou
   nets: { need: "food", range: 0, price: 820, upkeep: 22, rank: 2, about: "Fish in round nets: 110 meals. Likes the sea" },
   trader: { need: "trade", range: 0, price: 2600, upkeep: 52, rank: 2, about: "Sells abroad what workshops make. Likes the sea" },
   market: { need: "trade", range: 0, price: 1900, upkeep: 40, rank: 2, about: "Shops sell from boat to boat. Likes lakes and rivers" },
-  divers: { need: "trade", range: 0, price: 700, upkeep: 16, rank: 1, about: "Pearls bring money every month. Likes the sea" },
+  divers: { need: "trade", range: 0, price: 700, upkeep: 16, rank: 1, about: "Pearls bring money every week. Likes the sea" },
   shipyard: { need: "trade", range: 0, price: 3400, upkeep: 70, rank: 2, about: "Builds ships: all trade on the water earns 25% more" },
   rescue: { need: "safety", range: 14, price: 520, upkeep: 20, rank: 1, about: "Keeps bathers and streets nearby safe" },
   isle: { need: "faith", range: 15, price: 1500, upkeep: 28, rank: 2, about: "Prayer for a district, on an island of its own" },
@@ -241,6 +290,10 @@ export const TRADE: Partial<Record<SpriteKey, { of: "shop" | "work"; each: numbe
 };
 for (const w of [1, 2, 3, 4]) {
   TRADE[`tide.${w}.trader` as SpriteKey] = { of: "work", each: 0.22, most: 200 };
+  TRADE[`air.${w}.strip` as SpriteKey] = { of: "work", each: 0.18, most: 180 };
+  TRADE[`air.${w}.hangar` as SpriteKey] = { of: "work", each: 0.2, most: 160 };
+  TRADE[`air.${w}.airport` as SpriteKey] = { of: "work", each: 0.6, most: 900 };
+  TRADE[`air.${w}.skyport` as SpriteKey] = { of: "shop", each: 0.7, most: 1100 };
   TRADE[`tide.${w}.market` as SpriteKey] = { of: "shop", each: 0.22, most: 160 };
 }
 /** Visitors who come to see a landmark spend this much for each resident in a month. */
@@ -249,6 +302,7 @@ VISITS["building.subdock"] = VISITS["building.subpier"] = 0.08;
 for (const w of [1, 2, 3, 4] as const) for (const [id, k] of Object.entries(towersIn(w))) VISITS[`tower.${w}.${id}`] = 0.0012 * k.floors * Math.sqrt(k.size[0] * k.size[1]);
 for (const { id } of ITEMS) if (/^(zoo|waterpark|rides|ranch|fishing|dining)\./.test(id) && SERVICES[id as SpriteKey]) VISITS[id as SpriteKey] = 0.0028 * worthOf(id as SpriteKey);
 for (const w of [1, 2, 3, 4]) for (const [id, of] of Object.entries({ yakata: 0.009, paddle: 0.012, teahouse: 0.018, lotus: 0.005, jet: 0.006, marina: 0.04, liner: 0.075, divers: 0.02, isle: 0.012 })) VISITS[`tide.${w}.${id}` as SpriteKey] = of;
+for (const w of [1, 2, 3, 4]) for (const [id, of] of Object.entries({ kites: 0.008, balloon: 0.02, strip: 0.035, airport: 0.12, skyport: 0.15 })) VISITS[`air.${w}.${id}` as SpriteKey] = of;
 /** Meals in a month from each farm worker, and from each hut of fishers. */
 export const FARM_FOOD = 12;
 export const FISH_FOOD = 70;
@@ -287,7 +341,7 @@ export const DECREES: Decree[] = [
   { id: "sweep", name: "Street sweepers", about: "Half as much dirt from workshops", each: 0.04, rank: 2 },
   { id: "guild", name: "Craft guilds", about: "Workshops earn 15% more", each: 0.05, rank: 3 },
   { id: "books", name: "Free lessons", about: "Happiness +4 near schools", each: 0.05, rank: 3 },
-  { id: "brace", name: "Magic steel braces", about: "Houses stand firm in earthquakes. Uses 6 magic steel a month", each: 0.02, rank: 4 },
+  { id: "brace", name: "Magic steel braces", about: "Houses stand firm in earthquakes. Uses 6 magic steel a week", each: 0.02, rank: 4 },
 ];
 /** Rules that may be in force at once, by rank. */
 export const DECREE_SLOTS = [0, 1, 2, 3, 3, 4, 5, 6];
@@ -413,11 +467,11 @@ export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "
 
 /** Things of Japan that only a later age brings: 1 Meiji, 2 Showa, 3 Heisei, 4 Reiwa, 5 the future. */
 const BROUGHT: Record<1 | 2 | 3 | 4 | 5, RegExp> = {
-  1: /^(building\.(expo|station)|ground\.rail|rail\.1|transit\.1\.(station|hall|depot|tower|stand)|people\.sky10|decor\.(postbox|fountain)|rides\.1\.(carousel|circus|train|wheel|balloons|floss|helter|swings)|dining\.1\.(steak|bakery|icecream|coffee)|zoo\.1\.(great|tank|reptile)|fishing\.1\.lighthouse|festival\.1\.photo|street\.1\.news)$/,
-  2: /^(building\.(radiotower|subdock|subpier)|rail\.1\.tube|transit\.1\.metro|tide\.1\.(liner|marina|paddle)|people\.sky11|decor\.(vending|phonebox|playground)|light\.(neon|signal)|rides\.1\.(coaster|bumpers|cups|planes|ship)|waterpark\.1\.(?!racer|funnel|wave)\w+|dining\.1\.(buffet|juice)|zoo\.1\.safari|fishing\.1\.crane|festival\.1\.confetti|street\.1\.(telly|cooler))$/,
-  3: /^(building\.wheel|tide\.1\.turbine|rail\.1\.span|people\.sky12|rides\.1\.(drop|flume|arcade)|waterpark\.1\.(racer|funnel|wave)|street\.1\.(bikes|map))$/,
-  4: /^(building\.rocket|people\.sky13|street\.1\.(charger|screen|lockers|courier))$/,
-  5: /^street\.1\.(hologram|drones|floater|capsule|watcher)$/,
+  1: /^(building\.(expo|station)|job\.1\.(press|bank|depot)|care\.1\.watertower|air\.1\.balloon|ground\.rail|rail\.1|transit\.1\.(station|hall|depot|tower|stand)|people\.sky10|decor\.(postbox|fountain)|rides\.1\.(carousel|circus|train|wheel|balloons|floss|helter|swings)|dining\.1\.(steak|bakery|icecream|coffee)|zoo\.1\.(great|tank|reptile)|fishing\.1\.lighthouse|festival\.1\.photo|street\.1\.news)$/,
+  2: /^(rail\.1\.fast|job\.1\.(arcade|studio)|care\.1\.ambulance|air\.1\.(strip|hangar)|people\.plane10|building\.(radiotower|subdock|subpier)|rail\.1\.tube|transit\.1\.metro|tide\.1\.(liner|marina|paddle)|people\.sky11|decor\.(vending|phonebox|playground)|light\.(neon|signal)|rides\.1\.(coaster|bumpers|cups|planes|ship)|waterpark\.1\.(?!racer|funnel|wave)\w+|dining\.1\.(buffet|juice)|zoo\.1\.safari|fishing\.1\.crane|festival\.1\.confetti|street\.1\.(telly|cooler))$/,
+  3: /^(job\.1\.callhall|care\.1\.recycling|air\.1\.(tower|heliport|airport)|people\.plane1[123]|building\.wheel|tide\.1\.turbine|rail\.1\.span|people\.sky12|rides\.1\.(drop|flume|arcade)|waterpark\.1\.(racer|funnel|wave)|street\.1\.(bikes|map))$/,
+  4: /^(job\.1\.lab|building\.rocket|people\.sky13|street\.1\.(charger|screen|lockers|courier))$/,
+  5: /^(air\.1\.skyport|street\.1\.(hologram|drones|floater|capsule|watcher))$/,
 };
 export function eraOf(id: string): number | undefined {
   if (id.startsWith("tower.1.")) return towersIn(1)[id.slice(8)]?.age;
@@ -439,10 +493,15 @@ const outings: CityItem[] = ITEMS.flatMap((i): CityItem[] => {
   if (kind === "rail") {
     const sort = i.id.split(".")[2];
     if (sort === "span") return [{ ...base, tab: "Traffic", price: 160, rank: 2, about: "No pillars: it climbs up from an elevated track and crosses over houses and roads" }];
+    if (sort === "fast") return [{ ...base, tab: "Traffic", price: 180, rank: 2, about: "Twice as fast. Drag it over land or right across the water to another island, with a station at each end" }];
     if (sort === "tube") return [{ ...base, tab: "Traffic", price: 120, rank: 3, about: "Runs below everything. It joins two metro entrances, and shows only while you work on it" }];
-    return [{ ...base, tab: "Traffic", price: 70, rank: 2, about: "On pillars, with room for streets below. Trains run once a station joins it" }];
+    return [{ ...base, tab: "Traffic", price: 70, rank: 2, about: "On pillars, over streets and over water. Trains run once a station joins it" }];
   }
   const s = SERVICES[i.id];
+  const sort = i.id.split(".")[2];
+  if (kind === "job") return [{ ...base, tab: "Zones", price: s!.price, rank: s!.rank, about: PLACES[sort].about }];
+  if (kind === "care") return [{ ...base, tab: "Services", price: s!.price, rank: s!.rank, about: CARE[sort].about }];
+  if (kind === "air") return [{ ...base, tab: "Traffic", price: s!.price, rank: s!.rank, about: AIR[sort].about }];
   if (kind === "tide") return [{ ...base, tab: "On the water", price: s?.price ?? 60 * w * d, rank: s?.rank ?? 0, about: tideAbout(i.id) }];
   if (kind === "tower") return [{ ...base, tab: "Skyline", price: s!.price, rank: s!.rank, about: "A landmark that everybody sees: fun around it, and guests who come for the view" }];
   const about = kind === "transit" && i.id.endsWith(".metro") ? "Trains below the streets. Join two of these with a tunnel" : s?.need === "ride" ? "Trains above the streets take the crowds off the roads" : s ? "Fun for a district, guests, and goods for your collection" : undefined;
@@ -485,6 +544,7 @@ export const CITY_ITEMS: CityItem[] = ([
   ground("ground.path", "Roads", ROAD[Mat.Path]!.price, 0, undefined, "Carries few people"),
   ground("ground.flag", "Roads", ROAD[Mat.Flag]!.price, 1, "Stone road", "Carries many people"),
   ground("ground.grand", "Roads", ROAD[Mat.Grand]!.price, 3, "Highway", "Carries crowds"),
+  ground("ground.bridge", "Roads", 18, 0, undefined, "Drag it straight over the water, from shore to shore. People and cars cross it at once"),
   ground("ground.board", "Roads", ROAD[Mat.Board]!.price, 2, "Raised road", "Runs above crossings, also over water"),
   ground("ground.rail", "Traffic", TRACK[Mat.Rail]!.price, 4, "Tram rails", "Joins tram stations"),
   ground("ground.lane", "Traffic", TRACK[Mat.Lane]!.price, 3, "Caravan lane", "Keeps caravans off the roads"),
@@ -493,6 +553,7 @@ export const CITY_ITEMS: CityItem[] = ([
   { id: "zone.work", label: "Workshops", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Work for many" },
   { id: "zone.farm", label: "Farms", tab: "Zones", price: ZONE_PRICE, rank: 0, each: true, about: "Food and some work" },
   { id: "zone.none", label: "Clear zone", tab: "Zones", price: 0, rank: 0, each: true, about: "Empty tiles only" },
+  ...outings.filter((i) => i.tab === "Zones"),
   ...PLOTS.map((p): CityItem => ({ id: `plan.${p.id}`, label: p.label, tab: "Zones", price: plotPrice(p), rank: 0, about: p.about })),
   ...([["Traffic", TRAFFIC], ["Services", SERVICE_ORDER], ["Leisure", LEISURE], ["Portals", PORTALS], ["Trade", TRADES], ["On the water", QUAYS], ["Magic", MAGIC]] as [CityTab, SpriteKey[]][]).flatMap(([tab, keys]) => keys.map((id): CityItem => ({ id, label: defOf(id).label, tab, price: SERVICES[id]!.price, rank: SERVICES[id]!.rank, about: ABOUT[id] }))),
   ...PRIZES.map((id, i): CityItem => ({ id, label: defOf(id).label, tab: "Story", price: 250, rank: 0, chapter: i + 1, about: "Everybody around it is proud" })),
@@ -506,7 +567,7 @@ export const CITY_ITEMS: CityItem[] = ([
   ground("ground.water", "Fields", 12, 1),
   ground("ground.grass", "Fields", 4, 0),
   ground("ground.moss", "Fields", 5, 1),
-  ...outings.filter((i) => i.tab !== "Fields"),
+  ...outings.filter((i) => i.tab !== "Fields" && i.tab !== "Zones"),
   ...extras,
 ] as CityItem[]).map(withEra);
 
@@ -523,4 +584,35 @@ export function charm(key: SpriteKey): number {
   const i = byId.get(key);
   if (i?.chapter || i?.wins || i?.keep) return 10;
   return i && (i.tab === "Decor" || i.tab === "Magic decor" || i.tab === "Far decor" || i.tab === "Festival" || i.tab === "Lights") ? Math.min(12, 1 + i.price / 80) : 0;
+}
+
+/** Work outside the zones: how many people, what the town gets for each of them, and in which part of the money book it stands. */
+export interface Work { n: number; pay: number; shop: boolean; group: string }
+const UNPAID = /^decor\.|\.(ukai|oysters|nets|lotus|jet|isle|wish|buoy)$/;
+const known = new Map<string, Work | null>();
+export function workOf(key: string): Work | null {
+  let w = known.get(key);
+  if (w === undefined) known.set(key, (w = findWork(key)));
+  return w;
+}
+function findWork(key: string): Work | null {
+  const place = /^job\.\d\.(\w+)$/.exec(key);
+  if (place) {
+    const p = PLACES[place[1]];
+    return p ? { n: p.n, pay: p.pay, shop: !!p.shop, group: p.group ?? "Offices and shops" } : null;
+  }
+  const s = SERVICES[key as SpriteKey];
+  if (!s || UNPAID.test(key)) return null;
+  const [w, d] = defOf(key as SpriteKey).size;
+  const area = w * d;
+  const of = (n: number, pay: number, group: string, shop = false): Work => ({ n: Math.max(2, Math.round(n)), pay, shop, group });
+  if (key.startsWith("dining.")) return of(3 + area * 1.5, 1, "Restaurants", true);
+  if (key.startsWith("tower.")) return of(Math.min(110, s.price / 260), 1.25, "Offices and shops");
+  if (key.startsWith("craft.")) return of(4 + area * 0.8, 0.9, "Trade and crafts");
+  if (key.startsWith("air.")) return of(4 + area * 1.4, 1.4, "Drivers and stations");
+  if (/^(tide|fishing)\./.test(key)) return of(1 + area * 0.7, 0.9, "Boats and fishing");
+  if (s.need === "ride" || s.need === "post") return of(3 + area * 0.9, 1, "Drivers and stations");
+  if (s.need === "fun") return of(2 + Math.min(area, 50) * 0.5, 0.9, "Shows and outings", true);
+  if (["health", "learn", "safety", "fire", "clean", "trash", "grave", "faith"].includes(s.need)) return of(2 + area * 1.1, 0.7, "Schools, doctors and guards");
+  return of(2 + area * 0.6, 0.9, "Trade and crafts");
 }

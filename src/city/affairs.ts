@@ -32,7 +32,8 @@ function some(t: Town, list: Lot[], count: number): Lot[] {
 }
 
 function begin(t: Town, kind: EventKind, days: number, lots: Lot[] = [], more: Partial<Happening> = {}): Happening {
-  const e: Happening = { kind, until: t.city.day + days, from: t.city.day, lots: lots.map((l) => l.id), ...more };
+  // Days are long: what used to last a season is over in a week or two.
+  const e: Happening = { kind, until: t.city.day + (days > 14 ? Math.max(8, Math.round(days / 5)) : days), from: t.city.day, lots: lots.map((l) => l.id), ...more };
   t.city.events.push(e);
   return e;
 }
@@ -75,7 +76,7 @@ const START: Record<EventKind, (t: Town, lots: Lot[]) => string | null> = {
     return null;
   },
   festival(t) {
-    t.feast(45);
+    t.feast(10);
     return null;
   },
   quake(t, lots) {
@@ -397,8 +398,8 @@ export function monthly(t: Town): void {
 function chance(t: Town): void {
   const { city } = t;
   const m = t.monthOfYear;
-  if (m === 7 && t.happy >= 60 && t.month - city.feast >= 10 && t.pop > 60) t.feast(45);
-  if (city.rank >= 2 && [3, 4, 9, 10].includes(m) && t.month - city.lord >= 10 && !t.hasEvent("lord") && t.random() < 0.6) announce(t);
+  if (m === 7 && t.happy >= 60 && t.month - city.feast >= 3 && t.pop > 60) t.feast(45);
+  if (city.rank >= 2 && [3, 4, 9, 10].includes(m) && t.month - city.lord >= 2 && !t.hasEvent("lord") && t.random() < 0.6) announce(t);
   if (!city.disasters) return;
   const [asked, there] = t.flow.mana;
   if (asked > there && there > 0 && !t.hasEvent("leak") && t.random() < 0.35) START.leak(t, []);

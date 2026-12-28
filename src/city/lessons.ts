@@ -30,15 +30,38 @@ export interface Lesson {
 }
 
 const key = (q: string, r: Realm) => q.replace("{r}", String(r));
+const tallies = new WeakMap<Town, { at: number; is: Map<string, number> }>();
+/** How many things of each key the player has. Counted once after each change, because so many missions ask. */
+export function tally(t: Town): Map<string, number> {
+  t.fresh();
+  let q = tallies.get(t);
+  if (q?.at !== t.looked) {
+    q = { at: t.looked, is: new Map() };
+    for (const o of t.world.objects) if (o.mine) q.is.set(o.key, (q.is.get(o.key) ?? 0) + 1);
+    tallies.set(t, q);
+  }
+  return q.is;
+}
 /** How many of these stand on the island. */
 export const built = (...keys: string[]) => (t: Town, r: Realm) => {
   const all = new Set(keys.map((q) => key(q, r)));
-  return t.world.objects.reduce((c, o) => c + (o.mine && all.has(o.key) ? 1 : 0), 0);
+  let c = 0;
+  for (const [k, n] of tally(t)) if (all.has(k)) c += n;
+  return c;
 };
-/** How many different kinds of a family stand on the island. */
+/** How many things of a family stand on the island. Three of the same count as three. */
 export const kinds = (family: string, only = /./) => (t: Town, r: Realm) => {
   const head = `${family}.${r}.`;
-  return new Set(t.world.objects.filter((o) => o.mine && o.key.startsWith(head) && only.test(o.key.slice(head.length))).map((o) => o.key)).size;
+  let c = 0;
+  for (const [k, n] of tally(t)) if (k.startsWith(head) && only.test(k.slice(head.length))) c += n;
+  return c;
+};
+/** How many different kinds of a family there are. Beds of one crop are one kind, however many they are. */
+export const sorts = (family: string) => (t: Town, r: Realm) => {
+  const head = `${family}.${r}.`;
+  let c = 0;
+  for (const k of tally(t).keys()) if (k.startsWith(head)) c++;
+  return c;
 };
 const HERD: Record<string, number> = { zoo: 4, great: 6, safari: 8 };
 /** How many kinds of animals can be seen. A zoo has many of them behind one fence. */
@@ -46,7 +69,11 @@ export const beasts = (t: Town, r: Realm) => {
   const seen = new Set(t.world.objects.flatMap((o) => (o.mine && o.key.startsWith(`zoo.${r}.`) ? o.key.slice(6) : [])));
   return [...seen].reduce((c, id) => c + (HERD[id] ?? (/^(pen|aviary|reptile|tank|petting)/.test(id) ? 1 : 0)), 0);
 };
-export const many = (test: RegExp) => (t: Town) => t.world.objects.reduce((c, o) => c + (o.mine && test.test(o.key) ? 1 : 0), 0);
+export const many = (test: RegExp) => (t: Town) => {
+  let c = 0;
+  for (const [k, n] of tally(t)) if (test.test(k)) c += n;
+  return c;
+};
 
 /** Lines above the ground: how many stations and floating tiles the best of them has. */
 function lines(t: Town): { stations: number; spans: number }[] {
@@ -83,7 +110,7 @@ export const LESSONS: Lesson[] = [
   { id: "treats", name: "A street of treats", about: "Small places to eat that lure people out of their houses", face: "dining.{r}.cart", rank: 1, gift: 200, steps: [
     s("dining.{r}.cart", 1, kinds("dining"), "People who only work and sleep get bored. A cart with dumplings beside a road is a good start."),
     s("dining.{r}.dessert", 2, kinds("dining"), "Something sweet next! Each kind of kitchen makes its own dishes for your collection."),
-    s("dining.{r}.bento", 3, kinds("dining"), "Three different kinds side by side make a street of treats. People walk there from far away."),
+    s("dining.{r}.bento", 3, kinds("dining"), "Three side by side make a street of treats. People walk there from far away."),
   ] },
   { id: "party", name: "Getting ready for a festival", about: "What a festival needs, and how the calendar helps", face: "festival.{r}.stage", rank: 1, gift: 250, steps: [
     s("festival.{r}.stage", 1, built("festival.{r}.stage"), "The calendar under Festival shows when the next one begins. Everything starts with a stage."),
@@ -93,12 +120,12 @@ export const LESSONS: Lesson[] = [
   { id: "fishers", name: "Life at the water", about: "Piers, boats, and what fishers do with the catch", face: "fishing.{r}.pier", rank: 1, gift: 250, steps: [
     s("fishing.{r}.pier", 1, built("fishing.{r}.pier"), "Anglers need a pier. It may stand on land or in the water."),
     s("fishing.{r}.boat", 1, built("fishing.{r}.boat"), "A boat belongs in the water. The catch goes to your collection, and the kitchens cook with it."),
-    s("fishing.{r}.smoke", 4, kinds("fishing"), "A smokehouse, nets or a bait shop: four different things make a small harbour."),
+    s("fishing.{r}.smoke", 4, kinds("fishing"), "A smokehouse, nets or a bait shop: four things make a small harbour."),
   ] },
   { id: "sailors", name: "A town on the water", about: "Ferries, ships and shoals of fish", face: "tide.{r}.ferry", rank: 1, gift: 400, steps: [
     s("tide.{r}.ferry", 1, built("tide.{r}.ferry"), "Water is a road that costs nothing. Build a ferry pier at the shore of a lake, a river or the sea."),
     s("tide.{r}.ferry", 2, ferries, "One pier leads nowhere. Put a second one on the same water, and ferries sail between them and empty the roads."),
-    s("tide.{r}.yakata", 4, kinds("tide"), "Now fill the water: four different things. The card says which ones like the sea and which ones like a lake. There they earn half as much again."),
+    s("tide.{r}.yakata", 4, kinds("tide"), "Now fill the water: four things. The card says which ones like the sea and which ones like a lake. There they earn half as much again."),
     s(null, 1, nets, "Do you see fish leap out of the water? Tap them before they swim away. They bring money and something for your collection.", "fish"),
   ] },
   { id: "safe", name: "A clean and safe town", about: "Fire, rubbish and thieves", face: "building.bell", rank: 1, gift: 300, steps: [
@@ -108,7 +135,7 @@ export const LESSONS: Lesson[] = [
     s("building.watchhouse", 1, built("building.watchhouse"), "A watch house keeps thieves away, and the shops earn more."),
   ] },
   { id: "makers", name: "Workshops and trade", about: "Goods that ships buy from you", face: "craft.{r}.quarry", rank: 1, gift: 300, steps: [
-    s("craft.{r}.quarry", 1, kinds("craft"), "Workshops make goods every month. Build the first one."),
+    s("craft.{r}.quarry", 1, kinds("craft"), "Workshops make goods every week. Build the first one."),
     s("craft.{r}.smoke", 2, kinds("craft"), "Ships want different goods each time, so a second kind pays off."),
     s(null, 1, (t) => t.city.market.served + (t.city.market.auto ? 1 : 0), "When a trade ship comes, sell it what is in store. You can also let the market sell by itself.", "market"),
   ] },
@@ -134,17 +161,17 @@ export const LESSONS: Lesson[] = [
   { id: "funfair", name: "A funfair", about: "Rides that make a whole town laugh", face: "rides.{r}.wheel", rank: 2, gift: 700, steps: [
     s("rides.{r}.carousel", 1, kinds("rides"), "A carousel is where every funfair begins. Put it beside a road."),
     s("rides.{r}.floss", 3, kinds("rides"), "Now a stand with candy floss, and one more ride. Visitors pay more when there is much to see."),
-    s("rides.{r}.swings", 6, kinds("rides"), "Six different things, and people come from the next town. From rank three there are the Ferris wheel and the roller coaster."),
+    s("rides.{r}.swings", 6, kinds("rides"), "Six things, and people come from the next town. From rank three there are the Ferris wheel and the roller coaster."),
   ] },
   { id: "splash", name: "Slides and pools", about: "A water park for hot summers", face: "waterpark.{r}.spiral", rank: 2, gift: 500, steps: [
     s("waterpark.{r}.pool", 1, built("waterpark.{r}.pool"), "It gets hot in summer. A pool cools a whole district down."),
     s("waterpark.{r}.spiral", 1, built("waterpark.{r}.spiral", "waterpark.{r}.racer", "waterpark.{r}.funnel"), "And now the fun part: a slide!"),
-    s("waterpark.{r}.guard", 4, kinds("waterpark"), "A lifeguard, sunbeds or a snack bar: with four different things people stay all day."),
+    s("waterpark.{r}.guard", 4, kinds("waterpark"), "A lifeguard, sunbeds or a snack bar: with four things people stay all day."),
   ] },
   { id: "herd", name: "A ranch", about: "Animals to milk, to shear and to ride", face: "ranch.{r}.dairy", rank: 2, gift: 500, steps: [
     s("ranch.{r}.dairy", 1, built("ranch.{r}.dairy", "ranch.{r}.wool", "ranch.{r}.paddock"), "A pasture gives milk or wool for your collection."),
     s("ranch.{r}.trough", 2, built("ranch.{r}.trough", "ranch.{r}.hay"), "The animals want water and hay."),
-    s("ranch.{r}.milk", 5, kinds("ranch"), "With five different things it is a real ranch. From rank three a stable gives mounts to your couriers."),
+    s("ranch.{r}.milk", 5, kinds("ranch"), "With five things it is a real ranch. From rank three a stable gives mounts to your couriers."),
   ] },
   { id: "care", name: "School, doctor and bath", about: "Homes only grow tall when people are looked after", face: "building.school", rank: 2, gift: 600, steps: [
     s("building.school", 1, built("building.school", "building.academy"), "Children who learn become better workers. Build a school among the homes."),
@@ -158,7 +185,7 @@ export const LESSONS: Lesson[] = [
   ] },
   { id: "dinner", name: "Great kitchens", about: "Restaurants that bring visitors", face: "dining.{r}.ramen", rank: 2, gift: 600, steps: [
     s("dining.{r}.ramen", 1, built("dining.{r}.ramen", "dining.{r}.sushi", "dining.{r}.steak"), "A large kitchen gives a whole district something to look forward to."),
-    s("dining.{r}.bakery", 6, kinds("dining"), "Six different kinds of kitchen: that is what guests tell their friends about."),
+    s("dining.{r}.bakery", 6, kinds("dining"), "Six kitchens: that is what guests tell their friends about."),
   ] },
   { id: "metro", name: "Trains below the streets", about: "Metro entrances and tunnels", face: "transit.{r}.metro", rank: 3, gift: 1200, steps: [
     s("transit.{r}.metro", 2, built("transit.{r}.metro"), "Where there is no room left, trains go underground. Build two metro entrances, some way apart."),

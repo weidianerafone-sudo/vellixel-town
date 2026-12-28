@@ -42,7 +42,7 @@ const pillar = (p: Pen, w: World, x = 0, y = 0, z = LIFT) => {
   if (w === 3) puff(p, 2, x, y, 0, 4.4);
 };
 /** One tile of it. The variant says which neighbours it joins (1 back-left, 2 front-right, 4 back-right, 8 front-left), and 16 more that it stands on a pillar. */
-export const track = (w: World): Make => (v) => draw(`rail.${w}`, [1, 1], 48, false, [], (p) => {
+export const track = (w: World, fast = false): Make => (v) => draw(`rail.${w}`, [1, 1], 48, false, [], (p) => {
   const m = v % 16 || 3;
   if (v > 15 || v === 0) pillar(p, w);
   const [xa, xb, ya, yb] = [m & 1, m & 2, m & 4, m & 8];
@@ -52,6 +52,15 @@ export const track = (w: World): Make => (v) => draw(`rail.${w}`, [1, 1], 48, fa
   if (alongX) span(p, w, "x", xa || !alongY ? -8 : -6, xb || !alongY ? 8 : 6);
   if (alongX && ya && !yb) span(p, w, "y", -8, -4);
   if (alongX && yb && !ya) span(p, w, "y", 4, 8);
+  if (fast) {
+    // White walls with a line of colour, so that it looks as quick as it is.
+    const line = [R.water[3], R.sakura[2], R.lamp[1], R.lamp[1]][w - 1];
+    for (let q = -8; q < 8; q++) for (const e of [-7, 7]) for (let h = -3; h < 4; h++) {
+      const c = h === 0 || h === 1 ? line : R.plaster[3];
+      if (alongX && (e < 0 ? !ya : !yb) && (alongY ? (q >= 0 ? xb : xa) : true)) p.dot(q, e, LIFT + h, c);
+      if (alongY && (e < 0 ? !xa : !xb) && (alongX ? (q >= 0 ? yb : ya) : true)) p.dot(e, q, LIFT + h, c);
+    }
+  }
   if (w === 4) {
     // A tube of glass holds the water out.
     const ribs = (axis: "x" | "y", from: number, to: number) => {
