@@ -16,7 +16,7 @@ await set({ panel: null, welcome: false, speed: 0 });
 await run("(t, g) => { t.city.guide = -1; Object.assign(t.city, { money: 1e8, rank: 6, disasters: false, eras: Array(5).fill(0) }); g.mayor.touch(); }");
 
 // The shelf.
-for (const [tab, key, least] of [["Zones", "job.1.", 12], ["Services", "care.1.", 11], ["Traffic", "air.1.", 8], ["Roads", "ground.bridge", 1], ["Traffic", "rail.1.fast", 1]]) {
+for (const [tab, key, least] of [["Zones", "job.1.", 12], ["Services", "care.1.", 11], ["Traffic", "air.1.", 8], ["Roads", "ground.bridge", 1], ["Traffic", "line.1.train", 1]]) {
   await set({ panel: "inventory" });
   await page.locator(`[id="tab-${tab}"]`).evaluate((b) => b.click());
   await wait(500);
@@ -42,7 +42,7 @@ const built = await run(`(t, g, s) => {
 }`);
 check("offices and airfields find a place", !built.why.length, built.why);
 
-// A bridge, over the water next to the shore, and fast track beside it.
+// A bridge, over the water next to the shore, and elevated track beside it.
 const sea = await run(`(t, g) => {
   const n = t.n, w = g.world, wet = (k) => w.mat[k] === w.mat[6 * n + 6] && !t.full[k];
   const mid = t.tileOf(t.objects.get([...t.city.lots.values()][0].id));
@@ -60,12 +60,12 @@ const sea = await run(`(t, g) => {
   const o = t.offerGround("ground.bridge", list, 1);
   const no = o.ok ? t.buy(t.name(o.deal)) : o.why;
   const laid = [];
-  for (const k of list) { const q = t.offerThing({ key: "rail.1.fast", variant: 0, facing: 0, x: k % n, y: Math.floor(k / n) + 3, mine: true }); laid.push(q.ok ? t.buy(t.name(q.deal)) : q.why); }
+  for (const k of list) { const q = t.offerThing({ key: "rail.1", variant: 0, facing: 0, x: k % n, y: Math.floor(k / n) + 3, mine: true }); laid.push(q.ok ? t.buy(t.name(q.deal)) : q.why); }
   t.stale = true; t.fresh();
   return { no, laid: laid.filter(Boolean), bridged: t.bridged, at: best.k + 6 };
 }`);
 check("a bridge crosses the water", !sea.no && sea.bridged >= 12, sea);
-check("fast track crosses the water", !sea.laid.length, sea.laid);
+check("elevated track crosses the water", !sea.laid.length, sea.laid);
 await run("(t, g) => g.mayor.touch()");
 await run("(t, g, s, at) => s.getState().send({ do: 'look', at })", sea.at);
 await set({ zoom: size === "laptop" ? 3 : 2 });
@@ -98,6 +98,15 @@ await wait(900);
 const book = page.locator("[data-sources] li");
 check("the money book names many sources", (await book.count()) >= 6, await book.allTextContents());
 check("people work outside the zones", await run("(t) => t.extra.staff > 20 && t.budget().jobs > 0"), await run("(t) => [t.extra, t.budget().jobs, t.pop]"));
+// Every kind of work has a tax of its own.
+check("a tax for everybody who earns", (await page.locator('input[id^="tax-"]').count()) === 13, await page.locator('input[id^="tax-"]').count());
+const had = await run("(t) => [t.city.rates['Offices and shops'], t.city.shopTax, t.budget().paths.find((q) => q.name === 'Offices and shops')?.sum]");
+await page.locator("#tax-offices-and-shops").evaluate((e) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, "14"); e.dispatchEvent(new Event("input", { bubbles: true })); });
+await wait(600);
+const has = await run("(t) => [t.city.rates['Offices and shops'], t.city.shopTax, t.budget().paths.find((q) => q.name === 'Offices and shops')?.sum]");
+check("the one for restaurants changes nothing else", has[0] === 14 && has[1] === had[1] && has[2] > had[2], [had, has]);
+await page.locator("#tax-offices-and-shops").scrollIntoViewIfNeeded();
+await shot("taxes");
 check("nothing in it is cut off", await page.locator("[data-sources]").evaluate((e) => { const p = e.parentElement; return p.scrollWidth <= p.clientWidth + 1; }));
 await shot("book");
 

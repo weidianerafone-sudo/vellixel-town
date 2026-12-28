@@ -1,6 +1,7 @@
 import { footprintOf } from "../art/registry";
 import { clamp } from "./life";
-import { TAX, Zone } from "./rules";
+import { LEVY_NAMES, TAX, Zone } from "./rules";
+import type { City } from "./state";
 import type { Town } from "./town";
 
 /**
@@ -16,18 +17,23 @@ export interface Unrest {
   heat: number;
   stage: number;
   /** Taxes on homes, shops and workshops that people are used to, and those they were last told about. */
-  used: [number, number, number];
-  told: [number, number, number];
+  used: number[];
+  told: number[];
   /** Day until which the people keep quiet, for they were heard. */
   quiet: number;
 }
-export const newUnrest = (): Unrest => ({ heat: 0, stage: 0, used: [TAX.start, TAX.start, TAX.start], told: [TAX.start, TAX.start, TAX.start], quiet: 0 });
+export const newUnrest = (): Unrest => ({ heat: 0, stage: 0, used: Array(5).fill(TAX.start), told: Array(5).fill(TAX.start), quiet: 0 });
 
-export const taxesOf = (t: Town): [number, number, number] => [t.city.tax, t.city.shopTax, t.city.workTax];
+/** On homes, shops, workshops and farms, and what the others pay on average. */
+export const ratesOf = (c: Pick<City, "tax" | "shopTax" | "workTax" | "rates">): number[] => {
+  const others = LEVY_NAMES.filter((q) => q !== "Farms");
+  return [c.tax, c.shopTax, c.workTax, c.rates.Farms, Math.round(others.reduce((s, q) => s + c.rates[q], 0) / others.length)];
+};
+export const taxesOf = (t: Town): number[] => ratesOf(t.city);
 /** How much more is taken than people are used to. Homes feel all of it, shops and workshops pass a part on. */
 export const stingOf = (t: Town): number => {
   const { used } = t.city.unrest;
-  return taxesOf(t).reduce((s, v, i) => s + Math.max(0, v - used[i]) * [1, 0.35, 0.35][i], 0);
+  return taxesOf(t).reduce((s, v, i) => s + Math.max(0, v - used[i]) * [1, 0.35, 0.25, 0.15, 0.35][i], 0);
 };
 /** Points of happiness that a rise takes from a home. The poor feel it most. */
 export const smart = (t: Town, tier: number): number => Math.min(14, stingOf(t) * (tier === 1 ? 1.2 : tier === 2 ? 1 : 0.8));
@@ -88,7 +94,7 @@ function answer(t: Town): void {
   // Coming back to what was usual is no gift and no insult.
   const known = d > 0 ? now[i] <= Math.max(u.used[i], TAX.start) : now[i] >= Math.min(u.used[i], TAX.start) + 2;
   for (const l of city.lots.values()) {
-    if (l.zone !== [Zone.Home, Zone.Shop, Zone.Work][i]) continue;
+    if (l.zone !== [Zone.Home, Zone.Shop, Zone.Work, Zone.Farm][i]) continue;
     if (d > 0 && !known) l.happy = clamp(l.happy - Math.min(12, d * (l.tier === 1 ? 1.5 : 1.2)), 0, 100);
     else if (d < 0) l.happy = clamp(l.happy + Math.min(8, -d * 1.2), 0, 100);
   }
@@ -97,12 +103,14 @@ function answer(t: Town): void {
     const text = [
       loud ? "The people are furious: the tax on homes went from {a}% to {b}%!" : "People grumble: the tax on homes went from {a}% to {b}%.",
       loud ? "The shopkeepers are furious: their tax went from {a}% to {b}%!" : "Shopkeepers grumble: their tax went from {a}% to {b}%.",
-      loud ? "Workshops and farms are furious: their tax went from {a}% to {b}%!" : "Workshops and farms grumble: their tax went from {a}% to {b}%.",
+      loud ? "The workshops are furious: their tax went from {a}% to {b}%!" : "The workshops grumble: their tax went from {a}% to {b}%.",
+      loud ? "The farmers are furious: their tax went from {a}% to {b}%!" : "The farmers grumble: their tax went from {a}% to {b}%.",
+      loud ? "Offices, restaurants and guests are furious: they pay {b}% now, and it was {a}%!" : "Offices, restaurants and guests grumble: they pay {b}% now, and it was {a}%.",
     ][i];
     t.news.push({ kind: loud ? "bad" : "info", text, with: with_ });
-    u.heat = Math.min(100, u.heat + d * [2.4, 1, 1][i]);
+    u.heat = Math.min(100, u.heat + d * [2.4, 1, 1, 1, 1][i]);
   } else if (d < 0) {
-    t.news.push({ kind: "good", text: ["The people cheer: the tax on homes fell from {a}% to {b}%.", "The shopkeepers cheer: their tax fell from {a}% to {b}%.", "Workshops and farms cheer: their tax fell from {a}% to {b}%."][i], with: with_ });
+    t.news.push({ kind: "good", text: ["The people cheer: the tax on homes fell from {a}% to {b}%.", "The shopkeepers cheer: their tax fell from {a}% to {b}%.", "The workshops cheer: their tax fell from {a}% to {b}%.", "The farmers cheer: their tax fell from {a}% to {b}%.", "Offices, restaurants and guests cheer: they pay {b}% now, and it was {a}%."][i], with: with_ });
     u.heat = Math.max(0, u.heat + d * 2);
   }
 }
@@ -174,7 +182,7 @@ export function hear(t: Town): void {
   const u = t.city.unrest;
   u.heat = Math.max(0, u.heat - 45);
   u.quiet = t.city.day + 45;
-  u.used = u.used.map((v, i) => v + Math.max(0, taxesOf(t)[i] - v) * 0.6) as Unrest["used"];
+  u.used = u.used.map((v, i) => v + Math.max(0, taxesOf(t)[i] - v) * 0.6);
   for (const l of t.city.lots.values()) if (l.zone === Zone.Home) l.happy = Math.min(100, l.happy + 6);
 }
 
@@ -184,7 +192,7 @@ export const unrestView = (t: Town): UnrestView => ({ heat: Math.round(t.city.un
 export function unpackUnrest(d: unknown, num: (v: unknown, lo: number, hi: number, whole?: boolean) => number, taxes: number[]): Unrest {
   const v = d as Partial<Unrest> | undefined;
   // Older towns are used to the tax they have.
-  const three = (q: unknown) => taxes.map((x, i) => num((q as number[] | undefined)?.[i] ?? x, 0, 100)) as [number, number, number];
+  const three = (q: unknown) => taxes.map((x, i) => num((q as number[] | undefined)?.[i] ?? x, 0, 100));
   if (!v || typeof v !== "object") return { ...newUnrest(), used: three(null), told: three(null) };
   return { heat: num(v.heat ?? 0, 0, 100), stage: num(v.stage ?? 0, 0, 4, true), used: three(v.used), told: three(v.told), quiet: num(v.quiet ?? 0, 0, 1e7) };
 }

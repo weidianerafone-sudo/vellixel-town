@@ -1,4 +1,4 @@
-import { LOANS, RANKS, TAX, Zone } from "../../city/rules";
+import { LEVY_NAMES, LOANS, RANKS, TAX, Zone, type Levy } from "../../city/rules";
 import type { Books, Report } from "../../city/state";
 import { number, tr } from "../../i18n";
 import { useIsland, type TownView } from "../../state/store";
@@ -55,7 +55,7 @@ const BRAKES = {
   rice: "There is too little to eat. Lay out more paddies or fields.",
 } as const;
 
-const TAXES: [Zone, string][] = [[Zone.Home, "Homes"], [Zone.Shop, "Shops"], [Zone.Work, "Workshops and farms"]];
+const TAXES: [Zone, string][] = [[Zone.Home, "Homes"], [Zone.Shop, "Shops"], [Zone.Work, "Workshops"]];
 
 /** Taxes, what came in and went out, loans, festivals and the way out of debt. */
 export default function MoneyBook({ town }: { town: TownView }) {
@@ -68,7 +68,17 @@ export default function MoneyBook({ town }: { town: TownView }) {
     );
   const recent = reports.slice(-12);
   const top = Math.max(1, ...recent.map((r) => Math.abs(incomeOf(r))));
-  const high = Math.max(...town.taxes);
+  const all = [...town.taxes, ...LEVY_NAMES.map((q) => town.rates[q])];
+  const high = Math.max(...all);
+  const mean = Math.round(all.reduce((s, v) => s + v, 0) / all.length);
+  const brings = (q: Levy) => (q === "Farms" ? budget.farms : q === "Harbours, tolls and visitors" ? budget.trade : (budget.paths.find((p) => p.name === q)?.sum ?? 0));
+  const slider = (id: string, name: string, value: number, sum: number | null, on: { zone?: Zone; levy?: Levy }) => (
+    <div key={id} className={t.tax}>
+      <label htmlFor={`tax-${id}`}>{tr(name)}{sum !== null && <small>+{number(sum)}</small>}</label>
+      <input id={`tax-${id}`} type="range" min={0} max={TAX.most} step={1} value={value} aria-valuetext={`${value}%`} onPointerUp={() => send({ do: "tax", to: value, ...on })} onChange={(e) => send({ do: "tax", to: Number(e.target.value), ...on })} />
+      <output htmlFor={`tax-${id}`}>{value}%</output>
+    </div>
+  );
   return (
     <section className={`${css.panel} ${css.menu}`} aria-label={tr("Money book")}>
       <PanelHead title={tr("Money book")} />
@@ -93,17 +103,15 @@ export default function MoneyBook({ town }: { town: TownView }) {
       <Sources town={town} />
       <div>
         <h3 className={css.aside}>{tr("Tax")}</h3>
-        {TAXES.map(([zone, name], i) => (
-          <div key={zone} className={t.tax}>
-            <label htmlFor={`tax-${zone}`}>{tr(name)}</label>
-            <input id={`tax-${zone}`} type="range" min={0} max={TAX.most} step={1} value={town.taxes[i]} aria-valuetext={`${town.taxes[i]}%`} onPointerUp={() => send({ do: "tax", to: town.taxes[i], zone })} onChange={(e) => send({ do: "tax", to: Number(e.target.value), zone })} />
-            <output htmlFor={`tax-${zone}`}>{town.taxes[i]}%</output>
-          </div>
-        ))}
+        <p className={css.aside}>{tr("Everybody who earns money has a tax of their own. Beside each name is what it brings in a week.")}</p>
+        {slider("all", "Everything at once", mean, null, {})}
+        {TAXES.map(([zone, name], i) => slider(String(zone), name, town.taxes[i], [budget.homes, budget.shops, budget.works][i], { zone }))}
+        {LEVY_NAMES.map((q) => slider(q.replace(/\W+/g, "-").toLowerCase(), q, town.rates[q], brings(q), { levy: q }))}
+        {high > 15 && <p className={t.sting} data-away="">{tr("Above 15% customers and guests stay away, so a higher tax can bring less money.")}</p>}
         {town.unrest.pop && town.taxes.some((v, i) => v >= town.unrest.used[i] + 2) && (
           <p className={t.sting} data-sting="">{tr("People are used to {a}% on homes, {b}% on shops and {c}% on workshops. They will be angry about more, until they get used to it.", { a: town.unrest.used[0], b: town.unrest.used[1], c: town.unrest.used[2] })}</p>
         )}
-        <p className={css.aside}>{tr(high > 15 ? "Very high: many people will be unhappy or stay away." : high > TAX.start ? "High: homes are a little less happy, and fewer shops open." : Math.min(...town.taxes) < TAX.start ? "Low: people are happier, but less money comes in." : "Normal: nobody complains.")}</p>
+        <p className={css.aside}>{tr(high > 15 ? "Very high: many people will be unhappy or stay away." : high > TAX.start ? "High: homes are a little less happy, and fewer shops open." : Math.min(...all) < TAX.start ? "Low: people are happier, but less money comes in." : "Normal: nobody complains.")}</p>
       </div>
       <table className={t.book}>
         <thead><tr><td /><th scope="col">{tr("Last week")}</th><th scope="col">{tr("Now")}</th></tr></thead>

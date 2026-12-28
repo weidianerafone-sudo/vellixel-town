@@ -20,7 +20,7 @@ const TIPS = [
   "Bell towers keep a small fire from becoming a large one.",
   "The maps panel shows which homes a service does not reach.",
   "Missions bring gifts from the lord.",
-  "Three taxes: homes, shops, and workshops with farms.",
+  "Offices, restaurants, boats and guests each have a tax of their own.",
   "Merchants and nobles want schools, doctors and clean streets.",
   "A corner post makes a crossing pass twice as many people.",
   "Palanquins, boats and trams take trips off crowded roads.",

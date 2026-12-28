@@ -6,11 +6,11 @@ import { newHeaven, unpackHeaven, type Heaven } from "./heaven";
 import type { World } from "../world/types";
 import { COUNTRIES, EXPORTS, KINS, MOST_REP, newGate, ORDERS, STOCK, WARES, WAYS, type Gate, type Good, type Land as Place, type Sister, type Way } from "./realm";
 import { unpackEras } from "./eras";
-import { newUnrest, unpackUnrest, type Unrest } from "./unrest";
+import { newUnrest, unpackUnrest, type Unrest, ratesOf } from "./unrest";
 import { newFavours, unpackFavours, type Favours } from "./favours";
 import { newLife, packLife, unpackLife, type Life, type LifeData } from "./life";
 import { newTale, packTale, unpackTale, type Tale, type TaleData } from "./story";
-import { DECREES, LOANS, RANKS, START_MONEY, TAX, TIERS, Zone, type Decree, type Land, type Level } from "./rules";
+import { DECREES, LEVIES, LEVY_NAMES, LOANS, RANKS, START_MONEY, TAX, TIERS, Zone, type Decree, type Land, type Level, type Levy } from "./rules";
 
 /** A building that grew by itself. */
 export interface Lot {
@@ -91,9 +91,11 @@ export interface City {
   day: number;
   /** On homes. */
   tax: number;
-  /** On shops, and on workshops and farms. */
+  /** On shops, and on workshops. */
   shopTax: number;
   workTax: number;
+  /** On everything else that earns money. */
+  rates: Record<Levy, number>;
   /** Money borrowed: which loan, and the months left to pay. */
   loans: { id: number; left: number }[];
   decrees: Set<Decree["id"]>;
@@ -159,7 +161,7 @@ export interface City {
 }
 
 export const newCity = (size: number, seed: number): City => ({
-  money: START_MONEY, day: 0, tax: TAX.start, shopTax: TAX.start, workTax: TAX.start, loans: [], decrees: new Set(), names: new Map(), rank: 0, seed: seed >>> 0, zones: new Uint8Array(size * size), lots: new Map(), grades: new Map(), closed: new Set(),
+  money: START_MONEY, day: 0, tax: TAX.start, shopTax: TAX.start, workTax: TAX.start, rates: Object.fromEntries(LEVY_NAMES.map((q) => [q, TAX.start])) as Record<Levy, number>, loans: [], decrees: new Set(), names: new Map(), rank: 0, seed: seed >>> 0, zones: new Uint8Array(size * size), lots: new Map(), grades: new Map(), closed: new Set(),
   rice: 60, events: [], disasters: true, calm: 14, feast: -12, lord: -12, shame: 0, guide: 0, reports: [], won: false, quests: new Set(), lessons: new Set(), lesson: null, lessonAt: 0, sandbox: false, place: "home", sisters: [], links: {}, gate: newGate(), tale: newTale(), heaven: newHeaven(), market: newMarket(), circle: [], annals: newAnnals(), abyss: newAbyss(), life: newLife(), favours: newFavours(), unrest: newUnrest(), eras: [], keeps: new Set(), finds: new Set(),
 });
 
@@ -181,6 +183,7 @@ export interface CityData {
   won: boolean;
   /** These five are not in older towns. */
   taxes?: [shop: number, work: number];
+  rates?: Partial<Record<Levy, number>>;
   loans?: [id: number, left: number][];
   decrees?: string[];
   names?: [place: number, name: string][];
@@ -229,7 +232,7 @@ export function packCity(world: World, c: City): CityData {
   }
   const { day, tax, rank, seed, disasters, calm, feast, shame, guide, won } = c;
   return {
-    version: 1, day, lord: c.lord, tax, rank, seed, disasters, calm, feast, shame, guide, won, quests: [...c.quests], lessons: [...c.lessons], ...(c.lesson ? { lesson: [c.lesson, c.lessonAt] as [string, number] } : {}), taxes: [c.shopTax, c.workTax], loans: c.loans.map((l) => [l.id, l.left]), decrees: [...c.decrees],
+    version: 1, day, lord: c.lord, tax, rank, seed, disasters, calm, feast, shame, guide, won, quests: [...c.quests], lessons: [...c.lessons], ...(c.lesson ? { lesson: [c.lesson, c.lessonAt] as [string, number] } : {}), taxes: [c.shopTax, c.workTax], rates: { ...c.rates }, loans: c.loans.map((l) => [l.id, l.left]), decrees: [...c.decrees],
     names: [...c.names].filter(([id]) => place.has(id)).map(([id, n]) => [place.get(id)!, n]), kept: [...c.lots.values()].filter((l) => l.keep && place.has(l.id)).map((l) => place.get(l.id)!),
     sandbox: c.sandbox, place: c.place, sisters: c.sisters.map((s) => ({ ...s, net: tenth(s.net) })), links: structuredClone(c.links) as Record<string, Way[]>, gate: structuredClone(c.gate), tale: packTale(c.tale),
     life: packLife(c.life, place), eras: [...c.eras], finds: [...c.finds], keeps: [...c.keeps], market: packMarket(c.market), circle: [...c.circle], unrest: structuredClone(c.unrest), annals: structuredClone(c.annals), heaven: structuredClone(c.heaven), abyss: { ...structuredClone(c.abyss), pearls: tenth(c.abyss.pearls) }, favours: { ...structuredClone(c.favours), list: c.favours.list.filter((f) => place.has(f.lot)).map((f) => ({ ...f, lot: place.get(f.lot)! })) },
@@ -267,6 +270,7 @@ export function unpackCity(data: unknown, size: number, places: (number | undefi
   c.tax = num(d.tax, 0, TAX.most, true);
   [c.shopTax, c.workTax] = [c.tax, c.tax];
   if (d.taxes !== undefined) [c.shopTax, c.workTax] = [num(d.taxes?.[0], 0, TAX.most, true), num(d.taxes?.[1], 0, TAX.most, true)];
+  for (const q of LEVY_NAMES) c.rates[q] = num(d.rates?.[q] ?? (LEVIES[q] ? (LEVIES[q] === "shop" ? c.shopTax : c.workTax) : TAX.start), 0, TAX.most, true);
   for (const l of list<[number, number]>(d.loans ?? [], LOANS.length)) c.loans.push({ id: num(l?.[0], 0, LOANS.length - 1, true), left: num(l?.[1], 1, 1000, true) });
   for (const q of list<string>(d.decrees ?? [], 50)) if (DECREES.some((x) => x.id === q)) c.decrees.add(q as Decree["id"]);
   c.rank = num(d.rank, 0, RANKS.length - 1, true);
@@ -305,7 +309,7 @@ export function unpackCity(data: unknown, size: number, places: (number | undefi
   }
   if (d.tale !== undefined) c.tale = unpackTale(d.tale ?? {}, num);
   c.life = unpackLife(d.life, places, num);
-  c.unrest = unpackUnrest(d.unrest, num, [c.tax, c.shopTax, c.workTax]);
+  c.unrest = unpackUnrest(d.unrest, num, ratesOf(c));
   c.favours = unpackFavours(d.favours, places, num, size * size);
   Object.assign(c, unpackEras(d.eras, d.finds, num));
   c.heaven = unpackHeaven(d.heaven, num, size * size);

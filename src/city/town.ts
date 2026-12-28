@@ -11,7 +11,7 @@ import { shiftOf } from "../world/generate";
 import { spunFrom } from "../world/spin";
 import { isWet, Mat, type Placed, type World } from "../world/types";
 import { boost, gradeOf, reachOf, shareOf, upkeepAt } from "./upgrades";
-import { CATCH, workOf, capOfKey, charm, cityItem, CROP, CROSSING, DAYS, WEEK, LEAST, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, YARD, WORKERS, WORK_SHARE, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Need, type Tier } from "./rules";
+import { CATCH, workOf, capOfKey, charm, cityItem, CROP, CROSSING, DAYS, WEEK, LEAST, DECREE_SLOTS, DECREES, DIRT, DIRT_RANGE, FARM_FOOD, FIRST_MONTH, FISH_FOOD, LEVY_NAMES, LOANS, NEED_NAME, NEEDS, RANKS, RICE, ROAD, ROAD_REACH, SERVICES, SHOP_SHARE, TAX, tiersOf, TOLL, TRACK, TRADE, VISITS, YARD, WORKERS, WORK_SHARE, yieldOf, Zone, ZONE_PRICE, ZONES, zoneOf, type CityItem, type Decree, type Land, type Level, type Levy, type Need, type Tier } from "./rules";
 import { remember, reward } from "./annals";
 import { active, circlePay, lift, serve } from "./circle";
 import { labour, storeOf } from "./market";
@@ -27,7 +27,7 @@ import { KINS, ORE, WAYS, drawOf } from "./realm";
 import { flowOf, tradeOf, type Flow } from "./mana";
 import { realmOf } from "../joy/goods";
 import { progress, tellOf, tendFavours } from "./favours";
-import { causesOf, simmer, smart, willing } from "./unrest";
+import { causesOf, ratesOf, simmer, smart, willing } from "./unrest";
 import { facesOf, itemFor, lacking, wishOf } from "./wishes";
 import { gloom, live, skill, type Errand } from "./life";
 import { GUIDE, QUESTS, type Quest } from "./guide";
@@ -1264,13 +1264,16 @@ export class Town {
     return this.world.objects.reduce((c, o) => c + (o.key === key ? 1 : 0), 0);
   }
 
-  /** Sets the tax of one zone, or of all. */
-  setTax(v: number, zone?: Zone): void {
+  /** Sets the tax of one zone or of one kind of work, or all of them. */
+  setTax(v: number, on?: Zone | Levy): void {
     const { city } = this;
     const to = clamp(Math.round(v), 0, TAX.most);
+    if (typeof on === "string") return void (city.rates[on] = to);
+    const zone = on;
     if (!zone || zone === Zone.Home) city.tax = to;
     if (!zone || zone === Zone.Shop) city.shopTax = to;
     if (!zone || zone === Zone.Work) city.workTax = to;
+    for (const q of LEVY_NAMES) if (!zone || (zone === Zone.Farm && q === "Farms")) city.rates[q] = to;
   }
 
   borrow(id: number): string | null {
@@ -1743,6 +1746,8 @@ export class Town {
     // A little more is borne, much more drives people away.
     h -= over > 0 ? over * 2.2 + over * over * 0.18 : over * 1.6;
     h -= smart(this, l.tier);
+    // Cheap meals, rides and evenings out please everybody.
+    h += Math.max(0, TAX.start - ratesOf(city)[4]) * 0.5;
     h -= Math.min(22, (this.crowdOf.get(l.id) ?? 0) * 30);
     if (this.hasEvent("festival")) h += 9;
     if (guestsIn(this)) h += 4;
@@ -1828,7 +1833,7 @@ export class Town {
       clamp((pop * SHOP_SHARE + 2.5 - shop) / (3 + pop * 0.03) - tax(city.shopTax), -1, 1),
       clamp((pop * WORK_SHARE + 3 - work - farm * 0.5 - other * 0.35) / (4 + pop * 0.035) - tax(city.workTax), -1, 1),
       // Farms are wanted while food is short and there are hands to work them.
-      pop < 12 ? 0 : clamp(Math.min((pop * 1.2 - usual) / (8 + pop * 0.1), (workers - (shop + work + farm) * 0.8) / (4 + workers * 0.1) + 0.4) - tax(city.workTax), -1, 1),
+      pop < 12 ? 0 : clamp(Math.min((pop * 1.2 - usual) / (8 + pop * 0.1), (workers - (shop + work + farm) * 0.8) / (4 + workers * 0.1) + 0.4) - tax(city.rates.Farms), -1, 1),
     ];
   }
 
@@ -2167,7 +2172,7 @@ export class Town {
       const t = l.pop * this.tiers[l.zone][l.tier - 1].tax;
       if (l.zone === Zone.Home) b.homes += t * home * homeTax(this) * calm[0];
       else if (l.zone === Zone.Shop) b.shops += t * calm[1] * shop * market * clever * (l.tier > 2 ? lift : 1);
-      else if (l.zone === Zone.Farm) b.farms += t * calm[1] * work * farmTax(this);
+      else if (l.zone === Zone.Farm) b.farms += t * calm[1] * (city.rates.Farms / TAX.start) * farmTax(this);
       else b.works += t * calm[1] * work * craft * clever * (l.tier > 2 ? lift : 1);
     }
     const paths = new Map<string, { people: number; sum: number }>();
@@ -2175,7 +2180,7 @@ export class Town {
       const o = this.objects.get(id);
       const job = o && workOf(o.key);
       if (!job) continue;
-      const sum = n * job.pay * calm[1] * (job.shop ? shop : work) * clever * (job.shop ? market : 1);
+      const sum = n * job.pay * calm[1] * yieldOf(city.rates[job.group]) * clever * (job.shop ? market : 1);
       b.jobs += sum;
       const p = paths.get(job.group) ?? { people: 0, sum: 0 };
       paths.set(job.group, { people: p.people + n, sum: p.sum + sum });
@@ -2200,6 +2205,7 @@ export class Town {
     // Festivals, good meals and fast couriers bring guests, who spend money.
     b.trade += (this.pop * 0.22 * guestsOf(this.world, city.day)) / 100;
     for (const [k, more] of this.tolls) if (k >= 0) b.trade += Math.min(TOLL.most, this.load[k] * TOLL.each) * more;
+    b.trade *= yieldOf(city.rates["Harbours, tolls and visitors"]);
     b.gate = tradeOf(this).net;
     for (const q of city.sisters) {
       // Every way starts at the home island, so two towns abroad only trade through it.

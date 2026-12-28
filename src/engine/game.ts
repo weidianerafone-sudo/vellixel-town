@@ -1368,7 +1368,7 @@ export class Game implements Stage {
     for (let i = 0; i < 6 && lots.length; i++) {
       const [l] = lots.splice(Math.floor(Math.random() * lots.length), 1);
       const a = this.actors.get(l.id)!;
-      const sum = Math.round(l.pop * town.tiers[l.zone][l.tier - 1].tax * ((l.zone === Zone.Home ? town.city.tax : l.zone === Zone.Shop ? town.city.shopTax : town.city.workTax) / 10));
+      const sum = Math.round(l.pop * town.tiers[l.zone][l.tier - 1].tax * ((l.zone === Zone.Home ? town.city.tax : l.zone === Zone.Shop ? town.city.shopTax : l.zone === Zone.Farm ? town.city.rates.Farms : town.city.workTax) / 10));
       if (sum > 0) this.notes.add(`+${number(sum)}`, "gain", a.x, a.y - a.lift - 10);
     }
   }

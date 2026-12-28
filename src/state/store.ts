@@ -23,7 +23,7 @@ import type { JoyView } from "../engine/fair";
 import type { Court, HeavenView, Sign } from "../city/heaven";
 import type { LifeView } from "../city/life";
 import type { Mood } from "../city/voices";
-import type { Decree, Need, Zone } from "../city/rules";
+import type { Decree, Levy, Need, Zone } from "../city/rules";
 import type { ZoneFacts } from "../city/zones";
 import type { Upgrade } from "../city/upgrades";
 import type { Plain } from "../world/plain";
@@ -87,6 +87,7 @@ export interface TownView {
   disasters: boolean;
   /** On homes, shops and workshops. */
   taxes: [number, number, number];
+  rates: Record<Levy, number>;
   loans: { id: number; left: number; rest: number }[];
   decrees: Decree["id"][];
   decreeSlots: number;
@@ -143,7 +144,7 @@ export type Command =
   | { do: "clear"; what: "mine" | "all" }
   | { do: "flatten"; what: Plain }
   | { do: "open"; island: Snapshot | null; mode?: Mode; terrain?: Terrain; /** The same island from another device: the view stays where it is. */ stay?: boolean; then?: (error?: string) => void }
-  | { do: "tax"; to: number; zone?: Zone }
+  | { do: "tax"; to: number; zone?: Zone; levy?: Levy }
   | { do: "advance" }
   | { do: "borrow" | "repay"; id: number }
   | { do: "decree"; id: Decree["id"] }

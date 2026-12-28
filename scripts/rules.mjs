@@ -1182,7 +1182,7 @@ test("a line joins all its stops in one go, cuts corners and stands on few pilla
   const R = await import(src("world/rails"));
   const { lineOf, layLine } = await import(src("world/route"));
   const { Mat } = await import(src("world/types"));
-  for (const kind of ["train", "fast", "ground"]) {
+  for (const kind of ["train", "ground"]) {
     const world = makeIsland();
     const n = world.size;
     world.mat.fill(Mat.Grass);
@@ -1201,6 +1201,28 @@ test("a line joins all its stops in one go, cuts corners and stands on few pilla
     assert.equal(seen.size, tracks.size, `${kind}: in one piece`);
     assert.ok(tracks.size < 140, `${kind}: ${tracks.size} tiles`);
   }
+});
+
+test("every kind of work has a tax of its own, and older towns keep what they had", async () => {
+  const { LEVY_NAMES, yieldOf, CITY_ITEMS, cityItem } = await import(src("city/rules"));
+  const { town } = { town: begin() };
+  settle(town);
+  town.city.shopTax = 12;
+  town.city.workTax = 8;
+  town.setTax(17, "Restaurants");
+  assert.deepEqual([town.city.rates.Restaurants, town.city.rates.Farms, town.city.shopTax], [17, 10, 12]);
+  const file = JSON.parse(JSON.stringify(pack(town.world)));
+  assert.equal(unpack(file).city.rates.Restaurants, 17);
+  delete file.city.rates;
+  const old = unpack(file).city.rates;
+  assert.deepEqual([old.Restaurants, old.Farms, old["Harbours, tolls and visitors"]], [12, 8, 10]);
+  file.city.rates = { Restaurants: 9e9, Farms: "x" };
+  assert.doesNotThrow(() => { try { const r = unpack(file).city.rates; assert.ok(r.Restaurants <= 25); } catch (e) { if (e.name === "AssertionError") throw e; } });
+  town.setTax(6);
+  assert.ok(LEVY_NAMES.every((q) => town.city.rates[q] === 6) && town.city.tax === 6);
+  assert.equal(yieldOf(10), 1);
+  assert.ok(yieldOf(15) > yieldOf(10) && yieldOf(25) < yieldOf(15) && yieldOf(0) === 0);
+  assert.ok(!CITY_ITEMS.some((i) => /^line\.\d\.fast$/.test(i.id)) && cityItem("rail.1.fast").old, "the fast train is off the shelves");
 });
 
 test("a card shows what will stand there in this age, and a dirt road stays one", async () => {

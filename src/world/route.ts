@@ -6,15 +6,15 @@ import { isWay, isWet, type Placed, type World } from "./types";
 
 /** Whole lines in one go: the player says where they stop, and the way in between is found here. */
 
-export type LineKind = "train" | "fast" | "ground" | "bus" | "plane";
+export type LineKind = "train" | "ground" | "bus" | "plane";
 export interface Line { kind: LineKind; realm: number }
-const LINE = /^line\.([1-4])\.(train|fast|ground|bus|plane)$/;
+const LINE = /^line\.([1-4])\.(train|ground|bus|plane)$/;
 export const lineOf = (id: string | null | undefined): Line | null => {
   const m = LINE.exec(id ?? "");
   return m ? { realm: Number(m[1]), kind: m[2] as LineKind } : null;
 };
 /** What stands at each stop, and what lies in between. */
-export const stopOf = ({ kind, realm }: Line) => `${{ train: "transit", fast: "transit", ground: "transit", bus: "transit", plane: "air" }[kind]}.${realm}.${{ train: "station", fast: "station", ground: "halt", bus: "shelter", plane: "strip" }[kind]}` as SpriteKey;
+export const stopOf = ({ kind, realm }: Line) => `${{ train: "transit", ground: "transit", bus: "transit", plane: "air" }[kind]}.${realm}.${{ train: "station", ground: "halt", bus: "shelter", plane: "strip" }[kind]}` as SpriteKey;
 export const trackOf = ({ kind, realm }: Line) => (kind === "bus" || kind === "plane" ? null : (`rail.${realm}${kind === "train" ? "" : `.${kind}`}` as SpriteKey));
 
 type Spot = Omit<Placed, "id">;

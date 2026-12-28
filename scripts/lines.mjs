@@ -16,6 +16,17 @@ await opened(page);
 await set({ panel: null, welcome: false, speed: 0 });
 await run("(t, g) => { t.city.guide = -1; t.city.lesson = null; Object.assign(t.city, { money: 1e8, rank: 6, disasters: false, eras: [0, 0] }); g.mayor.touch(); }");
 
+// Nothing of a later age can be taken early, and the fast train is gone.
+await run("(t, g) => { t.city.eras = [0]; g.mayor.touch(); }");
+await set({ panel: "inventory" });
+await page.locator('[id="tab-Traffic"]').evaluate((b) => b.click());
+await wait(500);
+await page.locator('#cards [data-item="line.1.plane"]').evaluate((b) => b.click());
+check("the airline waits for Showa", (await run("(t, g, s) => s.getState().item")) !== "line.1.plane" && /Showa/.test(await page.locator('#cards [data-item="line.1.plane"]').textContent()));
+check("no fast train on the shelf", (await page.locator('#cards [data-item$=".fast"]').count()) === 0);
+await run("(t, g) => { t.city.eras = [0, 0]; g.mayor.touch(); }");
+await set({ panel: null, item: null });
+
 // Free meadows, the farther apart the better, around the middle of the town.
 const meadow = (key, count, gap) => run(`(t, g, s, [key, count, gap]) => {
   const near = t.tileOf(t.objects.get([...t.city.lots.values()][0].id)), n = t.n, out = [];
@@ -63,8 +74,8 @@ const take = async (tab, id) => {
 await set({ zoom: size === "laptop" ? 2 : 1 });
 
 const count = (test) => run("(t, g, s, q) => g.world.objects.filter((o) => new RegExp(q).test(o.key)).length", test);
-for (const [kind, key, stops, gap] of [["fast", "transit.1.station", 3, 18], ["ground", "transit.1.halt", 2, 16], ["bus", "transit.1.shelter", 3, 20], ["plane", "air.1.strip", 2, 16]]) {
-  if (part && (part === "trains") !== (kind === "fast" || kind === "ground")) continue;
+for (const [kind, key, stops, gap] of [["train", "transit.1.station", 3, 18], ["ground", "transit.1.halt", 2, 16], ["bus", "transit.1.shelter", 3, 20], ["plane", "air.1.strip", 2, 16]]) {
+  if (part && (part === "trains") !== (kind === "train" || kind === "ground")) continue;
   const places = await meadow(key, stops, gap);
   const before = await count(`^${key}$`);
   await take("Traffic", `line.1.${kind}`);
@@ -96,24 +107,24 @@ for (const [kind, key, stops, gap] of [["fast", "transit.1.station", 3, 18], ["g
     await wait(700);
     check("and redo brings it back", (await count(`^${key}$`)) === before + stops);
   }
-  if (kind === "fast" || kind === "ground") {
+  if (kind === "train" || kind === "ground") {
     await set({ speed: 1 });
     await until("(t, g, s, n) => g.parade.nets.some((q) => q.stations.length >= n)", stops, 8000);
     const l = await run(`(t, g, s, low) => {
-      const tiles = g.world.objects.filter((o) => (low ? /^rail\\.1\\.ground$/ : /^rail\\.1\\.fast$/).test(o.key)).map((o) => ({ v: g.lookFor(o).variant }));
+      const tiles = g.world.objects.filter((o) => (low ? /^rail\\.1\\.ground$/ : /^rail\\.1$/).test(o.key)).map((o) => ({ v: g.lookFor(o).variant }));
       const nets = g.parade.nets.map((q) => q.stations.length);
       return { tiles: tiles.length, pillars: tiles.filter((q) => q.v > 15).length, slant: tiles.filter((q) => [5, 6, 9, 10].includes(q.v % 16)).length, nets };
     }`, kind === "ground");
     check(`${kind}: one line joins all stops`, l.nets.some((q) => q >= stops), l);
-    if (kind === "fast") check("pillars stand far apart", l.pillars <= l.tiles / 7 + stops * 2, l);
+    if (kind === "train") check("pillars stand far apart", l.pillars <= l.tiles / 7 + stops * 2, l);
     check(`${kind}: the line cuts corners`, l.slant > 0, l);
   }
   if (kind !== "plane") {
     // Trains only crawl without enough power.
-    if (kind === "fast") await run("(t, g) => { const near = t.tileOf(t.objects.get([...t.city.lots.values()][0].id)); const q = t.siteFor('grid.1.plant', near); const o = q && t.offerThing({ key: 'grid.1.plant', variant: 0, facing: q.facing, x: q.x, y: q.y, mine: true }); if (o?.ok) t.buy(t.name(o.deal)); for (const [i, key] of ['grid.1.mast', 'grid.1.mast', 'grid.1.mast'].entries()) { const m = t.siteFor(key, near); const d = m && t.offerThing({ key, variant: 0, facing: 0, x: m.x, y: m.y, mine: true }); if (d?.ok) t.buy(t.name(d.deal)); } t.stale = true; t.fresh(); g.mayor.touch(); }");
+    if (kind === "train") await run("(t, g) => { const near = t.tileOf(t.objects.get([...t.city.lots.values()][0].id)); const q = t.siteFor('grid.1.plant', near); const o = q && t.offerThing({ key: 'grid.1.plant', variant: 0, facing: q.facing, x: q.x, y: q.y, mine: true }); if (o?.ok) t.buy(t.name(o.deal)); for (const [i, key] of ['grid.1.mast', 'grid.1.mast', 'grid.1.mast'].entries()) { const m = t.siteFor(key, near); const d = m && t.offerThing({ key, variant: 0, facing: 0, x: m.x, y: m.y, mine: true }); if (d?.ok) t.buy(t.name(d.deal)); } t.stale = true; t.fresh(); g.mayor.touch(); }");
     await run("(t, g, s, [x, y]) => s.getState().send({ do: 'look', at: y * t.n + x })", places[1]);
     await set({ speed: 1 });
-    if (kind === "fast") check("with a plant and masts the trains run at full speed", !(await run("(t) => t.dim")), await run("(t) => t.flow.grid"));
+    if (kind === "train") check("with a plant and masts the trains run at full speed", !(await run("(t) => t.dim")), await run("(t) => t.flow.grid"));
     const [what, ok] = kind === "bus" ? ["buses run", await until("(t, g) => g.parade.lines.length > 0")] : ["people walk down from the train", await until("(t, g) => g.parade.all.some((p) => p.gait === 'steps' && p.t >= 0 && p.i > 0)", null, 45000)];
     check(`${kind}: ${what}`, ok, await run("(t, g) => [g.parade.trains.length, g.parade.all.filter((p) => p.gait === 'steps').length]"));
     await set({ zoom: size === "laptop" ? 3 : 2 });

@@ -368,7 +368,7 @@ export function stateOf(t: Town, id: number): { text: string; with?: Record<stri
     const ill = Math.round(life.ill.get(id) ?? 0);
     if (ill) out.push({ text: "{n} people are ill at home", with: { n: ill }, bad: true });
     out.push({ text: "Work for {p}% of those who seek it", with: { p: Math.round(t.jobOf(id) * 100) } });
-  } else if (l.pop >= 0.5) out.push({ text: "Each worker earns {n} mon a week. The town gets {t} mon of tax from here.", with: { n: wage(t, l), t: Math.round(l.pop * t.tiers[l.zone][l.tier - 1].tax * (l.zone === Zone.Shop ? t.city.shopTax : t.city.workTax) / 10) } });
+  } else if (l.pop >= 0.5) out.push({ text: "Each worker earns {n} mon a week. The town gets {t} mon of tax from here.", with: { n: wage(t, l), t: Math.round(l.pop * t.tiers[l.zone][l.tier - 1].tax * (l.zone === Zone.Shop ? t.city.shopTax : l.zone === Zone.Farm ? t.city.rates.Farms : t.city.workTax) / 10) } });
   const trash = Math.round(life.trash.get(id) ?? 0);
   if (trash > 5) out.push({ text: "Rubbish at the door: {p}%", with: { p: trash }, bad: trash > 45 });
   return out;

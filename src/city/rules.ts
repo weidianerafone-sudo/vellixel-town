@@ -207,7 +207,7 @@ for (const w of [1, 2, 3, 4] as const)
   }
 
 /** Workplaces that are built for the work itself. */
-export const PLACES: Record<string, { n: number; pay: number; price: number; upkeep: number; rank: number; shop?: true; group?: string; about: string }> = {
+export const PLACES: Record<string, { n: number; pay: number; price: number; upkeep: number; rank: number; shop?: true; group?: Levy; about: string }> = {
   office: { n: 34, pay: 1.35, price: 1500, upkeep: 30, rank: 1, about: "34 clerks keep the books of the town" },
   bank: { n: 22, pay: 2.1, price: 3200, upkeep: 52, rank: 2, about: "22 people count money, and leave a good tax" },
   taxi: { n: 16, pay: 1.2, price: 620, upkeep: 14, rank: 0, group: "Drivers and stations", about: "16 drivers wait here for guests" },
@@ -263,8 +263,7 @@ for (const w of [1, 2, 3, 4]) for (const [id, { about: _, ...it }] of Object.ent
 
 /** Lines that are built in one go, from stop to stop. The price is that of one stop, and the way in between is added. */
 const LINES: Record<LineKind, { label: string; rank: number; about: string }> = {
-  train: { label: "Elevated line", rank: 2, about: "Click where it begins, then each stop. Stations and track on pillars come by themselves" },
-  fast: { label: "Bullet train line", rank: 2, about: "Click where it begins, then each stop. Fast track and stations come by themselves, also over the sea" },
+  train: { label: "Elevated line", rank: 2, about: "Click where it begins, then each stop. Stations and track on pillars come by themselves, also over the sea" },
   ground: { label: "Railway line", rank: 2, about: "Click where it begins, then each stop. An ordinary train on the ground, with crossings where it meets a road" },
   bus: { label: "Bus line", rank: 1, about: "Click where it begins, then each stop. Buses follow the road, and missing road is laid" },
   plane: { label: "Flight line", rank: 2, about: "Click the first airfield, then the next. Planes fly between them, also to other islands" },
@@ -394,6 +393,15 @@ export const RANKS: Rank[] = [
 
 export const START_MONEY = 3000;
 export const TAX = { start: 10, most: 25 };
+/** What has a tax of its own besides homes, shops and workshops, by its name in the money book. In older towns it was part of the tax on shops or on workshops. */
+export const LEVIES = {
+  "Farms": "work", "Offices and shops": "work", "Restaurants": "shop", "Drivers and stations": "work", "Trade and crafts": "work", "Boats and fishing": "work",
+  "Shows and outings": "shop", "Schools, doctors and guards": "work", "Harbours, tolls and visitors": null,
+} as const;
+export type Levy = keyof typeof LEVIES;
+export const LEVY_NAMES = Object.keys(LEVIES) as Levy[];
+/** What a tax brings in, where 1 is the usual one. A high one keeps guests and customers away, so more than about 16% brings less again. */
+export const yieldOf = (rate: number): number => (rate / TAX.start) * Math.max(0.1, 1 - 0.02 * Math.max(0, rate - TAX.start) - 0.08 * Math.max(0, rate - 15));
 
 /** People that use a road tile in a month before it is crowded. */
 export const ROAD: Partial<Record<Mat, { cap: number; price: number; upkeep: number }>> = {
@@ -491,7 +499,7 @@ export const PRIZES: SpriteKey[] = ["building.elflight", "building.konstatue", "
 /** Things of Japan that only a later age brings: 1 Meiji, 2 Showa, 3 Heisei, 4 Reiwa, 5 the future. */
 const BROUGHT: Record<1 | 2 | 3 | 4 | 5, RegExp> = {
   1: /^(building\.(expo|station)|job\.1\.(press|bank|depot)|care\.1\.watertower|air\.1\.balloon|ground\.rail|rail\.1|rail\.1\.ground|line\.1\.(train|ground|bus)|grid\.1\.(plant|mast|pump)|transit\.1\.(station|halt|hall|depot|tower|stand)|people\.sky10|decor\.(postbox|fountain)|rides\.1\.(carousel|circus|train|wheel|balloons|floss|helter|swings)|dining\.1\.(steak|bakery|icecream|coffee)|zoo\.1\.(great|tank|reptile)|fishing\.1\.lighthouse|festival\.1\.photo|street\.1\.news)$/,
-  2: /^(rail\.1\.fast|line\.1\.(fast|plane)|grid\.1\.substation|job\.1\.(arcade|studio)|care\.1\.ambulance|air\.1\.(strip|hangar)|people\.plane10|building\.(radiotower|subdock|subpier)|rail\.1\.tube|transit\.1\.metro|tide\.1\.(liner|marina|paddle)|people\.sky11|decor\.(vending|phonebox|playground)|light\.(neon|signal)|rides\.1\.(coaster|bumpers|cups|planes|ship)|waterpark\.1\.(?!racer|funnel|wave)\w+|dining\.1\.(buffet|juice)|zoo\.1\.safari|fishing\.1\.crane|festival\.1\.confetti|street\.1\.(telly|cooler))$/,
+  2: /^(rail\.1\.fast|line\.1\.plane|grid\.1\.substation|job\.1\.(arcade|studio)|care\.1\.ambulance|air\.1\.(strip|hangar)|people\.plane10|building\.(radiotower|subdock|subpier)|rail\.1\.tube|transit\.1\.metro|tide\.1\.(liner|marina|paddle)|people\.sky11|decor\.(vending|phonebox|playground)|light\.(neon|signal)|rides\.1\.(coaster|bumpers|cups|planes|ship)|waterpark\.1\.(?!racer|funnel|wave)\w+|dining\.1\.(buffet|juice)|zoo\.1\.safari|fishing\.1\.crane|festival\.1\.confetti|street\.1\.(telly|cooler))$/,
   3: /^(job\.1\.callhall|care\.1\.recycling|air\.1\.(tower|heliport|airport)|people\.plane1[123]|building\.wheel|tide\.1\.turbine|rail\.1\.span|people\.sky12|rides\.1\.(drop|flume|arcade)|waterpark\.1\.(racer|funnel|wave)|street\.1\.(bikes|map))$/,
   4: /^(job\.1\.lab|grid\.1\.solar|building\.rocket|people\.sky13|street\.1\.(charger|screen|lockers|courier))$/,
   5: /^(air\.1\.skyport|street\.1\.(hologram|drones|floater|capsule|watcher))$/,
@@ -613,7 +621,7 @@ export function charm(key: SpriteKey): number {
 }
 
 /** Work outside the zones: how many people, what the town gets for each of them, and in which part of the money book it stands. */
-export interface Work { n: number; pay: number; shop: boolean; group: string }
+export interface Work { n: number; pay: number; shop: boolean; group: Levy }
 const UNPAID = /^decor\.|\.(ukai|oysters|nets|lotus|jet|isle|wish|buoy)$/;
 const known = new Map<string, Work | null>();
 export function workOf(key: string): Work | null {
@@ -631,7 +639,7 @@ function findWork(key: string): Work | null {
   if (!s || UNPAID.test(key)) return null;
   const [w, d] = defOf(key as SpriteKey).size;
   const area = w * d;
-  const of = (n: number, pay: number, group: string, shop = false): Work => ({ n: Math.max(2, Math.round(n)), pay, shop, group });
+  const of = (n: number, pay: number, group: Levy, shop = false): Work => ({ n: Math.max(2, Math.round(n)), pay, shop, group });
   if (key.startsWith("dining.")) return of(3 + area * 1.5, 1, "Restaurants", true);
   if (key.startsWith("tower.")) return of(Math.min(110, s.price / 260), 1.25, "Offices and shops");
   if (key.startsWith("craft.")) return of(4 + area * 0.8, 0.9, "Trade and crafts");

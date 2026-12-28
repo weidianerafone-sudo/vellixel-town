@@ -1078,6 +1078,12 @@
   gap: 8px;
 }
 
+.tax label small {
+  display: block;
+  color: #c4c058;
+  font-size: inherit;
+}
+
 .tax output {
   text-align: right;
 }

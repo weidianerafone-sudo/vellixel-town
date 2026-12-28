@@ -242,7 +242,7 @@ export const ITEMS: Item[] = [
       ...own("On the water", ...of("tide"), ...of("fishing")),
       ...own("Dining", ...of("dining")),
       ...own("Festival", ...of("festival")),
-      ...own("Transit", `rail.${w}`, `rail.${w}.fast`, `rail.${w}.ground`, `rail.${w}.span`, `rail.${w}.tube`, ...of("transit"), ...moving("sky"), ...of("air")).map((i) => (/\.(tube|metro)$/.test(i.id) ? { ...i, old: true as const } : i)),
+      ...own("Transit", `rail.${w}`, `rail.${w}.fast`, `rail.${w}.ground`, `rail.${w}.span`, `rail.${w}.tube`, ...of("transit"), ...moving("sky"), ...of("air")).map((i) => (/\.(tube|metro|fast)$/.test(i.id) ? { ...i, old: true as const } : i)),
       ...own("Shrines", ...of("trophy")),
       ...own("Work", ...of("craft"), ...of("job")),
       ...own("Public", ...of("care"), ...of("grid")),
