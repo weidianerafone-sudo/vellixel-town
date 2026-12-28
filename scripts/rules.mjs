@@ -630,7 +630,7 @@ test("the town goes from age to age, and everything follows but what is locked",
       for (const facing of [0, 1]) assert.ok(getSprite(`renew.${age}.${k}`, 1, facing).frames[0].px.some((v) => v), k);
     }
   }
-  for (const key of ["building.castle", "building.temple", "decor.well", "decor.fence", "light.torch", "people.samurai"]) assert.match(lookOf(city, { ...home, key, variant: 0 }).key, /^(ages|renew)\.2\.|^people\.(clerk|office|youth)/);
+  for (const key of ["building.castle", "building.temple", "decor.well", "decor.fence", "light.street", "people.samurai"]) assert.match(lookOf(city, { ...home, key, variant: 0 }).key, /^(ages|renew)\.2\.|^people\.(clerk|office|youth)/);
   city.life.wits = 90;
   live(town, 30 * 30);
   assert.ok(city.finds.size > 3);
@@ -1379,4 +1379,21 @@ test("offices, drivers and airfields give work and tax, count for missions, and 
   const [was, price] = [city.money, restPrice(mine)];
   assert.deepEqual(uplift(town, mine.map((u) => u.id)), { steps: 4, sum: price });
   assert.equal(city.money, was - price);
+});
+
+test("no two cards of a shelf look the same or share a name, in any age", async () => {
+  const { cardNow } = await import(src("city/eras"));
+  const { CITY_ITEMS } = await import(src("city/rules"));
+  for (let age = 0; age < 6; age++) {
+    const seen = new Map();
+    for (const i of CITY_ITEMS) {
+      if (i.old || (i.realm && i.realm !== 1)) continue;
+      const card = cardNow(i.id, age);
+      // A wide street is paved like a narrow one.
+      for (const mark of [...(i.id.startsWith("ground.") ? [] : [`${i.tab}/${card.face}`]), `${i.tab}/${card.label ?? i.label}`]) {
+        assert.ok(!seen.has(mark), `age ${age}: ${i.id} and ${seen.get(mark)} are both ${mark}`);
+        seen.set(mark, i.id);
+      }
+    }
+  }
 });

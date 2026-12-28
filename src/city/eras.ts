@@ -113,16 +113,16 @@ export const mix = (x: number, y: number, q: number) => {
 
 const LOOKS = new Map<SpriteKey, Aged>((Object.keys(AGED) as Aged[]).map((k) => [(k === "rack" ? "decor.rack" : `building.${k}`) as SpriteKey, k]));
 /** Everything else that the ages change, by what it turns into. */
-const ONES: Partial<Record<Renewed, string[]>> = { well: ["decor.well"], hokora: ["decor.hokora"], cart: ["decor.cart"], boat: ["decor.boat"], sign: ["decor.sign"], rice: ["decor.rice"], sake: ["decor.sake"], firewood: ["decor.firewood"], fence: ["decor.fence", "decor.planks", "decor.redfence"], wall: ["decor.wall", "decor.plaster"] };
+const ONES: Partial<Record<Renewed, string[]>> = { well: ["decor.well"], hokora: ["decor.hokora"], cart: ["decor.cart"], boat: ["decor.boat"], sign: ["decor.sign"], rice: ["decor.rice"], sake: ["decor.sake"], firewood: ["decor.firewood"], fence: ["decor.fence"], wall: ["decor.wall"] };
 const RENEW = new Map((Object.keys(RENEWED) as Renewed[]).flatMap((k) => (ONES[k] ?? [`building.${k}`]).map((q) => [q as SpriteKey, k] as const)));
-/** Inns and workshops take over the houses of the day. A quarry stays a quarry. */
+/** Inns and workshops take over the houses of the day, but two cards of one shelf never become the same building. A quarry stays a quarry. */
 const CRAFTED: Partial<Record<SpriteKey, (age: 1 | 2 | 3 | 4 | 5) => SpriteKey>> = {
-  "craft.1.inn": (a) => `ages.${a}.villa`, "craft.1.lumber": (a) => `ages.${a}.workshop`, "craft.1.brew": (a) => `ages.${a}.storehouse`, "craft.1.weave": (a) => `ages.${a}.storehouse`,
+  "craft.1.inn": (a) => `ages.${a}.villa`, "craft.1.lumber": (a) => `ages.${a}.workshop`, "craft.1.brew": (a) => `ages.${a}.storehouse`,
   "job.1.office": (a) => `ages.${a}.store`, "job.1.courier": (a) => `ages.${a}.storehouse`,
-  "care.1.library": (a) => `ages.${a}.school`, "care.1.policebox": (a) => `ages.${a}.watchhouse`,
-  "craft.1.tea": (a) => `ages.${a}.plot`, "craft.1.smoke": (a) => `ages.${a}.workshop`, "craft.1.smith": (a) => `ages.${a}.workshop`,
+  "craft.1.tea": (a) => `ages.${a}.plot`,
 };
-const LAMPS: SpriteKey[] = ["light.post", "light.street", "decor.lantern", "light.garden", "light.andon", "light.bamboo", "light.torch"];
+/** Only the street lamp follows the age. Lanterns and torches stay what they are, or their cards would all show the same lamp. */
+const LAMPS: SpriteKey[] = ["light.street"];
 /** Who somebody becomes: on foot, or on wheels. */
 const FOLK: Record<1 | 2 | 3 | 4 | 5, SpriteKey[]> = { 1: ["people.gent", "people.dame"], 2: ["people.clerk", "people.office", "people.youth"], 3: ["people.office", "people.youth", "people.clerk"], 4: ["people.youth", "people.office", "people.youth", "people.clerk"], 5: ["people.nova", "people.robot", "people.youth"] };
 const WALKERS: SpriteKey[] = ["people.samurai", "people.guard", "people.lady", "people.maiden", "people.farmer", "people.carpenter", "people.peddler", "people.fisher", "people.ninja"];
@@ -164,19 +164,21 @@ const CALLED: Partial<Record<Renewed, [string, string, string, string, string]>>
   relay: ["Coach station", "Bus and parcel centre", "Bus and parcel centre", "Bus and parcel centre", "Bus and parcel centre"],
   kago: ["Taxi stand", "Taxi stand", "Taxi stand", "Taxi stand", "Taxi stand"],
   fishery: ["Fish hall", "Fish hall", "Fish hall", "Fish hall", "Fish hall"],
-  wasteyard: ["Recycling yard", "Recycling yard", "Recycling yard", "Recycling yard", "Recycling yard"],
-  cornerpost: ["Crossing lamp", "Traffic light", "Traffic light", "Traffic light", "Traffic light"],
+  wasteyard: ["Scrap yard", "Scrap yard", "Scrap yard", "Scrap yard", "Scrap yard"],
+  cornerpost: ["Crossing lamp", "Crossing lights", "Crossing lights", "Crossing lights", "Crossing lights"],
 };
 const STREETS: Record<string, [string, string][]> = {
   "ground.flag": [["Cobbled street", "ground.setts"], ["Asphalt road", "ground.asphalt"], ["Asphalt road", "ground.asphalt"], ["Asphalt road", "ground.asphalt"], ["Light street", "ground.glide"]],
   "ground.grand": [["Wide cobbled street", "ground.setts"], ["Avenue", "ground.avenue"], ["Avenue", "ground.avenue"], ["Avenue", "ground.avenue"], ["Avenue of light", "ground.glide"]],
 };
+/** Names that something else has already. */
+const APART: Partial<Record<SpriteKey, string>> = { "ages.1.bell": "Fire bell tower", "ages.2.firetower": "Fire station with a tower" };
 /** Name of a thing as it looks now, or null where it keeps its own. */
 export function nowCalled(key: SpriteKey, look: SpriteKey): string | null {
   const m = /^renew\.([1-5])\.(\w+)$/.exec(look);
   if (m) return CALLED[m[2] as Renewed]?.[Number(m[1]) - 1] ?? null;
   if (/^(craft|care|job)\./.test(key)) return null;
-  return /^(ages\.\d\.|cloud|kingdom)/.test(look) ? defOf(look).label : null;
+  return /^(ages\.\d\.|cloud|kingdom)/.test(look) ? (APART[look] ?? defOf(look).label) : null;
 }
 /** What a card builds in this age: its name and its picture, so that nobody gets something else than what they picked. */
 export function cardNow(id: string, age: Age): { label?: string; face: string } {

@@ -6317,4 +6317,8 @@ export const ID: Record<string, string> = {
   "Press the sign over the clinic.": "Tekan tanda seru di klinik.",
   "Press the sign over the police.": "Tekan tanda seru di pos polisi.",
   "Press the sign over the workers.": "Tekan tanda seru di tempat tukang.",
+  "Scrap yard": "Tempat rongsokan",
+  "Crossing lights": "Lampu persimpangan",
+  "Fire bell tower": "Menara lonceng kebakaran",
+  "Fire station with a tower": "Pos pemadam bermenara",
 };
