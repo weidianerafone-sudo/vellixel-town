@@ -13,6 +13,17 @@ export interface Baked extends Rect, BakeResult {
   ms: number;
 }
 
+/** `rest` is ground that nobody looks at yet. */
+export interface Wish {
+  cx: number;
+  cy: number;
+  rest?: boolean;
+}
+const PHONE = matchMedia("(pointer: coarse)").matches;
+/** Milliseconds between two of those chunks, and before the first. All of them at once would keep every core of a phone busy just when the game begins. */
+const PAUSE = PHONE ? 350 : 60;
+const AFTER = PHONE ? 6000 : 2000;
+
 export const chunkKey = (cx: number, cy: number) => `${cx},${cy}`;
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -26,7 +37,9 @@ export class ChunkPool {
   private idle: Worker[] = [];
   /** Chunks that are baked or being baked. */
   private asked = new Set<string>();
-  private wanted: { cx: number; cy: number }[] = [];
+  private wanted: Wish[] = [];
+  /** The rest of the island is baked in the pauses, from this moment on. */
+  private restAt = Infinity;
   /** Baked chunks that need a full new bake, and smaller rectangles that need a patch. */
   private stale = new Set<string>();
   private dirty: Rect[] = [];
@@ -63,6 +76,7 @@ export class ChunkPool {
     this.stale.clear();
     this.dirty = [];
     this.wanted = [];
+    this.restAt = Infinity;
     this.deliver();
   }
 
@@ -79,6 +93,7 @@ export class ChunkPool {
     this.jobs.delete(m.job);
     if (m.job >= this.nextResult && this.results.get(m.job) !== null) this.results.set(m.job, { ...at, data: m.data, tufts: m.tufts, covers: m.covers, ms: m.ms });
     this.idle.push(w);
+    this.restAt = Math.max(this.restAt, performance.now() + PAUSE);
     // Refill at once: waiting for the next frame would leave workers idle on slow devices.
     this.request(this.wanted);
     this.deliver();
@@ -130,8 +145,9 @@ export class ChunkPool {
   }
 
   /** `wanted` is ordered by priority. Only free workers take work, so the order always follows the camera. */
-  request(wanted: { cx: number; cy: number }[]): void {
+  request(wanted: Wish[]): void {
     this.wanted = wanted;
+    if (this.restAt === Infinity && wanted.some((c) => c.rest)) this.restAt = performance.now() + AFTER;
     while (this.idle.length && this.dirty.length) {
       const r = this.dirty.shift()!;
       let seen = false;
@@ -146,7 +162,7 @@ export class ChunkPool {
       this.start({ chunk: key, x: cx * CHUNK, y: cy * CHUNK, w: CHUNK, h: CHUNK });
     };
     for (const c of wanted) {
-      if (!this.idle.length) return;
+      if (!this.idle.length || (c.rest && (this.jobs.size || performance.now() < this.restAt))) return;
       if (this.needs(c)) take(c);
     }
   }

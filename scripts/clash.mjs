@@ -42,7 +42,7 @@ const look = () => page.evaluate(() => {
   }
   return [...new Set(out)];
 });
-const PANELS = { town: ["inventory", "plans", "money", "layers", "hall", "stats", "rules", "trouble", "gate", "region", "quests", "talk", "story", "mood", "favours", "services", "eras", "worlds", "joy", "market", "circle", "annals", "season", "sky", "sound", "settings", "island"], free: ["inventory", "plans", "worlds", "eras", "joy", "gate", "heaven", "abyss", "sky", "sound", "settings", "island"] };
+const PANELS = { town: ["menu", "inventory", "plans", "money", "layers", "hall", "stats", "rules", "trouble", "gate", "region", "quests", "talk", "story", "mood", "favours", "services", "eras", "worlds", "joy", "market", "circle", "annals", "season", "sky", "sound", "settings", "island"], free: ["menu", "inventory", "plans", "worlds", "eras", "joy", "gate", "heaven", "abyss", "sky", "sound", "settings", "island"] };
 for (const mode of ["town", "free"]) {
   if (only && only !== mode) continue;
   if (mode === "town") {

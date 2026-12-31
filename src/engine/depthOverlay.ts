@@ -1,3 +1,4 @@
+import { ratio } from "./camera";
 import type { Box, DepthOrder, Rect } from "./depth";
 
 export interface DepthView {
@@ -37,7 +38,7 @@ export class DepthOverlay {
   }
 
   draw(v: DepthView): void {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = ratio();
     const w = this.host.clientWidth;
     const h = this.host.clientHeight;
     const { canvas } = this;

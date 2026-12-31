@@ -1,5 +1,5 @@
 // Building freely after a town, and the magic gate and the rocket there: node scripts/portal.mjs laptop|phone [folder for pictures]   (BASE=url)
-import { agree, launch, open, opened, problems } from "./_lib.mjs";
+import { agree, launch, open, opened, problems, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 const touch = size !== "laptop";
 const browser = await launch();
@@ -30,7 +30,7 @@ await page.evaluate(() => window.vellixel.state.getState().send({ do: "skip" }))
 await set({ panel: "inventory", item: "zone.shop" });
 await page.waitForTimeout(500);
 check("the zones of a town show", (await marks()) > 0);
-await press(page.locator('nav [data-opens="island"]'));
+await press(await reach(page, "island"));
 await press(page.getByRole("button", { name: "Mulai baru" }));
 await press(page.getByRole("button", { name: /Membangun bebas/ }));
 await until(() => window.vellixel.state.getState().mode === "free");

@@ -48,20 +48,26 @@ function Trouble({ e, town }: { e: TownView["events"][number]; town: TownView })
   );
 }
 
-const STATION: Record<Aid, string> = { fire: "Press the sign over the fire station.", medic: "Press the sign over the clinic.", guard: "Press the sign over the police.", crew: "Press the sign over the workers." };
+const STATION: Record<Aid, string> = { fire: "The fire brigade waits for you.", medic: "The clinic waits for you.", guard: "The police wait for you.", crew: "The workers wait for you." };
 
-/** Emergencies among the messages at the top: words only, because the help is called in the town. */
+/** Leads the view to a sign, which the player then presses. */
+export const leadTo = (led: string) => useIsland.getState().set({ led, call: null, panel: null, selected: null, person: null, item: null, erasing: false });
+
+/** Emergencies among the messages at the top. A press only leads there, because the help is called in the town. */
 export function Notices() {
   const alarms = useIsland((s) => s.alarms);
   const aiming = useIsland((s) => s.aiming);
   const rank = (a: AlarmView) => (a.state === "open" ? a.left : 1000 + a.id);
   return [...alarms].sort((a, b) => rank(a) - rank(b)).slice(0, 2).map((a) => {
     const { aid, name } = JOBS[a.sort];
+    const open = a.state === "open";
+    const station = !!aid && a.home !== undefined && aid !== aiming;
     return (
-      <div key={a.id} className={`${css.line} ${a.state === "open" ? css.alarm : ""}`} data-notice={a.sort}>
+      <button key={a.id} type="button" className={`${css.line} ${css.leads} ${open ? css.alarm : ""}`} data-notice={a.sort} onClick={() => (open ? leadTo(station ? `s.${aid}` : `a${a.id}`) : useIsland.getState().send({ do: "look", at: a.at }))}>
         <Icon name={ALARM_ICON[a.sort]} size={16} />
-        <span><b>{tr(name)}</b> {a.state === "open" ? `${tr("{n} seconds left", { n: a.left })}. ${aid && aid === aiming ? "" : tr(aid && a.home !== undefined ? STATION[aid] : "Press the sign over the place.")}` : a.state === "coming" ? tr("Help is there in {n} seconds", { n: a.eta ?? 1 }) : tr("They are at work!")}</span>
-      </div>
+        <span><b>{tr(name)}</b> {open ? `${tr("{n} seconds left", { n: a.left })}. ${aid && aid === aiming ? "" : tr(station ? STATION[aid] : "Somebody has to go there.")}` : a.state === "coming" ? tr("Help is there in {n} seconds", { n: a.eta ?? 1 }) : tr("They are at work!")}</span>
+        <em className={css.go}>{tr("Look")}</em>
+      </button>
     );
   });
 }

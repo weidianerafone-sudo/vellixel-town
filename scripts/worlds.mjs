@@ -1,5 +1,5 @@
 // The panels that are split by world, services that grow from afar, and one press from world to world: node scripts/worlds.mjs <laptop|phone> [shots folder]   (BASE=url, FILES=folder with big.json)
-import { launch, open, opened, problems, SIZES } from "./_lib.mjs";
+import { launch, open, opened, problems, SIZES, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 const touch = size !== "laptop";
 const browser = await launch();
@@ -52,7 +52,7 @@ await page.evaluate(() => { const { game } = window.vellixel; for (const o of ga
 await wait();
 
 // What is shut says what opens it.
-await press(side("worlds"));
+await press(await reach(page, "worlds"));
 await fits("shut");
 check("four worlds, and the player is in Japan", (await page.locator("[data-journey]").count()) === 4 && (await page.locator('[data-journey="home"][data-here]').count()) === 1);
 const seen = await page.evaluate(() => [...document.querySelectorAll("[data-journey]")].every((e) => e.getBoundingClientRect().bottom <= document.querySelector("section[data-worlds]").getBoundingClientRect().bottom + 1));
@@ -65,27 +65,27 @@ await page.evaluate(() => { window.vellixel.game.mayor.town.stale = true; window
 await wait();
 
 // From Japan up to the clouds, on to the magic world, and back, each with one press.
-await press(side("worlds"));
+await press(await reach(page, "worlds"));
 await press(page.locator('[data-journey="sky"] [data-travel]'));
 await there("sky");
 await page.evaluate(() => { for (const o of window.vellixel.game.world.objects) if (o.key === "decor.well") o.mine = true; window.vellixel.game.mayor.town.stale = true; });
-await press(side("worlds"));
+await press(await reach(page, "worlds"));
 await press(page.locator('[data-journey="home"] [data-travel]'));
 await there("home");
-await press(side("worlds"));
+await press(await reach(page, "worlds"));
 await press(page.locator('[data-journey="moon"] [data-travel]'));
 await there("moon");
-await press(side("worlds"));
+await press(await reach(page, "worlds"));
 await fits("open");
 check("from the magic world straight to the clouds", await page.locator('[data-journey="sky"] [data-travel]').isEnabled());
 await press(page.locator('[data-journey="sky"] [data-travel]'));
 await there("sky");
-await press(side("worlds"));
+await press(await reach(page, "worlds"));
 await press(page.locator('[data-journey="home"] [data-travel]'));
 await there("home");
 
 // Services by world.
-await press(side("services"));
+await press(await reach(page, "services"));
 await fits("services");
 check("a tab for each world", (await page.locator("[data-services] [data-world]").count()) === 4);
 await press(page.locator('[data-services] [data-world="3"]'));
@@ -108,11 +108,11 @@ check("and it is so when the player comes there", (await page.evaluate(() => [..
 
 // Missions and festivals by world.
 await set({ panel: null });
-await press(side("quests"));
+await press(await reach(page, "quests"));
 await fits("quests");
 check("missions of this world come first", (await page.locator('[data-world="3"][aria-pressed="true"]').count()) === 1);
 await set({ panel: null });
-await press(side("joy").first());
+await press(await reach(page, "joy"));
 await press(page.locator('[data-page="revels"]'));
 await press(page.locator('[data-world="4"]'));
 await fits("revels");

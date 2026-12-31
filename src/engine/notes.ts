@@ -1,4 +1,4 @@
-import type { Camera } from "./camera";
+import { ratio, type Camera } from "./camera";
 
 type Kind = "gain" | "cost" | "good";
 const COLOUR: Record<Kind, string> = { gain: "#ffe193", cost: "#ffb59a", good: "#fbf0d8" };
@@ -91,7 +91,7 @@ export class Notes {
   }
 
   place(cam: Camera): void {
-    const k = cam.scale / (window.devicePixelRatio || 1);
+    const k = cam.scale / ratio();
     const now = performance.now();
     this.list = this.list.filter((n) => {
       const t = (now - n.born) / LIFE;

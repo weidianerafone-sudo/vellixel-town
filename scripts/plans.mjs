@@ -1,7 +1,7 @@
 // Ready-made quarters and the zones of services: the gallery, moving, turning, tick and cross, undo, and the picture of a zone.
 // node scripts/plans.mjs laptop|phone|small|side [folder for pictures] [free|town]   (BASE=url, FILES=folder of big.json)
 import { mkdirSync } from "node:fs";
-import { launch, open, opened, problems, SIZES } from "./_lib.mjs";
+import { launch, open, opened, problems, SIZES, reach } from "./_lib.mjs";
 const [size = "laptop", shots, part] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
 const touch = size !== "laptop";
@@ -71,7 +71,7 @@ await page.evaluate(() => new Promise((then) => window.vellixel.state.getState()
 await opened(page);
 await set({ welcome: false, panel: null, still: false });
 await page.waitForTimeout(500);
-if (size === "laptop") await press(page.locator('nav [data-opens="plans"]'));
+if (size === "laptop") await press(await reach(page, "plans"));
 else {
   await press(page.locator('nav [data-opens="inventory"]'));
   await press(page.locator("[data-open] section button", { hasText: "Template" }).first());
@@ -159,7 +159,7 @@ check("people build in its zones", (await lots()) > had, had);
 await set({ speed: 0 });
 
 // Zones of services.
-await press(page.locator('nav[aria-label="Warga dan misi"] [data-opens="services"]'));
+await press(await reach(page, "services"));
 await press(page.locator("[data-services] [data-see]").first());
 await page.waitForTimeout(900);
 v = await view();

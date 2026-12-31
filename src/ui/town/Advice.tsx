@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cardNow } from "../../city/eras";
 import { GUIDE } from "../../city/guide";
 import type { Cause } from "../../city/unrest";
@@ -19,7 +19,8 @@ import Face from "./Faces";
 import Fox from "./Fox";
 import Pointer from "./Pointer";
 import { onSpot } from "../../city/desk";
-import { Notices } from "./Alarm";
+import { leadTo, Notices } from "./Alarm";
+import { useTight } from "../tight";
 import { listen } from "./Story";
 import t from "./town.module.css";
 
@@ -108,7 +109,7 @@ function Guide({ step: n }: { step: number }) {
   const at: string[] = [];
   if (waits) at.push('[data-do="yes"]');
   else if (step.item && !holds) at.push(panel !== "inventory" ? 'nav [data-opens="inventory"]' : cityItem(step.item)!.tab === tab ? `[data-item="${step.item}"]` : `#tab-${cityItem(step.item)!.tab}`);
-  else if (step.id === "fast") at.push('[data-speed="3"]');
+  else if (step.id === "fast") at.push('[data-speed="3"]', "[data-pace]");
   else if (step.id === "pause") at.push('[data-speed="0"]');
   else if (step.id === "tax") at.push(panel === "money" ? 'input[type="range"]' : 'header [data-opens="money"]');
   // The lesson about speed needs the days to run.
@@ -152,7 +153,7 @@ function Teach({ town, lesson }: { town: TownView; lesson: NonNullable<TownView[
   else if (card && card.tab !== tab) [now] = [tr("Open the tab {name}", { name: tr(card.tab) }), at.push(`[id="tab-${card.tab}"]`)];
   else if (card) [now] = [tr("Pick the card {name}", { name }), at.push(`#cards [data-item="${card.id}"]`)];
   else if (lesson.open === "fish") now = tr("Tap the fish that leap out of the water");
-  else if (lesson.open && panel !== lesson.open) [now] = [tr("Press the button with the arrow"), at.push(`aside [data-opens="${lesson.open}"]`, `[data-opens="${lesson.open}"]`, `[data-room="${lesson.open}"]`, 'nav [data-opens="hall"]')];
+  else if (lesson.open && panel !== lesson.open) [now] = [tr("Press the button with the arrow"), at.push(`aside [data-opens="${lesson.open}"]`, `[data-opens="${lesson.open}"]`, `[data-room="${lesson.open}"]`, 'nav [data-opens="menu"]', 'nav [data-opens="hall"]')];
   return (
     <>
       <div className={`${t.line} ${t.teach}`} role="status" data-lesson={lesson.id}>
@@ -210,6 +211,12 @@ export default function Advice({ town }: { town: TownView }) {
     if (at !== undefined) requestAnimationFrame(() => send({ do: "look", at }));
   };
   const [all, setAll] = useState(false);
+  // A phone shows one message, and how many more there are.
+  const tight = useTight();
+  const news = useRef<HTMLDivElement>(null);
+  const [lines, setLines] = useState(0);
+  useIsland((s) => s.alarms.length);
+  useEffect(() => setLines(news.current?.querySelectorAll(":scope > [data-notice], :scope > [role=status]").length ?? 0));
   const tips = useOptions((s) => s.tips);
   const guided = town.guide >= 0 && town.guide < GUIDE.length;
   const { advice } = town;
@@ -217,9 +224,9 @@ export default function Advice({ town }: { town: TownView }) {
   // The newest first, and only two of them, so that a bad day does not hide the town.
   const events = town.events.filter((e) => TEXT[e.kind] && e.kind !== "fire" && !(MENDED.includes(e.kind) && !e.lots && !e.fields) && !(e.kind === "lord" && e.handled) && !(e.kind === "rift" && e.handled) && !(e.kind === "dragon" && e.handled) && !(e.kind === "harvest" && e.handled)).reverse();
   return (
-    <div className={t.news} data-news="">
+    <div ref={news} className={t.news} data-news="" data-one={(tight && !all) || undefined}>
       <Notices />
-      {(all ? events : events.slice(0, 2)).map((e) => {
+      {(all || tight ? events : events.slice(0, 2)).map((e) => {
         if (e.boss)
           return (
             <div key="boss" className={`${t.line} ${t.alarm}`} role="status" data-boss="">
@@ -238,11 +245,11 @@ export default function Advice({ town }: { town: TownView }) {
             <span>{text}</span>
             {beds && <button type="button" className={t.go} onClick={() => help(`craft.${realmOf(town.place)}.inn`)}>{tr("Build an inn")}</button>}
             {act && !e.handled && !onSpot(e) && <button type="button" className={t.go} disabled={!town.sandbox && town.money < e.price} onClick={() => send({ do: "fix", what: e.kind })}>{tr(act)}{!town.sandbox && ` (${tr("{n} mon", { n: e.price })})`}</button>}
-            {e.at !== undefined && !onSpot(e) && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
+            {onSpot(e) ? <button type="button" className={t.go} data-lead={e.kind} onClick={() => leadTo(`e.${e.kind}`)}>{tr("Look")}</button> : e.at !== undefined && <button type="button" onClick={() => send({ do: "look", at: e.at! })}>{tr("Look")}</button>}
           </div>
         );
       })}
-      {events.length > 2 && <button type="button" className={`${t.line} ${t.rest}`} aria-expanded={all} onClick={() => setAll(!all)}>{all ? tr("Show less") : tr("{n} more", { n: events.length - 2 })}</button>}
+      {!tight && events.length > 2 && <button type="button" className={`${t.line} ${t.rest}`} aria-expanded={all} onClick={() => setAll(!all)}>{all ? tr("Show less") : tr("{n} more", { n: events.length - 2 })}</button>}
       {!guided && town.civic.file && (
         <div className={t.line} role="status" data-filed="">
           <Icon name="scroll" size={16} />
@@ -283,6 +290,7 @@ export default function Advice({ town }: { town: TownView }) {
           <button type="button" className={t.go} onClick={() => set({ panel: "market", item: null, erasing: false, selected: null })}>{tr("Sell")}</button>
         </div>
       )}
+      {tight && !guided && lines > 1 && <button type="button" className={`${t.line} ${t.rest}`} data-rest="" aria-expanded={all} onClick={() => setAll(!all)}>{all ? tr("Show less") : tr("{n} more", { n: lines - 1 })}</button>}
       {guided && <Guide step={town.guide} />}
     </div>
   );

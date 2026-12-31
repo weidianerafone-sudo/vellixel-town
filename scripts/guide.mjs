@@ -1,5 +1,5 @@
 // A new player follows the guide from the first step to the last with the mouse or a finger, then takes a mission: node scripts/guide.mjs [size ...]   (BASE=url)
-import { launch, open, problems, SIZES, spot as spotOf, sweep, town } from "./_lib.mjs";
+import { launch, open, problems, SIZES, spot as spotOf, sweep, town, reach } from "./_lib.mjs";
 const browser = await launch();
 let bad = 0;
 const check = (name, ok, extra = "") => (ok || bad++, console.log(ok ? "PASS" : "FAIL", name, extra));
@@ -104,7 +104,7 @@ for (const size of sizes) {
   check(`${size}: one press goes on`, await page.evaluate(() => window.vellixel.state.getState().speed > 0));
   await page.keyboard.press("Space");
   check(`${size}: the space bar stops`, await page.evaluate(() => window.vellixel.state.getState().speed === 0));
-  await press(page.locator("[data-opens=quests]"));
+  await press(await reach(page, "quests"));
   await page.waitForTimeout(400);
   await shot("quests");
   const gift = page.getByRole("button", { name: "Ambil hadiah" }).first();

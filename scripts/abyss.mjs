@@ -1,7 +1,7 @@
 // The town on the floor of the sea: submarine, depth, pressure, leaks, warmth, airlock, and a festival and the beast in a town.
 // node scripts/abyss.mjs laptop|phone|small|side [folder for pictures]   (BASE=url, FILES=folder of big.json)
 import { mkdirSync } from "node:fs";
-import { launch, open, opened, problems, SIZES, spot } from "./_lib.mjs";
+import { launch, open, opened, problems, SIZES, spot, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
 const touch = size !== "laptop";
@@ -73,7 +73,7 @@ for (const tab of ["goods", "revels", "mounts", "medals"]) {
   await fits(`joy-${tab}`);
 }
 await set({ panel: null });
-await press(side.locator('[data-opens="worlds"]'));
+await press(await reach(page, "worlds"));
 await press(page.locator('[data-detail="abyss"]'));
 await fits("before");
 await press(page.locator('[data-abyss] [data-travel="deep"]'));

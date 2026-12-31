@@ -97,6 +97,7 @@ function Picture() {
       <Slide id="colour" label="Colours" />
       <Slide id="clouds" label="Clouds" about="In clear weather." />
       <Pick id="rate" label="Pictures a second" options={[[0, tr("As many as possible")], [60, "60"], [30, tr("30, saves battery")]]} />
+      <Flip id="sharp" label="Always the finest picture" about="Otherwise a slow device draws larger points to run smoothly. Counts from the next start." />
       <button type="button" className={css.install} onClick={() => set({ panel: "sky" })}>{tr("Time and weather")}</button>
     </>
   );

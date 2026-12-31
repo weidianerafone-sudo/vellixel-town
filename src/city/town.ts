@@ -409,6 +409,12 @@ export class Town {
     return this.crowdOf.get(id) ?? 0;
   }
 
+  /** Does the slow parts of looking at the town again, one for each call. True once nothing is left. */
+  ready(): boolean {
+    if (this.stale) return this.survey(), false;
+    if (this.narrow.at !== this.surveys) return this.leftovers(), false;
+    return true;
+  }
   fresh(): void {
     if (this.stale) this.survey();
   }
@@ -1442,8 +1448,11 @@ export class Town {
   private beats = 0;
   /** A part of a day: people move in and out, and builders go on. */
   beat(): void {
-    this.census(1);
-    if (++this.beats % 2 === 0) this.grow();
+    for (const part of this.hour()) part();
+  }
+  /** The same in parts, which may follow one after another. */
+  hour(): (() => void)[] {
+    return [() => this.census(1), () => ++this.beats % 2 === 0 && this.grow()];
   }
 
   /** One day. */
@@ -1452,42 +1461,67 @@ export class Town {
     this.dusk();
   }
 
-  /** The first half of the day: ways to work and everyone's needs. The other half may follow a moment later. */
+  /** The first half of the day: ways to work and everyone's needs. */
   dawn(): void {
-    const { city } = this;
-    const before = season(this);
-    city.day++;
-    turn(this, before);
-    this.fresh();
-    // Mana follows the crystals and the mages, not only what stands on the island.
-    if (city.day % 5 === 0 && this.flow.linked.size) this.stale = true;
-    this.fresh();
-    if (this.staleTrips || city.day % 3 === 0) this.travel();
-    simmer(this);
-    this.census(1);
+    for (const part of this.morning()) part();
   }
-
   /** The second half: what is built, and what happens. */
   dusk(): void {
+    for (const part of this.evening()) part();
+  }
+
+  /** The day in parts, so that no picture has to wait for all of it in a large town. */
+  morning(): (() => void)[] {
     const { city } = this;
-    this.burn();
-    if (city.day % 2 === 0) this.grow();
-    daily(this);
-    labour(this);
-    live(this);
-    civic(this);
-    tendFavours(this);
-    shine(this);
-    press(this);
-    city.events = city.events.filter((e) => {
-      if (e.until > city.day) return true;
-      restore(this, e);
-      if (e.kind === "harvest") this.news.push({ kind: "good", text: "The fields give a full harvest again." });
-      return false;
-    });
-    if (city.day % WEEK === 0) this.closeWeek();
-    this.rise();
-    if (city.day % 5 === 0) reward(this);
+    return [
+      () => {
+        const before = season(this);
+        city.day++;
+        turn(this, before);
+        this.fresh();
+        // Mana follows the crystals and the mages, not only what stands on the island.
+        if (city.day % 5 === 0 && this.flow.linked.size) this.stale = true;
+      },
+      () => this.fresh(),
+      () => (this.staleTrips || city.day % 3 === 0) && this.travel(),
+      () => {
+        simmer(this);
+        this.census(1);
+      },
+    ];
+  }
+
+  evening(): (() => void)[] {
+    const { city } = this;
+    return [
+      () => this.burn(),
+      () => city.day % 2 === 0 && this.grow(),
+      () => this.fresh(),
+      () => {
+        daily(this);
+        labour(this);
+      },
+      () => {
+        live(this);
+        civic(this);
+        tendFavours(this);
+      },
+      () => {
+        shine(this);
+        press(this);
+        city.events = city.events.filter((e) => {
+          if (e.until > city.day) return true;
+          restore(this, e);
+          if (e.kind === "harvest") this.news.push({ kind: "good", text: "The fields give a full harvest again." });
+          return false;
+        });
+      },
+      () => {
+        if (city.day % WEEK === 0) this.closeWeek();
+        this.rise();
+        if (city.day % 5 === 0) reward(this);
+      },
+    ];
   }
 
   /** Finds work and shops for everyone along the roads, and counts who walks where. */
@@ -2500,19 +2534,21 @@ export class Town {
     this.fresh();
     // Three of the great ones and three for fun at a time in every world.
     // Whatever is already finished comes on top, however far down the list it stands.
+    const had = new Map<Quest, number>();
+    const have = (q: Quest) => had.get(q) ?? (had.set(q, q.have(this)), had.get(q)!);
     const here = realmOf(this.city.place);
     const open = (w: Realm, fun: boolean) => {
       const left = QUESTS.filter((q) => (q.world ?? 1) === w && !!q.fun === fun && !this.city.quests.has(q.id));
-      const ready = w === here ? left.filter((q) => q.have(this) >= q.need) : [];
+      const ready = w === here ? left.filter((q) => have(q) >= q.need) : [];
       return [...ready, ...left.filter((q) => !ready.includes(q) && this.reached(q.item) && (!fun || Math.max(1, cityItem(q.item!)?.rank ?? 0) <= this.city.rank)).slice(0, 3)];
     };
     return REALM_IDS.flatMap((w) => {
       const all = [...open(w, false), ...open(w, true)];
-      const done = w === here ? all.filter((q) => q.have(this) >= q.need) : [];
+      const done = w === here ? all.filter((q) => have(q) >= q.need) : [];
       return [...done, ...all.filter((q) => !done.includes(q))];
     }).map((q: Quest) => {
       const need = q.need;
-      return { id: q.id, text: q.text, with: { n: need, ...q.with }, have: Math.min(need, Math.floor(q.have(this))), need, gift: q.gift, item: q.item, world: q.world ?? 1 };
+      return { id: q.id, text: q.text, with: { n: need, ...q.with }, have: Math.min(need, Math.floor(have(q))), need, gift: q.gift, item: q.item, world: q.world ?? 1 };
     });
   }
 

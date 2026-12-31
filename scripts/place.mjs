@@ -1,5 +1,5 @@
 // What is put down waits for the green tick, in free building and in a town: node scripts/place.mjs <laptop|phone|small|side> [shots folder]   (BASE=url)
-import { launch, lookAt, open, problems, SIZES, spot, sweep, town } from "./_lib.mjs";
+import { launch, lookAt, open, problems, SIZES, spot, sweep, town, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 const touch = size !== "laptop";
 const browser = await launch();
@@ -161,12 +161,12 @@ for (const mode of ["free", "city"]) {
   await page.evaluate(() => window.vellixel.options.setState({ confirm: true }));
   await set({ item: null, panel: null });
   if (free) {
-    await press(page.locator('nav [data-opens="worlds"]'));
+    await press(await reach(page, "worlds"));
     await wait(500);
     check("four worlds are listed", (await page.locator("[data-travel]").count()) === 4 && (await page.locator('[data-travel="home"]').isDisabled()));
     await shot("worlds");
     for (const to of ["sky", "deep", "moon", "home"]) {
-      if (to !== "sky") await press(page.locator('nav [data-opens="worlds"]'));
+      if (to !== "sky") await press(await reach(page, "worlds"));
       await press(page.locator(`[data-travel="${to}"]`));
       const there = await page.waitForFunction((to) => { const s = window.vellixel.state.getState(); return s.realm === to && !s.curtain && !s.opening; }, to, { timeout: 45000 }).then(() => true, () => false);
       check(`one press leads to ${to}`, there);

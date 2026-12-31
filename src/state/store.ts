@@ -35,7 +35,7 @@ export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
 /** Stands in for the number of an age when the sun returns above the clouds. */
 export const SUNRISE = 99;
 
-export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds" | "plans" | "abyss" | "joy" | "hunt" | "season" | "market" | "circle" | "annals" | "talk";
+export type Panel = "inventory" | "sky" | "sound" | "island" | "money" | "layers" | "quests" | "hall" | "rules" | "stats" | "trouble" | "gate" | "region" | "settings" | "mood" | "story" | "favours" | "eras" | "services" | "heaven" | "worlds" | "plans" | "abyss" | "joy" | "hunt" | "season" | "market" | "circle" | "annals" | "talk" | "menu";
 export type Mode = "city" | "free";
 /** 0 stops the calendar of the town. The others are normal, double and four times as fast. */
 export type Speed = 0 | 1 | 2 | 3;
@@ -350,6 +350,8 @@ export interface IslandState {
   call: string | null;
   /** Help that was picked, until the player has shown it where to go. */
   aiming: Aid | null;
+  /** The sign that a message at the top leads to, until it has been shown. */
+  led: string | null;
 
   mode: Mode;
   /** The country on screen, also without a town. */
@@ -447,6 +449,7 @@ export const useIsland = create<IslandState>((set) => ({
   siren: null,
   call: null,
   aiming: null,
+  led: null,
   pack: null,
   chart: null,
   frames: null,

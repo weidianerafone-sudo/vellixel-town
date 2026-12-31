@@ -1,7 +1,7 @@
 // People: bubbles, the buttons at the left, feelings, favours, bins, illness and funerals.
 // node scripts/folk.mjs laptop|phone|small|side [folder for pictures]   (BASE=url, FILES=folder of big.json)
 import { mkdirSync } from "node:fs";
-import { launch, open, opened, problems, SIZES } from "./_lib.mjs";
+import { launch, open, opened, problems, SIZES, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
 const touch = size !== "laptop";
@@ -50,7 +50,7 @@ await page.waitForTimeout(600);
 
 // The column at the left.
 const side = page.locator('nav[aria-label="Warga dan misi"]');
-check("ten buttons at the left", (await side.locator("button").count()) === 10, await side.locator("button").count());
+check("the buttons at the left", (await side.locator("button").count()) === (size === "laptop" ? 10 : 2), await side.locator("button").count());
 const place = await page.evaluate(() => {
   const s = document.querySelector('nav[aria-label="Warga dan misi"]').getBoundingClientRect();
   const hit = [...document.querySelectorAll("header, [data-news] > *")].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.left < s.right - 1 && r.right > s.left + 1 && r.top < s.bottom - 1 && r.bottom > s.top + 1);
@@ -97,7 +97,7 @@ await set({ still: false });
 const openSide = async (id) => {
   await set({ panel: null, selected: null, item: null });
   await page.waitForTimeout(150);
-  await press(side.locator(`[data-opens="${id}"]`));
+  await press(await reach(page, id));
 };
 await openSide("mood");
 await fits("mood");

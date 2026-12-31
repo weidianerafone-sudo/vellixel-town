@@ -1,5 +1,5 @@
 // Lessons of Kon and the missions for fun: node scripts/lessons.mjs <laptop|phone|small|side> [shots folder]   (BASE=url, FILES=folder with big.json)
-import { launch, open, opened, problems } from "./_lib.mjs";
+import { launch, open, opened, problems, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 const touch = size !== "laptop";
 const browser = await launch();
@@ -19,7 +19,7 @@ await opened(page);
 await page.evaluate(() => { const { city } = window.vellixel.game.mayor.town; city.guide = -1; city.rank = 6; city.money = 1e6; city.eras = Array(5).fill(0); });
 await set({ panel: null, welcome: false, speed: 0 });
 await wait(900);
-await press(page.locator('[data-opens="quests"]').first());
+await press(await reach(page, "quests"));
 await wait();
 const quests = await page.evaluate(() => window.vellixel.state.getState().town.quests.filter((q) => q.world === 1).length);
 check("finished missions come first, then six open ones", await page.evaluate(() => { const l = window.vellixel.state.getState().town.quests.filter((q) => q.world === 1).map((q) => q.have >= q.need); return l.filter((d) => !d).length <= 6 && l.lastIndexOf(true) < (l.indexOf(false) + 1 || 999); }), quests);
@@ -76,7 +76,7 @@ await until(async () => (await state("town.lesson")) === null);
 check("and at the end it is learned", (await state("town.lesson")) === null && (await state("town.lessons")).includes("line.1"), [await state("town.lesson"), await state("town.lessons")]);
 check("Kon gives a gift", await page.locator("[data-prize]").isVisible());
 await press(page.locator("[data-prize] button"));
-await press(page.locator('[data-opens="quests"]').first());
+await press(await reach(page, "quests"));
 await press(page.locator('[data-page="school"]'));
 await press(page.locator('[data-begin="rail"]'));
 await wait(600);

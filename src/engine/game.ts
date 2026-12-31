@@ -33,14 +33,15 @@ import { pack, unpack, type Snapshot } from "../world/save";
 import { Mat, placeOf, seenAs, type Beyond, type Placed, type World } from "../world/types";
 import { ArtStore, type Art, type ArtId } from "./artStore";
 import { AtlasBuilder, dataTexture } from "./atlas";
-import { Camera, type Point } from "./camera";
-import { chunkKey, ChunkPool, type Baked } from "./chunkPool";
+import { Camera, grain, ratio, type Point } from "./camera";
+import { chunkKey, ChunkPool, type Baked, type Wish } from "./chunkPool";
 import { Controls } from "./controls";
 import { DepthOrder, order, touches, type Box, type Rect } from "./depth";
 import type { DepthOverlay } from "./depthOverlay";
 import { dirtyRects, subtract } from "./dirty";
 import { snapshot } from "./album";
 import { Builder } from "./builder";
+import { castOf } from "./cast";
 import { Crowd, FACES, type Passer } from "./crowd";
 import { Fair } from "./fair";
 import { Parade, type Extra } from "./parade";
@@ -102,6 +103,8 @@ interface Actor {
   turnAt: number;
 }
 
+/** The tests count people on machines without a graphics card, so there nothing is held back. */
+const WEIGHS = !/[?&]test\b/.test(location.search) || /[?&]ease\b/.test(location.search);
 /** Frames between two looks at who stands in front of whom. All change places in the same frame, because each time the whole picture is put in order again. */
 const BEAT = 5;
 
@@ -365,6 +368,7 @@ export class Game implements Stage {
       s.set({ call: s.call === pin.key && !away ? null : pin.key, aiming: null, panel: null, selected: null, person: null, item: null, erasing: false });
     });
     this.cam = new Camera(canvas);
+    if (this.effort > 1 && !useOptions.getState().sharp && (window.devicePixelRatio || 1) >= 2) grain.size = 2;
     this.build();
     this.show(world);
     this.resize();
@@ -383,7 +387,7 @@ export class Game implements Stage {
     this.app.ticker.remove(this.app.render, this.app);
     this.app.ticker.add((t) => this.weigh(t.elapsedMS));
     this.app.ticker.add((t) => {
-      this.passed = Math.min(0.5, t.elapsedMS / 1000);
+      this.passed = Math.min(0.5, this.passed + t.elapsedMS / 1000);
       if (this.tick(Math.min(0.05, t.deltaMS / 1000))) this.app.render();
     });
     this.app.ticker.start();
@@ -536,7 +540,7 @@ export class Game implements Stage {
       if (hand && before) town.inherit(before);
       this.mayor = new Mayor(town, (k) => this.goTo(k), () => this.payday(town), (art) => this.snap(art), () => this.centre());
       this.editor = hand ?? new Builder(this, town, () => this.mayor?.touch());
-      this.art.load([0, 1].flatMap((facing) => FACES.flatMap(([key, count]) => Array.from({ length: count }, (_, variant): ArtId => ({ key, variant: variant % defOf(key).variants, facing })))));
+      this.art.load([0, 1].flatMap((facing) => [...FACES, ...castOf(world, town)].flatMap(([key, count]) => Array.from({ length: count }, (_, variant): ArtId => ({ key, variant: variant % defOf(key).variants, facing })))));
       set({ town: this.mayor.view(), ...(hand ? {} : { speed: 1 as const }) });
     } else {
       this.editor = hand ?? new Editor(this);
@@ -589,7 +593,7 @@ export class Game implements Stage {
     const news = document.querySelector("[data-news]")?.getBoundingClientRect().bottom ?? 0;
     this.cam.slack = menu ? innerHeight - menu : 0;
     const off = menu ? (innerHeight - menu - news) / 2 : 0;
-    this.glide = { x: p.x, y: p.y - this.world.level[k] * LEVEL_H + (off * window.devicePixelRatio) / this.cam.scaleOf(useIsland.getState().zoom) };
+    this.glide = { x: p.x, y: p.y - this.world.level[k] * LEVEL_H + (off * ratio()) / this.cam.scaleOf(useIsland.getState().zoom) };
   }
 
   private drawRough(): void {
@@ -1127,7 +1131,7 @@ export class Game implements Stage {
         const aloud = close && talk.words < (small ? 1 : 3) && Math.random() < 0.6;
         const who = any(crowd);
         const node = "gait" in who ? this.passers.get(who)!.node : who.node;
-        const free = !talk.crowded(node, this.cam.scale / (window.devicePixelRatio || 1));
+        const free = !talk.crowded(node, this.cam.scale / ratio());
         if (free && (aloud || talk.signs < (small ? 4 : 7))) this.speak(who, aloud);
       }
     }
@@ -1451,6 +1455,7 @@ export class Game implements Stage {
   }
 
   /** Engines, what they drive to, and the shouts from there. */
+  private led: { key: string | null; until: number } = { key: null, until: 0 };
   private aid(town: Town, dt: number, s: IslandState): void {
     const { rescue, talk, cam } = this;
     rescue.step(town, this.time);
@@ -1483,6 +1488,12 @@ export class Game implements Stage {
       const home = e.home === undefined ? undefined : town.objects.get(e.home);
       if (onSpot(e)) marks.push({ key: `e.${e.kind}`, at: home ? town.tileOf(home) : e.at!, lot: home?.id, state: "open", sort: e.kind, share: 1, late: false });
     }
+    // A message at the top was pressed: the view goes to its sign, and the player presses that.
+    if (s.led !== this.led.key) {
+      const to = marks.find((q) => q.key === s.led);
+      this.led = { key: s.led, until: performance.now() + 6000 };
+      if (to) s.send({ do: "look", at: to.at });
+    } else if (s.led && (performance.now() > this.led.until || s.call)) s.set({ led: null });
     rescue.place(marks, s, cam, size, top, !!s.curtain || !!s.welcome || !!s.scene || s.panel === "hunt");
     const cry = (a: (typeof town.desk.alarms)[number], aloud: boolean) => {
       const { cries, sign } = JOBS[a.sort];
@@ -1494,7 +1505,7 @@ export class Game implements Stage {
         const p = top(a);
         const seen = p.x > cam.left && p.x < cam.left + cam.w && p.y > cam.top && p.y < cam.top + cam.h;
         // Beside the clock and not under it.
-        return seen && town.desk.alarms.includes(a) ? { x: p.x, y: p.y - 40 / (cam.scale / (window.devicePixelRatio || 1)) } : null;
+        return seen && town.desk.alarms.includes(a) ? { x: p.x, y: p.y - 40 / (cam.scale / ratio()) } : null;
       };
       talk.say(a, head, sign, -1, text, name);
     };
@@ -1609,7 +1620,7 @@ export class Game implements Stage {
     const tip = document.querySelector<HTMLElement>("[data-size]");
     const q = tip && this.editor?.tip?.();
     if (tip && q) {
-      const k = this.cam.scale / (window.devicePixelRatio || 1);
+      const k = this.cam.scale / ratio();
       const ui = tip.getBoundingClientRect().width / (tip.offsetWidth || 1) || 1;
       const x = Math.max(8, Math.min(innerWidth - tip.offsetWidth * ui - 8, (q.x - this.cam.left) * k - (tip.offsetWidth * ui) / 2));
       const y = Math.max(72, (q.y - this.cam.top) * k - tip.offsetHeight * ui - (matchMedia("(pointer: coarse)").matches ? 52 : 26));
@@ -1619,7 +1630,7 @@ export class Game implements Stage {
     const el = document.querySelector<HTMLElement>("[data-draft]");
     const p = el && this.editor?.pin();
     if (!el || !p) return;
-    const k = this.cam.scale / (window.devicePixelRatio || 1);
+    const k = this.cam.scale / ratio();
     const ui = el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1;
     const [w, h] = [el.offsetWidth * ui, el.offsetHeight * ui];
     // The sizes in the hint bar stay in reach.
@@ -1884,7 +1895,7 @@ export class Game implements Stage {
     const { left, top, w, h, scale } = this.cam;
     const cols = Math.ceil(this.terrain.w / CHUNK);
     const rows = Math.ceil(this.terrain.h / CHUNK);
-    const wanted: { cx: number; cy: number; d: number }[] = [];
+    const wanted: (Wish & { d: number })[] = [];
     let missing = 0;
     let inView = 0;
     const { ready } = useIsland.getState();
@@ -1905,7 +1916,7 @@ export class Game implements Stage {
         const soon = x < left + w + CHUNK / 2 && x + CHUNK * 1.5 > left && y < top + h + CHUNK / 2 && y + CHUNK * 1.5 > top;
         if (soon && !wide) this.close.add(key);
         if (thumb) thumb.node.visible = seen && (wide || !chunk);
-        if (chunk || (soon && !wide) || ((soon || ready) && (!thumb || thumb.old))) wanted.push({ cx, cy, d: seen ? d : soon ? d + 1e5 : d + 2e5 });
+        if (chunk || (soon && !wide) || ((soon || ready) && (!thumb || thumb.old))) wanted.push({ cx, cy, d: seen ? d : soon ? d + 1e5 : d + 2e5, rest: !soon });
         if (seen) inView++;
         if (seen && !(wide ? thumb : chunk)) missing++;
         if (!chunk) continue;
@@ -1944,7 +1955,7 @@ export class Game implements Stage {
 
   private resize(): void {
     this.rested = 0;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = ratio();
     const w = Math.max(1, Math.round(this.host.clientWidth * dpr));
     const h = Math.max(1, Math.round(this.host.clientHeight * dpr));
     this.app.renderer.resize(w, h);
@@ -2356,29 +2367,56 @@ export class Game implements Stage {
   }
 
   /** Part of the usual crowd that this device can carry. The number of residents has nothing to do with it. */
-  private ease = 1;
+  /** What the last visit found out about this device. */
+  private readonly learnt = this.memory();
+  private ease = this.learnt.ease;
   private easeTop = 1;
   private slow = 16;
   private sinceEase = 0;
   private raised = false;
+  /** 0 draws and lives in every frame, 1 lives in every other one, 2 draws larger points as well, 3 shows 30 even pictures a second. */
+  private effort = this.learnt.effort;
   /** The tests count people on machines without a graphics card. */
-  private readonly weighs = !/[?&]test\b/.test(location.search) || /[?&]ease\b/.test(location.search);
-  /** Fewer people come out while the picture stutters, and more when it has run smoothly for a while. */
+  private get weighs(): boolean {
+    return WEIGHS;
+  }
+  private memory(): { ease: number; effort: number } {
+    const phone = matchMedia("(pointer: coarse)").matches;
+    if (!WEIGHS) return { ease: 1, effort: 0 };
+    const { ease, effort, at } = readPrefs("speed");
+    // Now and then it tries again whether more is possible.
+    if (typeof ease !== "number" || typeof effort !== "number" || typeof at !== "number" || Date.now() - at > 3 * 864e5) return { ease: phone ? 0.7 : 1, effort: phone ? 1 : 0 };
+    return { ease: Math.max(0.4, Math.min(1, ease)), effort: Math.max(0, Math.min(3, Math.round(effort))) };
+  }
+  private learn(): void {
+    const size = this.effort > 1 && !useOptions.getState().sharp && (window.devicePixelRatio || 1) >= 2 ? 2 : 1;
+    if (grain.size !== size) {
+      grain.size = size;
+      this.resize();
+    }
+    writePrefs("speed", { ease: this.ease, effort: this.effort, at: Date.now() });
+  }
+  /** Less is done while the picture stutters: fewer people come out, then the island lives in every other frame, then the points get larger. More people come back when it has run smoothly for a while. */
   private weigh(ms: number): void {
     const { ready, steady, curtain } = useIsland.getState();
-    if (!this.weighs || !ready || steady || curtain || ms > 400) return;
+    if (!WEIGHS || !ready || steady || curtain || ms > 400) return;
     const { rate } = useOptions.getState();
-    const goal = rate ? Math.max(1000 / 60, 1000 / rate) : 1000 / 60;
+    const goal = Math.max(1000 / 60, 1000 / (rate || (this.effort === 3 ? 30 : 60)));
     this.slow += (ms - this.slow) * 0.03;
     this.sinceEase += ms / 1000;
-    if (this.slow > goal * 1.35 && this.sinceEase > 2 && this.ease > 0.4) {
-      this.ease = Math.max(0.4, this.ease - 0.15);
+    if (this.slow > goal * 1.35 && this.sinceEase > 2 && (this.ease > 0.4 || this.effort < 3)) {
+      if (this.effort < 1) this.effort = 1;
+      else if (this.ease > 0.4) this.ease = Math.max(0.4, this.ease - 0.15);
+      else this.effort++;
       // What was too much a moment ago is not tried again.
       if (this.raised) this.easeTop = this.ease;
       [this.sinceEase, this.raised] = [0, false];
+      this.slow = goal;
+      this.learn();
     } else if (this.slow < goal * 1.12 && this.sinceEase > 12 && this.ease < this.easeTop) {
       this.ease = Math.min(this.easeTop, this.ease + 0.1);
       [this.sinceEase, this.raised] = [0, true];
+      this.learn();
     } else if (this.sinceEase > 20) this.raised = false;
     this.walkers.share = this.ease;
   }
@@ -2394,36 +2432,34 @@ export class Game implements Stage {
     // The game with the beast asks for a steady hand and a steady picture, so the island behind it rests.
     if (!useIsland.getState().steady) this.rested = 0;
     else if (++this.rested > 3) return false;
-    this.frame++;
     const { rate, notes } = useOptions.getState();
-    if (this.app.ticker.maxFPS !== rate) this.app.ticker.maxFPS = rate;
+    const most = rate || (this.effort === 3 ? 30 : 0);
+    if (this.app.ticker.maxFPS !== most) this.app.ticker.maxFPS = most;
+    // Where time is short, the island takes a step in every other frame, and the frame between only follows the view.
+    this.owed += dt;
+    this.resting = this.weighs && this.effort > 0 && this.effort < 3 && !this.resting && useIsland.getState().ready;
+    if (this.resting) return this.between(dt);
+    const own = dt;
+    dt = Math.min(0.1, this.owed);
+    this.owed = 0;
+    this.frame++;
     this.notes.quiet = !notes;
     this.sky.update(dt, useIsland.getState());
     const s = useIsland.getState();
     const live = frozen(s) ? 0 : dt;
     this.time += live;
     const { cam } = this;
-    cam.glide(dt);
+    cam.glide(own);
     if (cam.widest !== this.drawnAt) this.resizeLow();
     this.clock += dt;
     this.workDt = s.still ? 1e3 : dt * (1 + s.speed * 0.3);
     this.works.step(this.workDt);
-    const arrows = this.controls!.arrows;
-    const edge = this.controls!.edge();
-    const [kx, ky] = [arrows.x + edge.x, arrows.y + edge.y];
+    const { arrows } = this.controls!;
     if (this.mayor && (this.controls!.moved || arrows.x || arrows.y || (this.lastZoom && this.lastZoom !== s.zoom && s.ready))) this.mayor.town.seen.moved = true;
     this.lastZoom = s.zoom;
     this.follows(s);
-    if (this.glide) {
-      const t = s.still ? 1 : 1 - Math.exp(-5 * dt);
-      const [dx, dy] = [this.glide.x - cam.x, this.glide.y - cam.y];
-      cam.x += dx * t;
-      cam.y += dy * t;
-      if (Math.hypot(dx, dy) < 1 || kx || ky || cam.grabbed) this.glide = null;
-    }
-    if (cam.slack && !s.panel && !s.selected) cam.slack = 0;
-    cam.move(dt, kx, ky, this.terrain);
-    if (edge.x || edge.y) this.controls!.again();
+    // The view moves in every frame, by the time of that frame.
+    this.steer(own);
     if (this.sortAt && performance.now() > this.sortAt) this.sort();
     if ((s.season === "winter") !== this.winter) {
       this.winter = !this.winter;
@@ -2450,9 +2486,54 @@ export class Game implements Stage {
     this.look(s, dt);
     this.zone.step(dt, s.still);
     this.draw();
+    this.passed = 0;
+    this.moved();
+    if (this.frame % 4 === 0) this.art.send(this.app.renderer);
     const { left, top, w, h } = cam;
     this.drawOverlay(s.showDepth && s.ready, left, top, w, h);
     return true;
+  }
+
+  /** Time that the island has not lived through yet. */
+  private owed = 0;
+  private resting = false;
+  private sight = "";
+  /** Whether the view is another one than in the last picture. */
+  private moved(): boolean {
+    const { left, top, scale } = this.cam;
+    const now = `${left.toFixed(2)} ${top.toFixed(2)} ${scale}`;
+    if (now === this.sight) return false;
+    this.sight = now;
+    return true;
+  }
+  /** A frame in which only the view moves. */
+  private between(dt: number): boolean {
+    const { cam } = this;
+    cam.glide(dt);
+    if (cam.widest !== this.drawnAt) this.resizeLow();
+    this.steer(dt);
+    if (!this.moved()) return false;
+    this.streamChunks();
+    this.draw();
+    return true;
+  }
+  /** Moves the view by keys, by the rim of the window, and to a place that was asked for. */
+  private steer(dt: number): void {
+    const { cam } = this;
+    const s = useIsland.getState();
+    const arrows = this.controls!.arrows;
+    const edge = this.controls!.edge();
+    const [kx, ky] = [arrows.x + edge.x, arrows.y + edge.y];
+    if (this.glide) {
+      const t = s.still ? 1 : 1 - Math.exp(-5 * dt);
+      const [dx, dy] = [this.glide.x - cam.x, this.glide.y - cam.y];
+      cam.x += dx * t;
+      cam.y += dy * t;
+      if (Math.hypot(dx, dy) < 1 || kx || ky || cam.grabbed) this.glide = null;
+    }
+    if (cam.slack && !s.panel && !s.selected) cam.slack = 0;
+    cam.move(dt, kx, ky, this.terrain);
+    if (edge.x || edge.y) this.controls!.again();
   }
 
   private named = "";
@@ -2571,7 +2652,7 @@ export class Game implements Stage {
     this.overlay.draw({
       left,
       top,
-      scale: this.cam.scale / (window.devicePixelRatio || 1),
+      scale: this.cam.scale / ratio(),
       sorted: this.sorted,
       objects: this.list
         .filter((a) => a.node.visible && !a.away && isSeen(this.sorted.items[a.index].rect, left, top, w, h))

@@ -1,5 +1,5 @@
 // Every setting does what it says, and is remembered: node scripts/settings.mjs laptop|phone|small|side [folder for pictures]   (BASE=url)
-import { launch, open, opened, problems, SIZES } from "./_lib.mjs";
+import { launch, open, opened, problems, SIZES, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 const touch = size !== "laptop";
 // A narrow phone only offers smaller menus.
@@ -18,7 +18,7 @@ const set = (s) => page.evaluate((s) => window.vellixel.state.getState().set(s),
 const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem("vellixel.options") ?? "{}"));
 const panel = page.locator("section").filter({ has: page.locator("[data-tab]") });
 const tab = async (q) => {
-  if ((await state("panel")) !== "settings") await press(page.locator('nav [data-opens="settings"]'));
+  if ((await state("panel")) !== "settings") await press(await reach(page, "settings"));
   await press(panel.locator(`[data-tab="${q}"]`));
 };
 const flip = (name) => press(panel.getByRole("button", { name, exact: true }));
@@ -34,7 +34,7 @@ await page.waitForTimeout(500);
 const bar = await page.locator('nav:not([aria-label="Warga dan misi"])').first().boundingBox();
 const { width, height } = SIZES[size];
 check("the toolbar with its new button fits in one row", bar.x >= 0 && bar.x + bar.width <= width && bar.height < 70, bar);
-await press(page.locator('nav [data-opens="settings"]'));
+await press(await reach(page, "settings"));
 check("the button opens the settings", await panel.isVisible());
 for (const q of ["General", "Picture", "Sound", "Controls", "Game"]) {
   await tab(q);

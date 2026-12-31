@@ -1,7 +1,7 @@
 // Ages: the panel, the announcement, and how buildings, roads and people follow.
 // node scripts/eras.mjs laptop|phone|small|side [folder for pictures]   (BASE=url, FILES=folder of big.json)
 import { mkdirSync } from "node:fs";
-import { launch, open, opened, problems, SIZES } from "./_lib.mjs";
+import { launch, open, opened, problems, SIZES, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
 const touch = size !== "laptop";
@@ -47,14 +47,14 @@ await set({ panel: null, welcome: false, speed: 1, zoom: 2 });
 await life("(t) => { t.city.guide = -1; t.city.disasters = false; t.city.money = 90000; window.vellixel.game.mayor.touch(); }");
 await page.waitForTimeout(600);
 const side = page.locator('nav[aria-label="Warga dan misi"]');
-await press(side.locator('[data-opens="eras"]'));
+await press(await reach(page, "eras"));
 await fits("panel");
 check("the next age is still barred", await page.locator("[data-advance]").isDisabled());
 await life("(t) => { t.city.sandbox = true; window.vellixel.game.mayor.touch(); }");
 await page.waitForTimeout(700);
 await life("(t) => { let q = null; const n = t.world.size; for (let d = 0; d < 60 && !q; d++) for (let a = 0; a < d * 8 && !q; a++) { const at = t.yardOf(); const [x, y] = [at % n, Math.floor(at / n)]; const o = t.offerThing({ key: 'light.post', variant: 0, facing: 0, x: x + 0.5, y: y + 0.5 }); if (o.ok) { t.buy(o.deal ?? o); q = 1; } } }");
 for (const age of [1, 2, 3, 4, 5]) {
-  if (!(await page.locator("[data-eras]").count())) await press(side.locator('[data-opens="eras"]'));
+  if (!(await page.locator("[data-eras]").count())) await press(await reach(page, "eras"));
   await press(page.locator("[data-advance]"));
   await page.locator("#dawn-title").waitFor();
   await page.waitForTimeout(400);
@@ -73,7 +73,7 @@ for (const age of [1, 2, 3, 4, 5]) {
   check(`people and traffic of age ${age}`, is.crowd.some((k) => /gent|dame|clerk|office|youth|nova|robot/.test(k)) && is.crowd.some((k) => k === `people.ride${age}`), is.crowd);
   await shot(`age${age}`);
 }
-await press(side.locator('[data-opens="eras"]'));
+await press(await reach(page, "eras"));
 await fits("end");
 check("no sixth age", !(await page.locator("[data-advance]").count()));
 const wrong = problems;

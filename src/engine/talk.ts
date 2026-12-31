@@ -1,4 +1,4 @@
-import type { Camera } from "./camera";
+import { ratio, type Camera } from "./camera";
 import { tr } from "../i18n";
 
 /** Somebody who can talk: where their head is, or nothing when they are gone or out of view. */
@@ -103,7 +103,7 @@ export class Talk {
 
   /** `size` is the room for the bubbles in CSS pixels. */
   place(cam: Camera, dt: number, size: { w: number; h: number }): void {
-    const k = cam.scale / (window.devicePixelRatio || 1);
+    const k = cam.scale / ratio();
     this.all = this.all.filter((b) => {
       b.left -= dt;
       const at = b.left > 0 ? b.head() : null;

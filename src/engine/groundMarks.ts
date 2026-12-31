@@ -1,10 +1,8 @@
-import { isOver } from "../world/over";
 import { Container, Sprite, type Texture } from "pixi.js";
 import { PixelCanvas } from "../art/canvas";
 import { LEVEL_H } from "../art/iso";
 import { FIRE, MARK, R } from "../art/palette";
 import type { Town } from "../city/town";
-import { isPlant } from "../art/catalog";
 import { MANA_LINK } from "../city/realm";
 import { Zone } from "../city/rules";
 import type { Layer } from "../state/store";
@@ -67,6 +65,8 @@ export class GroundMarks {
   update(world: World, town: Town | null, revision: number, all: boolean, layer: Layer | null, origin: { ox: number; oy: number }): void {
     const key = [revision, town?.zoneRevision, all, layer, layer === "traffic" || layer === "happy" || layer === "mana" ? town && Math.floor(town.city.day / 5) : 0].join();
     if (key === this.last) return;
+    // The town grew by itself: the slow parts go into frames of their own.
+    if (town && !layer && !all && !town.ready()) return;
     this.last = key;
     const n = world.size;
     const marks: [k: number, frame: number][] = [];
@@ -105,9 +105,8 @@ export class GroundMarks {
           }
       } else {
         // Gardens between the houses need no outline.
-        const full = new Set<number>(all ? [] : town.leftovers());
-        if (!all) for (const o of world.objects) if (!isPlant(o.key) && !isOver(o.key)) for (const k of tilesUnder(world, o)) if (zones[k]) full.add(k);
-        zones.forEach((z, k) => z && !full.has(k) && marks.push([k, z - 1 + (town.hasRoad(k) ? 0 : 4)]));
+        const narrow = all ? null : town.leftovers();
+        zones.forEach((z, k) => z && !(narrow && (town.full[k] || narrow.has(k))) && marks.push([k, z - 1 + (town.hasRoad(k) ? 0 : 4)]));
         for (const l of lots.values()) {
           const o = l.hurt ? town.objectOf(l.id) : undefined;
           if (o) for (const k of tilesUnder(world, o)) marks.push([k, BAD]);

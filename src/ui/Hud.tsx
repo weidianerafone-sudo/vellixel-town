@@ -21,7 +21,9 @@ import { InstallHelp } from "./Install";
 import Inventory from "./Inventory";
 import IslandPanel from "./IslandPanel";
 import Settings from "./Settings";
+import PhoneMenu, { useWaiting } from "./PhoneMenu";
 import Plans from "./Plans";
+import { useTight } from "./tight";
 import SkyPanel from "./SkyPanel";
 import SoundPanel from "./SoundPanel";
 import Advice from "./town/Advice";
@@ -58,10 +60,11 @@ import TopBar from "./town/TopBar";
 import Trouble from "./town/Trouble";
 import Welcome from "./town/Welcome";
 
-function Tool(p: { icon: IconName; label: string; keys?: string; on?: boolean; disabled?: boolean; opens?: Panel; className?: string; act: () => void }) {
+function Tool(p: { icon: IconName; label: string; keys?: string; on?: boolean; disabled?: boolean; opens?: Panel; className?: string; badge?: number; act: () => void }) {
   return (
     <button type="button" className={`${css.tool} ${p.className ?? ""}`} data-opens={p.opens} aria-label={tr(p.label)} title={p.keys ? `${tr(p.label)} (${p.keys})` : tr(p.label)} aria-pressed={p.on} disabled={p.disabled} onClick={p.act}>
       <Icon name={p.icon} />
+      {!!p.badge && <i className={css.badge}>{p.badge}</i>}
     </button>
   );
 }
@@ -203,6 +206,8 @@ export default function Hud() {
       ],
     });
   const askNew = () => setStarting(true);
+  const tight = useTight();
+  const waiting = useWaiting(city || null);
   return (
     <div className={`${css.hud} ${city ? css.town : ""}`} style={ui === 1 ? undefined : ({ zoom: ui, "--ui": ui } as CSSProperties)} data-mode={mode} data-open={panel || selected || person ? "" : undefined} data-busy={building || calling ? "" : undefined} data-calling={calling ? "" : undefined}>
       {city && !curtain && !welcome && <Danger />}
@@ -245,6 +250,7 @@ export default function Hud() {
         {city && panel === "circle" && <Circle town={city} />}
         {city && panel === "annals" && <Chronicle town={city} />}
         {city && panel === "season" && <Seasons town={city} />}
+        {tight && panel === "menu" && <PhoneMenu town={city || null} open={open} />}
         {panel === "sky" && <SkyPanel />}
         {panel === "sound" && <SoundPanel />}
         {panel === "settings" && <Settings />}
@@ -253,8 +259,15 @@ export default function Hud() {
           <Tool icon="box" label={city ? "Build" : "Inventory"} keys="B" opens="inventory" on={panel === "inventory"} act={() => open("inventory")} />
           <Tool icon="plan" label="Templates" keys="T" className={css.extra} opens="plans" on={panel === "plans"} act={() => open("plans")} />
           <Tool icon="eraser" label="Eraser" keys="E" on={erasing} act={() => set({ erasing: !erasing, item: null, selected: null, panel: null })} />
-          <Tool icon="undo" label="Undo" keys="Ctrl+Z" disabled={!canUndo} act={() => send({ do: "undo" })} />
-          <Tool icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} act={() => send({ do: "redo" })} />
+          {(!tight || canUndo || canRedo) && <><Tool icon="undo" label="Undo" keys="Ctrl+Z" disabled={!canUndo} act={() => send({ do: "undo" })} /><Tool icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} act={() => send({ do: "redo" })} /></>}
+          {tight ? (
+            <>
+              {city && <><Tool icon="layers" label="Maps" opens="layers" on={panel === "layers"} act={() => open("layers")} /><Tool icon="hall" label="Town hall" opens="hall" on={panel !== null && HALL.includes(panel)} act={() => open("hall")} /></>}
+              {!city && <Tool icon="sun" label="Time, weather and season" opens="sky" on={panel === "sky"} act={() => open("sky")} />}
+              <Tool icon="menu" label="Menu" opens="menu" on={panel === "menu"} badge={waiting} act={() => open("menu")} />
+            </>
+          ) : (
+            <>
           <span className={css.gap} />
           {!city && <Tool icon="rocket" label="Worlds" opens="worlds" on={panel === "worlds"} act={() => open("worlds")} />}
           {city ? (
@@ -274,20 +287,22 @@ export default function Hud() {
           )}
           <Tool icon="gear" label="Settings" keys="O" opens="settings" on={panel === "settings"} act={() => open("settings")} />
           <Tool icon="island" label="Island menu" opens="island" on={panel === "island"} act={() => open("island")} />
+            </>
+          )}
         </nav>
       </div>
       <div className={`${css.zoom} ${css.under}`} role="group" aria-label={tr("View")}>
         <div className={css.rounds}>
           {city && !guided && <Help town={city} />}
-          {city && <button type="button" className={css.round} data-photo="" aria-label={tr("Take a photo")} title={tr("Take a photo")} onClick={() => send({ do: "photo" })}><Icon name="camera" size={24} /></button>}
+          {city && !tight && <button type="button" className={css.round} data-photo="" aria-label={tr("Take a photo")} title={tr("Take a photo")} onClick={() => send({ do: "photo" })}><Icon name="camera" size={24} /></button>}
           <button type="button" className={css.round} data-spin="" aria-label={tr("Turn the island")} title={`${tr("Turn the island")} (Q)`} onClick={() => send({ do: "spin" })}><Icon name="spin" size={24} /></button>
-          <button type="button" className={css.round} data-clear="" aria-label={tr("Look through buildings")} title={`${tr("Look through buildings")} (V)`} aria-pressed={clear} onClick={() => send({ do: "clear-view" })}><Icon name="eye" size={24} /></button>
+          {(!tight || clear) && <button type="button" className={css.round} data-clear="" aria-label={tr("Look through buildings")} title={`${tr("Look through buildings")} (V)`} aria-pressed={clear} onClick={() => send({ do: "clear-view" })}><Icon name="eye" size={24} /></button>}
         </div>
-        <div className={css.lens}>
+        {!tight && <div className={css.lens}>
           <button type="button" aria-label={tr("Zoom in")} title={`${tr("Zoom in")} (+)`} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => send({ do: "zoom", by: 1 })}><Icon name="plus" size={16} /></button>
           <output aria-label={tr("Zoom")}>{zoom <= widest ? tr("All") : `${Number(zoom.toFixed(2))}x`}</output>
           <button type="button" aria-label={tr("Zoom out")} title={`${tr("Zoom out")} (-)`} disabled={zoom <= widest} onClick={() => send({ do: "zoom", by: -1 })}><Icon name="minus" size={16} /></button>
-        </div>
+        </div>}
       </div>
       <DraftBar />
       <SizeTip />

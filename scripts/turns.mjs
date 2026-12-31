@@ -140,6 +140,7 @@ await page.keyboard.press("Escape");
 await set({ item: null });
 await wait();
 check("and whole again after that", (await faint()) === 0, await faint());
+if (!(await page.locator("[data-clear]").count())) await press(page.locator('nav [data-opens="menu"]')), await wait(300);
 await press(page.locator("[data-clear]"));
 await wait(900);
 check("the eye button looks through everything", (await faint()) > some);

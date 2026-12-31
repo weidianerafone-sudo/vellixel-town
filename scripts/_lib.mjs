@@ -112,3 +112,11 @@ export const live = (page, days) => page.evaluate(async (days) => {
   }
   game.mayor.touch();
 }, days);
+
+/** On a phone most rooms lie in the menu: opens it when the button is not on the island itself. */
+export async function reach(page, id) {
+  const at = page.locator(`nav [data-opens="${id}"]:visible`);
+  if (!(await at.count())) await page.evaluate(() => window.vellixel.state.getState().set({ panel: "menu", selected: null, person: null })), await page.waitForTimeout(250);
+  await at.first().scrollIntoViewIfNeeded();
+  return at.first();
+}

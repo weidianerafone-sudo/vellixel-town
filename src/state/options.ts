@@ -21,6 +21,8 @@ export interface Options {
   /** Pictures a second at most. 0 is as many as the screen shows. */
   rate: number;
   counter: boolean;
+  /** Never larger points, also when the device cannot keep up. */
+  sharp: boolean;
   /** Clouds close and part when an island opens. */
   intro: boolean;
   /** Zones stay in view, also with nothing in hand. */
@@ -43,7 +45,7 @@ export interface Options {
 }
 
 export const NORMAL: Options = {
-  people: 1, shake: true, petals: true, notes: true, voices: true, clouds: 0.42, light: 1, colour: 1, ui: 1, map: true, tips: true, rate: 0, counter: false, intro: true, zones: false,
+  people: 1, shake: true, petals: true, notes: true, voices: true, clouds: 0.42, light: 1, colour: 1, ui: 1, map: true, tips: true, rate: 0, counter: false, sharp: false, intro: true, zones: false,
   pan: 1, wheel: 1, flip: false, rim: false, away: false, menus: false, confirm: true, names: true, through: true,
 };
 

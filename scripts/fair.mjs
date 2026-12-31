@@ -1,7 +1,7 @@
 // Free building: kinds of islands, the filter of the inventory, trains, vehicles, a festival, cooking, mounts and the beast.
 // node scripts/fair.mjs laptop|phone|small|side [folder for pictures]   (BASE=url)
 import { mkdirSync } from "node:fs";
-import { agree, launch, open, opened, problems } from "./_lib.mjs";
+import { agree, launch, open, opened, problems, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
 const touch = size !== "laptop";
@@ -87,7 +87,7 @@ const rides = await page.evaluate(() => window.vellixel.game.parade.all.filter((
 check("people and vehicles are on their way", rides > 0, rides);
 
 // A festival.
-await press(page.locator('nav [data-opens="joy"]'));
+await press(await reach(page, "joy"));
 await press(page.locator('[data-page="revels"]'));
 await press(page.locator('[data-revel="cosplay"] button'));
 check("the festival begins", (await state("joy.revel.id")) === "cosplay");
@@ -102,7 +102,7 @@ await shot("festival");
 // The kitchen and the stable.
 await page.evaluate(() => { const { game } = window.vellixel; Object.assign(game.world.joy.goods, { river: 5, seafish: 5, eggs: 5, egg: 5, milk: 5, wool: 5, feed: 5 }); const o = game.world.objects.reduce((m, q) => Math.max(m, q.id), 0) + 1; game.commit({ tiles: [], remove: [], add: [{ id: o, key: "ranch.1.stable", variant: 0, facing: 0, x: 120, y: 200, mine: true }] }); });
 await page.waitForTimeout(500);
-await press(page.locator('nav [data-opens="joy"]'));
+await press(await reach(page, "joy"));
 await press(page.locator('[data-page="mounts"]'));
 await press(page.locator('[data-rider="courier"] [data-mount]:enabled').first());
 check("the courier rides", !!(await state("joy.mounts.courier")), await state("joy.mounts"));

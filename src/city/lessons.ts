@@ -42,6 +42,16 @@ export function tally(t: Town): Map<string, number> {
   }
   return q.is;
 }
+/** Keeps an answer until the island changes. */
+function once<T>(find: (t: Town) => T): (t: Town) => T {
+  const known = new WeakMap<Town, { at: number; is: T }>();
+  return (t) => {
+    t.fresh();
+    let q = known.get(t);
+    if (q?.at !== t.looked) known.set(t, (q = { at: t.looked, is: find(t) }));
+    return q.is;
+  };
+}
 /** How many of these stand on the island. */
 export const built = (...keys: string[]) => (t: Town, r: Realm) => {
   const all = new Set(keys.map((q) => key(q, r)));
@@ -66,7 +76,7 @@ export const sorts = (family: string) => (t: Town, r: Realm) => {
 const HERD: Record<string, number> = { zoo: 4, great: 6, safari: 8 };
 /** How many kinds of animals can be seen. A zoo has many of them behind one fence. */
 export const beasts = (t: Town, r: Realm) => {
-  const seen = new Set(t.world.objects.flatMap((o) => (o.mine && o.key.startsWith(`zoo.${r}.`) ? o.key.slice(6) : [])));
+  const seen = new Set([...tally(t).keys()].flatMap((k) => (k.startsWith(`zoo.${r}.`) ? k.slice(6) : [])));
   return [...seen].reduce((c, id) => c + (HERD[id] ?? (/^(pen|aviary|reptile|tank|petting)/.test(id) ? 1 : 0)), 0);
 };
 export const many = (test: RegExp) => (t: Town) => {
@@ -76,7 +86,7 @@ export const many = (test: RegExp) => (t: Town) => {
 };
 
 /** Lines above the ground: how many stations and floating tiles the best of them has. */
-function lines(t: Town): { stations: number; spans: number; low: boolean }[] {
+const lines = once((t): { stations: number; spans: number; low: boolean }[] => {
   const { world } = t;
   const n = world.size;
   const tracks = tracksOf(world);
@@ -92,7 +102,7 @@ function lines(t: Town): { stations: number; spans: number; low: boolean }[] {
     out.push({ stations: stops.filter((k) => on.has(k)).length, spans: line.filter((k) => spans.has(k)).length, low: tracks.get(from)! < 0 });
   }
   return out;
-}
+});
 /** Stations that a track joins to another one. */
 export const joined = (t: Town) => lines(t).reduce((s, l) => s + (l.stations > 1 ? l.stations : 0), 0);
 /** Tiles of floating track on lines with a station. */
@@ -101,7 +111,7 @@ export const floats = (t: Town) => lines(t).reduce((s, l) => s + (l.stations ? l
 export const watts = (t: Town) => Math.round(t.flow.grid.there);
 /** Stations on the ground that rails join to another one. */
 export const grounded = (t: Town) => lines(t).reduce((s, l) => s + (l.low && l.stations > 1 ? l.stations : 0), 0);
-export const ferries = (t: Town) => linkedFerries(t.world).size;
+export const ferries = once((t) => linkedFerries(t.world).size);
 /** Shoals that were caught by hand. */
 export const nets = (t: Town) => t.world.joy?.caught ?? 0;
 export const stars = (t: Town, r: Realm) => REVELS.reduce((s, q) => s + (q.realm === r ? (t.world.joy?.stars[q.id] ?? 0) : 0), 0);

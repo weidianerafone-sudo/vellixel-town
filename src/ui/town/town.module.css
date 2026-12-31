@@ -1421,6 +1421,7 @@
 
 @media (max-width: 380px) {
   .bar .clock .halt {
+    flex: 1 0 auto;
     gap: 6px;
     padding: 0 6px;
   }
@@ -1831,7 +1832,7 @@
   }
 
   /* Three messages at a time: more of them would cover the town. */
-  .news:not(:has([aria-expanded="true"])) > .line ~ .line ~ .line ~ .line {
+  .news:not(:has([aria-expanded="true"])) > .line ~ .line ~ .line ~ .line:not(.rest) {
     display: none;
   }
 }
@@ -1844,5 +1845,117 @@
 @media (max-width: 760px), (max-height: 520px) {
   .news:has(> [data-notice]) > :not([data-notice]) {
     display: none;
+  }
+}
+
+/* The whole message is the button, and it leads to the place. */
+.leads.leads {
+  width: auto;
+  background: var(--base);
+  text-align: left;
+}
+
+.news button.leads.alarm {
+  background: rgb(110 34 40 / 0.95);
+}
+
+.news button.rest.rest {
+  background: var(--base);
+}
+
+.leads em {
+  padding: 0 8px;
+  font-style: normal;
+}
+
+.leads:hover {
+  filter: brightness(1.15);
+}
+
+/* A phone shows two rows of numbers, one message, and otherwise the island. */
+@media (max-width: 760px), (max-height: 520px) {
+  .news[data-one] > .line ~ .line:not([data-lesson]):not(.rest) {
+    display: none;
+  }
+
+  .news .line.leads {
+    display: flex;
+    width: 100%;
+  }
+
+  .news > .line.rest.rest {
+    align-self: center;
+    width: auto;
+    min-height: 40px;
+    padding: 0 16px;
+  }
+
+  .news > .line:not([data-lesson]) > span:not(.kon) {
+    -webkit-line-clamp: 2 !important;
+  }
+
+  .news:not([data-one]) > .line:not([data-lesson]) > span:not(.kon) {
+    -webkit-line-clamp: 4 !important;
+  }
+
+  .news:not([data-one]) {
+    max-height: 60%;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .bar .demand {
+    order: 3;
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  .bar .clock {
+    order: 2;
+    /* As wide as the date needs, and a row of its own when that is too much beside the rest. */
+    flex: 1 0 auto;
+    min-width: 200px;
+  }
+
+  .bar .clock .halt {
+    flex: 1 0 auto;
+    gap: 6px;
+    padding: 0 6px;
+  }
+
+  .bar .clock .season {
+    min-width: 40px;
+    padding: 0 4px;
+  }
+
+  .bar .clock [data-pace] {
+    min-width: 44px;
+  }
+
+  .bar .demand {
+    gap: 3px;
+    padding: 0 2px;
+  }
+
+  .bar .clock button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 380px) {
+  .bar .demand {
+    gap: 1px;
+    padding: 0;
+  }
+
+  .want {
+    gap: 1px;
+  }
+
+  .bar .clock .halt svg {
+    width: 24px;
+    height: 24px;
   }
 }

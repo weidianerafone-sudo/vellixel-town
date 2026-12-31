@@ -1,7 +1,7 @@
 // Free building, old saves, languages, pinching and every panel on every screen: node scripts/more.mjs part [folder for pictures]
 // part is free, look-laptop, look-phone, look-small or look-side. Needs a running game, and town.json / old.json in $FILES.
 import { mkdirSync } from "node:fs";
-import { agree, launch, live, lookAt, open, opened, problems, sweep, town } from "./_lib.mjs";
+import { agree, launch, live, lookAt, open, opened, problems, sweep, town, reach } from "./_lib.mjs";
 
 const part = process.argv[2] ?? "free";
 const shots = process.argv[3];
@@ -81,7 +81,7 @@ if (part === "free") {
   await load(page, "big.json", true);
   const t = await town(page);
   check("a town opens from there", t.rank >= 4 && t.pop > 1000);
-  await page.locator('nav [data-opens="island"]').click();
+  await (await reach(page, "island")).click();
   await page.waitForTimeout(700);
   const saves = page.locator("ul li").filter({ has: page.locator("img") });
   check("each one has its own save", (await saves.count()) >= 2, `${await saves.count()}`);

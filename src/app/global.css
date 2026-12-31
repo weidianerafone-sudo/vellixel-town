@@ -206,6 +206,11 @@ body {
   background: #ffe193;
 }
 
+.vellixel-pins > button[data-led] {
+  z-index: 1;
+  background: #ffc95c;
+}
+
 .vellixel-pins > button[data-target] {
   background: #ffc95c;
 }
@@ -215,8 +220,18 @@ body {
     animation: hop 0.9s steps(3) infinite alternate;
   }
 
+  .vellixel-pins > button[data-led] > b {
+    animation: led 0.5s steps(4) infinite alternate;
+  }
+
   .vellixel-pins > button[data-late] {
     animation: late 0.4s steps(2) infinite alternate;
+  }
+}
+
+@keyframes led {
+  to {
+    transform: translateY(-8px) scale(1.5);
   }
 }
 

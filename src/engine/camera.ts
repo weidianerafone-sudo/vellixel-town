@@ -27,6 +27,11 @@ function clamp(v: number, view: number, size: number, from: number, to: number, 
 }
 
 /** Looks at the island in world pixels and turns screen positions into world ones. */
+/** Points of the screen for each pixel that is drawn. Two on devices that cannot keep up, which stays sharp because the pixels are even. */
+export const grain = { size: 1 };
+/** Pixels of the picture for each pixel of the page. */
+export const ratio = () => (window.devicePixelRatio || 1) / grain.size;
+
 export class Camera {
   x = 0;
   y = 0;
@@ -61,7 +66,7 @@ export class Camera {
   constructor(private canvas: HTMLElement) {}
 
   private get dpr(): number {
-    return window.devicePixelRatio || 1;
+    return ratio();
   }
 
   resize(width: number, height: number): void {

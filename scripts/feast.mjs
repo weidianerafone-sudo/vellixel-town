@@ -1,5 +1,5 @@
 // The festival calendar, its three wishes and the guests in costume: node scripts/feast.mjs <laptop|phone|small|side> [shots folder]   (BASE=url, FILES=folder with big.json)
-import { launch, open, opened, problems } from "./_lib.mjs";
+import { launch, open, opened, problems, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 const touch = size !== "laptop";
 const browser = await launch();
@@ -60,7 +60,7 @@ await wait();
 check("a wish puts the thing in hand", (await state("item")) === plan.tasks.find((q) => !q.done).item, await state("item"));
 await set({ item: null });
 await wait();
-await press(page.locator('nav [data-opens="joy"]'));
+await press(await reach(page, "joy"));
 await wait();
 check("the calendar has twelve months and five festivals", (await page.locator("[data-month]").count()) === 12 && (await page.locator("[data-month] button").count()) === 5);
 check("today is marked", (await page.locator("[data-today]").count()) === 1);

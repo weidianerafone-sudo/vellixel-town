@@ -99,6 +99,7 @@ for (const kind of ["trash", "water", "fire"]) {
 await trouble("none");
 if (touch) await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async (d) => void (window.shared = d.files[0].size); });
 const file = touch ? null : page.waitForEvent("download", { timeout: 20000 });
+if (!(await page.locator("[data-photo]").count())) await press(page.locator('nav [data-opens="menu"]')), await wait(300);
 await press(page.locator("[data-photo]"));
 if (touch) { await wait(2500); check("the photo goes to the apps of the phone", (await page.evaluate(() => window.shared)) > 10000); }
 else check("the photo is saved", (await file).suggestedFilename() === "vellixel-town.png");

@@ -1,4 +1,4 @@
-import type { Texture } from "pixi.js";
+import type { Renderer, Texture } from "pixi.js";
 import { adorn } from "../art/adorn";
 import { PixelCanvas, type Sprite } from "../art/canvas";
 import { R, slotLight } from "../art/palette";
@@ -109,6 +109,15 @@ export class ArtStore {
       if (atlas.area > PAGE) close();
     }
     close();
+  }
+
+  private sent = 0;
+  /** Hands one more page to the graphics card, so that it is there before somebody looks at it. */
+  send(to: Renderer): void {
+    const page = this.pages[this.sent];
+    if (!page) return void (this.sent = Math.min(this.sent, this.pages.length));
+    this.sent++;
+    to.texture.initSource(page.source);
   }
 
   /** Pictures that are not in the registry, on a page of their own. */

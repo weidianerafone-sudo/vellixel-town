@@ -1,5 +1,5 @@
 // Emergencies with a clock, engines that really drive there, plague, hoods, files on the desk: node scripts/alarm.mjs <laptop|phone> [shots folder]   (BASE=url, FILES=folder with big.json)
-import { launch, open, opened, problems } from "./_lib.mjs";
+import { launch, open, opened, problems, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 const touch = size !== "laptop";
 const browser = await launch();
@@ -24,7 +24,17 @@ const start = async (sort) => (await run(`(t, g, s) => s.getState().send({ do: "
 await run("(t, g, s) => s.getState().send({ do: 'unleash', what: 'fire' })");
 await until("(t) => t.desk.alarms.some((a) => a.sort === 'fire')");
 await wait(500);
-check("the notice at the top has words only", (await page.locator('[data-notice="fire"]').isVisible()) && !(await page.locator('[data-notice] button').count()));
+const notice = page.locator('[data-notice="fire"]');
+check("the notice at the top is there", await notice.isVisible());
+// A press on it leads to the sign over the station, and calls nobody.
+await run("(t, g) => { g.cam.x -= 900; }");
+await wait(300);
+await press(notice);
+await wait(1800);
+const shown = await run("() => { const p = document.querySelector('.vellixel-pins button[data-pin^=s]'); const r = p.getBoundingClientRect(); return [('led' in p.dataset) && !('away' in p.dataset), r.x, r.y]; }");
+check("a press on the notice leads to the station", shown[0], shown);
+check("and calls nobody yet", await run("(t, g, s) => !t.desk.cars.length && !s.getState().call"));
+await shot("led");
 const n1 = await run("(t) => t.desk.alarms[0].left");
 await wait(2200);
 const n2 = await run("(t) => t.desk.alarms[0].left");
@@ -103,7 +113,7 @@ await press(page.locator("[data-stay]"));
 await wait(400);
 check("everybody stays at home", await run("(t) => t.city.events.some((e) => e.shut)"));
 await until("(t) => t.chat.length > 6", 30000);
-await press(page.locator('[data-opens="talk"]'));
+await press(await reach(page, "talk"));
 await wait(500);
 await press(page.locator('[data-tab="group"]'));
 await wait(300);

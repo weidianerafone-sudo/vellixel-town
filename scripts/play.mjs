@@ -1,7 +1,7 @@
 // Plays the first year of a town by hand: node scripts/play.mjs [laptop|phone] [folder for pictures]
 // Needs a running game (npm start). BASE=url and BROWSER=path of a Chromium can be given.
 import { mkdirSync } from "node:fs";
-import { agree, launch, live, lookAt, open, opened, problems, spot, sweep, town } from "./_lib.mjs";
+import { agree, launch, live, lookAt, open, opened, problems, spot, sweep, town, reach } from "./_lib.mjs";
 
 const size = process.argv[2] ?? "laptop";
 const shots = process.argv[3];
@@ -16,7 +16,7 @@ const check = (name, ok, more = "") => {
 const page = await open(browser, size, "&test");
 const shot = (name) => shots && page.screenshot({ path: `${shots}/${size}-${name}.png` });
 const press = (loc) => (touch ? loc.tap() : loc.click());
-const tool = (id) => press(page.locator(`nav [data-opens="${id}"]`));
+const tool = (id) => press(await reach(page, id));
 // On a phone the money book opens from the top bar.
 const money = async () => ((await page.locator('nav [data-opens="money"]').isVisible()) ? tool("money") : press(page.locator('header [data-opens="money"]')));
 const wants = async (tab, item) => {

@@ -1,7 +1,7 @@
 // The land above the clouds: rocket, falling stars, the four courts, the altar of the sun and the constellations.
 // node scripts/heaven.mjs laptop|phone|small|side [folder for pictures]   (BASE=url, FILES=folder of big.json)
 import { mkdirSync } from "node:fs";
-import { launch, open, opened, problems, SIZES, spot } from "./_lib.mjs";
+import { launch, open, opened, problems, SIZES, spot, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
 const touch = size !== "laptop";
@@ -56,7 +56,7 @@ const there = async (place) => {
 check("the way to the clouds is shown before there is a rocket", (await side.locator('[data-opens="worlds"]').count()) === 1);
 await life("(t) => { t.city.sandbox = true; const n = t.world.size; for (let q = 0; q < 4000; q++) { const at = t.yardOf(); const o = t.offerThing({ key: 'building.rocket', variant: 0, facing: 0, x: (at % n) + Math.floor(Math.random() * 30) - 15, y: Math.floor(at / n) + Math.floor(Math.random() * 30) - 15 }); if (o.ok) { t.buy(o.deal); break; } } t.step(); window.vellixel.game.mayor.touch(); }");
 await page.waitForTimeout(700);
-{ await press(side.locator('[data-opens="worlds"]')); await press(page.locator('[data-detail="heaven"]')); };
+{ await press(await reach(page, "worlds")); await press(page.locator('[data-detail="heaven"]')); };
 await fits("before");
 await press(page.locator('[data-heaven] [data-travel="sky"]'));
 await page.waitForTimeout(1200);
@@ -80,7 +80,7 @@ await page.waitForTimeout(400);
 check("a click gathers a star", (await life("(t) => t.city.heaven.dust")) > dust && (await life("(t) => t.city.heaven.stars.length")) === 0, at);
 await life("(t) => { t.city.heaven.dust = 20; window.vellixel.game.mayor.touch(); }");
 await page.waitForTimeout(500);
-if (!(await page.locator("[data-heaven]").count())) { await press(side.locator('[data-opens="worlds"]')); await press(page.locator('[data-detail="heaven"]')); };
+if (!(await page.locator("[data-heaven]").count())) { await press(await reach(page, "worlds")); await press(page.locator('[data-detail="heaven"]')); };
 await fits("panel");
 check("a wish that is not fulfilled waits", await page.locator('[data-grant="1"]').isDisabled());
 await press(page.locator('[data-grant="4"]'));
@@ -101,7 +101,7 @@ await press(page.locator("dialog[open] button"));
 await set({ speed: 3, panel: null, zoom: 1 });
 await page.waitForTimeout(4000);
 await shot("sun");
-{ await press(side.locator('[data-opens="worlds"]')); await press(page.locator('[data-detail="heaven"]')); };
+{ await press(await reach(page, "worlds")); await press(page.locator('[data-detail="heaven"]')); };
 await fits("wishes");
 check("the wishes go on", (await page.locator("[data-grant]").count()) === 4);
 await press(page.locator('[data-heaven] [data-travel="home"]'));

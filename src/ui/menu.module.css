@@ -1,0 +1,50 @@
+.menu h3 {
+  color: var(--soft);
+}
+
+.menu.menu {
+  gap: 8px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+
+.tiles > button {
+  position: relative;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 8px 2px 6px;
+  background: rgb(84 91 126 / 0.28);
+}
+
+.tiles > button > i {
+  position: absolute;
+  right: 0;
+  top: 0;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 1px 5px;
+  background: #545b7e;
+  font-style: normal;
+}
+
+.tiles > button > i[data-hot] {
+  background: #ffe193;
+  color: #232241;
+}
+
+/* Fingers zoom by themselves, so this is only for those who use one. */
+.lens {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 72px 1fr;
+  align-items: center;
+  text-align: center;
+  background: rgb(84 91 126 / 0.28);
+}

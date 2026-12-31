@@ -5,6 +5,8 @@ import { togglePause, useIsland, type Speed, type TownView } from "../../state/s
 import Icon, { type IconName } from "../Icon";
 import { SEASON_FACTS } from "../../city/seasons";
 import { SEASON_ICON } from "./Seasons";
+import { useTight } from "../tight";
+import { guidedIn } from "./Side";
 import t from "./town.module.css";
 
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -54,7 +56,12 @@ const PACE: [Speed, string, string][] = [[1, "Normal speed", "1x"], [2, "Double 
 export function Clock({ of: town, children }: { of: { day: number; month: number; year: number }; children?: ReactNode }) {
   const speed = useIsland((s) => s.speed);
   const { set } = useIsland.getState();
-  const short = (day: number, month: string, going: boolean) => (going ? `${day} ${tr(month).slice(0, 3)}, ${tr("y{n}", { n: town.year })}` : `${tr("Paused")} ${day} ${tr(month).slice(0, 3)}`);
+  const guided = useIsland((s) => guidedIn(s.town));
+  // On a phone one button goes from pace to pace. The guide shows all three.
+  const one = useTight() && !guided;
+  const pace = PACE.find(([v]) => v === speed) ?? PACE[0];
+  // Where the date is short, the yellow button and its sign say that the days stand still.
+  const short = (day: number, month: string) => `${day} ${tr(month).slice(0, 3)}, ${tr("y{n}", { n: town.year })}`;
   const long = (day: number, month: string, going: boolean) => (going ? tr("{day} {month}, year {year}", { day, month, year: town.year }) : `${tr("Paused")}: ${day} ${tr(month)}`);
   // Room for the longest date of the year, so that no month reaches over the edge and the bar keeps its width.
   const room = (say: typeof long) => MONTHS.flatMap((m) => [say(DAYS, m, true), say(DAYS, m, false)]).join("\n");
@@ -64,12 +71,12 @@ export function Clock({ of: town, children }: { of: { day: number; month: number
       <button type="button" className={t.halt} data-speed="0" title={`${tr(speed ? "Pause" : "Go on")} (${tr("Space")})`} aria-label={tr(speed ? "Pause" : "Go on")} onClick={togglePause}>
         <Icon name={speed ? "pause" : "play"} />
         <span className={t.when}>
-          <b className={t.brief} aria-hidden="true" data-room={room(short)}>{short(town.day, MONTHS[town.month], !!speed)}</b>
+          <b className={t.brief} aria-hidden="true" data-room={room(short)}>{short(town.day, MONTHS[town.month])}</b>
           <b className={t.whole} data-room={room(long)}>{long(town.day, MONTHS[town.month], !!speed)}</b>
           <span className={t.month}><i style={{ transform: `scaleX(${town.day / DAYS})`, transition: town.day === 1 ? "none" : undefined }} /></span>
         </span>
       </button>
-      {PACE.map(([v, name, sign]) => (
+      {one ? <button type="button" data-pace={pace[0]} aria-label={`${tr("Speed")}: ${tr(pace[1])}`} title={tr(pace[1])} aria-pressed={speed > 1} onClick={() => set({ speed: speed ? ((speed % 3) + 1) as Speed : 1 })}>{pace[2]}</button> : PACE.map(([v, name, sign]) => (
         <button key={v} type="button" data-speed={v} aria-label={tr(name)} title={`${tr(name)} (${v})`} aria-pressed={speed === v} onClick={() => set({ speed: v })}>{sign}</button>
       ))}
     </div>

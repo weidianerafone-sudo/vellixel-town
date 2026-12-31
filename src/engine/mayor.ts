@@ -33,6 +33,9 @@ export const whyText = (why: string) => {
   return rank ? tr("Opens at {rank}", { rank }) : tr(why);
 };
 
+/** Milliseconds of work for the town in one frame. */
+const SLICE = 4;
+
 /** Runs the calendar of the town and tells the interface about it. */
 export class Mayor {
   private since = 0;
@@ -94,22 +97,28 @@ export class Mayor {
     this.pace = goal < this.pace ? goal : this.pace + (goal - this.pace) * Math.min(1, dt * 3);
     this.since += dt * this.pace;
     let days = 0;
-    // One day a frame, in two halves, so that no picture waits long for a large town.
-    if (this.half) {
-      this.half = false;
-      days = 1;
-      town.dusk();
-    } else if (this.since >= 1) {
-      this.since--;
-      this.part = 0;
-      this.half = true;
-      town.dawn();
+    // A few milliseconds in each frame, so that no picture waits long for a large town.
+    if (!this.todo.length) {
+      const part = Math.floor(Math.min(0.999, this.since) * BEATS);
+      if (this.since >= 1) {
+        this.since--;
+        this.part = 0;
+        this.night = true;
+        this.todo = [...town.morning(), ...town.evening()];
+      } else if (part > this.part) {
+        this.part = part;
+        this.todo = town.hour();
+      }
     }
-    const part = Math.floor(Math.min(0.999, this.since) * BEATS);
-    if (part > this.part && !this.half && !days) {
-      this.part = part;
-      town.beat();
-      this.due = true;
+    if (this.todo.length) {
+      const until = performance.now() + SLICE;
+      do this.todo.shift()!();
+      while (this.todo.length && performance.now() < until);
+      if (!this.todo.length) {
+        if (this.night) days = 1;
+        else this.due = true;
+        this.night = false;
+      }
     }
     if (this.since > 1) this.since = 0;
     if (days || this.stale) this.season();
@@ -125,16 +134,43 @@ export class Mayor {
     // The numbers follow one frame after the day, which had enough to do.
     const due = this.due;
     this.due = days > 0 && now - this.shownAt > 240;
-    if (this.stale || due) {
-      this.stale = false;
-      this.shownAt = now;
-      s.set({ town: this.view() });
+    if (this.stale) {
+      // The player did something and wants to see it at once.
+      this.known.clear();
+      this.asked = [];
+      this.show(now);
+    } else if (due && !this.asked.length) this.asked = [...this.known.keys(), ""];
+    else if (this.asked.length) {
+      const until = performance.now() + SLICE;
+      do {
+        const next = this.asked.shift()!;
+        if (next) this.known.set(next, this.dear[next as keyof Mayor["dear"]]());
+        else this.show(now);
+      } while (this.asked.length && performance.now() < until);
     }
     return days > 0;
   }
 
-  /** The day has begun and is not over. */
-  private half = false;
+  /** What is left of a day or an hour that has begun. */
+  private todo: (() => void)[] = [];
+  private night = false;
+
+  /** Numbers that take a while to find. After a day they are found one after another, and then all of them are shown. */
+  private dear = {
+    quests: () => this.quests(), upgrades: () => upgradesOf(this.town), advice: () => this.town.advice(), favours: () => favourView(this.town), life: () => lifeView(this.town), mood: () => this.moods(), era: () => eraView(this.town),
+    region: () => regionOf(this.town, COUNTRIES.map((c) => c.id)), budget: () => this.town.budget(),
+  };
+  private known = new Map<string, unknown>();
+  private asked: string[] = [];
+  private find<K extends keyof Mayor["dear"]>(k: K): ReturnType<Mayor["dear"][K]> {
+    if (!this.known.has(k)) this.known.set(k, this.dear[k]());
+    return this.known.get(k) as ReturnType<Mayor["dear"][K]>;
+  }
+  private show(now: number): void {
+    this.stale = false;
+    this.shownAt = now;
+    useIsland.getState().set({ town: this.view() });
+  }
   private told = "";
   private desk(s: ReturnType<typeof useIsland.getState>): void {
     const list = alarmsOf(this.town);
@@ -195,7 +231,7 @@ export class Mayor {
         s.set({ weather: "rain" });
       }
     }
-    this.stale = true;
+    this.due = true;
   }
 
   /** Counting for every quest takes a while, so it is done when the day or the town changed. */
@@ -217,13 +253,13 @@ export class Mayor {
       queueMicrotask(() => useIsland.getState().set({ prize, cue: { kind: "good", at: performance.now() } }));
     }
     return {
-      upgrades: upgradesOf(town), afar: useIsland.getState().panel === "services" ? afarOf(town) : (closeAfar(), {}), money: city.money, budget: town.budget(), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, work: { jobs: Math.round(town.jobs.shop + town.jobs.work + town.jobs.farm + town.extra.jobs), taken: Math.round(town.staff.shop + town.staff.work + town.staff.farm + town.extra.staff), brake: town.brake }, fed: town.fed, season: seasonNow(town), eats: Math.round(town.pop * appetite(town)), paddyPrice: priceNow(town, "ground.paddy", RICE.price), dryPaddies: town.dryPaddies, paddies: town.paddies, crowded: town.crowded, beds: bedsOf(town), rice: city.rice,
-      demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: town.advice(), guide: city.guide, quests: this.quests(), lesson: town.lesson(), lessons: [...city.lessons], questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
+      upgrades: this.find("upgrades"), afar: useIsland.getState().panel === "services" ? afarOf(town) : (closeAfar(), {}), money: city.money, budget: this.find("budget"), reports: [...city.reports], tax: city.tax, pop: Math.round(town.pop), happy: Math.round(town.happy), employed: town.employed, work: { jobs: Math.round(town.jobs.shop + town.jobs.work + town.jobs.farm + town.extra.jobs), taken: Math.round(town.staff.shop + town.staff.work + town.staff.farm + town.extra.staff), brake: town.brake }, fed: town.fed, season: seasonNow(town), eats: Math.round(town.pop * appetite(town)), paddyPrice: priceNow(town, "ground.paddy", RICE.price), dryPaddies: town.dryPaddies, paddies: town.paddies, crowded: town.crowded, beds: bedsOf(town), rice: city.rice,
+      demand: town.demand, rank: city.rank, next: town.nextRank(), day: (city.day % DAYS) + 1, month: town.monthOfYear, year: town.year, advice: this.find("advice"), guide: city.guide, quests: this.find("quests"), lesson: town.lesson(), lessons: [...city.lessons], questsDone: QUESTS.filter((q) => city.quests.has(q.id)).length,
       events: city.events.map((e) => ({ home: stationOf(town, CARER[e.kind], e.at ?? 0), kind: e.kind, price: town.fixPrice(e), handled: !!e.handled, boss: !!e.boss, days: Math.max(0, e.until - city.day), lots: e.lots.length, fields: e.fields?.length, ...(e.kind === "lord" ? { need: e.need, way: e.stays ? 0 : wayOf(town, e) } : {}), at: e.at ?? (e.lots.length ? town.tileOfId(e.lots[e.lots.length - 1]) : undefined) })),
       feastPrice: town.feastPrice, feastIn: Math.max(0, 2 - (town.month - city.feast)), disasters: city.disasters,
       taxes: [city.tax, city.shopTax, city.workTax], rates: { ...city.rates }, loans: city.loans.map((l) => ({ ...l, rest: town.loanRest(l.id) })), decrees: [...city.decrees], decreeSlots: town.decreeSlots, sandbox: city.sandbox, place: city.place, everyone: Math.round(town.everyone),
       classes: town.classes, jobs: town.jobs, staff: town.staff, harvest: town.harvest, riders: town.riders, mana: town.flow.mana, grid: town.flow.grid, trade: tradeOf(town), gate: structuredClone(city.gate), guard: [strength(town), threat(town)],
-      region: regionOf(town, COUNTRIES.map((c) => c.id)), tale: taleView(town), life: lifeView(town), mood: this.moods(), civic: civicView(town), shut: city.events.some((e) => e.shut), era: eraView(town), favours: favourView(town), woes: woesOf(town), unrest: unrestView(town), market: marketView(town), circle: circleView(town), annals: annalsView(town), abyss: abyssView(town, barred(town, city.place === "deep" ? "home" : "deep")), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
+      region: this.find("region"), tale: taleView(town), life: this.find("life"), mood: this.find("mood"), civic: civicView(town), shut: city.events.some((e) => e.shut), era: this.find("era"), favours: this.find("favours"), woes: woesOf(town), unrest: unrestView(town), market: marketView(town), circle: circleView(town), annals: annalsView(town), abyss: abyssView(town, barred(town, city.place === "deep" ? "home" : "deep")), heaven: heavenView(town, barred(town, city.place === "sky" ? "home" : "sky")), magic: city.place === "moon" || town.open("building.moongate") > 0,
     };
   }
 

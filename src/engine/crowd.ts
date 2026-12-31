@@ -50,6 +50,8 @@ const lit = (realm: 1 | 2 | 3 | 4, age: Age, hour: number) => (hour > 6 && hour 
 /** Somebody who fits the world and its age. */
 export const folkOf = (realm: 1 | 2 | 3 | 4, age: Age, hour = 12): [SpriteKey, number, number] =>
   Math.random() < lit(realm, age, hour) ? NIGHT[realm] : realm === 2 ? PEOPLE[any(KINS)] : realm === 3 ? (Math.random() < 0.6 ? any(CLOUDS) : COURTIERS[any([1, 2, 3, 4] as const)]) : realm === 4 ? any(DIVERS) : age && Math.random() < KEEN[age] ? any(LATER[age]) : any(KINDS);
+/** Everybody that `folkOf` can bring, without the lights. */
+export const streetsOf = (realm: 1 | 2 | 3 | 4, age: Age): SpriteKey[] => (realm === 2 ? Object.values(PEOPLE) : realm === 3 ? [...CLOUDS, ...Object.values(COURTIERS)] : realm === 4 ? DIVERS : age ? LATER[age] : []).map(([k]) => k);
 /** Lies along its way. Most designs count twice: towards the viewer and away. */
 const rolls = (key: SpriteKey) => /^people\.(tram|ride|rail|craft)/.test(key);
 const HOODED: [key: SpriteKey, variants: number, pace: number] = ["people.hooded", 3, 8];

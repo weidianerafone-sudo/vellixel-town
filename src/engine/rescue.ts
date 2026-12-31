@@ -6,7 +6,7 @@ import { realmOf } from "../joy/goods";
 import { LEVEL_H } from "../art/iso";
 import { tr } from "../i18n";
 import type { IslandState } from "../state/store";
-import type { Camera } from "./camera";
+import { ratio, type Camera } from "./camera";
 import type { Extra } from "./parade";
 import { along } from "./way";
 
@@ -30,7 +30,7 @@ export interface Pin {
   late: boolean;
   aid?: Car["aid"];
 }
-type Shown = Pick<IslandState, "call" | "aiming" | "set">;
+type Shown = Pick<IslandState, "call" | "aiming" | "led" | "set">;
 
 export class Rescue {
   all: Extra[] = [];
@@ -129,7 +129,7 @@ export class Rescue {
     if (s.call && !list.some((a) => a.key === s.call)) s.set({ call: null });
     if (s.aiming && !list.some((a) => a.state === "open" && a.aid === s.aiming)) s.set({ aiming: null });
     if (!list.length) return;
-    const k = cam.scale / (window.devicePixelRatio || 1);
+    const k = cam.scale / ratio();
     const small = size.w < 760;
     const [mx, up, low] = small ? [84, 190, 150] : [150, 200, 150];
     for (const a of list) {
@@ -156,6 +156,7 @@ export class Rescue {
       mark("late", a.late && a.state === "open");
       mark("target", !!s.aiming && a.aid === s.aiming && a.state === "open");
       mark("open", s.call === a.key);
+      mark("led", s.led === a.key);
       el.firstChild!.textContent ||= "!";
       el.style.setProperty("--left", `${Math.round(a.share * 100)}%`);
       el.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px) translate(-50%, -100%)`;

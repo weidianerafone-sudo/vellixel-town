@@ -1,7 +1,7 @@
 // Services that are made better: the panel at the left, the card of a building, the picture, and the save.
 // node scripts/services.mjs laptop|phone|small|side [folder for pictures]   (BASE=url, FILES=folder of big.json)
 import { mkdirSync } from "node:fs";
-import { launch, open, opened, problems, SIZES } from "./_lib.mjs";
+import { launch, open, opened, problems, SIZES, reach } from "./_lib.mjs";
 const [size = "laptop", shots] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
 const touch = size !== "laptop";
@@ -47,7 +47,7 @@ await set({ panel: null, welcome: false, speed: 1, zoom: 2 });
 await life("(t) => { t.city.guide = -1; t.city.disasters = false; t.city.money = 90000; window.vellixel.game.mayor.touch(); }");
 await page.waitForTimeout(600);
 const side = page.locator('nav[aria-label="Warga dan misi"]');
-await press(side.locator('[data-opens="services"]'));
+await press(await reach(page, "services"));
 await fits("panel");
 const cards = await page.locator("[data-services] [data-kind]").count();
 check("the services of the town are listed", cards > 2, cards);
